@@ -101,6 +101,7 @@ struct RootView: View {
             }
         }
         .task {
+            WhatsNew.existingAtLaunch = model.hasProfile
             if !LaunchArgs.has("-fpNoSplash") { ui.playBoot() }
             ui.gateEnter(delay: LaunchArgs.has("-fpNoSplash") ? 150 : 520)
             await model.refresh()
@@ -146,7 +147,7 @@ struct RootView: View {
         .onChange(of: model.hasProfile) { _, v in if v { Task { await model.refresh() } } }
         // 5.0 更新后第一次：场景页收起来以后弹一次「这次更新了什么」
         .onChange(of: ui.gateOn) { _, on in
-            if !on, WhatsNew.due, model.hasProfile, model.route == nil {
+            if !on, model.hasProfile, WhatsNew.due(existing: WhatsNew.existingAtLaunch), model.route == nil {
                 Task {
                     try? await Task.sleep(for: .milliseconds(700))
                     model.route = .whatsNew

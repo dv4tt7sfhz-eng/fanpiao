@@ -518,7 +518,12 @@ struct FillScene: View {
         T(L.scSize, 13, .heavy, hx(0xd8cccc)).padding(.bottom, 8)
         ChipRow(chips: L.scSizes.enumerated().map { Chip(id: String($0.offset), label: $0.element) }, selected: String(size)) { k in size = Int(k) ?? 1 }
         T(L.scCost, 13, .heavy, hx(0xd8cccc)).padding(.top, 16).padding(.bottom, 8)
-        let costs = L.scCosts[slot] ?? [5, 10, 15, 20]
+        // 上次花的钱不在常用档位里，也放进来（习惯记忆）
+        let costs: [Double] = {
+            var c = L.scCosts[slot] ?? [5, 10, 15, 20]
+            if cost > 0, !c.contains(cost) { c.append(cost); c.sort() }
+            return c
+        }()
         ChipRow(chips: [Chip(id: "0", label: L.scCostFree)] + costs.map { Chip(id: Fmt.n($0), label: "¥\(Fmt.n($0))") }, selected: cost < 0 ? nil : Fmt.n(cost)) { k in
             cost = Double(k) ?? 0
         }

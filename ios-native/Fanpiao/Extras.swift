@@ -301,6 +301,9 @@ struct SettingsSheet: View {
                 Divider().overlay(.white.opacity(0.08)).padding(.leading, 52)
                 SettingRow(icon: "externaldrive", color: Palette.sodium, title: L.backupRow) { sub = .backup }
                     .matchedTransitionSource(id: Route.backup.id, in: subNS)
+                Divider().overlay(.white.opacity(0.08)).padding(.leading, 52)
+                SettingRow(icon: "sparkles", color: Palette.fat, title: "这次更新了什么") { sub = .whatsNew }
+                    .matchedTransitionSource(id: Route.whatsNew.id, in: subNS)
             }
             .glassCard(cornerRadius: 22)
 

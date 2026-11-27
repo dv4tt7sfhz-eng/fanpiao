@@ -16,18 +16,21 @@ enum WhatsNew {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
     }
 
-    /// 这个版本还没看过（截图时不弹，除非 -fpWhatsNew）
-    static var due: Bool {
+    /// 这个版本还没看过（截图时不弹，除非 -fpWhatsNew）。existing：已经在用的人（有身体资料）
+    static func due(existing: Bool) -> Bool {
         if LaunchArgs.has("-fpWhatsNew") { return true }
         if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-fp") }) { return false }
         let seen = UserDefaults.standard.string(forKey: "fp.seenVersion")
-        if seen == nil {
+        if seen == nil && !existing {
             // 第一次装：不打扰，直接记下来
             UserDefaults.standard.set(current, forKey: "fp.seenVersion")
             return false
         }
         return seen != current
     }
+
+    /// 打开 App 时就已经有身体资料（老用户）；新装的人填完资料不弹
+    static var existingAtLaunch = false
 
     static func markSeen() { UserDefaults.standard.set(current, forKey: "fp.seenVersion") }
 }

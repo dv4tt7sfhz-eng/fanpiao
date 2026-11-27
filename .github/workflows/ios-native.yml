@@ -57,7 +57,7 @@ jobs:
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Fanpiao.app
           mkdir -p ../shots
-          shot() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null; sleep 7; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+          shot() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep 7; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
           shot 0-welcome -fpNoSplash -fpTab 0
           shot 1-today -fpNoSplash -fpTab 0 -fpDemo
           shot 2-diet -fpNoSplash -fpTab 0 -fpMode diet
@@ -123,9 +123,11 @@ jobs:
           shot 24-her-nonum -fpNoSplash -fpTab 0 -fpHer -fpNonum -fpMode diet
           shot 25-her-intake -fpNoSplash -fpTab 0 -fpScroll 900
           # 录两段视频看动画：开场；排餐/饮食来回切换 + 卡片长成整页再收回
+          # 录屏偶尔会卡住：启动最多等 40 秒，停录最多等 25 秒，卡住就强行结束、接着往下录
           rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
             xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & P=$!; sleep 1
-            xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null; sleep "$t"; kill -INT $P; wait $P || true; }
+            perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+            sleep "$t"; kill -INT $P; ( sleep 25; kill -9 $P 2>/dev/null ) & W=$!; wait $P || true; kill $W 2>/dev/null || true; }
           rec v-boot 4
           rec v-auto 14 -fpNoSplash -fpTab 0 -fpAutoplay
           rec v-zoom 15 -fpNoSplash -fpTab 0 -fpZoomDemo
