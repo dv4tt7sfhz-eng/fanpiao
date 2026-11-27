@@ -120,7 +120,7 @@ struct PillFace: View {
 
     var body: some View {
         let lk = look
-        let t = b == nil ? 0 : sstep(0.22, 0.78, mix)
+        let t = b == nil ? 0 : sstep(0.35, 0.65, mix)
         let bb = b ?? a
         let sub = cl(lk.sub, 0, 1)
         let cam = cl(lk.cam, 0, 1)
@@ -145,13 +145,16 @@ struct PillFace: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 ZStack(alignment: .leading) {
+                    // 换字：旧的往上淡出、新的从下面淡入，中间带一点模糊，不会两行字叠在一起
                     Text(a.title)
                         .opacity(1 - t)
-                        .offset(y: -7 * t)
+                        .blur(radius: 3 * t)
+                        .offset(y: -9 * t)
                     if b != nil {
                         Text(bb.title)
                             .opacity(t)
-                            .offset(y: 7 * (1 - t))
+                            .blur(radius: 3 * (1 - t))
+                            .offset(y: 9 * (1 - t))
                     }
                 }
                 .font(.system(size: max(1, lk.title), weight: .semibold))
@@ -324,7 +327,8 @@ struct MealPill: View, Animatable {
     var body: some View {
         let f = fly
         let fc = cl(f, 0, 1)
-        let e = sstep(0, 1, c)
+        // 往上滑：前半段跟着列表一起走（两行说明淡掉之前不压到它们），后半段再飞进顶栏、缩成小胶囊
+        let q = sstep(0.45, 1, c)
         // 停的位置（设计点）
         let dock: CGRect
         let dockLook: PillLook
@@ -334,11 +338,13 @@ struct MealPill: View, Animatable {
             dockLook = .bar
         } else {
             // 安排三餐整页：两行说明下面整条；往上滑时收成顶栏里「复制昨天」左边的小胶囊
-            let d0 = CGRect(x: 16, y: 278 - o, width: 358, height: 44)
+            // 右边先收、左边先往右挪，再往上升：一路上不压到「复制昨天」圆钮、收起中的大标题和日期
             let cw = min(140, max(112, 292 - 8 - left))
-            let d1 = CGRect(x: 292 - cw, y: 65, width: cw, height: 33)
-            dock = lerpRect(d0, d1, e)
-            dockLook = PillLook.full.to(.chip, e)
+            let x = 16 + (292 - cw - 16) * min(1, 1.35 * q)
+            let right = 374 + (292 - 374) * min(1, 1.6 * q)
+            let y0 = 278 - o
+            dock = CGRect(x: x, y: y0 + (65 - y0) * q, width: right - x, height: 44 + (33 - 44) * q)
+            dockLook = PillLook.full.to(.chip, q)
         }
         let to = CGRect(x: dock.minX * k, y: dock.minY * k, width: dock.width * k, height: dock.height * k)
         let start = from ?? to.offsetBy(dx: 0, dy: 90)

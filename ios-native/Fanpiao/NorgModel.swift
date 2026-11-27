@@ -162,21 +162,47 @@ final class TodayMotion {
         let dur = durs[kind] ?? 0.5
         anim = kind
         at = 0
-        if kind == "open" || kind == "dopen" { pillOpen(kind == "open" ? "sheet" : "diet") }
-        if kind == "close" || kind == "dclose" { pillClose() }
+        // 玻璃条和整页用同一个时钟：卡顿时一起慢，不会一个先到一个后到
+        let pillUp = kind == "open" || kind == "dopen"
+        let pillDown = (kind == "close" || kind == "dclose") && pillOn
+        if pillUp { pillOpen(kind == "open" ? "sheet" : "diet") }
+        if pillDown { pillGen += 1 }
+        var landed = false
+        var cardDone = false
+        // 往上飞的弹簧比整页动画多 0.2 秒才完全停稳：整页先收尾，玻璃条接着轻轻弹两下停好
+        let total = pillUp ? max(dur, 0.66) : dur
         run { [weak self] el in
             guard let self else { return false }
-            if el >= dur {
-                self.anim = nil
-                self.at = 0
-                if kind == "open" { self.sheet = true }
-                if kind == "close" { self.sheet = false }
-                if kind == "dopen" { self.dsheet = true }
-                if kind == "dclose" { self.dsheet = false }
-                return false
+            if !cardDone {
+                if el >= dur {
+                    cardDone = true
+                    self.anim = nil
+                    self.at = 0
+                    if kind == "open" { self.sheet = true }
+                    if kind == "close" { self.sheet = false }
+                    if kind == "dopen" { self.dsheet = true }
+                    if kind == "dclose" { self.dsheet = false }
+                    if pillDown {
+                        self.fly = 0
+                        self.pillHandBack()
+                    }
+                } else {
+                    self.at = el
+                    if pillDown {
+                        // 往下飞：不弹，稳稳落回底栏
+                        self.fly = 1 - Self.spring(el, z: 0.9, w: 12)
+                    }
+                }
             }
-            self.at = el
-            return true
+            if pillUp {
+                // 往上飞：带一点弹（冲过头约 3% 再回来）
+                self.fly = el >= total ? 1 : Self.spring(el, z: 0.76, w: 13.5)
+                if !landed && self.fly > 0.985 {
+                    landed = true
+                    self.pillLand += 1
+                }
+            }
+            return el < total
         }
     }
 
@@ -238,10 +264,9 @@ final class TodayMotion {
 
     // MARK: 整页上的玻璃条：起飞、降落
 
-    /// 打开整页：替身先一帧不差地盖住系统浮窗，系统浮窗同时藏起来；下一帧开始往上飞
+    /// 打开整页：替身先一帧不差地盖住系统浮窗，系统浮窗同时藏起来；接着跟整页同一个时钟往上飞（startAnim 里每帧算 fly）
     private func pillOpen(_ kind: String) {
         pillGen += 1
-        let gen = pillGen
         let r = AccessoryAnchor.frame()
         if LaunchArgs.has("-fpProbe") || LaunchArgs.has("-fpPillDemo") {
             NSLog("FPPROBE open %@", r.map { NSCoder.string(for: $0) } ?? "nil")
@@ -256,31 +281,30 @@ final class TodayMotion {
             pillOn = true
             accOff = true
         }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(24))
-            guard gen == self.pillGen else { return }
-            withAnimation(.spring(response: 0.52 * Self.slow, dampingFraction: 0.8)) { self.fly = 1 }
-            try? await Task.sleep(for: .milliseconds(Int(400 * Self.slow)))
-            if gen == self.pillGen { self.pillLand += 1 }
-        }
     }
 
-    /// 收起整页：玻璃条飞回底栏；整页收完、底栏回来以后，再把系统浮窗放出来（正好在替身底下），替身再淡掉
-    private func pillClose() {
-        guard pillOn else { return }
+    /// 整页收完、玻璃条已经落回底栏：再把系统浮窗放出来（正好在替身底下，底栏也跟着回来），替身再淡掉
+    private func pillHandBack() {
         pillGen += 1
         let gen = pillGen
-        withAnimation(.spring(response: 0.5 * Self.slow, dampingFraction: 0.92)) { fly = 0 }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(Int(720 * Self.slow)))
+            try? await Task.sleep(for: .milliseconds(Int(60 * Self.slow)))
             guard gen == self.pillGen else { return }
             var t = Transaction()
             t.disablesAnimations = true
             withTransaction(t) { self.accOff = false }
-            try? await Task.sleep(for: .milliseconds(Int(480 * Self.slow)))
+            try? await Task.sleep(for: .milliseconds(Int(450 * Self.slow)))
             guard gen == self.pillGen else { return }
             withAnimation(.easeOut(duration: 0.16)) { self.pillOn = false }
         }
+    }
+
+    /// 弹簧的位移曲线（0 → 1）：z = 阻尼比（越小越弹），w = 角频率（越大越快）
+    static func spring(_ t: Double, z: Double, w: Double) -> Double {
+        guard t > 0 else { return 0 }
+        let r = sqrt(1 - z * z)
+        let wd = w * r
+        return 1 - exp(-z * w * t) * (cos(wd * t) + z / r * sin(wd * t))
     }
 
     /// 点整页上的玻璃条：列表滚到那一顿
