@@ -100,7 +100,7 @@ export function scorePlan(meals, ctx) {
 // opts: foods(已勾选的食物) T(目标) modes{b,l,d} budget snack seed locked{slot:[items]} avoid{slot:Set}
 // start: 给一份现成的搭配（比如 AI 排的），只调数量不换食物，让数字对上目标
 export function makePlan(opts) {
-  const { foods, T, modes, budget = 0, snack = true, seed = Date.now(), locked = {}, avoid = null, start = null, skip = [], plate = false, shareFix = null, extra = [] } = opts;
+  const { foods, T, modes, budget = 0, snack = true, seed = Date.now(), locked = {}, avoid = null, start = null, skip = [], plate = false, shareFix = null, extra = [], runs: runsOpt = 0 } = opts;
   // extra：已经吃了、但不在可选食物里的东西（比如记的一杯奶茶），只用来算数，不会被排进去
   const byId = Object.fromEntries([...extra, ...foods].map((f) => [f.id, f]));
   const cand = {};
@@ -170,7 +170,7 @@ export function makePlan(opts) {
 
   // 模拟退火：前期允许暂时变差一点，避免卡在「差一点点」的搭配上
   let best = null, bestSc = Infinity;
-  const runs = start ? 1 : 8, iters = start ? 2500 : 2600;
+  const runs = start ? 1 : runsOpt || 8, iters = start ? 2500 : 2600;
   for (let r = 0; r < runs; r++) {
     let cur = start ? fromStart() : initial(), sc = scorePlan(cur, ctx);
     if (sc < bestSc) { best = cur; bestSc = sc; }

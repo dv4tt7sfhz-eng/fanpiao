@@ -3,7 +3,8 @@ import { FOODS } from "./foods.js";
 
 const KEY = "fanpiao.v1";
 const pad = (n) => String(n).padStart(2, "0");
-export const dateStr = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// 凌晨 4 点以前还算前一天（夜宵记在当天，不会变成第二天的早餐）
+export const dateStr = (d = new Date(Date.now() - 4 * 3600e3)) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return dateStr(d); };
 
 export function blank() {

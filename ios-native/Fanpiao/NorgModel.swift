@@ -16,7 +16,8 @@ enum LaunchArgs {
 @MainActor
 @Observable
 final class UIState {
-    var tab: Int = Int(LaunchArgs.value("-fpTab") ?? "") ?? 0
+    /// 4 =「此刻」（4.5 起打开就先看这一页），0 = 今天，1 = 排餐，3 = 我的
+    var tab: Int = Int(LaunchArgs.value("-fpTab") ?? "") ?? 4
     var bootShow = !LaunchArgs.has("-fpNoSplash")
     var splashOpacity: Double = LaunchArgs.has("-fpNoSplash") ? 0 : 1
     var pageOpacity: Double = LaunchArgs.has("-fpNoSplash") ? 1 : 0

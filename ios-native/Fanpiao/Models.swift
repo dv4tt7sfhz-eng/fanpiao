@@ -105,6 +105,11 @@ struct HomeVM: Codable, Hashable, Sendable {
     var accent: String
     var salt: Double
     var her: HerVM?
+    // 4.5 场景
+    var flags: DayFlags?
+    var ok: Bool?
+    var feast: FeastVM?
+    var skipped: [String]?
 }
 
 extension HomeVM {

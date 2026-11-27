@@ -10,6 +10,7 @@ import { parseText, preview, FORMAT, aiPrompt } from "../www/js/aiimport.js";
 import { PROVIDERS, visionCfg, snapPrompt, sanitizeSnap, packPrompt, sanitizePack, packToItem } from "../www/js/ai.js";
 import { app } from "./ui-stub.js";
 import { IRON, herTargets, herView, herApi } from "./her.js";
+import { sceneApi } from "./scene.js";
 
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
@@ -21,14 +22,25 @@ function norm(raw) {
   const s = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : b;
   return { ...b, ...s, stock: { ...(s.stock || {}) }, prefs: { ...b.prefs, ...s.prefs, modes: { ...b.prefs.modes, ...(s.prefs || {}).modes } }, ai: { ...b.ai, ...s.ai }, cloud: { ...b.cloud, ...s.cloud } };
 }
-function ctx(S, d) {
+// planning = true：排饭用（饭局那一顿先不排、量先留出来）；false：显示用
+function ctx(S, d, planning) {
   const day = dayOf(S, d);
   const foods = allFoods(S).map((f) => (IRON[f.id] != null && f.fe == null ? { ...f, fe: IRON[f.id] } : f));
   const byId = Object.fromEntries(foods.map((f) => [f.id, f]));
-  return { day, foods, byId, T: herTargets(S, d, targetsFor(S, d, day)), info: dayInfo(S, d), enabled: foods.filter((f) => f.on) };
+  let T = herTargets(S, d, targetsFor(S, d, day)), info = dayInfo(S, d);
+  // 今天要练：多给一点（练力量多一点蛋白，跑步多一点碳水）
+  const tr = day.flags && TRAIN_ADD[day.flags.train];
+  if (tr) T = { ...T, kcal: T.kcal + tr.k, carb: T.carb + tr.cb, protein: T.protein + tr.p };
+  if (planning && day.feast && !day.feast.done) {
+    T = { ...T, kcal: Math.max(800, T.kcal - 1000), protein: Math.max(40, T.protein - 40), carb: Math.max(60, T.carb - 100), fat: Math.max(20, T.fat - 40) };
+    info = { ...info, skip: [...new Set([...info.skip, day.feast.slot])] };
+  }
+  if (planning && day.skipped && day.skipped.length) info = { ...info, skip: [...new Set([...info.skip, ...day.skipped])] };
+  return { day, foods, byId, T, info, enabled: foods.filter((f) => f.on) };
 }
+const TRAIN_ADD = { lift: { k: 150, cb: 30, p: 10 }, run: { k: 250, cb: 55, p: 0 } };
 function replan(S, d, variety) {
-  const { day, T, info, enabled, byId } = ctx(S, d);
+  const { day, T, info, enabled, byId } = ctx(S, d, true);
   const locked = {}, avoid = {};
   const prev = day.plan || (S.days[addDays(d, -1)] || {}).plan;
   for (const s of SLOTS) {
@@ -43,7 +55,7 @@ function replan(S, d, variety) {
 }
 // 记好一餐以后：这一餐和之前的只留真吃了的（打勾的），后面几餐按今天还差多少重新排
 function rebalance(S, d, slot) {
-  const { day, T, info, enabled, byId } = ctx(S, d);
+  const { day, T, info, enabled, byId } = ctx(S, d, true);
   if (!day.plan) replan(S, d, false);
   const idx = SLOTS.indexOf(slot), locked = {}, skip = [...(info.skip || [])];
   for (const [k, s] of SLOTS.entries()) {
@@ -118,7 +130,7 @@ function home(S, d) {
   return { date: d, T: tgt(T), planned: tot(tp), eaten: tot(te), meals, issues: issues(tp, T, S.prefs.budget), label: dayLabel(S, d), kindName: T.kind ? KIND[T.kind].n : "",
     planName: info.plan.n, planTag: info.plan.tag, week: weekOf(S, dateStr()), goalName: GOALS[T.goal].n, streak: streakOf(S, d), level: levelOf(S),
     profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: S.prefs.budget, accent: S.prefs.accent || "",
-    salt: r1(saltOf(tp.na)), her: herView(S, d) };
+    salt: r1(saltOf(tp.na)), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [] };
 }
 
 const api = {
@@ -129,7 +141,10 @@ const api = {
   home: (S, d) => { S = norm(S); const v = home(S, d || dateStr()); prune(S); return { S, v }; },
   replan: (S, d) => { S = norm(S); replan(S, d || dateStr(), true); return { S, v: home(S, d || dateStr()) }; },
   toggle: (S, d, slot, i) => { S = norm(S); const day = dayOf(S, d); const it = day.plan && day.plan.meals[slot][i];
-    if (it) { it.done = !it.done; if (S.stock[it.id] != null) S.stock[it.id] = Math.max(0, r1(S.stock[it.id] + (it.done ? -it.qty : it.qty))); }
+    if (it) { it.done = !it.done;
+      // 从柜子里拿的：打勾扣掉，记一笔「不另花钱」；取消打勾放回去
+      if (it.done && (S.stock[it.id] || 0) >= it.qty * 0.5) { S.stock[it.id] = Math.max(0, r1(S.stock[it.id] - it.qty)); it.stk = 1; }
+      else if (!it.done && it.stk) { S.stock[it.id] = r1((S.stock[it.id] || 0) + it.qty); delete it.stk; } }
     return { S, v: home(S, d) }; },
   rebalance: (S, d, slot) => { S = norm(S); rebalance(S, d, slot); return { S, v: home(S, d) }; },
   // 和昨天一样：今天打过勾的不动，没打勾的换成昨天那一份
@@ -164,11 +179,12 @@ const api = {
     for (let i = 0; i < 7; i++) { const x = S.days[addDays(today, -i)]; if (!x || !x.plan) continue; n++; for (const it of planItems(x.plan)) use[it.id] = (use[it.id] || 0) + it.qty; }
     let prot = 0; const items = [];
     for (const [id, left] of Object.entries(S.stock)) { const f = byId[id]; if (!f) continue; const per = n ? (use[id] || 0) / n : 0; const daily = per > 0 ? per : f.st || 1;
-      prot += left * (f.p || 0); items.push({ id, n: f.n, u: f.u, left: r1(left), price: f.$ || 0, p: f.p || 0, k: f.k || 0, days: Math.floor(left / daily), low: left <= 3 }); }
+      prot += left * (f.p || 0); items.push({ id, n: f.n, u: f.u, left: r1(left), price: f.$ || 0, p: f.p || 0, k: f.k || 0, days: Math.floor(left / daily), daily: r1(daily), low: left <= 3 }); }
     items.sort((a, b) => (a.low === b.low ? a.days - b.days : a.low ? -1 : 1));
     return { items, proteinDays: T.protein ? r1(prot / T.protein) : 0 }; },
   // 进货：数量 + 这一批一共多少钱（自动算单价）
   stockIn: (S, id, n, total) => { S = norm(S); S.stock[id] = r1((S.stock[id] || 0) + n);
+    if (total > 0) S.buys = [...(S.buys || []), { d: dateStr(), amt: r1(total), id }].slice(-200);
     const c = S.custom.find((f) => f.id === id), patch = { on: true }; if (total > 0 && n > 0) patch.$ = Math.round((total / n) * 100) / 100;
     if (c) Object.assign(c, patch); else S.pantry[id] = { ...(S.pantry[id] || {}), ...patch }; return { S }; },
   setStock: (S, id, n) => { S = norm(S); if (n > 0) S.stock[id] = r1(n); else delete S.stock[id]; return { S }; },
@@ -232,6 +248,8 @@ const api = {
   herDemo: (S) => { S = norm(S); herApi.herDemo(S, dateStr()); return { S }; },
   goals: () => ({ goals: Object.entries(GOALS).map(([id, g]) => ({ id, n: g.n, d: g.d })), activity: ACTIVITY }),
 };
+Object.assign(api, sceneApi({ ctx, replan, rebalance, home, norm, r1, qtyText, MODE_S, stockView: (S) => api.stock(S), weekOf }));
+
 // Swift 只认字符串：fn 名 + JSON 参数数组 → JSON 结果；出错回 {error}
 globalThis.FP = (name, argsJSON) => {
   try {

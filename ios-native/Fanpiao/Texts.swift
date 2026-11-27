@@ -187,7 +187,7 @@ enum L {
     static func meMonthTotalN(_ n: Int) -> String { "总计 \(n) 天" }
     static let meWeekTitle = "最近 7 天"
     static let meWeekSub = "每天吃了多少千卡，虚线是目标"
-    static let meVersion = "饭票 4.4（iPhone 原生版）· 数据只存在这台手机上"
+    static let meVersion = "饭票 4.5（iPhone 原生版）· 数据只存在这台手机上"
 
     // 第一次打开
     static let welcomeTitle = "先认识一下你"

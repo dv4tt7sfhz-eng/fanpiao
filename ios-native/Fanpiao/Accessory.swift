@@ -25,10 +25,11 @@ struct NextMealAccessory: View {
     var body: some View {
         let next = nextMeal
         let inline = placement == .inline
+        let key = model.sceneKey
         HStack(spacing: inline ? 8 : 12) {
-            thumb(next?.slot)
+            thumb(next?.slot, key: key)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title(next))
+                Text(ui.tab == 4 ? title(next) : (L.scNames[key] ?? title(next)))
                     .font(.system(size: inline ? 13 : 14, weight: .semibold))
                     .lineLimit(1)
                     .contentTransition(.numericText())
@@ -100,11 +101,11 @@ struct NextMealAccessory: View {
         return h.meals.flatMap(\.items).isEmpty ? L.noPlanSub : L.allDoneSub(h.eaten.kcal, h.eaten.p)
     }
 
-    private func thumb(_ slot: String?) -> some View {
+    private func thumb(_ slot: String?, key: String) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(LinearGradient(colors: [Color(hex: 0xff6b73), Color(hex: 0x9a2a32)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Image(systemName: slot.map { slotIcon($0) } ?? "checkmark.seal.fill")
+            Image(systemName: ui.tab == 4 ? (slot.map { slotIcon($0) } ?? "checkmark.seal.fill") : (L.scIcons[key] ?? "sparkles"))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .contentTransition(.symbolEffect(.replace))
@@ -112,8 +113,9 @@ struct NextMealAccessory: View {
         .frame(width: 34, height: 34)
     }
 
-    /// 点浮窗：回到今日页，卡片长成三餐整页
+    /// 点浮窗：不在「此刻」就回「此刻」；已经在「此刻」，就去今天页、卡片长成三餐整页
     private func openToday() {
+        if ui.tab != 4 { ui.tab = 4; return }
         Task {
             if ui.tab != 0 {
                 ui.tab = 0

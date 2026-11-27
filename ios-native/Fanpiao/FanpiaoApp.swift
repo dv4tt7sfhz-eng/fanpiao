@@ -29,7 +29,11 @@ struct RootView: View {
         @Bindable var ui = ui
         @Bindable var model = model
         TabView(selection: $ui.tab) {
-            Tab(L.tabToday, systemImage: "calendar", value: 0) {
+            // 4.5：打开先看「此刻」——不同钟点、不同日子是不同的一套页面
+            Tab(L.tabNow, systemImage: "sparkles", value: 4) {
+                NowPage()
+            }
+            Tab(L.tabDay, systemImage: "calendar", value: 0) {
                 NavigationStack {
                     TodayPage()
                         .toolbar(.hidden, for: .navigationBar)
@@ -37,9 +41,6 @@ struct RootView: View {
             }
             Tab(L.tabPlan, systemImage: "dumbbell.fill", value: 1) {
                 PlanPage()
-            }
-            Tab(L.tabFind, systemImage: "square.and.pencil", value: 2) {
-                RecordPage()
             }
             Tab(L.tabMe, systemImage: "person.fill", value: 3) {
                 MePage()
@@ -92,8 +93,6 @@ struct RootView: View {
         .task {
             if !LaunchArgs.has("-fpNoSplash") { ui.playBoot() }
             await model.refresh()
-            // 隔了两天以上再打开：欢迎回来
-            if let last = model.stats?.last, !last.isEmpty, AppModel.daysSince(last) >= 2 { model.show(.welcome) }
             if let k = LaunchArgs.value("-fpMoment"), let kind = MomentKind(rawValue: k) {
                 try? await Task.sleep(for: .milliseconds(600))
                 model.show(kind)

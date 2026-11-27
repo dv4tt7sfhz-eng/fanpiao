@@ -27,7 +27,7 @@ final class AppModel {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("fanpiao.v1.json")
     }()
-    private let engine = Engine.shared
+    let engine = Engine.shared
     private var homeFile: URL { file.deletingLastPathComponent().appendingPathComponent("home-cache.json") }
 
     init() {
@@ -41,6 +41,13 @@ final class AppModel {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-fpDemo") && !hasProfile { applyDemo() }
         if args.contains("-fpHer") { applyHerDemo(nonum: args.contains("-fpNonum")) }
+        if args.contains("-fpDemo") {
+            if let r = try? engine.callSync("demoMoney", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
+            if args.contains("-fpMorning"), let r = try? engine.callSync("demoMorning", [.raw(state)], as: StateOnly.self) { adopt(r.S); home = nil }
+        }
+        // 上次打开是哪天（欢迎回来用），然后记下今天
+        prevOpen = LaunchArgs.value("-fpLastOpen") ?? UserDefaults.standard.string(forKey: "fp.lastOpen") ?? Self.today
+        UserDefaults.standard.set(Self.today, forKey: "fp.lastOpen")
         stats = try? engine.callSync("stats", [.raw(state)], as: StatsVM.self)
         if let r = LaunchArgs.value("-fpRoute") { route = Route.named(r) }
     }
@@ -50,9 +57,12 @@ final class AppModel {
 
     static func date(offset: Int) -> String {
         let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-        let d = Calendar(identifier: .gregorian).date(byAdding: .day, value: offset, to: Date()) ?? Date()
+        let d = Calendar(identifier: .gregorian).date(byAdding: .day, value: offset, to: anchor) ?? anchor
         return f.string(from: d)
     }
+
+    /// 凌晨 4 点以前还算前一天（和引擎一样）
+    static var anchor: Date { Date().addingTimeInterval(-4 * 3600) }
 
     /// 换一天看：日期条、标题一起滑过去，数字跟着滚
     func setDay(_ offset: Int) async {
@@ -70,12 +80,12 @@ final class AppModel {
 
     static var today: String {
         let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: Date())
+        return f.string(from: anchor)
     }
 
     private func save() { try? state.write(to: file, atomically: true, encoding: .utf8) }
 
-    private func adopt(_ s: String) {
+    func adopt(_ s: String) {
         state = s; save()
         hasProfile = (try? engine.callSync("hasProfile", [.raw(state)], as: Bool.self)) ?? false
         stats = try? engine.callSync("stats", [.raw(state)], as: StatsVM.self)
@@ -136,6 +146,15 @@ final class AppModel {
     /// 记录页正在记哪一餐（拍照、奶茶默认记到这一餐）
     var focusSlot: String?
 
+    // ---------- 4.5 场景 ----------
+    /// 现在是哪个场景（引擎判断的）
+    var now: NowVM?
+    /// 自己在「换个场景」里选的；做完一件事就清掉，回到自动判断
+    var sceneOverride: String?
+    /// 上次打开是哪天（判断「欢迎回来」）
+    var prevOpen: String = ""
+
+
     /// 放一个暖心小动画
     func show(_ kind: MomentKind) { moment = Moment(kind: kind) }
     func remove(_ slot: String, _ i: Int) async { await homeCall("removeItem", [.raw(state), .str(day), .str(slot), .num(Double(i))]) }
@@ -149,7 +168,7 @@ final class AppModel {
         say("已记到\(slotName(slot))：\(hit.n) \(Fmt.n(grams)) 克")
     }
 
-    private func homeCall(_ name: String, _ args: [Engine.Arg]) async {
+    func homeCall(_ name: String, _ args: [Engine.Arg]) async {
         guard hasProfile else { return }
         busy = true; defer { busy = false }
         do {
@@ -159,6 +178,7 @@ final class AppModel {
             accent = r.v.accent
             if r.v.date == Self.today, let d = try? JSONEncoder().encode(r.v) { try? d.write(to: homeFile) }
         } catch { say(error.localizedDescription) }
+        await loadNow()
     }
 
     // ---------- 其他页 ----------
