@@ -99,6 +99,18 @@ struct RootView: View {
             if !LaunchArgs.has("-fpNoSplash") { ui.playBoot() }
             ui.gateEnter(delay: LaunchArgs.has("-fpNoSplash") ? 150 : 520)
             await model.refresh()
+            // 截图检查用：把场景页定格在收到一半的样子（-fpGateP 0.5）
+            if let x = Double(LaunchArgs.value("-fpGateP") ?? "") {
+                try? await Task.sleep(for: .milliseconds(3000))
+                let r = AccessoryAnchor.frame()
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) {
+                    ui.gateRect = r
+                    ui.gateHideAcc = r != nil
+                    ui.gateP = x
+                }
+            }
             // 录屏用：场景页选完收进浮窗 → 点浮窗长出来 → 先跳过 → 换几个标签
             if LaunchArgs.has("-fpGateDemo") {
                 for _ in 0..<100 where ui.gateOn { try? await Task.sleep(for: .milliseconds(200)) }
