@@ -235,6 +235,8 @@ enum L {
     static let remindLSub = "今天的钱和蛋白还差多少，点开选一下这一顿"
     static let remindD = "晚饭时间"
     static let remindDSub = "吃完记一下，明天的也顺手排好"
+    static let remindStock = "周日看一眼柜子"
+    static let remindStockSub = "鸡蛋、牛奶、燕麦还够不够？饭票帮你算这周要补什么"
     static let remindPay = "今天发生活费"
     static let remindPaySub = "点开把这个月的饭钱分一分，囤货也一起算好"
     static let setSnack = "要加餐"

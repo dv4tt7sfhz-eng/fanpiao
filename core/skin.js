@@ -42,6 +42,9 @@ const T = {
   c_rice: [83, {}], c_meat: [0, { f: 0.8, sp: 0.5 }], c_veg: [15, { v: 0.8, f: 0.3 }], c_weigh: [0, { f: 0.5, sp: 0.3 }],
   o_baozi: [80, { f: 0.6 }], o_egg: [0, {}], o_soymilk: [34, { so: 1, sg: 4 }], o_jianbing: [75, { f: 1.5 }], o_beefnoodle: [60, { f: 0.5, sp: 0.5 }],
   o_hmj: [75, { f: 1, sp: 0.3 }], o_salad: [35, { v: 1.5 }], o_mlt: [55, { f: 1, sp: 1.5, v: 0.8 }], o_gaifan: [80, { f: 1 }],
+  o_youtiao: [75, { f: 2 }], o_latte: [30, { m: 1 }], o_milktea: [65, { sg: 25, m: 0.4, f: 0.5 }], o_cola: [63, { sg: 35 }],
+  o_friedchicken: [60, { f: 2 }], o_burger: [66, { f: 1.5, sg: 5 }], o_luosifen: [60, { f: 1.5, sp: 1.5 }],
+  o_xiangguo: [50, { f: 1.5, sp: 1.5, v: 0.6 }], o_shaxian: [70, { f: 0.5 }],
 };
 
 const r1 = (x) => Math.round(x * 10) / 10;

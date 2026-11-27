@@ -13,7 +13,7 @@ enum Reminders {
         guard p != last else { return }
         last = p
         let c = UNUserNotificationCenter.current()
-        let ids = ["fp.b", "fp.l", "fp.d", "fp.pay"]
+        let ids = ["fp.b", "fp.l", "fp.d", "fp.pay", "fp.stock"]
         c.removePendingNotificationRequests(withIdentifiers: ids)
         guard p.remind else { return }
         let items: [(String, Double, String, String)] = [
@@ -27,6 +27,12 @@ enum Reminders {
             dc.minute = Int((h - Double(Int(h))) * 60 + 0.5)
             add(c, id, title, body, UNCalendarNotificationTrigger(dateMatching: dc, repeats: true))
         }
+        // 周日晚上看一眼柜子：这周要补什么
+        var w = DateComponents()
+        w.weekday = 1
+        w.hour = 19
+        w.minute = 30
+        add(c, "fp.stock", L.remindStock, L.remindStockSub, UNCalendarNotificationTrigger(dateMatching: w, repeats: true))
         if p.month > 0 {
             var dc = DateComponents()
             dc.day = p.payday

@@ -22,11 +22,13 @@ final class AppModel {
     /// 暖心小动画（安慰、欢迎回来、体重涨的是水、蛋白吃够了）
     var moment: Moment?
 
-    private let file: URL = {
+    private let file: URL = AppModel.stateFile
+    /// 数据文件（快捷指令 / Siri 也从这里读）
+    nonisolated static var stateFile: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("fanpiao.v1.json")
-    }()
+    }
     let engine = Engine.shared
     private var homeFile: URL { file.deletingLastPathComponent().appendingPathComponent("home-cache.json") }
 

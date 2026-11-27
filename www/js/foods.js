@@ -93,6 +93,16 @@ export const FOODS = [
   F("o_salad", "鸡胸轻食沙拉", "食堂外食", "份", 420, 32, 15, 38, 22, 0, "meal", "ld", { v: 200, mx: 1, out: true }),
   F("o_mlt", "麻辣烫", "食堂外食", "份", 600, 28, 28, 55, 20, 0, "meal", "ld", { v: 150, mx: 1, out: true }),
   F("o_gaifan", "盖浇饭", "食堂外食", "份", 800, 25, 28, 110, 15, 0, "meal", "ld", { mx: 1, out: true }),
+  // 4.9 大学生常吃的外面的东西（默认不排进计划，记录和算分用）
+  F("o_youtiao", "油条", "食堂外食", "根", 230, 4, 12, 26, 2, 0, "staple", "b", { mx: 2, out: true, junk: true }),
+  F("o_latte", "拿铁（中杯）", "食堂外食", "杯", 190, 9, 7, 20, 15, 0, "dairy", "bs", { mx: 1, out: true }),
+  F("o_milktea", "奶茶（中杯三分糖）", "食堂外食", "杯", 300, 2, 9, 50, 15, 0, "meal", "s", { mx: 1, out: true, junk: true }),
+  F("o_cola", "可乐", "食堂外食", "罐(330ml)", 140, 0, 0, 35, 3, 0, "meal", "s", { mx: 1, out: true, junk: true }),
+  F("o_friedchicken", "炸鸡排", "食堂外食", "块", 520, 28, 30, 30, 12, 0, "meal", "lds", { mx: 1, out: true, junk: true }),
+  F("o_burger", "汉堡（快餐）", "食堂外食", "个", 500, 22, 25, 45, 18, 0, "meal", "ld", { mx: 1, out: true, junk: true }),
+  F("o_luosifen", "螺蛳粉", "食堂外食", "碗", 650, 18, 28, 80, 16, 0, "meal", "ld", { mx: 1, out: true }),
+  F("o_xiangguo", "麻辣香锅", "食堂外食", "份", 900, 35, 55, 60, 28, 0, "meal", "ld", { v: 120, mx: 1, out: true }),
+  F("o_shaxian", "沙县拌面 + 扁食", "食堂外食", "份", 600, 20, 22, 80, 12, 0, "meal", "ld", { mx: 1, out: true }),
 ];
 
 // 钠(mg) 和 膳食纤维(g)，同样是「每 1 个单位」。参考《中国食物成分表》和常见包装标签；
@@ -110,6 +120,8 @@ const NAFB = {
   inst_noodle: [2000, 2], inst_rice: [10, 0.6], onigiri: [450, 1], whey: [60, 0], protein_bar: [200, 5],
   c_rice: [4, 0.6], c_meat: [700, 0.5], c_veg: [450, 2.5], c_weigh: [230, 0.3], o_baozi: [350, 1], o_egg: [70, 0],
   o_soymilk: [15, 1], o_jianbing: [1100, 2], o_beefnoodle: [2500, 3], o_hmj: [2200, 3], o_salad: [900, 6], o_mlt: [3000, 5], o_gaifan: [1800, 3],
+  o_youtiao: [580, 0.9], o_latte: [120, 0], o_milktea: [120, 0], o_cola: [10, 0], o_friedchicken: [1300, 1], o_burger: [1100, 2],
+  o_luosifen: [3500, 3], o_xiangguo: [4000, 5], o_shaxian: [1800, 2],
 };
 for (const f of FOODS) { const x = NAFB[f.id] || [0, 0]; f.na = x[0]; f.fb = x[1]; }
 

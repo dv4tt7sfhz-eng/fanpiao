@@ -27,6 +27,8 @@ struct GateLayer: View {
             .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
         }
         .ignoresSafeArea()
+        // 场景页收进浮窗、落稳的那一下，轻轻震一下
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: ui.gateOn) { old, new in old && !new }
     }
 }
 
