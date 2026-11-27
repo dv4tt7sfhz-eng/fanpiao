@@ -27,9 +27,7 @@ struct NowPage: View {
                             } else {
                             page(key, slot)
                                 .id(key + "-" + slot)
-                                .transition(.asymmetric(
-                                    insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.98, anchor: .top)),
-                                    removal: .opacity.combined(with: .move(edge: .top))))
+                                .transition(.sceneSwap)
                             }
                         }
                         SceneFooter()
@@ -225,6 +223,7 @@ struct TomorrowCard: View {
                         Task {
                             await model.okTomorrow(tm.date)
                             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { okd = true }
+                            Gate.done()
                         }
                     }
                     .padding(.top, 18)
@@ -304,6 +303,7 @@ struct NightScene: View {
                         await model.eatFood("s", "inst_noodle")
                         await model.eatFood("s", "egg")
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { noodle = true }
+                        Gate.done()
                     }
                 }
             }
@@ -361,6 +361,7 @@ struct BackScene: View {
                 Task {
                     for id in gone { await model.setStock(id, 0) }
                     await model.markSeen("back")
+                    Gate.done()
                 }
             }
             .padding(.top, 24)
@@ -412,7 +413,7 @@ struct PaydayScene: View {
                 .padding(.top, 14)
             }
             SceneButton(title: L.scPaydayGo, icon: "checkmark.seal.fill") {
-                Task { await model.markSeen("payday") }
+                Task { await model.markSeen("payday"); Gate.done() }
             }
             .padding(.top, 20)
         }
@@ -461,7 +462,7 @@ struct BusyScene: View {
                         }
                         Spacer(minLength: 4)
                         Button {
-                            Task { await model.eatSlot(m.slot) }
+                            Task { await model.eatSlot(m.slot); Gate.done() }
                         } label: {
                             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 22))

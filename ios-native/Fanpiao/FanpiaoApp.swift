@@ -21,6 +21,7 @@ struct FanpiaoApp: App {
 struct RootView: View {
     @Environment(UIState.self) private var ui
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
     @State private var width: CGFloat = 390
     /// 新页面从点的那个框里长出来（iOS 18 的缩放转场）
     @Namespace private var zoom
@@ -29,21 +30,21 @@ struct RootView: View {
         @Bindable var ui = ui
         @Bindable var model = model
         TabView(selection: $ui.tab) {
-            // 4.5：打开先看「此刻」——不同钟点、不同日子是不同的一套页面
-            Tab(L.tabNow, systemImage: "sparkles", value: 4) {
-                NowPage()
-            }
+            // 4.5.1：「此刻」不再是标签——打开 App 先看场景页（GateLayer），选完 / 做完再进来
             Tab(L.tabDay, systemImage: "calendar", value: 0) {
                 NavigationStack {
                     TodayPage()
                         .toolbar(.hidden, for: .navigationBar)
                 }
+                .modifier(TabEnter(tag: 0))
             }
             Tab(L.tabPlan, systemImage: "dumbbell.fill", value: 1) {
                 PlanPage()
+                    .modifier(TabEnter(tag: 1))
             }
             Tab(L.tabMe, systemImage: "person.fill", value: 3) {
                 MePage()
+                    .modifier(TabEnter(tag: 3))
             }
         }
         .modifier(TabChrome())
@@ -58,6 +59,8 @@ struct RootView: View {
         .background(hx(0x0c0a0b))
         // 4.5.0（31）：整页上的玻璃条画在最上层（比底栏和系统浮窗都高，起飞那一刻能正好盖住原来的浮窗）
         .overlay { MealPillLayer(k: Double(width / 390)) }
+        // 4.5.1：场景页盖在主页面上面；选完、做完缩进底栏玻璃浮窗
+        .overlay { GateLayer(k: Double(width / 390)) }
         .overlay(alignment: .top) {
             if let t = model.toast {
                 ToastView(text: t)
@@ -94,7 +97,21 @@ struct RootView: View {
         }
         .task {
             if !LaunchArgs.has("-fpNoSplash") { ui.playBoot() }
+            ui.gateEnter(delay: LaunchArgs.has("-fpNoSplash") ? 150 : 520)
             await model.refresh()
+            // 录屏用：场景页选完收进浮窗 → 点浮窗长出来 → 先跳过 → 换几个标签
+            if LaunchArgs.has("-fpGateDemo") {
+                for _ in 0..<100 where ui.gateOn { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .milliseconds(2200))
+                ui.gateShow()
+                try? await Task.sleep(for: .milliseconds(3400))
+                ui.gateFinish()
+                try? await Task.sleep(for: .milliseconds(2400))
+                for t in [1, 3, 0] {
+                    ui.tab = t
+                    try? await Task.sleep(for: .milliseconds(1500))
+                }
+            }
             if let k = LaunchArgs.value("-fpMoment"), let kind = MomentKind(rawValue: k) {
                 try? await Task.sleep(for: .milliseconds(600))
                 model.show(kind)
@@ -110,6 +127,19 @@ struct RootView: View {
             }
         }
         .onChange(of: model.hasProfile) { _, v in if v { Task { await model.refresh() } } }
+        // 离开超过 30 分钟再回来：重新看一次此刻的场景（从底栏浮窗里长出来）
+        .onChange(of: phase) { _, p in
+            if p == .background {
+                ui.leftAt = Date()
+            } else if p == .active, let t = ui.leftAt {
+                ui.leftAt = nil
+                if Date().timeIntervalSince(t) >= 1800, model.hasProfile {
+                    model.clearOverride()
+                    Task { await model.loadNow() }
+                    ui.gateShow()
+                }
+            }
+        }
     }
 }
 

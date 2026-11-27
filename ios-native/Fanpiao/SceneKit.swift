@@ -9,6 +9,7 @@ let scRedGrad = LinearGradient(colors: [hx(0xff5a64), hx(0xb3262f)], startPoint:
 
 extension L {
     static let tabNow = "此刻"
+    static let gateSkip = "先跳过"
     static let tabDay = "今天"
     static let scMenu = "换个场景"
     static let scMenuAuto = "按现在的钟点自动选"
@@ -313,6 +314,7 @@ struct SceneTopBar: View {
                 T("\(L.scPart(h)) \(L.scClock(h))", 11.5, .regular, hx(0x9a8e90)).monospacedDigit()
             }
             Spacer(minLength: 0)
+            GateSkip()
             SceneMenu()
         }
     }
@@ -607,7 +609,8 @@ struct SceneFooter: View {
     @Environment(UIState.self) private var ui
     var body: some View {
         Button {
-            ui.tab = 0
+            if ui.tab != 0 { ui.tab = 0 }
+            ui.gateFinish()
         } label: {
             HStack(spacing: 12) {
                 ZStack {

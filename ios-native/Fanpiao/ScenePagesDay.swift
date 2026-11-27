@@ -36,6 +36,7 @@ struct PlanScene: View {
                 try? await Task.sleep(for: .milliseconds(1200))
                 guard !Task.isCancelled else { return }
                 await model.pickTier(sel)
+                Gate.done()
             }
         }
     }
@@ -72,7 +73,7 @@ struct PlanScene: View {
 
             let pick = (vm.tiers + [vm.same].compactMap { $0 }).first { $0.key == sel }
             SceneButton(title: L.scGo(pick?.cash ?? 0), icon: "checkmark.seal.fill") {
-                Task { await model.pickTier(sel) }
+                Task { await model.pickTier(sel); Gate.done() }
             }
             .padding(.top, 22)
             T(L.scTierNote, 11.5, .regular, hx(0x8a8285))
@@ -191,7 +192,7 @@ struct EarlyBlock: View {
             .padding(.vertical, 6)
             .sceneCard(22)
             SceneButton(title: L.scEarlyGo, icon: "figure.run") {
-                Task { await model.eatSlot("b") }
+                Task { await model.eatSlot("b"); Gate.done() }
             }
             .padding(.top, 20)
             HStack {
@@ -253,6 +254,7 @@ struct MealScene: View {
                 try? await Task.sleep(for: .milliseconds(1400))
                 guard !Task.isCancelled else { return }
                 await model.pickOpt(slot, sel)
+                Gate.done(after: 900)
                 try? await Task.sleep(for: .milliseconds(1800))
                 guard !Task.isCancelled else { return }
                 await model.eatSlot(slot)
@@ -286,6 +288,7 @@ struct MealScene: View {
                 Task {
                     await model.pickOpt(slot, sel)
                     withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { reopen = false }
+                    Gate.done(after: 900)
                 }
             }
             .padding(.top, 20)
@@ -358,7 +361,7 @@ struct ChosenMeal: View {
             .sceneCard(22, selected: true)
             if meal.items.contains(where: { !$0.done }) {
                 SceneButton(title: upcoming ? L.scAteEarly : L.scAteIt, icon: "checkmark.circle.fill") {
-                    Task { await model.eatSlot(meal.slot) }
+                    Task { await model.eatSlot(meal.slot); Gate.done() }
                 }
                 .padding(.top, 20)
             }
@@ -627,7 +630,7 @@ struct FoodPickGrid: View {
                 let x = items[i]
                 Button {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { _ = done.insert(x.0) }
-                    Task { await model.eatFood(slot, x.0) }
+                    Task { await model.eatFood(slot, x.0); Gate.done() }
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
@@ -664,6 +667,7 @@ private struct TrainCol: View {
                     Task {
                         await model.addFood("s", id: f.0, qty: 1, done: false)
                         model.say(L.scAddSnack)
+                        Gate.done()
                     }
                 } label: {
                     HStack(spacing: 6) {
@@ -718,7 +722,7 @@ struct FeastScene: View {
                 T(L.scFeastAA, 13, .heavy, hx(0xd8cccc)).padding(.top, 16).padding(.bottom, 8)
                 ChipRow(chips: L.scFeastAAs.map { Chip(id: Fmt.n($0), label: "¥\(Fmt.n($0))") }, selected: Fmt.n(aa)) { k in aa = Double(k) ?? aa }
                 SceneButton(title: L.scSave, icon: "checkmark") {
-                    Task { await model.feastDone(size: size, cost: aa) }
+                    Task { await model.feastDone(size: size, cost: aa); Gate.done() }
                 }
                 .padding(.top, 18)
             }

@@ -16,8 +16,94 @@ enum LaunchArgs {
 @MainActor
 @Observable
 final class UIState {
-    /// 4 =「此刻」（4.5 起打开就先看这一页），0 = 今天，1 = 排餐，3 = 我的
-    var tab: Int = Int(LaunchArgs.value("-fpTab") ?? "") ?? 4
+    /// 0 = 今天，1 = 排餐，3 = 我的（4.5.1 起「此刻」不再是标签，变成打开 App 先看的场景页）
+    var tab: Int = { let t = Int(LaunchArgs.value("-fpTab") ?? "") ?? 0; return t == 4 ? 0 : t }()
+
+    // MARK: 4.5.1 场景页（打开 App 先看它；选完、做完，它就缩进底栏的玻璃浮窗，露出主页面）
+    /// 场景页在不在
+    var gateOn = UIState.gateAtLaunch
+    /// 0 = 铺满屏幕，1 = 缩成底栏玻璃浮窗（中间的值就是变形到一半）
+    var gateP: Double = 0
+    /// 底栏玻璃浮窗在屏幕上的位置（收进去 / 长出来的那一头）
+    var gateRect: CGRect? = nil
+    /// 变形的时候先藏住系统浮窗，落稳了再交还（看不出换了一个）
+    var gateHideAcc = false
+    /// 刚打开 App：场景页从模糊里浮出来（0 → 1）
+    var gateIntro: Double = UIState.gateAtLaunch ? 0 : 1
+    /// 什么时候切到后台的：离开超过 30 分钟再回来，再看一次场景页
+    @ObservationIgnored var leftAt: Date? = nil
+    @ObservationIgnored private var gateGen = 0
+    /// 场景页里的按钮不一定拿得到 UIState，用这个找到它
+    static weak var current: UIState?
+
+    init() { UIState.current = self }
+
+    /// 截图时用 -fpTab 0/1/3 直接看主页面；-fpTab 4 或者不写就和真的打开一样，先看场景页
+    static var gateAtLaunch: Bool {
+        if LaunchArgs.has("-fpNoGate") { return false }
+        if let t = LaunchArgs.value("-fpTab") { return t == "4" }
+        return true
+    }
+
+    /// 选完 / 做完 / 先跳过：场景页缩成底栏的玻璃浮窗
+    func gateFinish(after ms: Int = 0) {
+        guard gateOn else { return }
+        gateGen += 1
+        let gen = gateGen
+        Task { @MainActor in
+            if ms > 0 { try? await Task.sleep(for: .milliseconds(ms)) }
+            guard gen == self.gateGen, self.gateOn, self.gateP < 0.01 else { return }
+            let r = AccessoryAnchor.frame()
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) {
+                self.gateRect = r
+                self.gateHideAcc = r != nil
+            }
+            withAnimation(.spring(response: 0.62, dampingFraction: 0.84)) { self.gateP = 1 }
+            try? await Task.sleep(for: .milliseconds(660))
+            guard gen == self.gateGen else { return }
+            withTransaction(t) { self.gateHideAcc = false }
+            try? await Task.sleep(for: .milliseconds(380))
+            guard gen == self.gateGen else { return }
+            withAnimation(.easeOut(duration: 0.16)) { self.gateOn = false }
+        }
+    }
+
+    /// 点底栏玻璃浮窗 / 离开很久回来：场景页从浮窗里长出来，铺满屏幕
+    func gateShow() {
+        guard !gateOn else { return }
+        gateGen += 1
+        let gen = gateGen
+        let r = AccessoryAnchor.frame()
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) {
+            gateRect = r
+            gateP = 1
+            gateIntro = 1
+            gateHideAcc = r != nil
+            gateOn = true
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(20))
+            guard gen == self.gateGen else { return }
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) { self.gateP = 0 }
+            try? await Task.sleep(for: .milliseconds(700))
+            guard gen == self.gateGen else { return }
+            // 场景页已经铺满、盖住了底栏：系统浮窗可以放回来（下次收进去时要量它的位置）
+            withTransaction(t) { self.gateHideAcc = false }
+        }
+    }
+
+    /// 打开 App：开场标志淡掉以后，场景页从模糊里浮出来
+    func gateEnter(delay ms: Int) {
+        guard gateOn, gateIntro < 1 else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(ms))
+            withAnimation(.spring(response: 0.95, dampingFraction: 0.88)) { self.gateIntro = 1 }
+        }
+    }
     var bootShow = !LaunchArgs.has("-fpNoSplash")
     var splashOpacity: Double = LaunchArgs.has("-fpNoSplash") ? 0 : 1
     var pageOpacity: Double = LaunchArgs.has("-fpNoSplash") ? 1 : 0

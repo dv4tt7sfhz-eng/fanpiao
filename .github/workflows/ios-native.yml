@@ -112,10 +112,11 @@ jobs:
             xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null; sleep "$t"; kill -INT $P; wait $P || true; }
           rec v-boot 4
           rec v-auto 14 -fpNoSplash -fpTab 0 -fpAutoplay
-          rec v-zoom 15 -fpNoSplash -fpZoomDemo
-          rec v-moment 11 -fpNoSplash -fpMoment cheer
+          rec v-zoom 15 -fpNoSplash -fpTab 0 -fpZoomDemo
+          rec v-moment 11 -fpNoSplash -fpTab 0 -fpMoment cheer
           rec v-sheet 10 -fpNoSplash -fpShow sheet -fpSheetDemo
-          rec v-scene 26 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpSceneDemo
+          # 4.5.1：打开 App → 场景页从模糊浮出 → 选完缩进底栏玻璃浮窗 → 点浮窗长出来 → 先跳过 → 换标签
+          rec v-gate 30 -fpDemo -fpMorning -fpHour 7.5 -fpSceneDemo -fpGateDemo
           # 4.5.0(31)：玻璃条从底栏飞到整页上、收进顶栏、再飞回去；慢动作版只看起飞和降落
           rec v-pill 18 -fpNoSplash -fpTab 0 -fpPillDemo
           rec v-pill-slow 13 -fpNoSplash -fpTab 0 -fpPillDemo -fpSlow 2.5

@@ -10,7 +10,7 @@ struct TabChrome: ViewModifier {
     @Environment(UIState.self) private var ui
 
     func body(content: Content) -> some View {
-        let on = !(m.accOff && ui.tab == 0)
+        let on = !(m.accOff && ui.tab == 0) && !ui.gateHideAcc
         if #available(iOS 26.1, *) {
             content
                 .tabViewBottomAccessory(isEnabled: on) { NextMealAccessory() }
@@ -48,16 +48,10 @@ struct NextMealAccessory: View {
             .animation(.spring(response: 0.4, dampingFraction: 0.86), value: inline)
     }
 
-    /// 点浮窗：不在「此刻」就回「此刻」；已经在「此刻」，就去今天页、卡片长成三餐整页
+    /// 点浮窗：此刻的场景页从浮窗里长出来、铺满屏幕
     private func openToday() {
-        if ui.tab != 4 { ui.tab = 4; return }
-        Task {
-            if ui.tab != 0 {
-                ui.tab = 0
-                try? await Task.sleep(for: .milliseconds(380))
-            }
-            if model.dayOffset != 0 { await model.setDay(0) }
-            m.openSheet()
-        }
+        model.clearOverride()
+        Task { await model.loadNow() }
+        ui.gateShow()
     }
 }
