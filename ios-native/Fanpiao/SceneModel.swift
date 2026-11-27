@@ -23,11 +23,9 @@ extension AppModel {
 
     func loadNow() async {
         guard hasProfile else { return }
-        let forced = LaunchArgs.value("-fpScene")
         if let v = try? await engine.call("now", [.raw(state), .str(Self.today), .num(hour), .str(prevOpen)], as: NowVM.self) {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.88)) { now = v }
         }
-        if let f = forced, sceneOverride == nil { sceneOverride = f }
     }
 
     /// 场景里做完一件事：回到自动判断，页面跟着换

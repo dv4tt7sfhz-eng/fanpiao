@@ -30,9 +30,11 @@ struct PlanScene: View {
             if LaunchArgs.has("-fpSceneDemo") {
                 for k in ["save", "treat", "even", "save"] {
                     try? await Task.sleep(for: .milliseconds(1300))
+                    guard !Task.isCancelled else { return }
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { sel = k }
                 }
                 try? await Task.sleep(for: .milliseconds(1200))
+                guard !Task.isCancelled else { return }
                 await model.pickTier(sel)
             }
         }
@@ -246,10 +248,13 @@ struct MealScene: View {
             // 录屏用：选第二个，就吃这个，吃完了
             if LaunchArgs.has("-fpSceneDemo"), let v = vm, v.opts.count > 1 {
                 try? await Task.sleep(for: .milliseconds(1400))
+                guard !Task.isCancelled else { return }
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { sel = v.opts[1].key }
                 try? await Task.sleep(for: .milliseconds(1400))
+                guard !Task.isCancelled else { return }
                 await model.pickOpt(slot, sel)
                 try? await Task.sleep(for: .milliseconds(1800))
+                guard !Task.isCancelled else { return }
                 await model.eatSlot(slot)
             }
         }

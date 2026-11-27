@@ -48,6 +48,8 @@ final class AppModel {
         // 上次打开是哪天（欢迎回来用），然后记下今天
         prevOpen = LaunchArgs.value("-fpLastOpen") ?? UserDefaults.standard.string(forKey: "fp.lastOpen") ?? Self.today
         UserDefaults.standard.set(Self.today, forKey: "fp.lastOpen")
+        // 截图用：-fpScene wrap 直接看某一套页面
+        sceneOverride = LaunchArgs.value("-fpScene")
         stats = try? engine.callSync("stats", [.raw(state)], as: StatsVM.self)
         if let r = LaunchArgs.value("-fpRoute") { route = Route.named(r) }
     }

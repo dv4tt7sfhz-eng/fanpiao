@@ -20,11 +20,17 @@ struct NowPage: View {
                     VStack(alignment: .leading, spacing: 0) {
                         SceneTopBar()
                         ZStack(alignment: .topLeading) {
+                            // 还不知道现在是哪个场景：先不放页面（免得先闪一下别的页）
+                            if model.now == nil && model.sceneOverride == nil {
+                                SceneLoading(text: "")
+                                    .padding(.top, 40)
+                            } else {
                             page(key, slot)
                                 .id(key + "-" + slot)
                                 .transition(.asymmetric(
                                     insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.98, anchor: .top)),
                                     removal: .opacity.combined(with: .move(edge: .top))))
+                            }
                         }
                         SceneFooter()
                         Color.clear.frame(height: 150)
