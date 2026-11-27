@@ -145,6 +145,12 @@ struct WrapScene: View {
                 .sceneCard(22)
             }
             TomorrowCard()
+            HStack {
+                Spacer()
+                SceneLink(title: L.shareToday, icon: "square.and.arrow.up") { model.route = .shareCard }
+                Spacer()
+            }
+            .padding(.top, 16)
         }
         .task { stock = (await model.stock()?.items ?? []).filter { $0.left > 0 && $0.p >= 5 } }
     }

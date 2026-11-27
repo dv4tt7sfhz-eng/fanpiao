@@ -11,7 +11,7 @@ import { PROVIDERS, visionCfg, snapPrompt, sanitizeSnap, packPrompt, sanitizePac
 import { app } from "./ui-stub.js";
 import { IRON, herTargets, herView, herApi } from "./her.js";
 import { sceneApi, mealTimes } from "./scene.js";
-import { skinOf, skinTag, skinDay, skinSwap, SKIN_FACTORS } from "./skin.js";
+import { skinOf, skinTag, skinDay, skinSwap, acneScore, SKIN_FACTORS } from "./skin.js";
 
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
@@ -122,7 +122,10 @@ function skinView(items, get) {
   const byId = {};
   for (const x of all) if (x.f) byId[x.f.id] = x.f;
   for (const id of ["soba", "oats", "sweetpotato", "corn", "soymilk", "o_salad"]) if (!byId[id]) byId[id] = get(id);
-  return { plan: skinDay(all), eaten: skinDay(ate), swap: skinSwap(all, byId), factors: SKIN_FACTORS.map((x) => ({ n: x.n, ev: x.ev, wa: x.wa, wi: x.wi })) };
+  const plan = skinDay(all), swap = skinSwap(all, byId);
+  // 换了以后，0–100 的分能降多少（不是点数）
+  if (swap) swap.save = Math.max(1, plan.acne - acneScore(plan.a - swap.save));
+  return { plan, eaten: skinDay(ate), swap, factors: SKIN_FACTORS.map((x) => ({ n: x.n, ev: x.ev, wa: x.wa, wi: x.wi })) };
 }
 
 // 首页要的全部数字。没有今天的饭就先排一份。
@@ -142,7 +145,7 @@ function home(S, d) {
     planName: info.plan.n, planTag: info.plan.tag, week: weekOf(S, dateStr()), goalName: GOALS[T.goal].n, streak: streakOf(S, d), level: levelOf(S),
     profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: S.prefs.budget, accent: S.prefs.accent || "",
     prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind },
-    salt: r1(saltOf(tp.na)), skin: skinView(SLOTS.flatMap((sl) => day.plan.meals[sl].map((it) => ({ ...it, slot: sl }))), get), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [] };
+    salt: r1(saltOf(tp.na)), learn: S.learn || {}, skin: skinView(SLOTS.flatMap((sl) => day.plan.meals[sl].map((it) => ({ ...it, slot: sl }))), get), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [] };
 }
 
 const api = {

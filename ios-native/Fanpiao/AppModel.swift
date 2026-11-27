@@ -87,6 +87,24 @@ final class AppModel {
 
     private func save() { try? state.write(to: file, atomically: true, encoding: .utf8) }
 
+    /// 4.8 备份：看看是不是饭票的数据（能被引擎读懂、有 days 和 prefs）
+    func looksLikeBackup(_ s: String) -> Bool {
+        guard let d = s.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+        return o["days"] != nil && o["prefs"] != nil
+    }
+
+    /// 4.8 从备份恢复：整份替换，然后重新算今天
+    func restore(_ s: String) async {
+        guard looksLikeBackup(s), (try? engine.callSync("hasProfile", [.raw(s)], as: Bool.self)) != nil else {
+            say(L.backupBad)
+            return
+        }
+        adopt(s)
+        home = nil
+        await refresh()
+        say(L.backupDone)
+    }
+
     func adopt(_ s: String) {
         state = s; save()
         hasProfile = (try? engine.callSync("hasProfile", [.raw(state)], as: Bool.self)) ?? false

@@ -276,6 +276,10 @@ export function sceneApi(h) {
         cb: Math.round((k * 0.51) / 4), $: +cost || 0, na: 0, fb: 0, st: 1, mx: 1, on: false });
       day.plan.meals[slot].push({ id, qty: 1, done: true });
       day.picked = { ...(day.picked || {}), [slot]: "other" };
+      // 4.8 习惯记忆：下次补记这一顿，默认就是这次的分量和价钱
+      S.learn = { ...(S.learn || {}) };
+      S.learn.cost = { ...(S.learn.cost || {}), [slot]: +cost || 0 };
+      S.learn.size = { ...(S.learn.size || {}), [slot]: size | 0 };
       rebalance(S, d, slot);
       return { S, v: home(S, d) };
     },
@@ -283,6 +287,7 @@ export function sceneApi(h) {
     eatWeigh: (S, d, slot, yuan, kind, rice) => {
       S = norm(S); const day = dayOf(S, d); if (!day.plan) replan(S, d, false);
       const per50 = +S.prefs.per50 || 2.86, g = (yuan / per50) * 50, W = WEIGH[kind] || WEIGH.mix;
+      S.learn = { ...(S.learn || {}), weigh: { yuan: +yuan, kind, rice: rice | 0 } };
       day.plan.meals[slot] = day.plan.meals[slot].filter((x) => x.done);
       const t = Date.now().toString(36);
       S.custom.push({ id: "q" + t, n: `食堂称重·${W.n} ${Math.round(g)} 克`, u: "份", c: "other", r: "manual", k: Math.round((W.k * g) / 100), p: r1((W.p * g) / 100),

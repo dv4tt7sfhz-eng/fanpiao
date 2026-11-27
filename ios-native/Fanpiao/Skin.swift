@@ -67,6 +67,8 @@ struct SkinRing: View {
             .frame(width: size, height: size)
             T(title, 12, .semibold, hx(0xb8b0b0))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title) \(nonum ? word : Fmt.n(value) + " 分，" + word)")
         .animation(.spring(response: 0.9, dampingFraction: 0.82), value: shown)
         .animation(.spring(response: 0.5, dampingFraction: 0.86), value: value)
         .onAppear { shown = true }
@@ -215,7 +217,7 @@ struct SkinSheet: View {
             ForEach(xs, id: \.id) { x in
                 HStack {
                     Text(x.n).font(.subheadline)
-                    if !x.why.isEmpty { Text(x.why).font(.caption2).foregroundStyle(Palette.ink3) }
+                    if bad, !x.why.isEmpty { Text(x.why).font(.caption2).foregroundStyle(Palette.ink3) }
                     Spacer()
                     Text(bad ? "+\(Fmt.n(x.a))" : "\(Fmt.n(x.i))")
                         .font(.subheadline.monospacedDigit().weight(.semibold))

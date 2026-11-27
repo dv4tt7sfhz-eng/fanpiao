@@ -116,6 +116,20 @@ struct HomeVM: Codable, Hashable, Sendable {
     var prefs: PrefsVM?
     // 4.6 痘痘分 / 炎症分
     var skin: SkinVM?
+    // 4.8 习惯记忆
+    var learn: LearnVM?
+}
+
+struct LearnVM: Codable, Hashable, Sendable {
+    var cost: [String: Double]?
+    var size: [String: Int]?
+    var weigh: WeighMem?
+}
+
+struct WeighMem: Codable, Hashable, Sendable {
+    var yuan: Double
+    var kind: String
+    var rice: Int
 }
 
 struct SkinVM: Codable, Hashable, Sendable {

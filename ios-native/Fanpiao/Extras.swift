@@ -292,6 +292,9 @@ struct SettingsSheet: View {
                 Divider().overlay(.white.opacity(0.08)).padding(.leading, 52)
                 SettingRow(icon: "basket", color: Palette.protein, title: L.setFoods) { sub = .foods }
                     .matchedTransitionSource(id: Route.foods.id, in: subNS)
+                Divider().overlay(.white.opacity(0.08)).padding(.leading, 52)
+                SettingRow(icon: "externaldrive", color: Palette.sodium, title: L.backupRow) { sub = .backup }
+                    .matchedTransitionSource(id: Route.backup.id, in: subNS)
             }
             .glassCard(cornerRadius: 22)
 

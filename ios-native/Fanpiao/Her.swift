@@ -74,9 +74,9 @@ extension L {
     static let wordLeft = "今天"
 
     // 浅色分享卡
-    static let shareCardBtn = "浅色状态卡"
-    static let shareCardTitle = "本周状态卡"
-    static let shareCardSub = "只写吃得怎么样，不写体重。可以直接发小红书。"
+    static let shareCardBtn = "分享卡片"
+    static let shareCardTitle = "分享卡片"
+    static let shareCardSub = "左右滑选一张。只写吃得怎么样，不写体重；可以直接发小红书、朋友圈。"
     static let shareCardSave = "分享这张卡"
     static func shareWeek(_ n: Double) -> String { "\(Fmt.n(n)) / 7" }
     static let shareLabels = ["本周好好吃饭", "这个月蛋白吃够", "平均每天花"]
@@ -439,34 +439,6 @@ struct CycleRing: View {
 }
 
 // MARK: - 浅色分享卡
-
-struct ShareCardSheet: View {
-    @Environment(AppModel.self) private var model
-    @State private var image: Image?
-
-    var body: some View {
-        SheetFrame(title: L.shareCardTitle) {
-            Text(L.shareCardSub).font(.footnote).foregroundStyle(Palette.ink2)
-            LightCard(week: model.home?.week ?? model.stats?.week ?? 0, protein: model.stats?.monthProtein ?? 0, avg: model.stats?.monthAvg ?? 0)
-                .frame(width: 330, height: 440)
-                .frame(maxWidth: .infinity)
-                .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
-                .appear(0)
-            if let image {
-                ShareLink(item: image, preview: SharePreview(L.shareCardTitle, image: image)) {
-                    Label(L.shareCardSave, systemImage: "square.and.arrow.up").frame(maxWidth: .infinity).frame(height: 44)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(pink)
-            }
-        }
-        .task {
-            let r = ImageRenderer(content: LightCard(week: model.home?.week ?? model.stats?.week ?? 0, protein: model.stats?.monthProtein ?? 0, avg: model.stats?.monthAvg ?? 0).frame(width: 330, height: 440))
-            r.scale = 3
-            if let ui = r.uiImage { image = Image(uiImage: ui) }
-        }
-    }
-}
 
 /// 浅色、柔光的状态卡（不写体重）
 struct LightCard: View {

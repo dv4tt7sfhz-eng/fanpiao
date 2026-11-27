@@ -84,6 +84,9 @@ export function skinTag(s, qty = 1) {
   return 0;
 }
 
+/** 致痘点数 → 0–100 分 */
+export const acneScore = (a) => Math.round(100 * (1 - Math.exp(-Math.max(0, a) / 180)));
+
 /**
  * 一天的分数。items: [{ f, qty }]
  * acne：0–100，越高越容易长痘；infl：0–100，50 是普通，越高越容易发炎，越低越抗炎
@@ -97,7 +100,7 @@ export function skinDay(items) {
     a += s.a * qty; i += s.i * qty;
     per.push({ id: f.id, n: f.n, a: r1(s.a * qty), i: r1(s.i * qty), why: s.why });
   }
-  const acne = Math.round(100 * (1 - Math.exp(-Math.max(0, a) / 180)));
+  const acne = acneScore(a);
   const infl = Math.round(50 + 50 * Math.tanh(i / 120));
   const top = per.filter((x) => x.a >= 6).sort((x, y) => y.a - x.a).slice(0, 3);
   const good = per.filter((x) => x.i <= -6).sort((x, y) => x.i - y.i).slice(0, 3);

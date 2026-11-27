@@ -180,6 +180,7 @@ struct PillFace: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("这一顿吃了")
             }
             if cam > 0.01 {
                 Button(action: onSnap) {
@@ -193,6 +194,7 @@ struct PillFace: View {
                 .clipped()
                 .opacity(cam)
                 .allowsHitTesting(cam > 0.5)
+                .accessibilityLabel("拍照记录")
             }
         }
         .padding(.leading, max(0, lk.lead))

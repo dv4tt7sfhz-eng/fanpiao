@@ -436,10 +436,29 @@ struct FillScene: View {
     @State private var yuan: Double = 12
     @State private var kind = "mix"
     @State private var rice = 1
+    @State private var recalled = false
 
     var body: some View {
         let missing = model.now?.missing ?? []
         let meal = model.home?.meals.first { $0.slot == slot }
+        fillBody(missing: missing, meal: meal)
+            .onAppear(perform: recall)
+    }
+
+    /// 4.8 习惯记忆：上次补记这一顿是多大份、花多少钱，食堂称重拿了多少钱的什么——这次直接默认选好
+    private func recall() {
+        guard !recalled, let l = model.home?.learn else { return }
+        recalled = true
+        if let c = l.cost?[slot] { cost = c }
+        if let z = l.size?[slot] { size = z }
+        if let w = l.weigh {
+            yuan = w.yuan
+            kind = w.kind
+            rice = w.rice
+        }
+    }
+
+    @ViewBuilder private func fillBody(missing: [String], meal: Meal?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             SceneHero(kicker: L.scKickerFill + (missing.count > 1 ? " · " + L.scFillSteps(missing.map { slotName($0) }) : ""),
                       title: L.scFillTitle(slotName(slot)),
@@ -506,7 +525,7 @@ struct FillScene: View {
     }
 
     @ViewBuilder private var weighPanel: some View {
-        let g = yuan / 2.86 * 50
+        let g = yuan / (model.home?.prefs?.per50 ?? 2.86) * 50
         let per: (Double, Double) = kind == "meat" ? (19, 210) : kind == "veg" ? (3, 90) : (10, 150)
         HStack(spacing: 14) {
             Button { yuan = max(1, yuan - 0.5) } label: { Image(systemName: "minus").frame(width: 40, height: 40).background(Circle().fill(hx(0x241e20))) }
