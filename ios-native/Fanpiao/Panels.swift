@@ -362,7 +362,10 @@ struct FoodRow: View {
     var body: some View {
         Toggle(isOn: Binding(get: { food.on }, set: set)) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(food.n).font(.subheadline.weight(.medium))
+                HStack(spacing: 6) {
+                    Text(food.n).font(.subheadline.weight(.medium))
+                    SkinTag(sk: food.sk)
+                }
                 Text("每\(food.u)：\(Fmt.n(food.k)) 千卡 · 蛋白 \(Fmt.one(food.p)) g · ¥\(Fmt.yuan(food.price))\(food.ck >= 2 ? " · 要开火" : "")")
                     .font(.caption).foregroundStyle(Palette.ink2)
             }
@@ -385,8 +388,7 @@ struct LibRowLink: View {
         .sheet(isPresented: $open) { GramSheet(hit: hit, slot: guessSlot()) {}.presentationDetents([.height(420)]) }
     }
     private func guessSlot() -> String {
-        let h = Calendar.current.component(.hour, from: Date())
-        return h < 10 ? "b" : h < 15 ? "l" : h < 20 ? "d" : "s"
+        Route.guessSlot()
     }
 }
 

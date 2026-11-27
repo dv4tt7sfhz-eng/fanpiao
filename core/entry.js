@@ -113,7 +113,7 @@ function levelOf(S) {
 }
 const tot = (t) => ({ kcal: Math.round(t.kcal), p: r1(t.p), f: r1(t.f), cb: r1(t.cb), cost: r1(t.cost), na: Math.round(t.na), fb: r1(t.fb), veg: Math.round(t.veg), fe: r1(t.fe || 0) });
 const tgt = (T) => ({ kcal: T.kcal, protein: T.protein, fat: T.fat, carb: T.carb, naMax: T.naMax, fbMin: T.fbMin, goal: T.goal, kind: T.kind || null, flex: T.flex || 0, plus: T.plus || 0 });
-const foodOut = (f) => ({ id: f.id, n: f.n, u: f.u, c: f.c, k: f.k, p: f.p, f: f.f, cb: f.cb, price: f.$, na: f.na || 0, fb: f.fb || 0, on: !!f.on, out: !!f.out, ck: f.ck || 0, custom: !!f.custom });
+const foodOut = (f) => ({ id: f.id, n: f.n, u: f.u, c: f.c, k: f.k, p: f.p, f: f.f, cb: f.cb, price: f.$, na: f.na || 0, fb: f.fb || 0, on: !!f.on, out: !!f.out, ck: f.ck || 0, custom: !!f.custom, sk: skinTag(skinOf(f)) });
 
 // 4.6 痘痘分 / 炎症分：排的整天 + 已经吃了的
 function skinView(items, get) {

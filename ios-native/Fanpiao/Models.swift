@@ -216,6 +216,8 @@ struct Food: Codable, Hashable, Identifiable, Sendable {
     var out: Bool
     var ck: Double
     var custom: Bool
+    /// 4.6 皮肤：2 = 容易长痘，-1 = 抗炎
+    var sk: Int?
 }
 struct FoodsVM: Decodable, Sendable { var cats: [String]; var foods: [Food] }
 
