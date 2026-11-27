@@ -85,6 +85,29 @@ final class TodayMotion {
     /// 大标题收进顶栏的进度：0 = 原样，1 = 收好
     var collapse: Double { sheet ? min(1, max(0, sheetScroll / 120)) : 0 }
 
+    // 4.5.0（31）：整页开着时，系统浮窗藏起来，换成整页上面的玻璃条（见 MealPill.swift）
+    /// 系统浮窗先藏着（免得和整页底部的红色大按钮叠在一起）
+    var accOff = TodayMotion.startsOpen
+    /// 自己画的那条玻璃条在不在
+    var pillOn = TodayMotion.startsOpen
+    /// 停在哪个整页：sheet = 安排三餐；diet = 饮食
+    var pillKind = LaunchArgs.value("-fpShow") == "diet" ? "diet" : "sheet"
+    /// 0 = 在底栏浮窗原来的位置，1 = 停在整页上（中间的值就是飞在半路）
+    var fly: Double = TodayMotion.startsOpen ? 1 : 0
+    /// 打开整页那一刻量到的底栏浮窗位置（窗口坐标，点）
+    var accRect: CGRect? = nil
+    /// 落稳时轻轻震一下
+    var pillLand = 0
+    /// 点玻璃条：列表滚到那一顿
+    var jumpSlot = ""
+    var jumpTick = 0
+    /// 录屏演示用：让整页列表滚到某个位置
+    var scrollToY: Double = 0
+    var scrollDur: Double = 1
+    var scrollYTick = 0
+    @ObservationIgnored private var pillGen = 0
+    private static var startsOpen: Bool { ["sheet", "diet"].contains(LaunchArgs.value("-fpShow") ?? "") }
+
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var proxy: LinkProxy?
     @ObservationIgnored private var stepFn: ((Double) -> Bool)?
@@ -114,9 +137,12 @@ final class TodayMotion {
         }
     }
 
+    /// 录屏看细节用：-fpSlow 2.5 让整页动画和玻璃条都慢 2.5 倍
+    static let slow = max(1, Double(LaunchArgs.value("-fpSlow") ?? "") ?? 1)
+
     private func tick() {
         guard let f = stepFn else { stopLink(); return }
-        let el = CACurrentMediaTime() - t0
+        let el = (CACurrentMediaTime() - t0) / Self.slow
         if !f(el) {
             stepFn = nil
             stopLink()
@@ -136,6 +162,8 @@ final class TodayMotion {
         let dur = durs[kind] ?? 0.5
         anim = kind
         at = 0
+        if kind == "open" || kind == "dopen" { pillOpen(kind == "open" ? "sheet" : "diet") }
+        if kind == "close" || kind == "dclose" { pillClose() }
         run { [weak self] el in
             guard let self else { return false }
             if el >= dur {
@@ -206,6 +234,90 @@ final class TodayMotion {
     func tapCard() {
         guard !sheet, !dsheet, stepFn == nil else { return }
         startAnim(mode == .train ? "open" : "dopen")
+    }
+
+    // MARK: 整页上的玻璃条：起飞、降落
+
+    /// 打开整页：替身先一帧不差地盖住系统浮窗，系统浮窗同时藏起来；下一帧开始往上飞
+    private func pillOpen(_ kind: String) {
+        pillGen += 1
+        let gen = pillGen
+        let r = AccessoryAnchor.frame()
+        if LaunchArgs.has("-fpProbe") || LaunchArgs.has("-fpPillDemo") {
+            NSLog("FPPROBE open %@", r.map { NSCoder.string(for: $0) } ?? "nil")
+            AccessoryAnchor.dump()
+        }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) {
+            accRect = r ?? accRect
+            pillKind = kind
+            fly = 0
+            pillOn = true
+            accOff = true
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(24))
+            guard gen == self.pillGen else { return }
+            withAnimation(.spring(response: 0.52 * Self.slow, dampingFraction: 0.8)) { self.fly = 1 }
+            try? await Task.sleep(for: .milliseconds(Int(400 * Self.slow)))
+            if gen == self.pillGen { self.pillLand += 1 }
+        }
+    }
+
+    /// 收起整页：玻璃条飞回底栏；整页收完、底栏回来以后，再把系统浮窗放出来（正好在替身底下），替身再淡掉
+    private func pillClose() {
+        guard pillOn else { return }
+        pillGen += 1
+        let gen = pillGen
+        withAnimation(.spring(response: 0.5 * Self.slow, dampingFraction: 0.92)) { fly = 0 }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(720 * Self.slow)))
+            guard gen == self.pillGen else { return }
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { self.accOff = false }
+            try? await Task.sleep(for: .milliseconds(Int(480 * Self.slow)))
+            guard gen == self.pillGen else { return }
+            withAnimation(.easeOut(duration: 0.16)) { self.pillOn = false }
+        }
+    }
+
+    /// 点整页上的玻璃条：列表滚到那一顿
+    func jump(_ slot: String) {
+        jumpSlot = slot
+        jumpTick += 1
+    }
+
+    func scrollList(_ y: Double, _ dur: Double) {
+        scrollToY = y
+        scrollDur = dur
+        scrollYTick += 1
+    }
+
+    /// 云端录屏用：整页打开（玻璃条飞上去）→ 往上滑（收进顶栏、红按钮缩成圆）→ 滑回来 → 收起（飞回底栏）→ 饮食整页也来一遍
+    func pillDemo() async {
+        try? await Task.sleep(for: .milliseconds(1600))
+        if Self.slow > 1 {
+            // 慢动作版只看起飞和降落
+            openSheet()
+            try? await Task.sleep(for: .milliseconds(Int(1900 * Self.slow)))
+            closeSheet()
+            return
+        }
+        openSheet()
+        try? await Task.sleep(for: .milliseconds(1900))
+        scrollList(330, 1.4)
+        try? await Task.sleep(for: .milliseconds(2400))
+        scrollList(0, 1.1)
+        try? await Task.sleep(for: .milliseconds(1700))
+        closeSheet()
+        try? await Task.sleep(for: .milliseconds(2300))
+        runSwitch("diet", 0, true)
+        try? await Task.sleep(for: .milliseconds(1300))
+        startAnim("dopen")
+        try? await Task.sleep(for: .milliseconds(2300))
+        startAnim("dclose")
     }
 
     // MARK: 卡片左右滑：动画跟手，松手后接着播完或退回

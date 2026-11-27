@@ -132,6 +132,7 @@ struct TodayPage: View {
         .toolbarVisibility(g.sheetOn ? .hidden : .visible, for: .tabBar)
         .task {
             if LaunchArgs.has("-fpAutoplay") { await m.autoplay() }
+            if LaunchArgs.has("-fpPillDemo") { await m.pillDemo() }
             // 截图用：-fpScroll 560 直接滑到下面
             if let y = Double(LaunchArgs.value("-fpScroll") ?? "") {
                 try? await Task.sleep(for: .milliseconds(600))
@@ -679,6 +680,8 @@ struct HeroCard: View {
         let c = m.collapse
         let o = m.sheet ? m.sheetScroll : 0
         let fade = max(0, 1 - o / 70)
+        // 玻璃条停到整页上时正好落在虚线圈那一行：它飞到了，虚线圈就淡掉
+        let dashHide = (m.pillOn && m.pillKind == "sheet") ? cl(m.fly, 0, 1) : 0
         let tx0 = (35 - 17 * tp) * K, ty0 = g.s("tY") * K
         let tx1 = g.cL + 64, ty1 = g.cT + 63
         return ZStack(alignment: .topLeading) {
@@ -704,7 +707,7 @@ struct HeroCard: View {
                 .strokeBorder(mix([106, 32, 38], [74, 74, 78], tc), style: StrokeStyle(lineWidth: 1.2, dash: [3.6, 2.4]))
                 .frame(width: dashSize, height: dashSize)
                 .at(32 - 14.5 * tp, 367 - 92.5 * tp - o)
-                .opacity(fade)
+                .opacity(fade * (1 - dashHide))
                 .allowsHitTesting(false)
             ctaButton
         }
@@ -931,17 +934,19 @@ struct MealList: View {
     var body: some View {
         ScrollView(.vertical) {
             VStack(spacing: 0) {
-                // 大标题、两行说明、虚线圈在这块空里（它们画在卡片那一层，跟着滑动收起）
-                Color.clear.frame(height: 208)
+                // 大标题、两行说明、虚线圈在这块空里（它们画在卡片那一层，跟着滑动收起）；
+                // 4.5.0（31）：多留 20 点，给飞上来的玻璃条（下一顿）停
+                Color.clear.frame(height: 228)
                 weekAndHeader
                 if let h = model.home, blocks > 0 {
                     VStack(spacing: 10) {
                         ForEach(h.issues, id: \.self) { t in IssueLine(text: t) }
-                        ForEach(h.meals) { meal in MealBlock(meal: meal) }
+                        ForEach(h.meals) { meal in MealBlock(meal: meal).id(meal.slot) }
                         T(L.sheetFootnote, 10, .regular, hx(0x5a5a5e))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 2)
                     }
+                    .scrollTargetLayout()
                     .padding(.horizontal, 18)
                     .padding(.top, 4)
                     .padding(.bottom, 140)
@@ -978,6 +983,13 @@ struct MealList: View {
         }
         .onChange(of: m.scrollTopTick) {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.92)) { pos.scrollTo(edge: .top) }
+        }
+        // 点整页上的玻璃条：滚到那一顿
+        .onChange(of: m.jumpTick) {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.9)) { pos.scrollTo(id: m.jumpSlot, anchor: .top) }
+        }
+        .onChange(of: m.scrollYTick) {
+            withAnimation(.easeInOut(duration: m.scrollDur)) { pos.scrollTo(y: m.scrollToY) }
         }
         .task {
             // 截图、录屏用：-fpSheetScroll 300 直接滑下去；-fpSheetDemo 慢慢滑下去再滑回来

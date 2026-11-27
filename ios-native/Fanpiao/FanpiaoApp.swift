@@ -56,6 +56,8 @@ struct RootView: View {
             if w > 0 { width = w }
         }
         .background(hx(0x0c0a0b))
+        // 4.5.0（31）：整页上的玻璃条画在最上层（比底栏和系统浮窗都高，起飞那一刻能正好盖住原来的浮窗）
+        .overlay { MealPillLayer(k: Double(width / 390)) }
         .overlay(alignment: .top) {
             if let t = model.toast {
                 ToastView(text: t)
