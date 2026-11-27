@@ -80,9 +80,11 @@ export function skinOf(f) {
 }
 
 /** 一样食物的标签：2 = 容易长痘，-1 = 抗炎、对皮肤友好，0 = 普通 */
-export function skinTag(s, qty = 1) {
+export function skinTag(s, qty = 1, k = 0) {
   const a = s.a * qty, i = s.i * qty;
-  if (a >= 18) return 2;
+  // 按「每 100 千卡」比较，不然份量大的（比如 100 克干面）会被冤枉
+  const dense = k > 0 ? (s.a / k) * 100 : s.a / 1.5;
+  if (dense >= 13 && a >= 8) return 2;
   if (a <= 2 && i <= -6) return -1;
   return 0;
 }
