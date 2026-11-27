@@ -166,6 +166,7 @@ struct SkinTag: View {
 struct SkinSheet: View {
     @Environment(AppModel.self) private var model
     @State private var eatenOnly = false
+    @State private var article: Int?
 
     var body: some View {
         SheetFrame(title: L.skinSheetTitle) {
@@ -206,6 +207,20 @@ struct SkinSheet: View {
                 }
                 .padding(16)
                 .glassCard(cornerRadius: 22)
+                HStack(spacing: 10) {
+                    ForEach(Lore.articles.filter { $0.tag == "皮肤" }) { a in
+                        Button { article = a.id } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(a.tag).font(.caption2.weight(.bold)).foregroundStyle(hx(0xff8a90))
+                                Text(a.title).font(.footnote.weight(.semibold)).foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(3)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 70, alignment: .topLeading)
+                            .padding(12)
+                            .glassCard(cornerRadius: 18, interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L.skinFactorsTitle).font(.headline)
                     Text(L.skinFactorsSub).font(.caption).foregroundStyle(Palette.ink2)
@@ -224,9 +239,19 @@ struct SkinSheet: View {
                 .glassCard(cornerRadius: 22)
             }
         }
+        .sheet(isPresented: Binding(get: { article != nil }, set: { if !$0 { article = nil } })) {
+            NavigationStack {
+                ArticleView(a: Lore.articles.first { $0.id == (article ?? 0) } ?? Lore.articles[0], closable: true)
+            }
+            .preferredColorScheme(.dark)
+        }
     }
 
     private func list(_ title: String, _ xs: [SkinPart], bad: Bool) -> some View {
+        listBody(title, xs, bad: bad)
+    }
+
+    private func listBody(_ title: String, _ xs: [SkinPart], bad: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.headline)
             ForEach(xs, id: \.id) { x in

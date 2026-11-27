@@ -72,6 +72,7 @@ jobs:
           shot 50-share -fpNoSplash -fpTab 3 -fpDemo -fpRoute share
           shot 50b-share-week -fpNoSplash -fpTab 3 -fpDemo -fpRoute share -fpSharePage 1
           shot 51-backup -fpNoSplash -fpTab 3 -fpDemo -fpRoute backup
+          shot 52-whatsnew -fpNoSplash -fpTab 0 -fpDemo -fpRoute new
           # 4.5.1：场景页收进底栏浮窗的过程，定格成 8 张
           shot 47-gate-0 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.12
           shot 47-gate-1 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.25

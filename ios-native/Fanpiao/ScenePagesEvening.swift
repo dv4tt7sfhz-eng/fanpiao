@@ -145,9 +145,12 @@ struct WrapScene: View {
                 .sceneCard(22)
             }
             TomorrowCard()
-            HStack {
+            HStack(spacing: 18) {
                 Spacer()
-                SceneLink(title: L.shareToday, icon: "square.and.arrow.up") { model.route = .shareCard }
+                SceneLink(title: L.shareToday, icon: "square.and.arrow.up") { ShareCardSheet.startPage = 0; model.route = .shareCard }
+                if model.now?.sunday == true {
+                    SceneLink(title: L.shareWeekBtn, icon: "chart.bar.fill") { ShareCardSheet.startPage = 1; model.route = .shareCard }
+                }
                 Spacer()
             }
             .padding(.top, 16)

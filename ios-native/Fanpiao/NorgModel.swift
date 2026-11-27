@@ -42,7 +42,18 @@ final class UIState {
     static var gateAtLaunch: Bool {
         if LaunchArgs.has("-fpNoGate") { return false }
         if let t = LaunchArgs.value("-fpTab") { return t == "4" }
+        // 刚离开不到 30 分钟、离开时场景页已经处理完：系统把 App 关掉了再打开，也不再挡一次
+        let d = UserDefaults.standard
+        let left = d.double(forKey: "fp.leftAt")
+        if left > 0, Date().timeIntervalSince1970 - left < 1800, !d.bool(forKey: "fp.gateWasOn") { return false }
         return true
+    }
+
+    /// 切到后台时记一下：什么时候走的、场景页那时还开着没有
+    func noteLeaving() {
+        leftAt = Date()
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "fp.leftAt")
+        UserDefaults.standard.set(gateOn, forKey: "fp.gateWasOn")
     }
 
     /// 选完 / 做完 / 先跳过：场景页缩成底栏的玻璃浮窗

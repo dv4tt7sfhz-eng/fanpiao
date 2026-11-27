@@ -14,12 +14,15 @@ extension L {
     static let shareRendering = "正在画卡片…"
     static let shareThis = "分享这张"
     static let shareToday = "分享今天"
+    static let shareWeekBtn = "这周的分享卡"
 }
 
 /// 分享卡片页
 struct ShareCardSheet: View {
     @Environment(AppModel.self) private var model
-    @State private var page = Int(LaunchArgs.value("-fpSharePage") ?? "") ?? 0
+    @State private var page = Int(LaunchArgs.value("-fpSharePage") ?? "") ?? ShareCardSheet.startPage
+    /// 从哪一张开始（周日收尾页点「这周的分享卡」时是 1）
+    static var startPage = 0
     @State private var images: [Int: Image] = [:]
     @State private var days: [DayRecord] = []
 
@@ -54,6 +57,7 @@ struct ShareCardSheet: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: images.count)
+        .onDisappear { ShareCardSheet.startPage = 0 }
         .task {
             days = await model.records(7)?.days ?? []
             for i in 0..<3 {

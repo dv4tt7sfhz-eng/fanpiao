@@ -144,10 +144,19 @@ struct RootView: View {
             }
         }
         .onChange(of: model.hasProfile) { _, v in if v { Task { await model.refresh() } } }
+        // 5.0 更新后第一次：场景页收起来以后弹一次「这次更新了什么」
+        .onChange(of: ui.gateOn) { _, on in
+            if !on, WhatsNew.due, model.hasProfile, model.route == nil {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    model.route = .whatsNew
+                }
+            }
+        }
         // 离开超过 30 分钟再回来：重新看一次此刻的场景（从底栏浮窗里长出来）
         .onChange(of: phase) { _, p in
             if p == .background {
-                ui.leftAt = Date()
+                ui.noteLeaving()
             } else if p == .active, let t = ui.leftAt {
                 ui.leftAt = nil
                 if Date().timeIntervalSince(t) >= 1800, model.hasProfile {

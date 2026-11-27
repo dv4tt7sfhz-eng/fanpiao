@@ -1,0 +1,82 @@
+import SwiftUI
+
+// 5.0：每次更新后第一次打开，场景页收起来以后弹一次「这次更新了什么」。
+
+enum WhatsNew {
+    static let items: [(String, String, String, UInt32)] = [
+        ("sparkles", "打开先看「此刻」", "不同钟点给你不同的一页：早上选方案、中午补早饭、晚上收尾。选完就缩进底下的玻璃浮窗。", 0xff8a90),
+        ("face.smiling", "痘痘分 · 炎症分", "每样吃的都按证据强弱算分；还能打开「少长痘模式」，排饭时自动避开升糖快的。", 0x8fcaa5),
+        ("clock", "按你自己的饭点", "设置里改三餐时间、每月饭钱、发生活费的日子；到点轻轻提醒。", 0xd9c38a),
+        ("square.and.arrow.up", "分享卡片", "今天吃了什么、这一周怎么样，做成一张好看的图。", 0x93b6d9),
+        ("waveform", "跟 Siri 说", "「饭票今天还能吃多少」——不用打开 App 就知道。", 0xa9a6d6),
+        ("externaldrive", "备份数据", "换手机、重装前，在设置里存成一个文件。", 0xa9c79a),
+    ]
+
+    static var current: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
+    }
+
+    /// 这个版本还没看过（截图时不弹，除非 -fpWhatsNew）
+    static var due: Bool {
+        if LaunchArgs.has("-fpWhatsNew") { return true }
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-fp") }) { return false }
+        let seen = UserDefaults.standard.string(forKey: "fp.seenVersion")
+        if seen == nil {
+            // 第一次装：不打扰，直接记下来
+            UserDefaults.standard.set(current, forKey: "fp.seenVersion")
+            return false
+        }
+        return seen != current
+    }
+
+    static func markSeen() { UserDefaults.standard.set(current, forKey: "fp.seenVersion") }
+}
+
+struct WhatsNewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var shown = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("饭票 \(WhatsNew.current)").font(.subheadline.weight(.semibold)).foregroundStyle(hx(0xff8a90))
+                .padding(.top, 34)
+            Text("这次更新了什么").font(.system(size: 32, weight: .black)).padding(.top, 6)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(Array(WhatsNew.items.enumerated()), id: \.offset) { i, x in
+                        HStack(alignment: .top, spacing: 14) {
+                            Image(systemName: x.0)
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(hx(x.3))
+                                .frame(width: 44, height: 44)
+                                .glassCard(cornerRadius: 14)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(x.1).font(.headline)
+                                Text(x.2).font(.subheadline).foregroundStyle(Palette.ink2).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .opacity(shown ? 1 : 0)
+                        .offset(y: shown ? 0 : 24)
+                        .blur(radius: shown ? 0 : 8)
+                        .animation(.spring(response: 0.6, dampingFraction: 0.86).delay(0.08 * Double(i) + 0.15), value: shown)
+                    }
+                }
+                .padding(.top, 26)
+            }
+            .scrollIndicators(.hidden)
+            Button {
+                WhatsNew.markSeen()
+                dismiss()
+            } label: {
+                Text("知道了").font(.headline).frame(maxWidth: .infinity).frame(height: 52)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .glassCard(cornerRadius: 26, tint: hx(0xe5404a).opacity(0.55), interactive: true)
+            .padding(.bottom, 12)
+        }
+        .padding(.horizontal, 24)
+        .onAppear { shown = true }
+        .onDisappear { WhatsNew.markSeen() }
+    }
+}

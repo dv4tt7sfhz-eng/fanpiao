@@ -5,7 +5,7 @@ enum Route: Identifiable, Hashable {
     case addFood(String, Bool)
     case foods, plans, records, dietDetail, profile, importAI
     case school, achievements, level, themes, settings, weight, notice
-    case stock, value, tea, snap, aiSettings, cycle, shareCard, skin, backup
+    case stock, value, tea, snap, aiSettings, cycle, shareCard, skin, backup, whatsNew
     case article(Int)
 
     var id: String {
@@ -22,7 +22,7 @@ enum Route: Identifiable, Hashable {
             "add": .addFood("l", false), "foods": .foods, "plans": .plans, "records": .records, "diet": .dietDetail,
             "profile": .profile, "ai": .importAI, "school": .school, "badges": .achievements, "level": .level,
             "themes": .themes, "settings": .settings, "weight": .weight, "notice": .notice, "article": .article(0),
-            "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup
+            "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup, "new": .whatsNew
         ]
         return all[s]
     }
@@ -80,6 +80,7 @@ struct RouteView: View {
         case .shareCard: ShareCardSheet()
         case .skin: SkinSheet()
         case .backup: BackupSheet()
+        case .whatsNew: WhatsNewSheet()
         case .article(let i): NavigationStack { ArticleView(a: Lore.articles[min(max(0, i), Lore.articles.count - 1)], closable: true) }
         }
     }
