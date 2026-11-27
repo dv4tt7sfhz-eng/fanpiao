@@ -126,7 +126,8 @@ final class TodayMotion {
 
     private func run(_ f: @escaping (Double) -> Bool) {
         stepFn = f
-        t0 = CACurrentMediaTime()
+        // 时钟从第一帧真正画出来时才开始走：整页第一帧比较重，不这样的话动画会直接跳过开头那一段
+        t0 = 0
         if link == nil {
             let p = LinkProxy { [weak self] in self?.tick() }
             let l = CADisplayLink(target: p, selector: #selector(LinkProxy.step))
@@ -142,6 +143,7 @@ final class TodayMotion {
 
     private func tick() {
         guard let f = stepFn else { stopLink(); return }
+        if t0 == 0 { t0 = CACurrentMediaTime() }
         let el = (CACurrentMediaTime() - t0) / Self.slow
         if !f(el) {
             stepFn = nil

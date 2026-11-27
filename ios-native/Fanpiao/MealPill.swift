@@ -344,7 +344,8 @@ struct MealPill: View, Animatable {
             let right = 374 + (292 - 374) * min(1, 1.6 * q)
             let y0 = 278 - o
             dock = CGRect(x: x, y: y0 + (65 - y0) * q, width: right - x, height: 44 + (33 - 44) * q)
-            dockLook = PillLook.full.to(.chip, q)
+            // 里面的字和按钮比外框先缩好，外框收窄时字不会被挤出省略号
+            dockLook = PillLook.full.to(.chip, min(1, 1.35 * q))
         }
         let to = CGRect(x: dock.minX * k, y: dock.minY * k, width: dock.width * k, height: dock.height * k)
         let start = from ?? to.offsetBy(dx: 0, dy: 90)
@@ -356,7 +357,11 @@ struct MealPill: View, Animatable {
         let a = PillText.accessory(model, tab: ui.tab)
         let b = PillText.meal(model)
         return PillFace(a: a, b: b, mix: f, look: look, showCheck: b.slot != nil,
-                        onEat: { if let s = b.slot { Task { await model.eatMeal(s) } } },
+                        onEat: {
+                            guard let s = b.slot else { return }
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            Task { await model.eatMeal(s) }
+                        },
                         onSnap: { model.route = .snap },
                         onTap: { if let s = b.slot, kind == "sheet" { m.jump(s) } })
             .frame(width: max(1, r.width), height: max(1, r.height))
@@ -366,7 +371,8 @@ struct MealPill: View, Animatable {
             .shadow(color: .black.opacity(0.1 + 0.28 * lift), radius: 5 + 17 * lift, y: 2 + 12 * lift)
             .offset(x: r.minX, y: r.minY)
             .opacity(appear)
-            .sensoryFeedback(.success, trigger: model.home?.eaten.kcal ?? 0)
+            // 吃完一顿、换成下一顿时：图标和字带动画换过去
+            .animation(.spring(response: 0.4, dampingFraction: 0.86), value: b.slot)
     }
 }
 
