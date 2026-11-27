@@ -11,6 +11,7 @@ import { PROVIDERS, visionCfg, snapPrompt, sanitizeSnap, packPrompt, sanitizePac
 import { app } from "./ui-stub.js";
 import { IRON, herTargets, herView, herApi } from "./her.js";
 import { sceneApi, mealTimes } from "./scene.js";
+import { skinOf, skinTag, skinDay, skinSwap, SKIN_FACTORS } from "./skin.js";
 
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
@@ -114,6 +115,16 @@ const tot = (t) => ({ kcal: Math.round(t.kcal), p: r1(t.p), f: r1(t.f), cb: r1(t
 const tgt = (T) => ({ kcal: T.kcal, protein: T.protein, fat: T.fat, carb: T.carb, naMax: T.naMax, fbMin: T.fbMin, goal: T.goal, kind: T.kind || null, flex: T.flex || 0, plus: T.plus || 0 });
 const foodOut = (f) => ({ id: f.id, n: f.n, u: f.u, c: f.c, k: f.k, p: f.p, f: f.f, cb: f.cb, price: f.$, na: f.na || 0, fb: f.fb || 0, on: !!f.on, out: !!f.out, ck: f.ck || 0, custom: !!f.custom });
 
+// 4.6 痘痘分 / 炎症分：排的整天 + 已经吃了的
+function skinView(items, get) {
+  const all = items.map((it) => ({ f: get(it.id), qty: it.qty, slot: it.slot }));
+  const ate = items.filter((it) => it.done).map((it) => ({ f: get(it.id), qty: it.qty }));
+  const byId = {};
+  for (const x of all) if (x.f) byId[x.f.id] = x.f;
+  for (const id of ["soba", "oats", "sweetpotato", "corn", "soymilk", "o_salad"]) if (!byId[id]) byId[id] = get(id);
+  return { plan: skinDay(all), eaten: skinDay(ate), swap: skinSwap(all, byId), factors: SKIN_FACTORS.map((x) => ({ n: x.n, ev: x.ev, wa: x.wa, wi: x.wi })) };
+}
+
 // 首页要的全部数字。没有今天的饭就先排一份。
 function home(S, d) {
   const c0 = ctx(S, d);
@@ -123,7 +134,7 @@ function home(S, d) {
   const tp = sumItems(planItems(day.plan), get), te = sumItems(planItems(day.plan, true), get);
   const meals = SLOTS.filter((s) => S.prefs.snack || s !== "s" || day.plan.meals.s.length).map((s) => {
     const items = day.plan.meals[s].map((it, i) => { const f = get(it.id) || {}; return { i, id: it.id, n: f.n || "（已删除的食物）", u: f.u || "", qty: it.qty, qtyText: qtyText(it.qty),
-      kcal: Math.round((f.k || 0) * it.qty), p: r1((f.p || 0) * it.qty), cost: r1((f.$ || 0) * it.qty), done: !!it.done, left: S.stock && S.stock[it.id] != null ? r1(S.stock[it.id]) : null }; });
+      kcal: Math.round((f.k || 0) * it.qty), p: r1((f.p || 0) * it.qty), cost: r1((f.$ || 0) * it.qty), done: !!it.done, left: S.stock && S.stock[it.id] != null ? r1(S.stock[it.id]) : null, sk: skinTag(skinOf(f), it.qty) }; });
     return { slot: s, name: SLOT_NAME[s], mode: s === "s" ? "" : MODE_S[day.modes[s]] || "", skip: info.skip.includes(s), items, sum: tot(sumItems(day.plan.meals[s], get)) };
   });
   const p = S.profile;
@@ -131,7 +142,7 @@ function home(S, d) {
     planName: info.plan.n, planTag: info.plan.tag, week: weekOf(S, dateStr()), goalName: GOALS[T.goal].n, streak: streakOf(S, d), level: levelOf(S),
     profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: S.prefs.budget, accent: S.prefs.accent || "",
     prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind },
-    salt: r1(saltOf(tp.na)), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [] };
+    salt: r1(saltOf(tp.na)), skin: skinView(SLOTS.flatMap((sl) => day.plan.meals[sl].map((it) => ({ ...it, slot: sl }))), get), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [] };
 }
 
 const api = {

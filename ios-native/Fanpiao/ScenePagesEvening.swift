@@ -114,6 +114,25 @@ struct WrapScene: View {
                 }
                 .sceneCard(22)
             }
+            // 4.6 今天对皮肤怎么样
+            if let sk = h?.skin, !(h?.meals.allSatisfy { $0.items.isEmpty } ?? true) {
+                Button { model.route = .skin } label: {
+                    HStack(spacing: 14) {
+                        SkinRing(title: L.skinAcne, value: sk.eaten.acne, word: L.skinAcneLv[min(2, max(0, sk.eaten.level))], color: sk.eaten.level >= 2 ? hx(0xe5404a) : sk.eaten.level == 1 ? hx(0xd9c38a) : hx(0x8fcaa5), size: 56, nonum: h?.nonum ?? false)
+                        SkinRing(title: L.skinInfl, value: sk.eaten.infl, word: L.skinInflLv(sk.eaten.infl), color: sk.eaten.infl > 62 ? hx(0xe5404a) : sk.eaten.infl >= 45 ? hx(0xd9c38a) : hx(0x8fcaa5), size: 56, nonum: h?.nonum ?? false)
+                        VStack(alignment: .leading, spacing: 4) {
+                            T(L.skinTitle + " · " + L.skinEaten, 13, .heavy)
+                            if let s = sk.swap {
+                                T(L.skinSwap(s.slot, s.from, s.to, s.save), 11, .regular, hx(0xa8a0a0)).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .sceneCard(22)
+                }
+                .buttonStyle(PressScale())
+                .padding(.top, 14)
+            }
             if let n, n.sunday {
                 SceneSection(title: L.scWeekTitle)
                 VStack(alignment: .leading, spacing: 8) {

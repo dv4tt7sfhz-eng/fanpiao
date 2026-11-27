@@ -159,6 +159,7 @@ struct TodayContent: View {
             sectionHeader
             BodyCards()
             IntakeSection()
+            SkinCard()
             rankCard
             Color.clear.frame(height: 110)
         }
@@ -1199,6 +1200,7 @@ struct ItemLine: View {
                             .padding(.horizontal, 6).frame(height: 16)
                             .background(Capsule().fill(hx(0x2a1214)))
                     }
+                    SkinTag(sk: item.sk)
                 }
             }
             Spacer(minLength: 6)

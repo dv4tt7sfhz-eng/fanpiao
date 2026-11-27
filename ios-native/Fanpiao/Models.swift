@@ -57,6 +57,8 @@ struct MealItem: Codable, Hashable, Identifiable, Sendable {
     var p: Double
     var cost: Double
     var done: Bool
+    /// 4.6 皮肤：2 = 容易长痘，-1 = 抗炎、对皮肤友好
+    var sk: Int?
     var rowID: String { "\(id)#\(i)" }
 }
 
@@ -112,6 +114,46 @@ struct HomeVM: Codable, Hashable, Sendable {
     var skipped: [String]?
     // 4.5.2 钱和饭点
     var prefs: PrefsVM?
+    // 4.6 痘痘分 / 炎症分
+    var skin: SkinVM?
+}
+
+struct SkinVM: Codable, Hashable, Sendable {
+    var plan: SkinDay
+    var eaten: SkinDay
+    var swap: SkinSwap?
+    var factors: [SkinFactor]
+}
+
+struct SkinDay: Codable, Hashable, Sendable {
+    var acne: Double
+    var infl: Double
+    var top: [SkinPart]
+    var good: [SkinPart]
+    var level: Int
+    var ilevel: Int
+}
+
+struct SkinPart: Codable, Hashable, Sendable {
+    var id: String
+    var n: String
+    var a: Double
+    var i: Double
+    var why: String
+}
+
+struct SkinSwap: Codable, Hashable, Sendable {
+    var from: String
+    var to: String
+    var save: Double
+    var slot: String
+}
+
+struct SkinFactor: Codable, Hashable, Sendable {
+    var n: String
+    var ev: String
+    var wa: Double
+    var wi: Double
 }
 
 /// 我的 → 设置 → 钱和饭点
