@@ -66,6 +66,7 @@ jobs:
           shot 3c-sheet-scrolled -fpNoSplash -fpTab 0 -fpShow sheet -fpSheetScroll 300
           # 4.5.0(31)：量底栏浮窗的位置（红框应该正好框住系统玻璃条），日志里有外面一层层的 UIView
           shot 46-probe -fpNoSplash -fpTab 0 -fpProbe
+          shot 48-settings -fpNoSplash -fpTab 3 -fpDemo -fpRoute settings
           # 4.5.1：场景页收进底栏浮窗的过程，定格成 8 张
           shot 47-gate-0 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.12
           shot 47-gate-1 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.25

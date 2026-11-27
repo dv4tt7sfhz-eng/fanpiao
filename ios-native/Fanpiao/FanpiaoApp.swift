@@ -1,10 +1,15 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct FanpiaoApp: App {
     @State private var model = AppModel()
     @State private var ui = UIState()
     @State private var motion = TodayMotion()
+
+    init() {
+        UNUserNotificationCenter.current().delegate = NotifDelegate.shared
+    }
 
     var body: some Scene {
         WindowGroup {

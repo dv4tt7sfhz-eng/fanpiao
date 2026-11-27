@@ -29,9 +29,14 @@ enum Route: Identifiable, Hashable {
 
     /// 按现在几点猜是哪一餐
     static func guessSlot() -> String {
-        let h = Calendar.current.component(.hour, from: Date())
-        return h < 10 ? "b" : h < 15 ? "l" : h < 20 ? "d" : "s"
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        let h = Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60
+        let t = times
+        return h < t.l - 2 ? "b" : h < t.l + 3 ? "l" : h < t.d + 2 ? "d" : "s"
     }
+
+    /// 自己设的三餐时间（4.5.2，我的 → 设置 → 钱和饭点）
+    static var times = MealTimes(b: 7, l: 12, d: 18)
 }
 
 struct RouteView: View {

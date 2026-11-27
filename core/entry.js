@@ -10,7 +10,7 @@ import { parseText, preview, FORMAT, aiPrompt } from "../www/js/aiimport.js";
 import { PROVIDERS, visionCfg, snapPrompt, sanitizeSnap, packPrompt, sanitizePack, packToItem } from "../www/js/ai.js";
 import { app } from "./ui-stub.js";
 import { IRON, herTargets, herView, herApi } from "./her.js";
-import { sceneApi } from "./scene.js";
+import { sceneApi, mealTimes } from "./scene.js";
 
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
@@ -130,6 +130,7 @@ function home(S, d) {
   return { date: d, T: tgt(T), planned: tot(tp), eaten: tot(te), meals, issues: issues(tp, T, S.prefs.budget), label: dayLabel(S, d), kindName: T.kind ? KIND[T.kind].n : "",
     planName: info.plan.n, planTag: info.plan.tag, week: weekOf(S, dateStr()), goalName: GOALS[T.goal].n, streak: streakOf(S, d), level: levelOf(S),
     profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: S.prefs.budget, accent: S.prefs.accent || "",
+    prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind },
     salt: r1(saltOf(tp.na)), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [] };
 }
 

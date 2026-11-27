@@ -251,6 +251,9 @@ struct SettingsSheet: View {
             .padding(16)
             .glassCard(cornerRadius: 22)
 
+            // 4.5.2 钱和饭点
+            MoneyTimesCard()
+
             // 4.4 女生模式
             let her = model.home?.her
             VStack(alignment: .leading, spacing: 12) {
@@ -442,5 +445,139 @@ struct WelcomeView: View {
         .tint(Color(hex: 0xf04d58))
         .sheet(isPresented: $form) { ProfileForm(isFirst: true).presentationDetents([.large]) }
         .sheet(isPresented: $importing) { ImportSheet().presentationDetents([.large]) }
+    }
+}
+
+
+/// 4.5.2 我的 → 设置 → 钱和饭点：每月饭钱、发生活费的日子、三餐时间、食堂称重单价、米饭价格、饭点提醒
+struct MoneyTimesCard: View {
+    @Environment(AppModel.self) private var model
+    @State private var month: Double = 0
+    @State private var payday = 1
+    @State private var per50 = 2.86
+    @State private var rice: Double = 1
+    @State private var times: [Date] = []
+    @State private var remind = false
+    @State private var ready = false
+    @State private var denied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(L.setMoney).font(.headline)
+                Text(L.setMoneySub).font(.caption).foregroundStyle(Palette.ink2)
+            }
+            row(L.setMonth) {
+                Stepper(month > 0 ? "¥\(Fmt.n(month))" : L.setMonthOff, value: $month, in: 0...3000, step: 50) { e in
+                    if !e { save(["month": month]) }
+                }
+                .fixedSize()
+            }
+            if month > 0 {
+                row(L.setPayday) {
+                    Stepper(L.setPaydayV(payday), value: $payday, in: 1...28) { e in
+                        if !e { save(["payday": payday]) }
+                    }
+                    .fixedSize()
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            Divider().overlay(.white.opacity(0.08))
+            Text(L.setTimes).font(.subheadline.weight(.semibold))
+            if times.count == 3 {
+                HStack(spacing: 8) {
+                    ForEach(0..<3, id: \.self) { i in
+                        VStack(spacing: 4) {
+                            Text(L.setTimeNames[i]).font(.caption).foregroundStyle(Palette.ink2)
+                            DatePicker("", selection: Binding(get: { times[i] }, set: { v in
+                                times[i] = v
+                                saveTimes()
+                            }), displayedComponents: .hourAndMinute)
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            Divider().overlay(.white.opacity(0.08))
+            row(L.setPer50) {
+                Stepper(L.setPer50V(per50), value: $per50, in: 1...8, step: 0.1) { e in
+                    if !e { save(["per50": (per50 * 100).rounded() / 100]) }
+                }
+                .fixedSize()
+            }
+            row(L.setRice) {
+                Stepper(L.setRiceV(rice), value: $rice, in: 0...5, step: 0.5) { e in
+                    if !e { save(["rice": rice]) }
+                }
+                .fixedSize()
+            }
+            Divider().overlay(.white.opacity(0.08))
+            Toggle(isOn: $remind) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.setRemind)
+                    Text(denied ? L.setRemindDenied : L.setRemindSub).font(.caption).foregroundStyle(denied ? Palette.bad : Palette.ink2)
+                }
+            }
+            .onChange(of: remind) { _, v in
+                guard ready else { return }
+                Task {
+                    if v, !(await Reminders.ask()) {
+                        denied = true
+                        remind = false
+                        return
+                    }
+                    denied = false
+                    save(["remind": v])
+                }
+            }
+        }
+        .padding(16)
+        .glassCard(cornerRadius: 22)
+        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: month > 0)
+        .onAppear(perform: load)
+    }
+
+    @ViewBuilder private func row<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            c()
+        }
+    }
+
+    private func load() {
+        let p = model.home?.prefs
+        month = p?.month ?? 0
+        payday = p?.payday ?? 1
+        per50 = p?.per50 ?? 2.86
+        rice = p?.rice ?? 1
+        remind = p?.remind ?? false
+        let t = p?.times ?? MealTimes(b: 7, l: 12, d: 18)
+        times = [t.b, t.l, t.d].map(date(of:))
+        Task { @MainActor in ready = true }
+    }
+
+    private func date(of h: Double) -> Date {
+        var c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        c.hour = Int(h)
+        c.minute = Int((h - Double(Int(h))) * 60 + 0.5)
+        return Calendar.current.date(from: c) ?? Date()
+    }
+
+    private func hours(_ d: Date) -> Double {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60
+    }
+
+    private func saveTimes() {
+        guard ready, times.count == 3 else { return }
+        save(["times": ["b": hours(times[0]), "l": hours(times[1]), "d": hours(times[2])]])
+    }
+
+    private func save(_ p: [String: Any]) {
+        guard ready else { return }
+        Task { await model.setPrefs(p) }
     }
 }

@@ -110,6 +110,24 @@ struct HomeVM: Codable, Hashable, Sendable {
     var ok: Bool?
     var feast: FeastVM?
     var skipped: [String]?
+    // 4.5.2 钱和饭点
+    var prefs: PrefsVM?
+}
+
+/// 我的 → 设置 → 钱和饭点
+struct PrefsVM: Codable, Hashable, Sendable {
+    var month: Double
+    var payday: Int
+    var per50: Double
+    var rice: Double
+    var times: MealTimes
+    var remind: Bool
+}
+
+struct MealTimes: Codable, Hashable, Sendable {
+    var b: Double
+    var l: Double
+    var d: Double
 }
 
 extension HomeVM {

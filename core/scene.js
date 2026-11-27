@@ -12,6 +12,12 @@ const emptyMeals = () => ({ b: [], l: [], d: [], s: [] });
 // 一顿饭在几点以后还没记，就算「漏记了」；几点开始算「这一顿」
 const END = { b: 10.5, l: 14, d: 20.5 };
 const WIN = [["b", 4, 10.5], ["l", 10.5, 14], ["s", 14, 16.5], ["d", 16.5, 20.5]];
+// 自己设的三餐开始时间（小时，可以有半点）；没设就是 7 / 12 / 18
+export function mealTimes(S) {
+  const t = (S.prefs && S.prefs.times) || {};
+  const c = (v, lo, hi, dft) => { const x = +v; return Number.isFinite(x) && x > 0 ? Math.min(hi, Math.max(lo, x)) : dft; };
+  return { b: c(t.b, 5, 10, 7), l: c(t.l, 10.5, 14.5, 12), d: c(t.d, 16, 21, 18) };
+}
 // 吃了别的、没记具体是什么：按这一顿常见的量估
 const EST = { b: [380, 550, 750], l: [550, 800, 1100], d: [550, 800, 1100], s: [150, 280, 450] };
 const SIZE_N = ["吃得少", "正常一份", "吃得多"];
@@ -109,6 +115,10 @@ export function sceneApi(h) {
       const { info } = ctx(S, d);
       const m = money(S, d), life = S.life || {}, seen = S.seen || {};
       const eh = hour < 4 ? hour + 24 : hour;
+      // 4.5.2：三餐时间可以自己设（我的 → 设置 → 钱和饭点），场景按自己的饭点切
+      const tm = mealTimes(S);
+      const END = { b: tm.l - 1.5, l: tm.l + 2, d: tm.d + 2.5 };
+      const WIN = [["b", 4, END.b], ["l", END.b, END.l], ["s", END.l, Math.max(END.l, tm.d - 1.5)], ["d", tm.d - 1.5, END.d]];
       const plan = day.plan;
       const done = (s) => plan.meals[s].some((it) => it.done);
       const has = (s) => plan.meals[s].length > 0;
@@ -122,11 +132,11 @@ export function sceneApi(h) {
       else if (gap >= 2 && seen.back !== d) key = "back";
       else if (m.isPayday && seen.payday !== m.start) key = "payday";
       else if (eh >= 23) key = "night";
-      else if (feast && eh >= (feast === "l" ? 10.5 : 16.5)) { key = "feast"; slot = feast; }
-      else if (missing.length && eh < 20 && !busy) { key = "fill"; slot = missing[0]; }
-      else if (busy) key = eh >= 19.5 ? "wrap" : "busy";
-      else if (!day.ok && eh < 11 && !done("b") && !done("l")) key = day.flags && day.flags.early ? "early" : "plan";
-      else if (eh >= 20 || (eh >= 18 && ["b", "l", "d"].every((s) => done(s) || skipped.has(s) || !has(s)))) key = "wrap";
+      else if (feast && eh >= (feast === "l" ? END.b : tm.d - 1.5)) { key = "feast"; slot = feast; }
+      else if (missing.length && eh < END.d - 0.5 && !busy) { key = "fill"; slot = missing[0]; }
+      else if (busy) key = eh >= END.d - 1 ? "wrap" : "busy";
+      else if (!day.ok && eh < END.b + 0.5 && !done("b") && !done("l")) key = day.flags && day.flags.early ? "early" : "plan";
+      else if (eh >= END.d - 0.5 || (eh >= tm.d && ["b", "l", "d"].every((s) => done(s) || skipped.has(s) || !has(s)))) key = "wrap";
       else {
         const w = WIN.find(([s, , b]) => eh < b && (s === "s" ? done("l") || skipped.has("l") : !done(s) && !skipped.has(s)));
         if (!w) key = "wrap";
@@ -280,7 +290,7 @@ export function sceneApi(h) {
       day.plan.meals[slot].push({ id: "q" + t, qty: 1, done: true });
       const n = rice | 0;
       if (n > 0) {
-        S.custom.push({ id: "r" + t, n: `米饭 ${n} 碗`, u: "份", c: "other", r: "manual", k: 230 * n, p: 4.5 * n, f: 0.5 * n, cb: 51 * n, $: (+S.prefs.rice || 1) * n, na: 0, fb: 0.5 * n, st: 1, mx: 1, on: false });
+        S.custom.push({ id: "r" + t, n: `米饭 ${n} 碗`, u: "份", c: "other", r: "manual", k: 230 * n, p: 4.5 * n, f: 0.5 * n, cb: 51 * n, $: (S.prefs.rice == null ? 1 : +S.prefs.rice) * n, na: 0, fb: 0.5 * n, st: 1, mx: 1, on: false });
         day.plan.meals[slot].push({ id: "r" + t, qty: 1, done: true });
       }
       day.picked = { ...(day.picked || {}), [slot]: "weigh" };

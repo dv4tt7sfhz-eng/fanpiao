@@ -178,6 +178,10 @@ final class AppModel {
             adopt(r.S)
             withAnimation(Motion.quick) { home = r.v }
             accent = r.v.accent
+            if let p = r.v.prefs {
+                Route.times = p.times
+                Reminders.sync(p)
+            }
             if r.v.date == Self.today, let d = try? JSONEncoder().encode(r.v) { try? d.write(to: homeFile) }
         } catch { say(error.localizedDescription) }
         await loadNow()

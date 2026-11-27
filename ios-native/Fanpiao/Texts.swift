@@ -209,6 +209,30 @@ enum L {
     static let setHabits = "吃饭的习惯"
     static let setBudget = "每天预算"
     static let setNoLimit = "不限"
+    // 4.5.2 钱和饭点
+    static let setMoney = "钱和饭点"
+    static let setMoneySub = "按你自己的生活费和吃饭时间来排；「此刻」也按这里的饭点切换"
+    static let setMonth = "每月饭钱"
+    static let setMonthOff = "不按月算"
+    static let setPayday = "发生活费"
+    static func setPaydayV(_ d: Int) -> String { "每月 \(d) 号" }
+    static let setTimes = "三餐时间"
+    static let setTimeNames = ["早饭", "午饭", "晚饭"]
+    static let setPer50 = "食堂称重"
+    static func setPer50V(_ v: Double) -> String { "¥\(String(format: "%.2f", v)) / 50 克" }
+    static let setRice = "一碗米饭"
+    static func setRiceV(_ v: Double) -> String { v <= 0 ? "免费" : "¥\(String(format: v == v.rounded() ? "%.0f" : "%.1f", v))" }
+    static let setRemind = "饭点提醒"
+    static let setRemindSub = "到了饭点轻轻提醒一下；点开直接选这一顿"
+    static let setRemindDenied = "通知被关掉了：去 iPhone 设置 → 通知 → 饭票 打开"
+    static let remindB = "早饭时间到了"
+    static let remindBSub = "点开看看今天怎么吃，饭票已经帮你排好了"
+    static let remindL = "该吃午饭了"
+    static let remindLSub = "今天的钱和蛋白还差多少，点开选一下这一顿"
+    static let remindD = "晚饭时间"
+    static let remindDSub = "吃完记一下，明天的也顺手排好"
+    static let remindPay = "今天发生活费"
+    static let remindPaySub = "点开把这个月的饭钱分一分，囤货也一起算好"
     static let setSnack = "要加餐"
     static let setProfile = "改身体资料"
     static let setAI = "让 AI 帮你填"
