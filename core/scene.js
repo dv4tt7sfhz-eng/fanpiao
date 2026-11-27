@@ -1,3 +1,4 @@
+import { skinOf } from "./skin.js";
 // 4.5 场景引擎：不同钟点、不同日子打开饭票，给不同的一套页面。
 // 这里只算数和判断「现在是哪个场景」，页面长什么样由 iPhone 那边画。
 import { dateStr, addDays, dayOf } from "../www/js/store.js";
@@ -88,7 +89,7 @@ export function sceneApi(h) {
     const stock = S.stock || {};
     const pool = enabled.map((f) => ((stock[f.id] || 0) > 0 ? { ...f, $: 0 } : f));
     const extra = SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean);
-    const plan = makePlan({ foods: pool, T, modes: o.modes || day.modes, budget: o.budget, snack: S.prefs.snack, locked, avoid: o.avoid || {},
+    const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: o.modes || day.modes, budget: o.budget, snack: S.prefs.snack, locked, avoid: o.avoid || {},
       seed: o.seed || Date.now(), skip, plate: info.plate, shareFix, extra, runs: o.runs || 4 });
     return plan.meals;
   }

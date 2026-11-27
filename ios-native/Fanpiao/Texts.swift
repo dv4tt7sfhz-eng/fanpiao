@@ -238,6 +238,8 @@ enum L {
     static let remindPay = "今天发生活费"
     static let remindPaySub = "点开把这个月的饭钱分一分，囤货也一起算好"
     static let setSnack = "要加餐"
+    static let setSkin = "少长痘模式"
+    static let setSkinSub = "排饭时少放升糖快的主食、牛奶和油炸的；热量和蛋白照样够。下次排饭生效"
     static let setProfile = "改身体资料"
     static let setAI = "让 AI 帮你填"
     static let setTheme = "主题色"

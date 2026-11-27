@@ -53,6 +53,11 @@ final class UIState {
         Task { @MainActor in
             if ms > 0 { try? await Task.sleep(for: .milliseconds(ms)) }
             guard gen == self.gateGen, self.gateOn, self.gateP < 0.01 else { return }
+            // 系统设置里开了「减弱动态效果」：不做变形，直接淡出
+            if UIAccessibility.isReduceMotionEnabled {
+                withAnimation(.easeOut(duration: 0.25)) { self.gateOn = false }
+                return
+            }
             let r = AccessoryAnchor.frame()
             var t = Transaction()
             t.disablesAnimations = true
@@ -73,6 +78,13 @@ final class UIState {
     /// 点底栏玻璃浮窗 / 离开很久回来：场景页从浮窗里长出来，铺满屏幕
     func gateShow() {
         guard !gateOn else { return }
+        if UIAccessibility.isReduceMotionEnabled {
+            gateGen += 1
+            gateP = 0
+            gateIntro = 1
+            withAnimation(.easeOut(duration: 0.25)) { gateOn = true }
+            return
+        }
         gateGen += 1
         let gen = gateGen
         let r = AccessoryAnchor.frame()

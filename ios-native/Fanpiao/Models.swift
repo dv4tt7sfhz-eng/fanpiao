@@ -178,6 +178,8 @@ struct PrefsVM: Codable, Hashable, Sendable {
     var rice: Double
     var times: MealTimes
     var remind: Bool
+    /// 4.8 少长痘模式
+    var skin: Bool?
 }
 
 struct MealTimes: Codable, Hashable, Sendable {

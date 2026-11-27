@@ -30,6 +30,7 @@ extension L {
     }
     static let skinTagHigh = "易长痘"
     static let skinTagGood = "抗炎"
+    static let skinHerPre = "经前一周皮肤本来就更容易冒痘，这几天升糖快的少吃一点更值"
 }
 
 private func acneColor(_ lv: Int) -> Color { lv >= 2 ? hx(0xe5404a) : lv == 1 ? hx(0xd9c38a) : hx(0x8fcaa5) }
@@ -113,6 +114,12 @@ struct SkinCard: View {
                                 }
                                 Spacer(minLength: 0)
                             }
+                            if h.herOn, let her = h.her, her.phase == "pre" || her.phase == "luteal", !her.pill {
+                                HStack(alignment: .top, spacing: 8) {
+                                    Image(systemName: "drop.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(hx(0xff7a96))
+                                    T(L.skinHerPre, 11.5, .medium, hx(0xd8c0c8)).fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                             if let s = sk.swap {
                                 HStack(alignment: .top, spacing: 8) {
                                     Image(systemName: "arrow.triangle.swap").font(.system(size: 12, weight: .bold)).foregroundStyle(hx(0x8fcaa5))
@@ -191,6 +198,14 @@ struct SkinSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .glassCard(cornerRadius: 18)
                 }
+                Toggle(isOn: Binding(get: { h.prefs?.skin ?? false }, set: { v in Task { await model.setPrefs(["skin": v]); if v { await model.replan() } } })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L.setSkin).font(.headline)
+                        Text(L.setSkinSub).font(.caption).foregroundStyle(Palette.ink2)
+                    }
+                }
+                .padding(16)
+                .glassCard(cornerRadius: 22)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L.skinFactorsTitle).font(.headline)
                     Text(L.skinFactorsSub).font(.caption).foregroundStyle(Palette.ink2)

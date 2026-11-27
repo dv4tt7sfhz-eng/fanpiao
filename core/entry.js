@@ -51,7 +51,7 @@ function replan(S, d, variety) {
   const stock = S.stock || {};
   const pool = enabled.map((f) => ((stock[f.id] || 0) > 0 ? { ...f, $: 0 } : f));
   const extra = SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean);
-  const plan = makePlan({ foods: pool, T, modes: day.modes, budget: S.prefs.budget, snack: S.prefs.snack, locked, avoid, seed: Date.now(), skip: info.skip, plate: info.plate, extra });
+  const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: day.modes, budget: S.prefs.budget, snack: S.prefs.snack, locked, avoid, seed: Date.now(), skip: info.skip, plate: info.plate, extra });
   day.plan = { meals: plan.meals }; day.tip = ""; day.src = "local"; day.T = { kcal: T.kcal, protein: T.protein }; day.pv = (day.pv || 0) + 1;
 }
 // 记好一餐以后：这一餐和之前的只留真吃了的（打勾的），后面几餐按今天还差多少重新排
@@ -71,7 +71,7 @@ function rebalance(S, d, slot) {
   const later = SLOTS.filter((s, k) => k > idx && !(info.skip || []).includes(s)), sumB = later.reduce((a, s) => a + (base[s] || 0), 0) || 1;
   const left = Math.max(0, (T.kcal - eatenK) / T.kcal), shareFix = {};
   for (const s of SLOTS) shareFix[s] = later.includes(s) ? ((base[s] || 0) / sumB) * left : 0;
-  const plan = makePlan({ foods: pool, T, modes: day.modes, budget: S.prefs.budget, snack: S.prefs.snack, locked, avoid: {}, seed: Date.now(), skip, plate: info.plate, shareFix, extra: SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean) });
+  const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: day.modes, budget: S.prefs.budget, snack: S.prefs.snack, locked, avoid: {}, seed: Date.now(), skip, plate: info.plate, shareFix, extra: SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean) });
   for (const [k, s] of SLOTS.entries()) if (k > idx) day.plan.meals[s] = plan.meals[s];
   day.src = "rebalance"; day.pv = (day.pv || 0) + 1;
 }
@@ -144,7 +144,7 @@ function home(S, d) {
   return { date: d, T: tgt(T), planned: tot(tp), eaten: tot(te), meals, issues: issues(tp, T, S.prefs.budget), label: dayLabel(S, d), kindName: T.kind ? KIND[T.kind].n : "",
     planName: info.plan.n, planTag: info.plan.tag, week: weekOf(S, dateStr()), goalName: GOALS[T.goal].n, streak: streakOf(S, d), level: levelOf(S),
     profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: S.prefs.budget, accent: S.prefs.accent || "",
-    prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind },
+    prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind, skin: !!S.prefs.skin },
     salt: r1(saltOf(tp.na)), learn: S.learn || {}, skin: skinView(SLOTS.flatMap((sl) => day.plan.meals[sl].map((it) => ({ ...it, slot: sl }))), get), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [] };
 }
 

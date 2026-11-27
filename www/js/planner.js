@@ -37,7 +37,7 @@ export function shareOf(snack, skip = []) {
 }
 
 export function scorePlan(meals, ctx) {
-  const { T, budget, byId, cand, avoid, snack, skip = [], plate, shareFix } = ctx;
+  const { T, budget, byId, cand, avoid, snack, skip = [], plate, shareFix, skinA = null } = ctx;
   const get = (id) => byId[id];
   const all = SLOTS.flatMap((s) => meals[s]);
   const t = sumItems(all, get);
@@ -91,6 +91,8 @@ export function scorePlan(meals, ctx) {
       if (seen[it.id]) sc += f.r === "staple" ? 0.5 : 1.2;
       seen[it.id] = (seen[it.id] || 0) + it.qty;
       if (avoid && avoid[s] && avoid[s].has(it.id)) sc += 1.2;
+      // 少长痘模式：升糖快的主食、牛奶、乳清、油炸的少排一点（软约束，不会为它牺牲热量和蛋白）
+      if (skinA) sc += 0.08 * Math.max(0, skinA(f)) * it.qty;
     }
   }
   for (const id in seen) if (seen[id] > byId[id].mx) sc += 50 * (seen[id] - byId[id].mx);
@@ -100,14 +102,16 @@ export function scorePlan(meals, ctx) {
 // opts: foods(已勾选的食物) T(目标) modes{b,l,d} budget snack seed locked{slot:[items]} avoid{slot:Set}
 // start: 给一份现成的搭配（比如 AI 排的），只调数量不换食物，让数字对上目标
 export function makePlan(opts) {
-  const { foods, T, modes, budget = 0, snack = true, seed = Date.now(), locked = {}, avoid = null, start = null, skip = [], plate = false, shareFix = null, extra = [], runs: runsOpt = 0 } = opts;
+  const { foods, T, modes, budget = 0, snack = true, seed = Date.now(), locked = {}, avoid = null, start = null, skip = [], plate = false, shareFix = null, extra = [], runs: runsOpt = 0, skinA: skinFn = null } = opts;
   // extra：已经吃了、但不在可选食物里的东西（比如记的一杯奶茶），只用来算数，不会被排进去
   const byId = Object.fromEntries([...extra, ...foods].map((f) => [f.id, f]));
   const cand = {};
   for (const s of SLOTS) cand[s] = candidates(s, modes[s] || "cold", foods);
   if (!snack) cand.s = [];
   for (const s of skip) cand[s] = [];
-  const ctx = { T, budget, byId, cand, avoid, snack, skip, plate, shareFix };
+  const skinMemo = {};
+  const skinA = skinFn ? (f) => (skinMemo[f.id] ??= skinFn(f)) : null;
+  const ctx = { T, budget, byId, cand, avoid, snack, skip, plate, shareFix, skinA };
   const lockedOk = (s) => (locked[s] || []).filter((it) => byId[it.id]).map((it) => ({ ...it, lock: true }));
   const R = rng(seed);
   const pick = (arr) => arr[Math.floor(R() * arr.length)];

@@ -247,6 +247,12 @@ struct SettingsSheet: View {
                 }
                 Toggle(L.setSnack, isOn: $snack)
                     .onChange(of: snack) { _, v in if ready { Task { await model.setPrefs(["snack": v]) } } }
+                Toggle(isOn: Binding(get: { model.home?.prefs?.skin ?? false }, set: { v in Task { await model.setPrefs(["skin": v]) } })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L.setSkin)
+                        Text(L.setSkinSub).font(.caption).foregroundStyle(Palette.ink2)
+                    }
+                }
             }
             .padding(16)
             .glassCard(cornerRadius: 22)
