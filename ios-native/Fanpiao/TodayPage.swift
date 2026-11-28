@@ -531,8 +531,10 @@ struct HeroCard: View {
         // 开场升起（heroRise 226→0）和切到饮食（hero 0→330）：A 照原来的距离走，B/C 换算成“正好藏到线下面”的距离
         let hide = spot == .a ? 1.0 : (f.height + 6) / 226
         let drop = spot == .a ? g.d("hero") + g.s("heroY") * g.K : g.d("hero") / 330 * 226 * hide
-        let y = f.minY + drop + Double(ui.heroRise) * hide
-        let clipH = spot == .a ? max(0, g.cB) : max(0, g.cT + spot.below(f))
+        let sink = drop + Double(ui.heroRise) * hide
+        let y = f.minY + sink
+        // B/C：往下藏的时候，卡片顶边以下露出的那一截跟着收掉，看起来是躲到卡片后面，而不是从卡片面上滑过去
+        let clipH = spot == .a ? max(0, g.cB) : max(0, g.cT + max(0, spot.below(f) - sink))
         return ZStack(alignment: .topLeading) {
             Mascot(spot: spot)
                 .frame(width: f.width, height: f.height)
@@ -1546,7 +1548,7 @@ enum CatSpot: String {
     var art: (prefix: String, aspect: Double, ledge: Double, center: Double, height: Double) {
         switch self {
         case .a: return ("cat_", 1.0604, 1.0, 0.5, 146)
-        case .b: return ("catS_", 0.9009, 0.7708, 0.5211, 144.7)
+        case .b: return ("catS_", 0.9009, 0.7708, 0.5211, 138.4)
         case .c: return ("catP_", 1.5739, 0.8481, 0.5211, 97.0)
         }
     }
@@ -1560,8 +1562,9 @@ enum CatSpot: String {
             // 脚踩在按钮上沿，右边离卡片边 9pt；最高的爪子在编辑钮下面
             return CGRect(x: 362 - w, y: 380 - h, width: w, height: h)
         case .b, .c:
-            // 身体中线对着 x=214（“今日 ▸”和右上角 PRO 之间），卡片顶边对齐
-            return CGRect(x: 214 - a.center * w, y: cT - a.ledge * h, width: w, height: h)
+            // 身体中线放在“今日 ▸”（最长“上周三 ▸”到 x≈159）和右上角 PRO（x≥294，y≤102）之间，卡片顶边对齐
+            let cx = self == .b ? 230.0 : 234.0
+            return CGRect(x: cx - a.center * w, y: cT - a.ledge * h, width: w, height: h)
         }
     }
 
