@@ -13,10 +13,7 @@ struct FanpiaoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                // 5.2 方案截图：-fpHome a|b|c 直接看新首页
-                if let k = ProtoKind.current { ProtoRoot(kind: k) } else { RootView() }
-            }
+            RootView()
                 .environment(model)
                 .environment(ui)
                 .environment(motion)
@@ -25,7 +22,8 @@ struct FanpiaoApp: App {
     }
 }
 
-/// 整体框架照 Norg 可点预览：开场标志 → 四个标签页。底栏用苹果原生 TabView，iOS 26 上就是液态玻璃（按住拖动时的玻璃泡泡也是系统自带的）。
+/// 5.2 整体框架（从第一性原理重做）：打开就是「今天」——下一顿吃什么、一个大大的「吃了」；
+/// 底栏三个标签：今天 / 这周 / 我的；底栏上面一直有一条「记一笔」（液态玻璃浮窗），吃了什么都能随手记。
 struct RootView: View {
     @Environment(UIState.self) private var ui
     @Environment(AppModel.self) private var model
@@ -38,25 +36,24 @@ struct RootView: View {
         @Bindable var ui = ui
         @Bindable var model = model
         TabView(selection: $ui.tab) {
-            // 4.5.1：「此刻」不再是标签——打开 App 先看场景页（GateLayer），选完 / 做完再进来
-            Tab(L.tabDay, systemImage: "calendar", value: 0) {
+            Tab("今天", systemImage: "fork.knife", value: 0) {
                 NavigationStack {
-                    TodayPage()
-                        .toolbar(.hidden, for: .navigationBar)
+                    HomePage().toolbar(.hidden, for: .navigationBar)
                 }
-                .modifier(TabEnter(tag: 0))
             }
-            Tab(L.tabPlan, systemImage: "dumbbell.fill", value: 1) {
-                PlanPage()
-                    .modifier(TabEnter(tag: 1))
+            Tab("这周", systemImage: "chart.bar.fill", value: 1) {
+                NavigationStack {
+                    WeekPage().toolbar(.hidden, for: .navigationBar)
+                }
             }
-            Tab(L.tabMe, systemImage: "person.fill", value: 3) {
-                MePage()
-                    .modifier(TabEnter(tag: 3))
+            Tab("我的", systemImage: "person.fill", value: 3) {
+                NavigationStack {
+                    MyPage().toolbar(.hidden, for: .navigationBar)
+                }
             }
         }
-        .modifier(TabChrome())
-        .tint(Accent.of(model.accent).tint)
+        .modifier(RecordBar(tap: { ui.record = SlotPick(slot: currentSlot) }, snap: { model.route = .snap }))
+        .tint(PS.red)
         .environment(\.designK, width / 390)
         .environment(\.zoomNS, zoom)
         .onGeometryChange(for: CGFloat.self) { proxy in
@@ -64,11 +61,8 @@ struct RootView: View {
         } action: { w in
             if w > 0 { width = w }
         }
-        .background(hx(0x0c0a0b))
-        // 4.5.0（31）：整页上的玻璃条画在最上层（比底栏和系统浮窗都高，起飞那一刻能正好盖住原来的浮窗）
-        .overlay { MealPillLayer(k: Double(width / 390)) }
-        // 4.5.1：场景页盖在主页面上面；选完、做完缩进底栏玻璃浮窗
-        .overlay { GateLayer(k: Double(width / 390)) }
+        .background(PS.bg)
+        .sheet(item: $ui.record) { p in RecordSheet(slot: p.slot) }
         .overlay(alignment: .top) {
             if let t = model.toast {
                 ToastView(text: t)
@@ -106,70 +100,60 @@ struct RootView: View {
         .task {
             WhatsNew.existingAtLaunch = model.hasProfile
             if !LaunchArgs.has("-fpNoSplash") { ui.playBoot() }
-            ui.gateEnter(delay: LaunchArgs.has("-fpNoSplash") ? 150 : 520)
+            await prepare()
             await model.refresh()
-            // 截图检查用：把场景页定格在收到一半的样子（-fpGateP 0.5）
-            if let x = Double(LaunchArgs.value("-fpGateP") ?? "") {
-                try? await Task.sleep(for: .milliseconds(3000))
-                let r = AccessoryAnchor.frame()
-                var t = Transaction()
-                t.disablesAnimations = true
-                withTransaction(t) {
-                    ui.gateRect = r
-                    ui.gateHideAcc = r != nil
-                    ui.gateP = x
-                }
-            }
-            // 录屏用：场景页选完收进浮窗 → 点浮窗长出来 → 先跳过 → 换几个标签
-            if LaunchArgs.has("-fpGateDemo") {
-                for _ in 0..<100 where ui.gateOn { try? await Task.sleep(for: .milliseconds(200)) }
-                try? await Task.sleep(for: .milliseconds(2200))
-                ui.gateShow()
-                try? await Task.sleep(for: .milliseconds(3400))
-                ui.gateFinish()
-                try? await Task.sleep(for: .milliseconds(2400))
-                for t in [1, 3, 0] {
-                    ui.tab = t
-                    try? await Task.sleep(for: .milliseconds(1500))
-                }
+            await model.loadNow()
+            // 更新后第一次打开：弹一次「这次更新了什么」
+            if model.hasProfile, WhatsNew.due(existing: WhatsNew.existingAtLaunch), model.route == nil, !LaunchArgs.has("-fpNoNews") {
+                try? await Task.sleep(for: .milliseconds(1400))
+                if model.route == nil, ui.record == nil { model.route = .whatsNew }
             }
             if let k = LaunchArgs.value("-fpMoment"), let kind = MomentKind(rawValue: k) {
                 try? await Task.sleep(for: .milliseconds(600))
                 model.show(kind)
             }
-            // 录屏用：依次从入口框里放大打开 囤货柜 → 每元蛋白 → 奶茶计算
-            if LaunchArgs.has("-fpZoomDemo") {
-                for r in [Route.stock, .value, .tea] {
-                    try? await Task.sleep(for: .milliseconds(1600))
-                    model.route = r
-                    try? await Task.sleep(for: .milliseconds(2200))
-                    model.route = nil
-                }
+            // 截图用：-fpRecord 一打开就弹出「吃了什么」
+            if LaunchArgs.has("-fpRecord") {
+                try? await Task.sleep(for: .milliseconds(1200))
+                ui.record = SlotPick(slot: currentSlot)
+            }
+            if let s = LaunchArgs.value("-fpMeal") {
+                try? await Task.sleep(for: .milliseconds(1200))
+                ui.mealDetail = SlotPick(slot: s)
             }
         }
-        .onChange(of: model.hasProfile) { _, v in if v { Task { await model.refresh() } } }
-        // 5.0 更新后第一次：场景页收起来以后弹一次「这次更新了什么」
-        .onChange(of: ui.gateOn) { _, on in
-            if !on, model.hasProfile, WhatsNew.due(existing: WhatsNew.existingAtLaunch), model.route == nil {
-                Task {
-                    try? await Task.sleep(for: .milliseconds(700))
-                    model.route = .whatsNew
-                }
-            }
-        }
-        // 离开超过 30 分钟再回来：重新看一次此刻的场景（从底栏浮窗里长出来）
+        .onChange(of: model.hasProfile) { _, v in if v { Task { await model.refresh(); await model.loadNow() } } }
+        // 回到前台：重新算「现在该吃哪一顿」
         .onChange(of: phase) { _, p in
-            if p == .background {
-                ui.noteLeaving()
-            } else if p == .active, let t = ui.leftAt {
-                ui.leftAt = nil
-                if Date().timeIntervalSince(t) >= 1800, model.hasProfile {
-                    model.clearOverride()
-                    Task { await model.loadNow() }
-                    ui.gateShow()
-                }
+            if p == .active { Task { await model.refresh(); await model.loadNow() } }
+        }
+    }
+
+    /// 底栏「记一笔」默认记到哪一顿：首页正在说的那一顿
+    private var currentSlot: String {
+        model.home.flatMap { DayPlan($0, hour: model.hour).focus?.id } ?? Route.guessSlot()
+    }
+
+    /// 截图用：-fpFresh 换一份干净的示例；-fpEaten b,l 只把这几顿打勾；-fpAte l:o_hmj 午饭吃了别的
+    private func prepare() async {
+        if LaunchArgs.has("-fpFresh") { model.protoReset() }
+        guard LaunchArgs.has("-fpEaten") || LaunchArgs.has("-fpAte") else { return }
+        await model.refresh()
+        if let e = LaunchArgs.value("-fpEaten") {
+            let want = Set(e.split(separator: ",").map(String.init).filter { $0 != "-" })
+            for m in model.home?.meals ?? [] {
+                for it in m.items where it.done != want.contains(m.slot) { await model.toggle(m.slot, it.i) }
             }
         }
+        if let a = LaunchArgs.value("-fpAte") {
+            let p = a.split(separator: ":").map(String.init)
+            if p.count == 2 {
+                await model.addFood(p[0], id: p[1], qty: 1, done: true)
+                await model.rebalance(p[0])
+            }
+        }
+        model.moment = nil
+        model.toast = nil
     }
 }
 

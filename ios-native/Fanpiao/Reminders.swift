@@ -70,7 +70,7 @@ final class NotifDelegate: NSObject, UNUserNotificationCenterDelegate, @unchecke
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         await MainActor.run {
-            UIState.current?.gateShow()
+            UIState.current?.tab = 0
         }
     }
 }

@@ -1,0 +1,189 @@
+import SwiftUI
+
+// MARK: - 5.2「这周」：每天吃够没有、花了多少钱；体重、皮肤、分享都在这里
+
+struct WeekPage: View {
+    @Environment(AppModel.self) private var model
+    @State private var rec: RecordsVM?
+
+    private var days: [DayRecord] { (rec?.days ?? []).filter { $0.e.kcal > 0 } }
+    private var okDays: Int { days.filter { $0.T.protein > 0 && $0.e.p >= $0.T.protein * 0.9 }.count }
+    private var spent: Double { days.reduce(0) { $0 + $1.e.cost } }
+    private var avgP: Double { days.isEmpty ? 0 : days.reduce(0) { $0 + $1.e.p } / Double(days.count) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("这周").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
+                summary
+                if !days.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(days.reversed()) { d in dayRow(d) }
+                    }
+                    .background(PS.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                } else {
+                    Text("这周还没有记录。吃完一顿点一下「吃了」，这里就会有了。")
+                        .font(.system(size: 14)).foregroundStyle(PS.ink2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(18)
+                        .background(PS.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
+                VStack(spacing: 8) {
+                    link("scalemass.fill", "体重", weightText, .weight)
+                    link("face.smiling", "皮肤（会不会长痘）", "看看哪些吃的容易长痘", .skin)
+                    link("square.and.arrow.up", "这周的分享卡", "发给朋友看看这周吃得怎么样", .shareCard)
+                    link("calendar", "全部记录", "每一天吃了什么", .records)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 40)
+        }
+        .scrollIndicators(.hidden)
+        .background(PS.bg.ignoresSafeArea())
+        .task { rec = await model.records(7) }
+        .onChange(of: model.home?.eaten.kcal) { Task { rec = await model.records(7) } }
+    }
+
+    private var weightText: String {
+        if let w = model.stats?.w.last { return "最近 \(Fmt.one(w.kg)) kg" }
+        return "记一下，看看有没有长"
+    }
+
+    private var summary: some View {
+        HStack(spacing: 0) {
+            stat("\(okDays)/\(max(days.count, 1))", "天蛋白吃够了", PS.pro)
+            stat("\(Fmt.n(avgP))g", "平均每天蛋白", PS.ink)
+            stat("¥\(Fmt.n(spent))", "这周花的饭钱", PS.ink)
+        }
+        .padding(.vertical, 18)
+        .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func stat(_ v: String, _ l: String, _ c: Color) -> some View {
+        VStack(spacing: 6) {
+            Text(v).font(.system(size: 24, weight: .black)).foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.7)
+            Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(PS.ink2)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func dayRow(_ d: DayRecord) -> some View {
+        let f = d.T.protein > 0 ? min(1, d.e.p / d.T.protein) : 0
+        let ok = f >= 0.9
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(PF.date(d.d)).font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink)
+                Text("\(Fmt.k(d.e.kcal)) 千卡 · ¥\(Fmt.yuan(d.e.cost))").font(.system(size: 12.5)).foregroundStyle(PS.ink2)
+            }
+            .frame(width: 128, alignment: .leading)
+            VStack(alignment: .leading, spacing: 5) {
+                Bar(frac: f, color: ok ? PS.pro : hx(0xf0a25a), h: 8)
+                Text("蛋白 \(Fmt.n(d.e.p)) / \(Fmt.n(d.T.protein))g").font(.system(size: 12, weight: .semibold)).foregroundStyle(ok ? PS.pro : PS.ink2)
+            }
+            Image(systemName: ok ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(ok ? PS.pro : PS.ink3)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 13)
+        .overlay(alignment: .bottom) { Rectangle().fill(PS.line).frame(height: 1).padding(.leading, 16) }
+    }
+
+    private func link(_ icon: String, _ t: String, _ s: String, _ r: Route) -> some View {
+        Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }.buttonStyle(.plain)
+    }
+}
+
+// MARK: - 5.2「我的」：目标、预算、饭点、计划；囤货柜、学堂这些工具都放这里
+
+struct MyPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("我的").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
+                head
+                group("吃什么、花多少") {
+                    row("target", "目标和身体资料", goalText, .profile)
+                    row("list.bullet.rectangle", "饮食计划", model.home?.planName ?? "", .plans)
+                    row("yensign.circle", "饭钱、饭点和提醒", "每月饭钱、三餐时间、食堂称重价", .settings)
+                }
+                group("工具") {
+                    row("archivebox.fill", "囤货柜", "宿舍里还剩什么，排饭先用它", .stock)
+                    row("chart.bar.xaxis", "每元蛋白", "同样的钱，哪样蛋白最多", .value)
+                    row("cup.and.saucer.fill", "奶茶计算", "这杯喝了要少吃多少", .tea)
+                    row("magnifyingglass", "食物库", "1700 多种常见食物，能勾选能自己加", .foods)
+                    row("camera.viewfinder", "拍照识别设置", "用哪个 AI 帮你估算", .aiSettings)
+                }
+                group("学一点") {
+                    row("book.fill", "饭票学堂", "蛋白、热量、外卖怎么选", .school)
+                    row("rosette", "成就", "", .achievements)
+                }
+                group("其他") {
+                    row("paintpalette.fill", "主题色", "", .themes)
+                    row("externaldrive.fill", "备份和恢复", "换手机、重装前存一份", .backup)
+                    row("sparkles", "这次更新了什么", "", .whatsNew)
+                }
+                Text("饭票 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
+                    .font(.system(size: 12)).foregroundStyle(PS.ink3).frame(maxWidth: .infinity).padding(.top, 6)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 40)
+        }
+        .scrollIndicators(.hidden)
+        .background(PS.bg.ignoresSafeArea())
+    }
+
+    private var goalText: String {
+        guard let h = model.home else { return "" }
+        return "\(h.goalName) · 每天蛋白 \(Fmt.n(h.T.protein))g · \(Fmt.k(h.T.kcal)) 千卡"
+    }
+
+    private var head: some View {
+        HStack(spacing: 14) {
+            Image("catAvatar").resizable().scaledToFill()
+                .frame(width: 64, height: 64)
+                .background(hx(0x3a1218))
+                .clipShape(Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.home?.goalName ?? "我").font(.system(size: 20, weight: .heavy)).foregroundStyle(PS.ink)
+                if let h = model.home {
+                    Text("每天预算 ¥\(Fmt.n(h.budget)) · 已经连续 \(Fmt.n(h.streak)) 天").font(.system(size: 13)).foregroundStyle(PS.ink2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func group<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(t).font(.system(size: 14, weight: .heavy)).foregroundStyle(PS.ink2).padding(.leading, 4)
+            VStack(spacing: 8) { c() }
+        }
+    }
+
+    private func row(_ icon: String, _ t: String, _ s: String, _ r: Route) -> some View {
+        Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }.buttonStyle(.plain)
+    }
+}
+
+struct MyRow: View {
+    let icon: String
+    let title: String
+    let sub: String
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 17, weight: .bold)).foregroundStyle(PS.red)
+                .frame(width: 34, height: 34).background(hx(0x2a1417), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink)
+                if !sub.isEmpty { Text(sub).font(.system(size: 12.5)).foregroundStyle(PS.ink2).lineLimit(1) }
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink3)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(Rectangle())
+    }
+}

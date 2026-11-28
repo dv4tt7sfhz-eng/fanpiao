@@ -18,6 +18,10 @@ enum LaunchArgs {
 final class UIState {
     /// 0 = 今天，1 = 排餐，3 = 我的（4.5.1 起「此刻」不再是标签，变成打开 App 先看的场景页）
     var tab: Int = { let t = Int(LaunchArgs.value("-fpTab") ?? "") ?? 0; return t == 4 ? 0 : t }()
+    /// 5.2：「记一笔」弹出来记哪一顿（nil = 没弹）
+    var record: SlotPick? = nil
+    /// 5.2 截图用：一打开就看某一顿的详细
+    var mealDetail: SlotPick? = nil
 
     // MARK: 4.5.1 场景页（打开 App 先看它；选完、做完，它就缩进底栏的玻璃浮窗，露出主页面）
     /// 场景页在不在

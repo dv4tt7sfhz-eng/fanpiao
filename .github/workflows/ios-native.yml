@@ -60,104 +60,43 @@ jobs:
           shot() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep 7; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
           shotl() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep 13; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
           shot 0-welcome -fpNoSplash -fpTab 0
-          shot 1-today -fpNoSplash -fpTab 0 -fpDemo
-          shotl 60-a1 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome a -fpHour 11.6 -fpEaten b
-          shotl 60-a2 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome a -fpHour 11.6 -fpEaten b -fpRecord -fpQuery 黄焖鸡
-          shotl 60-a3 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome a -fpHour 12.7 -fpEaten b,l -fpJustAte l
-          shotl 60-a4 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome a -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l
-          shotl 60-b1 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome b -fpHour 11.6 -fpEaten b
-          shotl 60-b2 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome b -fpHour 11.6 -fpEaten b -fpRecord -fpQuery 黄焖鸡
-          shotl 60-b3 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome b -fpHour 12.7 -fpEaten b,l -fpJustAte l
-          shotl 60-b4 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome b -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l
-          shotl 60-c1 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome c -fpHour 11.6 -fpEaten b
-          shotl 60-c2 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome c -fpHour 11.6 -fpEaten b -fpQuery 黄焖鸡
-          shotl 60-c3 -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHome c -fpHour 12.7 -fpEaten b -fpAte l:o_hmj
-          shot 2-diet -fpNoSplash -fpTab 0 -fpMode diet
-          shot 3-sheet -fpNoSplash -fpTab 0 -fpShow sheet
-          shot 3b-dietpage -fpNoSplash -fpTab 0 -fpShow diet
-          shot 3c-sheet-scrolled -fpNoSplash -fpTab 0 -fpShow sheet -fpSheetScroll 300
-          # 4.5.0(31)：量底栏浮窗的位置（红框应该正好框住系统玻璃条），日志里有外面一层层的 UIView
-          shot 46-probe -fpNoSplash -fpTab 0 -fpProbe
+          # 5.2 首页：下一顿吃什么 + 吃了；底栏上面「记一笔」
+          H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
+          shotl 70-home-noon $H -fpHour 11.6 -fpEaten b
+          shotl 71-home-record $H -fpHour 11.6 -fpEaten b -fpRecord -fpQuery 黄焖鸡
+          shotl 72-home-after $H -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l
+          shotl 73-home-missed $H -fpHour 13.2 -fpEaten -
+          shotl 74-home-morning $H -fpMorning -fpHour 7.3
+          shotl 75-home-done $H -fpHour 21.5 -fpEaten b,l,s,d
+          shotl 76-home-meal $H -fpHour 11.6 -fpEaten b -fpMeal d
+          shotl 77-home-change $H -fpHour 11.6 -fpEaten b -fpChange l
+          shotl 78-home-record0 $H -fpHour 11.6 -fpEaten b -fpRecord
+          shotl 79-home-scroll $H -fpHour 11.6 -fpEaten b -fpHomeScroll 520
+          shotl 80-week $H -fpTab 1 -fpHour 20 -fpEaten b,l,s,d
+          shotl 81-me $H -fpTab 3
           shot 48-settings -fpNoSplash -fpTab 3 -fpDemo -fpRoute settings
-          shot 49-skin -fpNoSplash -fpTab 0 -fpDemo -fpRoute skin
-          shot 49b-skin-card -fpNoSplash -fpTab 0 -fpDemo -fpScroll 900
+          shot 49-skin -fpNoSplash -fpTab 1 -fpDemo -fpRoute skin
           shot 50-share -fpNoSplash -fpTab 3 -fpDemo -fpRoute share
-          shot 50b-share-week -fpNoSplash -fpTab 3 -fpDemo -fpRoute share -fpSharePage 1
           shot 51-backup -fpNoSplash -fpTab 3 -fpDemo -fpRoute backup
           shot 52-whatsnew -fpNoSplash -fpTab 0 -fpDemo -fpRoute new
-          shot 55-cat-wave -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill -fpTitle 凯圣王碳循环
-          shot 55-cat-cheer -fpNoSplash -fpTab 0 -fpDemo -fpCat cheer -fpStill -fpTitle 凯圣王碳循环
-          shot 55-cat-morning -fpNoSplash -fpTab 0 -fpDemo -fpCat morning -fpStill -fpTitle 凯圣王碳循环
-          shot 55-cat-night -fpNoSplash -fpTab 0 -fpDemo -fpCat night -fpStill -fpTitle 凯圣王碳循环
-          shot 55-cat-short -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill
-          shot 55-cat-empty -fpNoSplash -fpTab 0 -fpCat wave -fpStill
-          # 4.5.1：场景页收进底栏浮窗的过程，定格成 8 张
-          shot 47-gate-0 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.12
-          shot 47-gate-1 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.25
-          shot 47-gate-2 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.38
-          shot 47-gate-3 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.5
-          shot 47-gate-4 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.62
-          shot 47-gate-5 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.74
-          shot 47-gate-6 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.86
-          shot 47-gate-7 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.96
-          xcrun simctl spawn "$DEV" log show --last 1m --style compact --predicate 'eventMessage CONTAINS "FPPROBE"' > ../shots/probe.txt 2>/dev/null || true
-          shot 4-plan -fpNoSplash -fpTab 1
-          shot 6-me -fpNoSplash -fpTab 3
-          shot 7-foods -fpNoSplash -fpTab 0 -fpRoute foods
-          shot 8-school -fpNoSplash -fpTab 0 -fpRoute school
-          shot 9-level -fpNoSplash -fpTab 0 -fpRoute level
-          shot 10-ai -fpNoSplash -fpTab 0 -fpRoute ai
-          shot 11-stock -fpNoSplash -fpTab 0 -fpRoute stock
-          shot 12-value -fpNoSplash -fpTab 0 -fpRoute value
-          shot 13-tea -fpNoSplash -fpTab 0 -fpRoute tea
-          shot 14-snap -fpNoSplash -fpTab 1 -fpRoute snap
-          shot 15-aiset -fpNoSplash -fpTab 1 -fpRoute aiset
+          shot 7-foods -fpNoSplash -fpTab 3 -fpRoute foods
+          shot 8-school -fpNoSplash -fpTab 3 -fpRoute school
+          shot 11-stock -fpNoSplash -fpTab 3 -fpRoute stock
+          shot 12-value -fpNoSplash -fpTab 3 -fpRoute value
+          shot 13-tea -fpNoSplash -fpTab 3 -fpRoute tea
+          shot 14-snap -fpNoSplash -fpTab 0 -fpRoute snap
           shot 16-comfort -fpNoSplash -fpTab 0 -fpMoment comfort
-          shot 17-water -fpNoSplash -fpTab 0 -fpMoment water
-          shot 18-intake -fpNoSplash -fpTab 0 -fpScroll 560
-          # 4.5「此刻」：每个场景一套页面
-          N="-fpNoSplash -fpTab 4 -fpDemo"
-          shot 30-now-plan $N -fpMorning -fpHour 7.5
-          shot 31-now-plan2 $N -fpHour 7.5 -fpScene plan -fpNowScroll 470
-          shot 32-now-early $N -fpHour 7.2 -fpScene early
-          shot 33-now-meal $N -fpHour 11.5 -fpScene meal:l
-          shot 34-now-meal2 $N -fpHour 11.5 -fpScene meal:l -fpNowScroll 420
-          shot 35-now-fill $N -fpHour 12 -fpScene fill:b
-          shot 36-now-fill2 $N -fpHour 13 -fpScene fill:l -fpFillOther -fpNowScroll 300
-          shot 37-now-snack $N -fpHour 15 -fpScene snack
-          shot 38-now-feast $N -fpHour 18 -fpScene feast:d
-          shot 39-now-wrap $N -fpHour 21 -fpScene wrap
-          shot 40-now-wrap2 $N -fpHour 21 -fpScene wrap -fpNowScroll 560
-          shot 41-now-night $N -fpHour 0.6 -fpScene night
-          shot 42-now-back $N -fpScene back -fpLastOpen 2026-11-20
-          shot 43-now-payday $N -fpScene payday
-          shot 44-now-away $N -fpScene away
-          shot 45-now-busy $N -fpScene busy
-          # 4.4 女生模式（放最后：会把演示数据换成女生的）
-          shot 20-her-today -fpNoSplash -fpTab 0 -fpHer -fpScroll 330
-          shot 21-her-body -fpNoSplash -fpTab 0 -fpScroll 640
-          shot 22-her-cycle -fpNoSplash -fpTab 0 -fpRoute cycle
-          shot 23-her-share -fpNoSplash -fpTab 3 -fpRoute share
-          shot 24-her-nonum -fpNoSplash -fpTab 0 -fpHer -fpNonum -fpMode diet
-          shot 25-her-intake -fpNoSplash -fpTab 0 -fpScroll 900
-          # 录两段视频看动画：开场；排餐/饮食来回切换 + 卡片长成整页再收回
+          # 女生模式（放最后：会把演示数据换成女生的）
+          shot 20-her-home -fpNoSplash -fpTab 0 -fpHer
+          shot 22-her-cycle -fpNoSplash -fpTab 3 -fpRoute cycle
+          # 录屏：开场；点「吃了」以后卡片换成下一顿
           # 录屏偶尔会卡住：启动最多等 40 秒，停录最多等 25 秒，卡住就强行结束、接着往下录
           rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
             xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & P=$!; sleep 1
             perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
             sleep "$t"; kill -INT $P; ( sleep 25; kill -9 $P 2>/dev/null ) & W=$!; wait $P || true; kill $W 2>/dev/null || true; }
-          rec v-boot 4
-          rec v-cat 9 -fpTab 0 -fpDemo -fpCat wave
-          rec v-auto 14 -fpNoSplash -fpTab 0 -fpAutoplay
-          rec v-zoom 15 -fpNoSplash -fpTab 0 -fpZoomDemo
-          rec v-moment 11 -fpNoSplash -fpTab 0 -fpMoment cheer
-          rec v-sheet 10 -fpNoSplash -fpShow sheet -fpSheetDemo
-          # 4.5.1：打开 App → 场景页从模糊浮出 → 选完缩进底栏玻璃浮窗 → 点浮窗长出来 → 先跳过 → 换标签
-          rec v-gate 30 -fpDemo -fpMorning -fpHour 7.5 -fpSceneDemo -fpGateDemo
-          # 4.5.0(31)：玻璃条从底栏飞到整页上、收进顶栏、再飞回去；慢动作版只看起飞和降落
-          rec v-pill 18 -fpNoSplash -fpTab 0 -fpPillDemo
-          rec v-pill-slow 13 -fpNoSplash -fpTab 0 -fpPillDemo -fpSlow 2.5
-          xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'eventMessage CONTAINS "FPPROBE"' >> ../shots/probe.txt 2>/dev/null || true
+          rec v-boot 6
+          rec v-eat 14 $H -fpHour 11.6 -fpEaten b -fpEatDemo
           sleep 3
           xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
           cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true

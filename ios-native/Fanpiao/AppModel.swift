@@ -307,6 +307,7 @@ final class AppModel {
         if let r = try? engine.callSync("blank", [], as: StateOnly.self) { adopt(r.S) }
         applyDemo()
         if let r = try? engine.callSync("demoMoney", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
+        if LaunchArgs.has("-fpMorning"), let r = try? engine.callSync("demoMorning", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
         home = nil
     }
 
