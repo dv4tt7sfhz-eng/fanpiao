@@ -199,7 +199,7 @@ struct HomePage: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
             if let t = tiers, !t.tiers.isEmpty {
-                TierCard(t: t)
+                PickTierCard(t: t)
             }
             if let s = missed, let meal = h.meals.first(where: { $0.slot == s }) {
                 MissedCard(meal: meal, record: { ui.record = SlotPick(slot: s) }, onAte: { justAte = s })
@@ -484,7 +484,7 @@ struct AteBanner: View {
 }
 
 /// 早上：今天吃哪一档
-struct TierCard: View {
+struct PickTierCard: View {
     @Environment(AppModel.self) private var model
     let t: TiersVM
     @State private var busy = false

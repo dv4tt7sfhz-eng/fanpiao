@@ -31,7 +31,7 @@ jobs:
           xcodebuild -project Fanpiao.xcodeproj -scheme Fanpiao -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD" || true
-          test -d build/Build/Products/Release-iphoneos/Fanpiao.app
+          test -f build/Build/Products/Release-iphoneos/Fanpiao.app/Fanpiao
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Fanpiao.app Payload/
           zip -qry ../fanpiao-native-unsigned.ipa Payload
       - name: 上传编译日志（失败时看）
