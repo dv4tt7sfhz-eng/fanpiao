@@ -145,9 +145,16 @@ struct HomePage: View {
         .background(PS.bg.ignoresSafeArea())
         // 内容滑到状态栏下面时淡出去，不和时间叠在一起
         .overlay(alignment: .top) {
-            LinearGradient(colors: [PS.bg, PS.bg.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 64).ignoresSafeArea(edges: .top).allowsHitTesting(false)
-                .offset(y: -64)
+            GeometryReader { g in
+                LinearGradient(stops: [
+                    .init(color: PS.bg, location: 0),
+                    .init(color: PS.bg.opacity(0.92), location: 0.7),
+                    .init(color: PS.bg.opacity(0), location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+                .frame(height: g.safeAreaInsets.top + 10)
+                .ignoresSafeArea(edges: .top)
+            }
+            .allowsHitTesting(false)
         }
         .sheet(item: $detail) { p in MealSheet(slot: p.slot) }
         .onChange(of: ui.mealDetail) { _, v in if let v { detail = v; ui.mealDetail = nil } }
@@ -185,24 +192,19 @@ struct HomePage: View {
         let missed = missedSlot(h)
         let d = DayPlan(h, hour: model.hour, skip: missed.map { Set([$0]) } ?? [])
         VStack(alignment: .leading, spacing: 16) {
-            HomeHeader(d: d)
-            if !h.issues.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(h.issues.prefix(2), id: \.self) { s in
-                        Label(s, systemImage: "exclamationmark.circle.fill")
-                            .font(.system(size: 13.5, weight: .semibold)).foregroundStyle(PS.warn)
-                    }
-                }
-            }
-            if let s = justAte, let m = d.meals.first(where: { $0.id == s }) {
-                AteBanner(m: m, left: d.proteinLeft)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-            if let t = tiers, !t.tiers.isEmpty {
+            HomeHeader(d: d, issues: Array(h.issues.prefix(2)))
+            // 管饭猫坐在最上面那张卡片的上沿（选档 → 吃了吗 → 下一顿，谁在最上面坐谁）
+            let tierOn = !(tiers?.tiers.isEmpty ?? true)
+            let missedMeal = missed.flatMap { s in h.meals.first(where: { $0.slot == s }) }
+            if let t = tiers, tierOn {
                 PickTierCard(t: t)
+                    .modifier(CatSeat(on: true))
+                    .padding(.top, 4)
             }
-            if let s = missed, let meal = h.meals.first(where: { $0.slot == s }) {
-                MissedCard(meal: meal, record: { ui.record = SlotPick(slot: s) }, onAte: { justAte = s })
+            if let meal = missedMeal {
+                MissedCard(meal: meal, record: { ui.record = SlotPick(slot: meal.slot) }, onAte: { justAte = meal.slot })
+                    .modifier(CatSeat(on: !tierOn))
+                    .padding(.top, tierOn ? 0 : 4)
             }
             if let f = d.focus {
                 NextMealCard(m: f, d: d,
@@ -210,12 +212,17 @@ struct HomePage: View {
                              onOther: { ui.record = SlotPick(slot: f.id) },
                              onChange: { change = SlotPick(slot: f.id) },
                              onMore: { detail = SlotPick(slot: f.id) })
-                    .overlay(alignment: .topTrailing) { CatOnCard(height: 124).offset(x: -12, y: -124 * CatOnCard.ledge) }
-                    .padding(.top, 4)
+                    .modifier(CatSeat(on: !tierOn && missedMeal == nil))
+                    .padding(.top, tierOn || missedMeal != nil ? 0 : 4)
             } else {
                 DayDoneCard(d: d)
-                    .overlay(alignment: .topTrailing) { CatOnCard(height: 124).offset(x: -12, y: -124 * CatOnCard.ledge) }
-                    .padding(.top, 4)
+                    .modifier(CatSeat(on: !tierOn && missedMeal == nil))
+                    .padding(.top, tierOn || missedMeal != nil ? 0 : 4)
+            }
+            // 刚记好的那一顿：就在「吃了」按钮下面告诉他
+            if let s = justAte, let m = d.meals.first(where: { $0.id == s }) {
+                AteBanner(m: m, left: d.proteinLeft)
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
             if !d.later.isEmpty {
                 section("接下来")
@@ -258,6 +265,7 @@ struct HomePage: View {
 /// 顶上：今天还差多少蛋白（左边一栏，右边留给坐在卡片上的猫）
 struct HomeHeader: View {
     let d: DayPlan
+    var issues: [String] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -280,9 +288,26 @@ struct HomeHeader: View {
                 Text("已花 ¥\(Fmt.yuan(d.h.eaten.cost)) · 今天预算 ¥\(Fmt.n(d.h.budget))")
             }
             .font(.system(size: 13, weight: .medium)).foregroundStyle(PS.ink2)
+            // 超标的红字（比预算多、钠超了……），只占左边一栏，右边是猫
+            ForEach(issues, id: \.self) { s in
+                Label(s, systemImage: "exclamationmark.circle.fill")
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(PS.warn)
+                    .lineLimit(2)
+                    .frame(maxWidth: 226, alignment: .leading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
+    }
+}
+
+/// 管饭猫坐在这张卡片的上沿
+struct CatSeat: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topTrailing) {
+            if on { CatOnCard(height: 124).offset(x: -12, y: -124 * CatOnCard.ledge) }
+        }
     }
 }
 
