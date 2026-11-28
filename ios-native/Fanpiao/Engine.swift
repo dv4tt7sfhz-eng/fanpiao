@@ -16,11 +16,20 @@ final class Engine: @unchecked Sendable {
             let log: @convention(block) (String) -> Void = { print("[core]", $0) }
             ctx.setObject(unsafeBitCast(log, to: AnyObject.self), forKeyedSubscript: "__log" as NSString)
             ctx.evaluateScript("var console = { log: function(){ __log(Array.prototype.join.call(arguments, ' ')) }, warn: function(){}, error: function(){ __log(Array.prototype.join.call(arguments, ' ')) } };")
+            // 截图用：-fpSeed 让排餐每次都一样（排餐的随机种子默认取 Date.now）
+            if ProcessInfo.processInfo.arguments.contains("-fpSeed") {
+                ctx.evaluateScript("(function(){ var t = 1764300000000; Date.now = function(){ t += 1; return t; }; globalThis.__resetNow = function(){ t = 1764300000000; }; })();")
+            }
             if let url = Bundle.main.url(forResource: "core", withExtension: "js"),
                let src = try? String(contentsOf: url, encoding: .utf8) {
                 ctx.evaluateScript(src)
             }
         }
+    }
+
+    /// 截图用（-fpSeed）：把假时钟拨回起点，之后排出来的餐每次都一样
+    func resetClock() {
+        queue.sync { _ = ctx.evaluateScript("globalThis.__resetNow && __resetNow()") }
     }
 
     enum Arg {

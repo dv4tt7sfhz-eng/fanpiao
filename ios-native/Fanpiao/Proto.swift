@@ -114,6 +114,7 @@ struct SlotPick: Identifiable { let slot: String; var id: String { slot } }
 struct ProtoRoot: View {
     let kind: ProtoKind
     @Environment(AppModel.self) private var model
+    @State private var recordB: SlotPick?
 
     var body: some View {
         @Bindable var model = model
@@ -125,6 +126,10 @@ struct ProtoRoot: View {
                     Tab("这周", systemImage: "chart.bar.fill") { ProtoPlaceholder(title: "这周", text: "每天吃够没有、花了多少钱") }
                     Tab("我的", systemImage: "person.fill") { ProtoPlaceholder(title: "我的", text: "目标、预算、饭点、囤货柜、学堂都放这里") }
                 }
+                .modifier(RecordAccessory(on: kind == .b) {
+                    let s = model.home.flatMap { DayPlan($0, hour: model.hour).focus?.id } ?? Route.guessSlot()
+                    recordB = SlotPick(slot: s)
+                })
             case .c:
                 home
             }
@@ -144,7 +149,7 @@ struct ProtoRoot: View {
     @ViewBuilder private var home: some View {
         switch kind {
         case .a: ProtoA()
-        case .b: ProtoB()
+        case .b: ProtoB(record: $recordB)
         case .c: ProtoC()
         }
     }
@@ -168,6 +173,37 @@ struct ProtoRoot: View {
         }
         model.moment = nil
         model.toast = nil
+    }
+}
+
+/// 方案 B：底栏上面一直有一条「记一笔」（系统的液态玻璃浮窗）
+struct RecordAccessory: ViewModifier {
+    let on: Bool
+    let tap: () -> Void
+    func body(content: Content) -> some View {
+        if on {
+            if #available(iOS 26.0, *) {
+                content.tabViewBottomAccessory {
+                    Button(action: tap) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "plus.circle.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(PS.red)
+                            Text("记一笔").font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.ink)
+                            Text("吃了什么都能记").font(.system(size: 13, weight: .medium)).foregroundStyle(PS.ink2)
+                            Spacer(minLength: 0)
+                            Image(systemName: "camera.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink2)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                content
+            }
+        } else {
+            content
+        }
     }
 }
 
@@ -566,7 +602,7 @@ struct ProtoA: View {
 
 struct ProtoB: View {
     @Environment(AppModel.self) private var model
-    @State private var record: SlotPick?
+    @Binding var record: SlotPick?
     @State private var justAte: String? = LaunchArgs.value("-fpJustAte")
 
     var body: some View {
@@ -587,21 +623,10 @@ struct ProtoB: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
-                    .padding(.bottom, 150)
+                    .padding(.bottom, 40)
                 }
             }
             .scrollIndicators(.hidden)
-            Button {
-                let s = model.home.flatMap { DayPlan($0, hour: model.hour).focus?.id } ?? Route.guessSlot()
-                record = SlotPick(slot: s)
-            } label: {
-                Label("记一笔", systemImage: "plus").font(.system(size: 18, weight: .heavy)).foregroundStyle(.white)
-                    .padding(.horizontal, 22).frame(height: 56)
-                    .glassCard(cornerRadius: 28, tint: PS.red.opacity(0.85), interactive: true)
-            }
-            .buttonStyle(.plain)
-            .padding(.trailing, 18)
-            .padding(.bottom, 18)
         }
         .background(PS.bg.ignoresSafeArea())
         .sheet(item: $record) { p in RecordSheet(slot: p.slot, showSlots: true) }
@@ -741,18 +766,23 @@ struct ProtoC: View {
             if let h = model.home {
                 let d = DayPlan(h, hour: model.hour)
                 topBar(d)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(PF.date(h.date)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(PS.ink3)
-                            .frame(maxWidth: .infinity).padding(.top, 10)
-                        ForEach(d.doneMeals) { m in doneThread(m) }
-                        if let f = d.focus { nowBubble(f, d) }
+                GeometryReader { geo in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            welcome
+                            Spacer(minLength: 8)
+                            Text(PF.date(h.date)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(PS.ink3)
+                                .frame(maxWidth: .infinity).padding(.top, 10)
+                            ForEach(d.doneMeals) { m in doneThread(m) }
+                            if let f = d.focus { nowBubble(f, d) }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 14)
+                        .frame(minHeight: geo.size.height, alignment: .top)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 14)
+                    .defaultScrollAnchor(.bottom)
+                    .scrollIndicators(.hidden)
                 }
-                .defaultScrollAnchor(.bottom)
-                .scrollIndicators(.hidden)
                 bottom(d)
             }
         }
@@ -767,6 +797,18 @@ struct ProtoC: View {
     private func runSearch() async {
         let k = q.trimmingCharacters(in: .whitespaces)
         hits = k.isEmpty ? [] : await model.search(k)
+    }
+
+    private var welcome: some View {
+        VStack(spacing: 10) {
+            avatar(96)
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                .shadow(color: PS.red.opacity(0.45), radius: 24)
+            Text("我是管饭猫").font(.system(size: 20, weight: .heavy)).foregroundStyle(PS.ink)
+            Text("每顿吃什么我来安排，吃完告诉我一声就行").font(.system(size: 14)).foregroundStyle(PS.ink2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 26)
     }
 
     private func avatar(_ d: CGFloat) -> some View {

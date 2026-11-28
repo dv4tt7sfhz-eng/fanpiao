@@ -303,6 +303,7 @@ final class AppModel {
 
     /// 截图用（-fpFresh）：换回一份干净的示例数据，每张截图互不影响
     func protoReset() {
+        engine.resetClock()
         if let r = try? engine.callSync("blank", [], as: StateOnly.self) { adopt(r.S) }
         applyDemo()
         if let r = try? engine.callSync("demoMoney", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
