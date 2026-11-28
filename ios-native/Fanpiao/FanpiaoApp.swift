@@ -6,6 +6,7 @@ struct FanpiaoApp: App {
     @State private var model = AppModel()
     @State private var ui = UIState()
     @State private var motion = TodayMotion()
+    @AppStorage(UIMode.key) private var legacy = false
 
     init() {
         UNUserNotificationCenter.current().delegate = NotifDelegate.shared
@@ -13,7 +14,10 @@ struct FanpiaoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                // 设置里「用旧版界面」打开了就用 5.1 那一套
+                if legacy || LaunchArgs.has("-fpLegacy") { LegacyRootView() } else { RootView() }
+            }
                 .environment(model)
                 .environment(ui)
                 .environment(motion)

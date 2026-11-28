@@ -45,7 +45,7 @@ struct OpenNowIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        UIState.current?.tab = 0
+        if UIMode.legacy { UIState.current?.gateShow() } else { UIState.current?.tab = 0 }
         return .result()
     }
 }

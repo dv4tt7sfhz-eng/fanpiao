@@ -75,6 +75,11 @@ jobs:
           shotl 80-week $H -fpTab 1 -fpHour 20 -fpEaten b,l,s,d
           shotl 81-me $H -fpTab 3
           shot 48-settings -fpNoSplash -fpTab 3 -fpDemo -fpRoute settings
+          # 5.2.1：设置里「用旧版界面」；打开后是 5.1 的那一套
+          shot 90-legacy-today -fpNoSplash -fpLegacy -fpTab 0 -fpDemo
+          shot 91-legacy-settings -fpNoSplash -fpLegacy -fpTab 3 -fpDemo -fpRoute settings
+          shot 92-legacy-me -fpNoSplash -fpLegacy -fpTab 3 -fpDemo
+          shotl 93-me-bottom -fpNoSplash -fpDemo -fpTab 3 -fpMeScroll 900
           shot 49-skin -fpNoSplash -fpTab 1 -fpDemo -fpRoute skin
           shot 50-share -fpNoSplash -fpTab 3 -fpDemo -fpRoute share
           shot 51-backup -fpNoSplash -fpTab 3 -fpDemo -fpRoute backup

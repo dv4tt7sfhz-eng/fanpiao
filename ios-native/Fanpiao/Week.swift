@@ -95,6 +95,8 @@ struct WeekPage: View {
 
 struct MyPage: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(UIMode.key) private var legacy = false
+    @State private var pos = ScrollPosition(edge: .top)
 
     var body: some View {
         ScrollView {
@@ -118,6 +120,9 @@ struct MyPage: View {
                     row("rosette", "成就", "", .achievements)
                 }
                 group("其他") {
+                    LegacyToggle(legacy: $legacy)
+                        .padding(.horizontal, 16).padding(.vertical, 14)
+                        .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     row("paintpalette.fill", "主题色", "", .themes)
                     row("externaldrive.fill", "备份和恢复", "换手机、重装前存一份", .backup)
                     row("sparkles", "这次更新了什么", "", .whatsNew)
@@ -128,8 +133,16 @@ struct MyPage: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 40)
         }
+        .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .background(PS.bg.ignoresSafeArea())
+        .task {
+            // 截图用：-fpMeScroll 滑到最下面看「用旧版界面」开关
+            if LaunchArgs.has("-fpMeScroll") {
+                try? await Task.sleep(for: .milliseconds(1400))
+                withAnimation { pos.scrollTo(edge: .bottom) }
+            }
+        }
     }
 
     private var goalText: String {

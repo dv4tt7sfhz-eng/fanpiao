@@ -231,10 +231,17 @@ struct SettingsSheet: View {
     @State private var ready = false
     @State private var sub: Route?
     @Namespace private var subNS
+    @AppStorage(UIMode.key) private var legacy = false
 
     var body: some View {
         let accent = Accent.of(model.accent)
         SheetFrame(title: L.setTitle) {
+            // 5.2：新版 / 旧版界面
+            Text("界面").font(.title3.weight(.bold))
+            LegacyToggle(legacy: $legacy)
+                .padding(16)
+                .glassCard(cornerRadius: 22)
+
             Text(L.setHabits).font(.title3.weight(.bold))
             VStack(spacing: 14) {
                 HStack {
@@ -591,5 +598,23 @@ struct MoneyTimesCard: View {
     private func save(_ p: [String: Any]) {
         guard ready else { return }
         Task { await model.setPrefs(p) }
+    }
+}
+
+
+/// 「用旧版界面」开关：打开就回到 5.1 的那一套，关掉回到新版。数据是同一份
+struct LegacyToggle: View {
+    @Binding var legacy: Bool
+    var body: some View {
+        Toggle(isOn: $legacy.animation(.easeInOut(duration: 0.35))) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("用旧版界面").font(.system(size: 16, weight: .semibold))
+                Text(legacy
+                     ? "现在是旧版：红卡片、排餐整页、打开先看场景页。关掉回到新版。"
+                     : "打开就回到 5.1 的样子：红卡片、排餐整页、打开先看场景页。吃了什么、计划这些数据新旧版是同一份。")
+                    .font(.caption).foregroundStyle(Palette.ink2)
+            }
+        }
+        .tint(hx(0xe8434c))
     }
 }

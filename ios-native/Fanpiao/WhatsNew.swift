@@ -4,6 +4,7 @@ import SwiftUI
 
 enum WhatsNew {
     static let items: [(String, String, String, UInt32)] = [
+        ("arrow.uturn.backward.circle", "想用回旧版？", "「我的」或设置里打开「用旧版界面」，就回到 5.1 的红卡片那一套；数据是同一份，随时能切回来。", 0xd9c38a),
         ("fork.knife", "首页重新做了", "打开就告诉你下一顿吃什么、吃多少、多少钱，吃完点一下「吃了」。打开时不再先挡一个场景页。", 0xff6b72),
         ("plus.circle.fill", "底栏上面多了「记一笔」", "吃了别的随时能记：打「黄焖鸡」这种外面的菜也搜得到，还能拍照、按一半记。后面几顿会自动补回来。", 0xa9d38f),
         ("chart.bar.fill", "「这周」和「我的」", "这周：每天蛋白吃够没有、花了多少钱。囤货柜、学堂、体重这些都挪进了「我的」。", 0x8fb8e8),
