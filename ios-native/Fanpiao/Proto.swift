@@ -347,6 +347,25 @@ struct RecordSheet: View {
                     }
                 }
                 .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                if !q.isEmpty {
+                    Text("没搜到？常吃的点一下就记上").font(.system(size: 14, weight: .bold)).foregroundStyle(PS.ink2).padding(.top, 4)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                        ForEach(foods.filter(\.out).prefix(10)) { f in
+                            Button {
+                                Task { await model.addFood(slot, id: f.id, qty: 1, done: true); await model.rebalance(slot); dismiss() }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(f.n).font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink).lineLimit(1)
+                                    Text("\(Fmt.n(f.k)) 千卡 · 蛋白 \(Fmt.n(f.p))g").font(.system(size: 12)).foregroundStyle(PS.ink2)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 14).padding(.vertical, 11)
+                                .background(PS.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 40)
@@ -605,8 +624,10 @@ struct ProtoB: View {
     @Binding var record: SlotPick?
     @State private var justAte: String? = LaunchArgs.value("-fpJustAte")
 
+    private var focusID: String? { model.home.flatMap { DayPlan($0, hour: model.hour).focus?.id } }
+
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
+        ScrollViewReader { proxy in
             ScrollView {
                 if let h = model.home {
                     let d = DayPlan(h, hour: model.hour)
@@ -617,16 +638,22 @@ struct ProtoB: View {
                         }
                         VStack(spacing: 0) {
                             ForEach(Array(d.meals.enumerated()), id: \.element.id) { i, m in
-                                node(m, d: d, last: i == d.meals.count - 1)
+                                node(m, d: d, last: i == d.meals.count - 1).id(m.id)
                             }
                         }
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
-                    .padding(.bottom, 40)
+                    .padding(.bottom, 130)
                 }
             }
             .scrollIndicators(.hidden)
+            // 打开就滑到「现在」这一顿，按钮落在底栏上面
+            .task(id: focusID) {
+                guard let f = focusID else { return }
+                try? await Task.sleep(for: .milliseconds(700))
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { proxy.scrollTo(f, anchor: UnitPoint(x: 0.5, y: 0.42)) }
+            }
         }
         .background(PS.bg.ignoresSafeArea())
         .sheet(item: $record) { p in RecordSheet(slot: p.slot, showSlots: true) }
