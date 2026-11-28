@@ -73,11 +73,27 @@ jobs:
           shot 50b-share-week -fpNoSplash -fpTab 3 -fpDemo -fpRoute share -fpSharePage 1
           shot 51-backup -fpNoSplash -fpTab 3 -fpDemo -fpRoute backup
           shot 52-whatsnew -fpNoSplash -fpTab 0 -fpDemo -fpRoute new
-          shot 53-cat-wave -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill
-          shot 53-cat-morning -fpNoSplash -fpTab 0 -fpDemo -fpCat morning -fpStill
-          shot 53-cat-night -fpNoSplash -fpTab 0 -fpDemo -fpCat night -fpStill
-          shot 53-cat-cheer -fpNoSplash -fpTab 0 -fpDemo -fpCat cheer -fpStill
-          shot 53-cat-empty -fpNoSplash -fpTab 0 -fpCat wave -fpStill
+          shot 54-a-wave -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill -fpCatLayout a -fpTitle 凯圣王碳循环
+          shot 54-a-cheer -fpNoSplash -fpTab 0 -fpDemo -fpCat cheer -fpStill -fpCatLayout a -fpTitle 凯圣王碳循环
+          shot 54-a-morning -fpNoSplash -fpTab 0 -fpDemo -fpCat morning -fpStill -fpCatLayout a -fpTitle 凯圣王碳循环
+          shot 54-a-night -fpNoSplash -fpTab 0 -fpDemo -fpCat night -fpStill -fpCatLayout a -fpTitle 凯圣王碳循环
+          shot 54-a-short -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill -fpCatLayout a
+          shot 54-a-empty -fpNoSplash -fpTab 0 -fpCat wave -fpStill -fpCatLayout a
+          shot 54-a-diet -fpNoSplash -fpTab 0 -fpMode diet -fpCatLayout a
+          shot 54-b-wave -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill -fpCatLayout b -fpTitle 凯圣王碳循环
+          shot 54-b-cheer -fpNoSplash -fpTab 0 -fpDemo -fpCat cheer -fpStill -fpCatLayout b -fpTitle 凯圣王碳循环
+          shot 54-b-morning -fpNoSplash -fpTab 0 -fpDemo -fpCat morning -fpStill -fpCatLayout b -fpTitle 凯圣王碳循环
+          shot 54-b-night -fpNoSplash -fpTab 0 -fpDemo -fpCat night -fpStill -fpCatLayout b -fpTitle 凯圣王碳循环
+          shot 54-b-short -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill -fpCatLayout b
+          shot 54-b-empty -fpNoSplash -fpTab 0 -fpCat wave -fpStill -fpCatLayout b
+          shot 54-b-diet -fpNoSplash -fpTab 0 -fpMode diet -fpCatLayout b
+          shot 54-c-wave -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill -fpCatLayout c -fpTitle 凯圣王碳循环
+          shot 54-c-cheer -fpNoSplash -fpTab 0 -fpDemo -fpCat cheer -fpStill -fpCatLayout c -fpTitle 凯圣王碳循环
+          shot 54-c-morning -fpNoSplash -fpTab 0 -fpDemo -fpCat morning -fpStill -fpCatLayout c -fpTitle 凯圣王碳循环
+          shot 54-c-night -fpNoSplash -fpTab 0 -fpDemo -fpCat night -fpStill -fpCatLayout c -fpTitle 凯圣王碳循环
+          shot 54-c-short -fpNoSplash -fpTab 0 -fpDemo -fpCat wave -fpStill -fpCatLayout c
+          shot 54-c-empty -fpNoSplash -fpTab 0 -fpCat wave -fpStill -fpCatLayout c
+          shot 54-c-diet -fpNoSplash -fpTab 0 -fpMode diet -fpCatLayout c
           # 4.5.1：场景页收进底栏浮窗的过程，定格成 8 张
           shot 47-gate-0 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.12
           shot 47-gate-1 -fpNoSplash -fpTab 4 -fpDemo -fpMorning -fpHour 7.5 -fpGateP 0.25
@@ -134,7 +150,8 @@ jobs:
             perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
             sleep "$t"; kill -INT $P; ( sleep 25; kill -9 $P 2>/dev/null ) & W=$!; wait $P || true; kill $W 2>/dev/null || true; }
           rec v-boot 4
-          rec v-cat 9 -fpTab 0 -fpDemo -fpCat wave
+          rec v-cat-b 9 -fpTab 0 -fpDemo -fpCat wave -fpCatLayout b
+          rec v-cat-c 9 -fpTab 0 -fpDemo -fpCat wave -fpCatLayout c
           rec v-auto 14 -fpNoSplash -fpTab 0 -fpAutoplay
           rec v-zoom 15 -fpNoSplash -fpTab 0 -fpZoomDemo
           rec v-moment 11 -fpNoSplash -fpTab 0 -fpMoment cheer

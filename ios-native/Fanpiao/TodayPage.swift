@@ -522,21 +522,26 @@ struct HeroCard: View {
         .offset(x: g.cL, y: g.cT)
     }
 
-    // 管饭猫：站在卡片右边，头探出卡片上沿；只在卡片底边和右下圆角处裁掉
+    // 管饭猫：三种摆法（见 CatSpot）。A 站在按钮上，裁在卡片里；B 坐在卡片上沿、C 从卡片后面探头，
+    // 只在“卡片顶边往下一点”那条线以下裁掉，这样开场升起、切到饮食时它是从卡片后面冒出来 / 躲回去的。
     private var heroClip: some View {
-        let left = 100.0
-        let w = max(0, g.cR - left)
-        let y = Mascot.top + g.d("hero") + g.s("heroY") * g.K + Double(ui.heroRise)
+        let spot = CatSpot.current
+        let f = spot.frame(cT: g.cT)
+        let op = g.s("heroOp")
+        // 开场升起（heroRise 226→0）和切到饮食（hero 0→330）：A 照原来的距离走，B/C 换算成“正好藏到线下面”的距离
+        let hide = spot == .a ? 1.0 : (f.height + 6) / 226
+        let drop = spot == .a ? g.d("hero") + g.s("heroY") * g.K : g.d("hero") / 330 * 226 * hide
+        let y = f.minY + drop + Double(ui.heroRise) * hide
+        let clipH = spot == .a ? max(0, g.cB) : max(0, g.cT + spot.below(f))
         return ZStack(alignment: .topLeading) {
-            Mascot()
-                .frame(width: Mascot.w, height: Mascot.h)
-                .opacity(g.s("heroOp"))
-                .offset(x: g.cR - left - Mascot.w + Mascot.dx, y: y)
+            Mascot(spot: spot)
+                .frame(width: f.width, height: f.height)
+                .opacity(op)
+                .offset(x: f.minX, y: y)
         }
-        .frame(width: w, height: max(0, g.cB), alignment: .topLeading)
-        .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: g.rad, style: .circular))
+        .frame(width: 390, height: clipH, alignment: .topLeading)
+        .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: spot == .a ? g.rad : 0, style: .circular))
         .allowsHitTesting(false)
-        .offset(x: left)
     }
 
     // 卡片里的内容：按全屏坐标写，裁在卡片里
@@ -594,6 +599,11 @@ struct HeroCard: View {
 
     /// 卡片上的标题和两行说明：有排餐就显示这一天用的食谱和数字
     private var cardTexts: (String, String, String) {
+        let t = cardTexts0
+        if let o = LaunchArgs.value("-fpTitle") { return (o, t.1, t.2) }
+        return t
+    }
+    private var cardTexts0: (String, String, String) {
         guard let h = model.home else { return (L.cardTitle, L.cardSub1, L.cardSub2) }
         let items = h.meals.flatMap(\.items)
         guard !items.isEmpty else { return (L.cardTitle, L.cardSub1, L.cardSub2) }
@@ -681,22 +691,24 @@ struct HeroCard: View {
         let dashHide = (m.pillOn && m.pillKind == "sheet") ? cl(m.fly, 0, 1) : 0
         let tx0 = (35 - 17 * tp) * K, ty0 = g.s("tY") * K
         let tx1 = g.cL + 64, ty1 = g.cT + 63
+        // 标题和两行说明最多能有多宽：不压到猫，也不冲出卡片；长成整页后放开
+        let textW = CatSpot.current.textWidth + (340 - CatSpot.current.textWidth) * tp
         return ZStack(alignment: .topLeading) {
             T(tx.0, 33, .black, mix([28, 7, 9], [236, 220, 220], tc))
-                .lineLimit(1).fixedSize()
-                .frame(height: 40)
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .frame(width: textW, height: 40, alignment: .leading)
                 .scaleEffect(1 - 0.52 * c, anchor: .topLeading)
                 .at(tx0 + (tx1 - tx0) * c, ty0 + (ty1 - ty0) * c)
                 .allowsHitTesting(false)
             T(tx.1, subSize, .regular, subColor)
-                .lineLimit(1).fixedSize()
-                .frame(height: 21)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .frame(width: textW, height: 21, alignment: .leading)
                 .at(34 - 16.5 * tp, 326 - 109.5 * tp - o)
                 .opacity(fade)
                 .allowsHitTesting(false)
             T(tx.2, subSize, .regular, subColor)
-                .lineLimit(1).fixedSize()
-                .frame(height: 21)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .frame(width: textW, height: 21, alignment: .leading)
                 .at(34 - 16.5 * tp, 347 - 98.5 * tp - o)
                 .opacity(fade)
                 .allowsHitTesting(false)
@@ -1521,40 +1533,80 @@ struct AmbientBack: View {
     }
 }
 
+/// 管饭猫放在哪：A 站在「安排三餐」按钮上；B 坐在卡片上沿，小腿垂到卡片上；C 从卡片后面探头，爪子扒着边
+enum CatSpot: String {
+    case a, b, c
+
+    static var current: CatSpot {
+        if let v = LaunchArgs.value("-fpCatLayout"), let s = CatSpot(rawValue: v) { return s }
+        return .a
+    }
+
+    /// 素材：前缀、宽高比、卡片顶边在图里的高度比例、猫身体中线在图里的横向比例、图片高度（pt）
+    var art: (prefix: String, aspect: Double, ledge: Double, center: Double, height: Double) {
+        switch self {
+        case .a: return ("cat_", 1.0604, 1.0, 0.5, 146)
+        case .b: return ("catS_", 0.9009, 0.7708, 0.5211, 144.7)
+        case .c: return ("catP_", 1.5739, 0.8481, 0.5211, 97.0)
+        }
+    }
+
+    /// 关着的卡片上，猫图片在窗口里的位置（设计稿坐标；卡片 16–374 × 191–449，按钮 222–371 × 378–425，编辑钮 331–362 × 201–232）
+    func frame(cT: Double) -> CGRect {
+        let a = art
+        let h = a.height, w = h * a.aspect
+        switch self {
+        case .a:
+            // 脚踩在按钮上沿，右边离卡片边 9pt；最高的爪子在编辑钮下面
+            return CGRect(x: 362 - w, y: 380 - h, width: w, height: h)
+        case .b, .c:
+            // 身体中线对着 x=214（“今日 ▸”和右上角 PRO 之间），卡片顶边对齐
+            return CGRect(x: 214 - a.center * w, y: cT - a.ledge * h, width: w, height: h)
+        }
+    }
+
+    /// 卡片顶边以下还露出来的高度（小腿、爪子、影子）
+    func below(_ f: CGRect) -> Double { f.height * (1 - art.ledge) }
+
+    /// 标题和说明最多能多宽
+    var textWidth: Double {
+        switch self {
+        case .a: return 362 - art.height * art.aspect - 35 - 8
+        case .b, .c: return 371 - 35 - 16
+        }
+    }
+}
+
 /// 管饭猫：早上伸懒腰、白天招手、晚上犯困、今天吃完了就欢呼；一直轻轻呼吸
 struct Mascot: View {
     @Environment(AppModel.self) private var model
-    /// 图片在窗口里的大小和位置（设计稿坐标；卡片 191–449，按钮 378–425）
-    static let w = 248.0
-    static let h = 322.0
-    static let top = 127.0
-    static let dx = -4.0
+    let spot: CatSpot
 
     static func pose(_ h: HomeVM?, date: Date) -> String {
-        if let f = LaunchArgs.value("-fpCat") { return "cat_" + f }
+        if let f = LaunchArgs.value("-fpCat") { return f }
         if let h {
             let items = h.meals.flatMap(\.items)
-            if !items.isEmpty && items.allSatisfy(\.done) { return "cat_cheer" }
+            if !items.isEmpty && items.allSatisfy(\.done) { return "cheer" }
         }
         let hr = Calendar.current.component(.hour, from: date)
-        if hr >= 5 && hr < 10 { return "cat_morning" }
-        if hr >= 21 || hr < 5 { return "cat_night" }
-        return "cat_wave"
+        if hr >= 5 && hr < 10 { return "morning" }
+        if hr >= 21 || hr < 5 { return "night" }
+        return "wave"
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: LaunchArgs.has("-fpStill"))) { tl in
+        let still = LaunchArgs.has("-fpStill")
+        let anchor = UnitPoint(x: spot.art.center, y: spot.art.ledge)
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
-            let b = LaunchArgs.has("-fpStill") ? 0 : sin(t * 2 * .pi / 3.6)
-            let name = Self.pose(model.home, date: tl.date)
+            let b = still ? 0 : sin(t * 2 * .pi / 3.6)
+            let name = spot.art.prefix + Self.pose(model.home, date: tl.date)
             if let img = UIImage(named: name) {
                 Image(uiImage: img)
                     .resizable()
-                    .scaledToFit()
-                    .frame(width: Self.w, height: Self.h, alignment: .bottom)
-                    .scaleEffect(x: 1 - 0.008 * b, y: 1 + 0.014 * b, anchor: .bottom)
+                    .scaleEffect(x: 1 - 0.008 * b, y: 1 + 0.014 * b, anchor: anchor)
                     .id(name)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: anchor)))
                     .animation(.spring(response: 0.5, dampingFraction: 0.7), value: name)
             }
         }
