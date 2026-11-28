@@ -522,27 +522,22 @@ struct HeroCard: View {
         .offset(x: g.cL, y: g.cT)
     }
 
-    // 管饭猫：三种摆法（见 CatSpot）。A 站在按钮上，裁在卡片里；B 坐在卡片上沿、C 从卡片后面探头，
-    // 只在“卡片顶边往下一点”那条线以下裁掉，这样开场升起、切到饮食时它是从卡片后面冒出来 / 躲回去的。
+    // 管饭猫坐在卡片上沿，小腿垂到卡片上。只在“卡片顶边往下露出小腿那一截”以下裁掉；
+    // 开场升起（heroRise 226→0）、切到饮食（hero 0→330）时它整只往下沉，露出的那一截跟着收掉，
+    // 看起来是从卡片后面冒出来 / 躲回去，而不是从卡片面上滑过。
     private var heroClip: some View {
-        let spot = CatSpot.current
-        let f = spot.frame(cT: g.cT)
-        let op = g.s("heroOp")
-        // 开场升起（heroRise 226→0）和切到饮食（hero 0→330）：A 照原来的距离走，B/C 换算成“正好藏到线下面”的距离
-        let hide = spot == .a ? 1.0 : (f.height + 6) / 226
-        let drop = spot == .a ? g.d("hero") + g.s("heroY") * g.K : g.d("hero") / 330 * 226 * hide
-        let sink = drop + Double(ui.heroRise) * hide
-        let y = f.minY + sink
-        // B/C：往下藏的时候，卡片顶边以下露出的那一截跟着收掉，看起来是躲到卡片后面，而不是从卡片面上滑过去
-        let clipH = spot == .a ? max(0, g.cB) : max(0, g.cT + max(0, spot.below(f) - sink))
+        let f = Mascot.frame(cT: g.cT)
+        let hide = (f.height + 6) / 226
+        let sink = g.d("hero") / 330 * 226 * hide + Double(ui.heroRise) * hide
+        let clipH = max(0, g.cT + max(0, Mascot.below(f) - sink))
         return ZStack(alignment: .topLeading) {
-            Mascot(spot: spot)
+            Mascot()
                 .frame(width: f.width, height: f.height)
-                .opacity(op)
-                .offset(x: f.minX, y: y)
+                .opacity(g.s("heroOp"))
+                .offset(x: f.minX, y: f.minY + sink)
         }
         .frame(width: 390, height: clipH, alignment: .topLeading)
-        .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: spot == .a ? g.rad : 0, style: .circular))
+        .clipped()
         .allowsHitTesting(false)
     }
 
@@ -693,8 +688,8 @@ struct HeroCard: View {
         let dashHide = (m.pillOn && m.pillKind == "sheet") ? cl(m.fly, 0, 1) : 0
         let tx0 = (35 - 17 * tp) * K, ty0 = g.s("tY") * K
         let tx1 = g.cL + 64, ty1 = g.cT + 63
-        // 标题和两行说明最多能有多宽：不压到猫，也不冲出卡片；长成整页后放开
-        let textW = CatSpot.current.textWidth + (340 - CatSpot.current.textWidth) * tp
+        // 标题和两行说明最多能有多宽：不冲出卡片（右上角留出编辑钮）；长成整页后放开
+        let textW = 320 + 20 * tp
         return ZStack(alignment: .topLeading) {
             T(tx.0, 33, .black, mix([28, 7, 9], [236, 220, 220], tc))
                 .lineLimit(1).minimumScaleFactor(0.5)
@@ -1535,55 +1530,26 @@ struct AmbientBack: View {
     }
 }
 
-/// 管饭猫放在哪：A 站在「安排三餐」按钮上；B 坐在卡片上沿，小腿垂到卡片上；C 从卡片后面探头，爪子扒着边
-enum CatSpot: String {
-    case a, b, c
-
-    static var current: CatSpot {
-        if let v = LaunchArgs.value("-fpCatLayout"), let s = CatSpot(rawValue: v) { return s }
-        return .a
-    }
-
-    /// 素材：前缀、宽高比、卡片顶边在图里的高度比例、猫身体中线在图里的横向比例、图片高度（pt）
-    var art: (prefix: String, aspect: Double, ledge: Double, center: Double, height: Double) {
-        switch self {
-        case .a: return ("cat_", 1.0604, 1.0, 0.5, 146)
-        case .b: return ("catS_", 0.9009, 0.7708, 0.5211, 138.4)
-        case .c: return ("catP_", 1.5739, 0.8481, 0.5211, 97.0)
-        }
-    }
-
-    /// 关着的卡片上，猫图片在窗口里的位置（设计稿坐标；卡片 16–374 × 191–449，按钮 222–371 × 378–425，编辑钮 331–362 × 201–232）
-    func frame(cT: Double) -> CGRect {
-        let a = art
-        let h = a.height, w = h * a.aspect
-        switch self {
-        case .a:
-            // 脚踩在按钮上沿，右边离卡片边 9pt；最高的爪子在编辑钮下面
-            return CGRect(x: 362 - w, y: 380 - h, width: w, height: h)
-        case .b, .c:
-            // 身体中线放在“今日 ▸”（最长“上周三 ▸”到 x≈159）和右上角 PRO（x≥294，y≤102）之间，卡片顶边对齐
-            let cx = self == .b ? 230.0 : 234.0
-            return CGRect(x: cx - a.center * w, y: cT - a.ledge * h, width: w, height: h)
-        }
-    }
-
-    /// 卡片顶边以下还露出来的高度（小腿、爪子、影子）
-    func below(_ f: CGRect) -> Double { f.height * (1 - art.ledge) }
-
-    /// 标题和说明最多能多宽
-    var textWidth: Double {
-        switch self {
-        case .a: return 362 - art.height * art.aspect - 35 - 8
-        case .b, .c: return 371 - 35 - 16
-        }
-    }
-}
-
-/// 管饭猫：早上伸懒腰、白天招手、晚上犯困、今天吃完了就欢呼；一直轻轻呼吸
+/// 管饭猫：坐在今日卡片的上沿，小腿垂到卡片上（影子也画在图里）。
+/// 早上伸懒腰、白天招手、晚上犯困、今天吃完了就欢呼；一直轻轻呼吸。
 struct Mascot: View {
     @Environment(AppModel.self) private var model
-    let spot: CatSpot
+
+    /// 素材：catS_*.png（ip/cat2.py mode=sit 渲染，ip/compose2.py 裁成四个动作的并集框）
+    static let aspect = 0.9009      // 宽 / 高
+    static let ledge = 0.7708       // 卡片顶边在图里的高度比例（以下是小腿和影子）
+    static let center = 0.5211      // 猫身体中线在图里的横向比例
+    static let height = 138.4       // 图片高度（pt）：卡片顶边以上约 107，以下约 32
+    static let cx = 230.0           // 身体中线的 x：在“今日 ▸”（x≤125）和右上角 PRO（x≥294，y≤102）之间
+
+    /// 关着的卡片上，猫图片在窗口里的位置（设计稿坐标）
+    static func frame(cT: Double) -> CGRect {
+        let w = height * aspect
+        return CGRect(x: cx - center * w, y: cT - ledge * height, width: w, height: height)
+    }
+
+    /// 卡片顶边以下露出来的高度（小腿、影子）
+    static func below(_ f: CGRect) -> Double { f.height * (1 - ledge) }
 
     static func pose(_ h: HomeVM?, date: Date) -> String {
         if let f = LaunchArgs.value("-fpCat") { return f }
@@ -1599,11 +1565,11 @@ struct Mascot: View {
 
     var body: some View {
         let still = LaunchArgs.has("-fpStill")
-        let anchor = UnitPoint(x: spot.art.center, y: spot.art.ledge)
+        let anchor = UnitPoint(x: Self.center, y: Self.ledge)
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             let b = still ? 0 : sin(t * 2 * .pi / 3.6)
-            let name = spot.art.prefix + Self.pose(model.home, date: tl.date)
+            let name = "catS_" + Self.pose(model.home, date: tl.date)
             if let img = UIImage(named: name) {
                 Image(uiImage: img)
                     .resizable()
