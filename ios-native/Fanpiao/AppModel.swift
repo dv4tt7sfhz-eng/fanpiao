@@ -301,6 +301,14 @@ final class AppModel {
     /// 给 AI 的说明（复制后发给任何 AI，附上营养成分表照片）
     func aiPrompt() -> String { (try? engine.callSync("aiPrompt", [.raw(state), .bool(true)], as: String.self)) ?? "" }
 
+    /// 截图用（-fpFresh）：换回一份干净的示例数据，每张截图互不影响
+    func protoReset() {
+        if let r = try? engine.callSync("blank", [], as: StateOnly.self) { adopt(r.S) }
+        applyDemo()
+        if let r = try? engine.callSync("demoMoney", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
+        home = nil
+    }
+
     /// 截图 / 演示用：一份通用的示例资料和一周的示例记录（不是任何真人的数据）
     private func applyDemo() {
         let json = #"{"sex":"m","age":20,"height":175,"weight":65,"goal":"gain","activity":1.55}"#

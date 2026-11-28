@@ -60,6 +60,17 @@ jobs:
           shot() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep 7; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
           shot 0-welcome -fpNoSplash -fpTab 0
           shot 1-today -fpNoSplash -fpTab 0 -fpDemo
+          shot 60-a1 -fpNoSplash -fpDemo -fpFresh -fpHome a -fpHour 11.6 -fpEaten b
+          shot 60-a2 -fpNoSplash -fpDemo -fpFresh -fpHome a -fpHour 11.6 -fpEaten b -fpRecord -fpQuery 黄焖鸡
+          shot 60-a3 -fpNoSplash -fpDemo -fpFresh -fpHome a -fpHour 12.7 -fpEaten b,l -fpJustAte l
+          shot 60-a4 -fpNoSplash -fpDemo -fpFresh -fpHome a -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l
+          shot 60-b1 -fpNoSplash -fpDemo -fpFresh -fpHome b -fpHour 11.6 -fpEaten b
+          shot 60-b2 -fpNoSplash -fpDemo -fpFresh -fpHome b -fpHour 11.6 -fpEaten b -fpRecord -fpQuery 黄焖鸡
+          shot 60-b3 -fpNoSplash -fpDemo -fpFresh -fpHome b -fpHour 12.7 -fpEaten b,l -fpJustAte l
+          shot 60-b4 -fpNoSplash -fpDemo -fpFresh -fpHome b -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l
+          shot 60-c1 -fpNoSplash -fpDemo -fpFresh -fpHome c -fpHour 11.6 -fpEaten b
+          shot 60-c2 -fpNoSplash -fpDemo -fpFresh -fpHome c -fpHour 11.6 -fpEaten b -fpQuery 黄焖鸡
+          shot 60-c3 -fpNoSplash -fpDemo -fpFresh -fpHome c -fpHour 12.7 -fpEaten b -fpAte l:o_hmj
           shot 2-diet -fpNoSplash -fpTab 0 -fpMode diet
           shot 3-sheet -fpNoSplash -fpTab 0 -fpShow sheet
           shot 3b-dietpage -fpNoSplash -fpTab 0 -fpShow diet

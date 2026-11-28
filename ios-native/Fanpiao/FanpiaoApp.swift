@@ -13,7 +13,10 @@ struct FanpiaoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                // 5.2 方案截图：-fpHome a|b|c 直接看新首页
+                if let k = ProtoKind.current { ProtoRoot(kind: k) } else { RootView() }
+            }
                 .environment(model)
                 .environment(ui)
                 .environment(motion)
