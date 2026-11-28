@@ -97,7 +97,7 @@ struct TodayPage: View {
     var body: some View {
         let g = CardGeo(m: m, scrollY: scrollY)
         ZStack(alignment: .topLeading) {
-            hx(0x0c0a0b).ignoresSafeArea()
+            AmbientBack().ignoresSafeArea()
             ScrollView(.vertical) {
                 DesignScaled {
                     ZStack(alignment: .topLeading) {
@@ -506,41 +506,37 @@ struct HeroCard: View {
             .frame(width: w, height: gh)
             .clipped()
             .opacity(g.d("glow"))
-            ZStack(alignment: .top) {
-                LinearGradient(stops: [
-                    .init(color: hx(0xdf5a60), location: 0),
-                    .init(color: hx(0xc2454c), location: 0.4),
-                    .init(color: hx(0x8a2a30), location: 0.75),
-                    .init(color: hx(0x3a1215), location: 1)
-                ], startPoint: UnitPoint(x: 0.41, y: 0), endPoint: UnitPoint(x: 0.59, y: 1))
-                Rectangle().fill(Color.white.opacity(0.28)).frame(height: 1)
-            }
-            .opacity(g.redA)
+            CardFace(w: w, h: h, P: g.P)
+                .opacity(g.redA)
         }
         .frame(width: w, height: h)
         .clipShape(shape)
         .overlay(shape.strokeBorder(rgba(255, 110, 110, 0.22 * (1 - g.P)), lineWidth: 1))
+        .overlay(shape.strokeBorder(LinearGradient(stops: [
+            .init(color: rgba(255, 228, 222, 0.62), location: 0),
+            .init(color: rgba(255, 200, 196, 0.12), location: 0.22),
+            .init(color: .clear, location: 0.5)
+        ], startPoint: .top, endPoint: .bottom), lineWidth: 1).opacity(g.redA * (1 - g.P)))
         .shadow(color: rgba(229, 64, 74, 0.32 * g.redA), radius: 23)
+        .shadow(color: rgba(255, 64, 76, 0.26 * g.redA * (1 - g.P)), radius: 40, y: 14)
         .offset(x: g.cL, y: g.cT)
     }
 
-    // 人物大图：可以探出卡片顶部，只在右下角跟着卡片圆角裁
+    // 管饭猫：站在卡片右边，头探出卡片上沿；只在卡片底边和右下圆角处裁掉
     private var heroClip: some View {
-        let w = max(0, g.cR - 148)
-        let y = 127 + g.d("hero") + g.s("heroY") * g.K + Double(ui.heroRise)
+        let left = 80.0
+        let w = max(0, g.cR - left)
+        let y = Mascot.top + g.d("hero") + g.s("heroY") * g.K + Double(ui.heroRise)
         return ZStack(alignment: .topLeading) {
-            if let img = UIImage(named: "hero") {
-                Image(uiImage: img)
-                    .resizable()
-                    .frame(width: 223, height: 322)
-                    .opacity(g.s("heroOp"))
-                    .offset(y: y)
-            }
+            Mascot()
+                .frame(width: Mascot.w, height: Mascot.h)
+                .opacity(g.s("heroOp"))
+                .offset(x: g.cR - left - Mascot.w + Mascot.dx, y: y)
         }
         .frame(width: w, height: max(0, g.cB), alignment: .topLeading)
         .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: g.rad, style: .circular))
         .allowsHitTesting(false)
-        .offset(x: 148)
+        .offset(x: left)
     }
 
     // 卡片里的内容：按全屏坐标写，裁在卡片里
@@ -747,7 +743,8 @@ struct HeroCard: View {
                     .frame(height: bh)
                     .at(16 + 5 * dP, 0)
                     .opacity(1 - mp)
-                Circle().fill(hx(0xe8434c))
+                Circle().fill(LinearGradient(colors: [hx(0xff7b7f), hx(0xe8434c), hx(0xc92c38)], startPoint: .top, endPoint: .bottom))
+                    .overlay(Circle().strokeBorder(LinearGradient(colors: [rgba(255, 235, 235, 0.75), rgba(255, 255, 255, 0)], startPoint: .top, endPoint: .center), lineWidth: 1))
                     .frame(width: bd, height: bd)
                     .shadow(color: rgba(255, 60, 70, 0.55 * dP), radius: 6 * dP)
                     .overlay { NI.arrowRight().frame(width: arrow, height: arrow) }
@@ -1476,5 +1473,90 @@ struct MonWeek {
             labels.append(o == 0 ? L.todayShort : names[i])
         }
         return MonWeek(labels: labels, numbers: numbers, offsets: offsets, sel: wd)
+    }
+}
+
+
+// MARK: - 质感：卡面、环境光、管饭猫
+
+/// 红卡片的卡面：左上亮、右下深的饱和红，猫身后一团暖光，加一层细颗粒
+struct CardFace: View {
+    let w: Double
+    let h: Double
+    let P: Double
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(stops: [
+                .init(color: hx(0xff6c66), location: 0),
+                .init(color: hx(0xe9414b), location: 0.36),
+                .init(color: hx(0xb3232f), location: 0.7),
+                .init(color: hx(0x4a0d14), location: 1)
+            ], startPoint: UnitPoint(x: 0.12, y: 0), endPoint: UnitPoint(x: 0.7, y: 1))
+            RadialGradient(stops: [
+                .init(color: rgba(255, 196, 160, 0.55), location: 0),
+                .init(color: rgba(255, 150, 130, 0.22), location: 0.45),
+                .init(color: rgba(255, 120, 120, 0), location: 1)
+            ], center: UnitPoint(x: 0.78, y: 0.2), startRadius: 0, endRadius: 200)
+            .opacity(1 - P)
+            if let grain = UIImage(named: "grain") {
+                Image(uiImage: grain)
+                    .resizable(resizingMode: .tile)
+                    .blendMode(.overlay)
+                    .opacity(0.22)
+            }
+        }
+        .frame(width: w, height: h)
+    }
+}
+
+/// 页面底下几团很淡的颜色，玻璃底栏和浮窗才有东西可以折射
+struct AmbientBack: View {
+    var body: some View {
+        ZStack {
+            hx(0x0c0a0b)
+            Circle().fill(hx(0x8a1823)).frame(width: 340, height: 340).blur(radius: 110).opacity(0.5).offset(x: -150, y: 330)
+            Circle().fill(hx(0x5b1d48)).frame(width: 300, height: 300).blur(radius: 110).opacity(0.38).offset(x: 170, y: 400)
+            Circle().fill(hx(0x7a1420)).frame(width: 260, height: 260).blur(radius: 120).opacity(0.3).offset(x: 140, y: -260)
+        }
+    }
+}
+
+/// 管饭猫：早上伸懒腰、白天招手、晚上犯困、今天吃完了就欢呼；一直轻轻呼吸
+struct Mascot: View {
+    @Environment(AppModel.self) private var model
+    /// 图片在窗口里的大小和位置（设计稿坐标；卡片 191–449，按钮 378–425）
+    static let w = 280.0
+    static let h = 322.0
+    static let top = 127.0
+    static let dx = 2.0
+
+    static func pose(_ h: HomeVM?, date: Date) -> String {
+        if let f = LaunchArgs.value("-fpCat") { return "cat_" + f }
+        if let h {
+            let items = h.meals.flatMap(\.items)
+            if !items.isEmpty && items.allSatisfy(\.done) { return "cat_cheer" }
+        }
+        let hr = Calendar.current.component(.hour, from: date)
+        if hr >= 5 && hr < 10 { return "cat_morning" }
+        if hr >= 21 || hr < 5 { return "cat_night" }
+        return "cat_wave"
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: LaunchArgs.has("-fpStill"))) { tl in
+            let t = tl.date.timeIntervalSinceReferenceDate
+            let b = LaunchArgs.has("-fpStill") ? 0 : sin(t * 2 * .pi / 3.6)
+            let name = Self.pose(model.home, date: tl.date)
+            if let img = UIImage(named: name) {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: Self.w, height: Self.h, alignment: .bottom)
+                    .scaleEffect(x: 1 - 0.008 * b, y: 1 + 0.014 * b, anchor: .bottom)
+                    .id(name)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                    .animation(.spring(response: 0.5, dampingFraction: 0.7), value: name)
+            }
+        }
     }
 }
