@@ -134,6 +134,7 @@ jobs:
             perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
             sleep "$t"; kill -INT $P; ( sleep 25; kill -9 $P 2>/dev/null ) & W=$!; wait $P || true; kill $W 2>/dev/null || true; }
           rec v-boot 4
+          rec v-cat 9 -fpTab 0 -fpDemo -fpCat wave
           rec v-auto 14 -fpNoSplash -fpTab 0 -fpAutoplay
           rec v-zoom 15 -fpNoSplash -fpTab 0 -fpZoomDemo
           rec v-moment 11 -fpNoSplash -fpTab 0 -fpMoment cheer

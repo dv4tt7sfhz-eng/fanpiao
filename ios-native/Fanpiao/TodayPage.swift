@@ -524,7 +524,7 @@ struct HeroCard: View {
 
     // 管饭猫：站在卡片右边，头探出卡片上沿；只在卡片底边和右下圆角处裁掉
     private var heroClip: some View {
-        let left = 80.0
+        let left = 100.0
         let w = max(0, g.cR - left)
         let y = Mascot.top + g.d("hero") + g.s("heroY") * g.K + Double(ui.heroRise)
         return ZStack(alignment: .topLeading) {
@@ -1525,10 +1525,10 @@ struct AmbientBack: View {
 struct Mascot: View {
     @Environment(AppModel.self) private var model
     /// 图片在窗口里的大小和位置（设计稿坐标；卡片 191–449，按钮 378–425）
-    static let w = 280.0
+    static let w = 248.0
     static let h = 322.0
     static let top = 127.0
-    static let dx = 2.0
+    static let dx = -4.0
 
     static func pose(_ h: HomeVM?, date: Date) -> String {
         if let f = LaunchArgs.value("-fpCat") { return "cat_" + f }
