@@ -219,7 +219,7 @@ struct HomePage: View {
                 withAnimation { pos.scrollTo(y: y) }
             }
             if LaunchArgs.has("-fpEatDemo") {
-                try? await Task.sleep(for: .milliseconds(2200))
+                try? await Task.sleep(for: .milliseconds(3500))
                 if let h = model.home, let f = plan(h).focus { eat(f.id) }
             }
             // 录屏用：慢慢滑下去再滑回来，看大标题收成小胶囊
@@ -681,7 +681,7 @@ struct PickTierCard: View {
             // 录屏用：-fpTierDemo 过一会儿自己点中间那一档
             if LaunchArgs.has("-fpTierDemo"), t.tiers.count > 1 {
                 while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
-                try? await Task.sleep(for: .milliseconds(2200))
+                try? await Task.sleep(for: .milliseconds(3500))
                 pick(t.tiers[1].key)
             }
         }
@@ -737,7 +737,7 @@ struct MissedCard: View {
             // 录屏用：-fpMissedDemo 过一会儿自己点「照计划吃了」
             if LaunchArgs.has("-fpMissedDemo") {
                 while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
-                try? await Task.sleep(for: .milliseconds(2200))
+                try? await Task.sleep(for: .milliseconds(3500))
                 ate()
             }
         }

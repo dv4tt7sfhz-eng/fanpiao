@@ -125,8 +125,8 @@ final class AppModel {
         statsTask?.cancel()
         let snapshot = s
         statsTask = Task { [engine] in
-            // 连着记好几样时只算最后一次
-            try? await Task.sleep(for: .milliseconds(700))
+            // 连着记好几样时只算最后一次；也等「吃了」的动画走完再算
+            try? await Task.sleep(for: .milliseconds(1500))
             guard !Task.isCancelled else { return }
             guard let st = try? await engine.call("stats", [.raw(snapshot)], as: StatsVM.self), !Task.isCancelled else { return }
             self.stats = st
@@ -217,20 +217,22 @@ final class AppModel {
         do {
             let r = try await engine.call(name, args, as: StateAndHome.self)
             adoptFast(r.S)
-            // 5.3 第一次有内容时直接摆上（首页自己会让内容一块块浮上来）；
-            // 带动画的话 ScrollView 会从一条窄缝撑开，难看
+            if let p = r.v.prefs { Route.times = p.times }
+            // 5.3 先把「现在该看哪一顿」也算好，再一次性换上：卡片换下一顿、选档卡片收起来是同一下动的，
+            // 动画进行的时候后台也没有别的计算在抢
+            await loadNow()
+            // 第一次有内容时直接摆上（首页自己会让内容一块块浮上来）；带动画的话 ScrollView 会从一条窄缝撑开，难看
             if home == nil { home = r.v } else { withAnimation(Motion.quick) { home = r.v } }
             accent = r.v.accent
-            if let p = r.v.prefs {
-                Route.times = p.times
-                Reminders.sync(p)
-            }
+            if let p = r.v.prefs { Reminders.sync(p) }
             if r.v.date == Self.today {
                 let v = r.v, f = homeFile
                 Self.io.async { if let d = try? JSONEncoder().encode(v) { try? d.write(to: f) } }
             }
-        } catch { say(error.localizedDescription) }
-        await loadNow()
+        } catch {
+            say(error.localizedDescription)
+            await loadNow()
+        }
     }
 
     // ---------- 其他页 ----------

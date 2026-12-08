@@ -103,11 +103,11 @@ jobs:
           rec v-boot 6
           # 5.3 顺滑：吃了 → 卡片换下一顿；往下滑大标题收成小胶囊；从点的地方放大出来；早上选档；吃了吗
           # 模拟器上示例数据要算 8～10 秒，演示动作等算好了再开始，所以录得长一点
-          rec v-eat 18 $H -fpHour 11.6 -fpEaten b -fpEatDemo
+          rec v-eat 22 $H -fpHour 11.6 -fpEaten b -fpEatDemo
           rec v-scroll 21 $H -fpHour 11.6 -fpEaten b -fpScrollDemo
           rec v-sheet 27 $H -fpHour 11.6 -fpEaten b -fpSheetDemo
-          rec v-tier 18 $H -fpMorning -fpHour 7.3 -fpTierDemo
-          rec v-missed 18 $H -fpHour 13.2 -fpEaten - -fpMissedDemo
+          rec v-tier 21 $H -fpMorning -fpHour 7.3 -fpTierDemo
+          rec v-missed 21 $H -fpHour 13.2 -fpEaten - -fpMissedDemo
           rec v-week 16 $H -fpTab 1 -fpHour 20 -fpEaten b,l,s,d
           sleep 3
           xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
