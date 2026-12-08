@@ -116,7 +116,7 @@ extension AnyTransition {
 }
 
 /// 一圈细细的进度环（顶上小胶囊里用）
-struct Ring: View {
+struct ProRing: View {
     let frac: Double
     var color: Color = PS.pro
     var line: CGFloat = 3.5
@@ -138,7 +138,7 @@ struct HomePill: View {
     var body: some View {
         Button(action: tap) {
             HStack(spacing: 9) {
-                Ring(frac: d.proteinFrac).frame(width: 20, height: 20)
+                ProRing(frac: d.proteinFrac).frame(width: 20, height: 20)
                 if d.proteinLeft > 0 {
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
                         Text("还差 ")
