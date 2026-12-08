@@ -341,7 +341,8 @@ struct HomePage: View {
                                  onMore: { detail = SlotPick(slot: f.id) })
                         .id(f.id)
                         .transition(.cardSwap)
-                } else {
+                } else if missedMeal == nil {
+                    // 5.4.1 还有一顿在问「吃了吗」时，不说「今天的饭都吃完了」（以前两张卡片一起出现，前后矛盾）
                     DayDoneCard(d: d)
                         .transition(.cardSwap)
                 }
@@ -849,14 +850,6 @@ struct DayDoneCard: View {
             Text(d.proteinLeft > 0 ? "蛋白还差 \(Fmt.n(d.proteinLeft))g，睡前可以来杯牛奶" : "蛋白 \(Fmt.n(d.h.eaten.p))g，够了，明天继续")
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
             MealSums(s: d.h.eaten).padding(.top, 4)
-            HStack(spacing: 8) {
-                Button { model.route = .shareCard } label: {
-                    Label("分享今天", systemImage: "square.and.arrow.up").font(.system(size: 15, weight: .heavy)).foregroundStyle(hx(0x1a0608))
-                        .frame(maxWidth: .infinity).frame(height: 48).background(Color.white, in: Capsule())
-                }
-                .buttonStyle(.press(0.95))
-            }
-            .padding(.top, 8)
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -907,6 +900,10 @@ struct DoneRow: View {
 }
 
 // MARK: - 一顿的详细：一样样打勾、改分量、删掉、加一样、换做法
+
+/// 5.5 首页方案（HomeLab.swift）里也要打开这两个面板
+extension MealSheet { static func make(_ slot: String) -> MealSheet { MealSheet(slot: slot) } }
+extension ChangeSheet { static func make(_ slot: String) -> ChangeSheet { ChangeSheet(slot: slot) } }
 
 struct MealSheet: View {
     @Environment(AppModel.self) private var model

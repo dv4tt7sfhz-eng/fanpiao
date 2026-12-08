@@ -44,7 +44,11 @@ struct RootView: View {
         TabView(selection: $ui.tab) {
             Tab("今天", systemImage: "fork.knife", value: 0) {
                 NavigationStack {
-                    HomePage().toolbar(.hidden, for: .navigationBar)
+                    Group {
+                        // 5.5 首页五个方案：-fpHomeV 1…5（截图给用户挑）
+                        if let v = Int(LaunchArgs.value("-fpHomeV") ?? "") { HomeLab(v: v) } else { HomePage() }
+                    }
+                    .toolbar(.hidden, for: .navigationBar)
                 }
             }
             Tab("这周", systemImage: "chart.bar.fill", value: 1) {

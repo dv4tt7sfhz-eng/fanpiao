@@ -63,6 +63,21 @@ jobs:
           shot 0-welcome -fpNoSplash -fpTab 0
           # 5.2 首页：下一顿吃什么 + 吃了；底栏上面「记一笔」
           H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
+          # 5.5 首页五个方案：提交说明里有 [lab] 时只拍这些（快）
+          MSG=$(git log -1 --pretty=%B)
+          if [[ "$MSG" == *"[lab]"* ]]; then
+            for v in 1 2 3 4 5; do
+              shotl lab$v-a $H -fpHour 11.6 -fpEaten b -fpHomeV $v
+              shotl lab$v-b $H -fpHour 11.6 -fpEaten b -fpHomeV $v -fpHomeScroll 560
+              shotl lab$v-c $H -fpHour 20.9 -fpEaten b,l,s -fpHomeV $v
+            done
+            shotl 111-home-evening $H -fpHour 20.9 -fpEaten b,l,s
+            shotl 73-home-missed $H -fpHour 13.2 -fpEaten -
+            xcrun simctl spawn "$DEV" log show --last 6m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true
+            ls -la ../shots
+            exit 0
+          fi
           shotl 70-home-noon $H -fpHour 11.6 -fpEaten b
           shotl 71-home-record $H -fpHour 11.6 -fpEaten b -fpRecord -fpQuery 黄焖鸡
           shotl 72-home-after $H -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l
