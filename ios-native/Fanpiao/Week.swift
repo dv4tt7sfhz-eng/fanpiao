@@ -5,6 +5,8 @@ import SwiftUI
 struct WeekPage: View {
     @Environment(AppModel.self) private var model
     @State private var rec: RecordsVM?
+    /// 5.3 打开这一页时：数字从 0 滚上来，每天的进度条一根根长出来
+    @State private var grown = false
 
     private var days: [DayRecord] { (rec?.days ?? []).filter { $0.e.kcal > 0 } }
     private var okDays: Int { days.filter { $0.T.protein > 0 && $0.e.p >= $0.T.protein * 0.9 }.count }
@@ -18,9 +20,12 @@ struct WeekPage: View {
                 summary
                 if !days.isEmpty {
                     VStack(spacing: 0) {
-                        ForEach(days.reversed()) { d in dayRow(d) }
+                        ForEach(Array(days.reversed().enumerated()), id: \.element.id) { i, d in
+                            dayRow(d, i: i)
+                        }
                     }
                     .background(PS.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .transition(.opacity)
                 } else {
                     Text("这周还没有记录。吃完一顿点一下「吃了」，这里就会有了。")
                         .font(.system(size: 14)).foregroundStyle(PS.ink2)
@@ -39,9 +44,14 @@ struct WeekPage: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .softEdges()
         .background(PS.bg.ignoresSafeArea())
-        .task { rec = await model.records(7) }
-        .onChange(of: model.home?.eaten.kcal) { Task { rec = await model.records(7) } }
+        .task {
+            rec = await model.records(7)
+            try? await Task.sleep(for: .milliseconds(60))
+            withAnimation(.spring(response: 0.9, dampingFraction: 0.86)) { grown = true }
+        }
+        .onChange(of: model.home?.eaten.kcal) { Task { let r = await model.records(7); withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) { rec = r } } }
     }
 
     private var weightText: String {
@@ -51,23 +61,24 @@ struct WeekPage: View {
 
     private var summary: some View {
         HStack(spacing: 0) {
-            stat("\(okDays)/\(max(days.count, 1))", "天蛋白吃够了", PS.pro)
-            stat("\(Fmt.n(avgP))g", "平均每天蛋白", PS.ink)
-            stat("¥\(Fmt.n(spent))", "这周花的饭钱", PS.ink)
+            stat("\(grown ? okDays : 0)/\(max(days.count, 1))", Double(grown ? okDays : 0), "天蛋白吃够了", PS.pro)
+            stat("\(Fmt.n(grown ? avgP : 0))g", grown ? avgP : 0, "平均每天蛋白", PS.ink)
+            stat("¥\(Fmt.n(grown ? spent : 0))", grown ? spent : 0, "这周花的饭钱", PS.ink)
         }
         .padding(.vertical, 18)
         .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    private func stat(_ v: String, _ l: String, _ c: Color) -> some View {
+    private func stat(_ v: String, _ n: Double, _ l: String, _ c: Color) -> some View {
         VStack(spacing: 6) {
             Text(v).font(.system(size: 24, weight: .black)).foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.7)
+                .contentTransition(.numericText(value: n))
             Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(PS.ink2)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func dayRow(_ d: DayRecord) -> some View {
+    private func dayRow(_ d: DayRecord, i: Int) -> some View {
         let f = d.T.protein > 0 ? min(1, d.e.p / d.T.protein) : 0
         let ok = f >= 0.9
         return HStack(spacing: 12) {
@@ -77,17 +88,24 @@ struct WeekPage: View {
             }
             .frame(width: 128, alignment: .leading)
             VStack(alignment: .leading, spacing: 5) {
-                Bar(frac: f, color: ok ? PS.pro : hx(0xf0a25a), h: 8)
+                // 一根根长出来：上面那天先长，下面的晚一点点
+                Bar(frac: grown ? f : 0, color: ok ? PS.pro : hx(0xf0a25a), h: 8)
+                    .animation(.spring(response: 0.8, dampingFraction: 0.84).delay(Double(i) * 0.05), value: grown)
                 Text("蛋白 \(Fmt.n(d.e.p)) / \(Fmt.n(d.T.protein))g").font(.system(size: 12, weight: .semibold)).foregroundStyle(ok ? PS.pro : PS.ink2)
             }
             Image(systemName: ok ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(ok ? PS.pro : PS.ink3)
+                .scaleEffect(grown || !ok ? 1 : 0.4)
+                .opacity(grown || !ok ? 1 : 0)
+                .animation(.spring(response: 0.42, dampingFraction: 0.55).delay(0.25 + Double(i) * 0.05), value: grown)
         }
         .padding(.horizontal, 16).padding(.vertical, 13)
         .overlay(alignment: .bottom) { Rectangle().fill(PS.line).frame(height: 1).padding(.leading, 16) }
     }
 
     private func link(_ icon: String, _ t: String, _ s: String, _ r: Route) -> some View {
-        Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }.buttonStyle(.plain)
+        Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }
+            .buttonStyle(.press)
+            .zoomSource(r)
     }
 }
 
@@ -135,6 +153,7 @@ struct MyPage: View {
         }
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
+        .softEdges()
         .background(PS.bg.ignoresSafeArea())
         .task {
             // 截图用：-fpMeScroll 滑到最下面看「用旧版界面」开关
@@ -176,7 +195,9 @@ struct MyPage: View {
     }
 
     private func row(_ icon: String, _ t: String, _ s: String, _ r: Route) -> some View {
-        Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }.buttonStyle(.plain)
+        Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }
+            .buttonStyle(.press)
+            .zoomSource(r)
     }
 }
 

@@ -8,7 +8,12 @@ import SwiftUI
 // 早上还没定今天吃哪一档 → 先给三档选；有一顿过了饭点还没记 → 先问一句「吃了吗」。
 // 学堂、囤货柜、身体数据这些都挪进「我的」，一周的情况在「这周」。
 
-struct SlotPick: Identifiable, Hashable { let slot: String; var id: String { slot } }
+struct SlotPick: Identifiable, Hashable {
+    let slot: String
+    /// 5.3：从哪个框点开的（页面从那里放大出来）：rec-bar 底栏的记一笔、rec-card 卡片上的吃了别的……
+    var from: String = "rec-bar"
+    var id: String { slot }
+}
 
 enum PS {
     static let bg = hx(0x0c0a0b)
@@ -129,6 +134,14 @@ struct HomePage: View {
     @State private var tiers: TiersVM?
     @State private var justAte: String? = LaunchArgs.value("-fpJustAte")
     @State private var pos = ScrollPosition(edge: .top)
+    /// 5.3 往下滑过了大标题：顶上换成一条玻璃小胶囊
+    @State private var folded = false
+    /// 5.3 一打开时，内容一块一块浮上来
+    @State private var shown = false
+    /// 5.3 正在记的那一顿：按了「吃了」先变成绿色的勾，停一下再换成下一顿
+    @State private var eating: String?
+    /// 管饭猫从一张卡片跳到另一张卡片上
+    @Namespace private var catNS
 
     var body: some View {
         ScrollView {
@@ -138,29 +151,52 @@ struct HomePage: View {
         }
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
+        .softEdges()
+        // 只在越过大标题的那一下才更新，滑动时不会一直重画整页
+        .onScrollGeometryChange(for: Bool.self) { g in
+            g.contentOffset.y + g.contentInsets.top > 150
+        } action: { _, v in
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { folded = v }
+        }
         .background(alignment: .top) {
             RadialGradient(colors: [hx(0x5a1018).opacity(0.5), .clear], center: .top, startRadius: 0, endRadius: 420)
                 .frame(height: 520).ignoresSafeArea()
         }
         .background(PS.bg.ignoresSafeArea())
-        // 内容滑到状态栏下面时淡出去，不和时间叠在一起
+        // 内容滑到状态栏下面时淡出去，不和时间叠在一起；出现小胶囊时淡出的区域跟着变高
         .overlay(alignment: .top) {
             GeometryReader { g in
                 LinearGradient(stops: [
                     .init(color: PS.bg, location: 0),
-                    .init(color: PS.bg.opacity(0.92), location: 0.7),
+                    .init(color: PS.bg.opacity(0.9), location: 0.62),
                     .init(color: PS.bg.opacity(0), location: 1)
                 ], startPoint: .top, endPoint: .bottom)
-                .frame(height: g.safeAreaInsets.top + 10)
+                .frame(height: g.safeAreaInsets.top + (folded ? 60 : 10))
                 .ignoresSafeArea(edges: .top)
             }
             .allowsHitTesting(false)
         }
-        .sheet(item: $detail) { p in MealSheet(slot: p.slot) }
+        .overlay(alignment: .top) {
+            if folded, let h = model.home, model.hasProfile {
+                HomePill(d: plan(h)) {
+                    withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) { pos.scrollTo(edge: .top) }
+                }
+                .padding(.top, 2)
+                .transition(.offset(y: -18).combined(with: .opacity).combined(with: .scale(scale: 0.86, anchor: .top)))
+            }
+        }
+        .sensoryFeedback(.success, trigger: eating) { _, new in new != nil }
+        .sheet(item: $detail) { p in MealSheet(slot: p.slot).zoomFrom("m-\(p.slot)") }
         .onChange(of: ui.mealDetail) { _, v in if let v { detail = v; ui.mealDetail = nil } }
-        .sheet(item: $change) { p in ChangeSheet(slot: p.slot) }
+        .sheet(item: $change) { p in ChangeSheet(slot: p.slot).zoomFrom("c-\(p.slot)") }
         .task(id: model.now?.key) {
             if let k = model.now?.key, k == "plan" || k == "early" { tiers = await model.tiers() } else { tiers = nil }
+        }
+        // 第一次有内容时（开场动画淡出的同时）内容依次浮上来
+        .task(id: model.home != nil) {
+            guard model.home != nil, !shown else { return }
+            try? await Task.sleep(for: .milliseconds(ui.bootShow ? 360 : 80))
+            shown = true
         }
         .task {
             // 截图 / 录屏用
@@ -173,12 +209,30 @@ struct HomePage: View {
                 withAnimation { pos.scrollTo(y: y) }
             }
             if LaunchArgs.has("-fpEatDemo") {
-                try? await Task.sleep(for: .milliseconds(3500))
-                if let h = model.home, let f = DayPlan(h, hour: model.hour).focus {
-                    await model.eatSlot(f.id)
-                    model.toast = nil
-                    justAte = f.id
+                try? await Task.sleep(for: .milliseconds(3000))
+                if let h = model.home, let f = plan(h).focus { eat(f.id) }
+            }
+            // 录屏用：慢慢滑下去再滑回来，看大标题收成小胶囊
+            if LaunchArgs.has("-fpScrollDemo") {
+                for (ms, y) in [(2200, 260.0), (1500, 640.0), (1700, 260.0), (1300, 0.0)] {
+                    try? await Task.sleep(for: .milliseconds(ms))
+                    withAnimation(.smooth(duration: 1.1)) { pos.scrollTo(y: y) }
                 }
+            }
+            // 录屏用：打开一顿的详细再关上，看它从那一行放大出来、缩回去
+            if let s = LaunchArgs.value("-fpSheetDemo") {
+                try? await Task.sleep(for: .milliseconds(2400))
+                detail = SlotPick(slot: s)
+                try? await Task.sleep(for: .milliseconds(2600))
+                detail = nil
+                try? await Task.sleep(for: .milliseconds(1600))
+                if let h = model.home, let f = plan(h).focus { change = SlotPick(slot: f.id) }
+                try? await Task.sleep(for: .milliseconds(2800))
+                change = nil
+                try? await Task.sleep(for: .milliseconds(1600))
+                ui.record = SlotPick(slot: model.home.flatMap { plan($0).focus?.id } ?? "l")
+                try? await Task.sleep(for: .milliseconds(2800))
+                ui.record = nil
             }
         }
         .onChange(of: justAte) { _, v in
@@ -187,65 +241,104 @@ struct HomePage: View {
         }
     }
 
+    private func plan(_ h: HomeVM) -> DayPlan {
+        DayPlan(h, hour: model.hour, skip: missedSlot(h).map { Set([$0]) } ?? [])
+    }
+
+    /// 按了「吃了」：按钮先变成绿色的勾、手机震一下，停一下让人看清，再记上、换成下一顿
+    private func eat(_ slot: String) {
+        guard eating == nil else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.66)) { eating = slot }
+        Task {
+            try? await Task.sleep(for: .milliseconds(460))
+            await model.eatSlot(slot)
+            model.toast = nil
+            justAte = slot
+            eating = nil
+        }
+    }
+
     @ViewBuilder
     private func content(_ h: HomeVM) -> some View {
         let missed = missedSlot(h)
         let d = DayPlan(h, hour: model.hour, skip: missed.map { Set([$0]) } ?? [])
+        let tierOn = !(tiers?.tiers.isEmpty ?? true)
+        let missedMeal = missed.flatMap { s in h.meals.first(where: { $0.slot == s }) }
+        // 这几样一变（选好档、记了一顿、换下一顿……），整页一起用同一个弹簧动起来
+        let key = "\(tierOn)|\(missedMeal?.slot ?? "")|\(d.focus?.id ?? "-")|\(justAte ?? "")|\(d.doneMeals.count)|\(d.later.count)"
         VStack(alignment: .leading, spacing: 16) {
             HomeHeader(d: d, issues: Array(h.issues.prefix(2)))
-            // 管饭猫坐在最上面那张卡片的上沿（选档 → 吃了吗 → 下一顿，谁在最上面坐谁）
-            let tierOn = !(tiers?.tiers.isEmpty ?? true)
-            let missedMeal = missed.flatMap { s in h.meals.first(where: { $0.slot == s }) }
+                .headerFold()
+                .rise(shown, 0)
+            // 管饭猫坐在最上面那张卡片的上沿（选档 → 吃了吗 → 下一顿，谁在最上面坐谁）；上面那张做完了，它跳到下一张上
             if let t = tiers, tierOn {
                 PickTierCard(t: t)
-                    .modifier(CatSeat(on: true))
+                    .modifier(CatSeat(on: true, ns: catNS))
                     .padding(.top, 4)
+                    .transition(.cardDone)
+                    .rise(shown, 1)
             }
             if let meal = missedMeal {
-                MissedCard(meal: meal, record: { ui.record = SlotPick(slot: meal.slot) }, onAte: { justAte = meal.slot })
-                    .modifier(CatSeat(on: !tierOn))
+                MissedCard(meal: meal, record: { ui.record = SlotPick(slot: meal.slot, from: "rec-missed") }, onAte: { justAte = meal.slot })
+                    .modifier(CatSeat(on: !tierOn, ns: catNS))
                     .padding(.top, tierOn ? 0 : 4)
+                    .transition(.cardDone)
+                    .rise(shown, 1)
             }
-            if let f = d.focus {
-                NextMealCard(m: f, d: d,
-                             onAte: { justAte = f.id },
-                             onOther: { ui.record = SlotPick(slot: f.id) },
-                             onChange: { change = SlotPick(slot: f.id) },
-                             onMore: { detail = SlotPick(slot: f.id) })
-                    .modifier(CatSeat(on: !tierOn && missedMeal == nil))
-                    .padding(.top, tierOn || missedMeal != nil ? 0 : 4)
-            } else {
-                DayDoneCard(d: d)
-                    .modifier(CatSeat(on: !tierOn && missedMeal == nil))
-                    .padding(.top, tierOn || missedMeal != nil ? 0 : 4)
+            // 下一顿的大卡片：记好一顿，旧卡片收起来，下一顿从下面浮上来
+            ZStack(alignment: .top) {
+                if let f = d.focus {
+                    NextMealCard(m: f, d: d, checked: eating == f.id,
+                                 onAte: { eat(f.id) },
+                                 onOther: { ui.record = SlotPick(slot: f.id, from: "rec-card") },
+                                 onChange: { change = SlotPick(slot: f.id) },
+                                 onMore: { detail = SlotPick(slot: f.id) })
+                        .id(f.id)
+                        .transition(.cardSwap)
+                } else {
+                    DayDoneCard(d: d)
+                        .transition(.cardSwap)
+                }
             }
+            .modifier(CatSeat(on: !tierOn && missedMeal == nil, ns: catNS))
+            .padding(.top, tierOn || missedMeal != nil ? 0 : 4)
+            .rise(shown, 1.5)
             // 刚记好的那一顿：就在「吃了」按钮下面告诉他
             if let s = justAte, let m = d.meals.first(where: { $0.id == s }) {
                 AteBanner(m: m, left: d.proteinLeft)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.offset(y: -20).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .top)))
             }
             if !d.later.isEmpty {
-                section("接下来")
+                section("接下来").rise(shown, 2.5)
                 VStack(spacing: 8) {
                     ForEach(d.later) { m in
-                        Button { detail = SlotPick(slot: m.id) } label: { LaterRow(m: m) }.buttonStyle(.plain)
+                        Button { detail = SlotPick(slot: m.id) } label: { LaterRow(m: m) }
+                            .buttonStyle(.press)
+                            .zoomSource(id: "m-\(m.id)")
+                            .edgeFade()
+                            .transition(.opacity.combined(with: .scale(scale: 0.95)))
                     }
                 }
+                .rise(shown, 2.5)
             }
             if !d.doneMeals.isEmpty {
-                section("已经吃了")
+                section("已经吃了").rise(shown, 3)
                 VStack(spacing: 8) {
                     ForEach(d.doneMeals) { m in
-                        Button { detail = SlotPick(slot: m.id) } label: { DoneRow(m: m) }.buttonStyle(.plain)
+                        Button { detail = SlotPick(slot: m.id) } label: { DoneRow(m: m) }
+                            .buttonStyle(.press)
+                            .zoomSource(id: "m-\(m.id)")
+                            .edgeFade()
+                            .transition(.offset(y: -10).combined(with: .opacity).combined(with: .scale(scale: 0.95)))
                     }
                 }
+                .rise(shown, 3)
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 40)
-        .animation(.spring(response: 0.45, dampingFraction: 0.86), value: d.focus?.id)
-        .animation(.spring(response: 0.45, dampingFraction: 0.86), value: justAte)
+        .animation(.spring(response: 0.5, dampingFraction: 0.84), value: key)
     }
 
     /// 过了饭点 2 小时还没记的那一顿（问一句「吃了吗」）
@@ -276,16 +369,25 @@ struct HomeHeader: View {
             }
             if d.proteinLeft > 0 {
                 Text("今天还差").font(.system(size: 17, weight: .bold)).foregroundStyle(PS.ink2).padding(.top, 2)
-                (Text(Fmt.n(d.proteinLeft)).foregroundColor(PS.pro) + Text("g 蛋白"))
-                    .font(.system(size: 38, weight: .black)).foregroundStyle(PS.ink)
+                // 5.3 吃完一顿，这个数是一位一位滚下去的
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(Fmt.n(d.proteinLeft)).foregroundStyle(PS.pro)
+                        .contentTransition(.numericText(value: d.proteinLeft))
+                    Text("g 蛋白").foregroundStyle(PS.ink)
+                }
+                .font(.system(size: 38, weight: .black))
+                .transition(.opacity)
             } else {
                 Text("今天").font(.system(size: 17, weight: .bold)).foregroundStyle(PS.ink2).padding(.top, 2)
                 Text("蛋白够了").font(.system(size: 38, weight: .black)).foregroundStyle(PS.pro)
+                    .transition(.scale(scale: 0.8, anchor: .leading).combined(with: .opacity))
             }
             Bar(frac: d.proteinFrac, color: PS.pro, h: 9).frame(width: 214)
             VStack(alignment: .leading, spacing: 3) {
                 Text("蛋白 \(Fmt.n(d.h.eaten.p)) / \(Fmt.n(d.h.T.protein))g · 热量 \(Fmt.k(d.h.eaten.kcal)) / \(Fmt.k(d.h.T.kcal))")
+                    .contentTransition(.numericText())
                 Text("已花 ¥\(Fmt.yuan(d.h.eaten.cost)) · 今天预算 ¥\(Fmt.n(d.h.budget))")
+                    .contentTransition(.numericText())
             }
             .font(.system(size: 13, weight: .medium)).foregroundStyle(PS.ink2)
             // 超标的红字（比预算多、钠超了……），只占左边一栏，右边是猫
@@ -298,15 +400,27 @@ struct HomeHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
+        .animation(.spring(response: 0.7, dampingFraction: 0.86), value: d.h.eaten.p)
     }
 }
 
-/// 管饭猫坐在这张卡片的上沿
+/// 管饭猫坐在这张卡片的上沿。5.3：上面那张卡片做完了，它跳到下一张卡片上（同一只猫滑过去，不是消失再出现）
 struct CatSeat: ViewModifier {
     let on: Bool
+    var ns: Namespace.ID? = nil
     func body(content: Content) -> some View {
         content.overlay(alignment: .topTrailing) {
-            if on { CatOnCard(height: 124).offset(x: -12, y: -124 * CatOnCard.ledge) }
+            if on {
+                Group {
+                    if let ns {
+                        CatOnCard(height: 124).matchedGeometryEffect(id: "cat", in: ns)
+                    } else {
+                        CatOnCard(height: 124)
+                    }
+                }
+                .offset(x: -12, y: -124 * CatOnCard.ledge)
+                .transition(.opacity)
+            }
         }
     }
 }
@@ -356,11 +470,12 @@ struct NextMealCard: View {
     @Environment(AppModel.self) private var model
     let m: DayPlan.M
     let d: DayPlan
+    /// 5.3 刚按了「吃了」：按钮变成绿色的勾（首页停一下再换成下一顿）
+    var checked = false
     let onAte: () -> Void
     let onOther: () -> Void
     let onChange: () -> Void
     let onMore: () -> Void
-    @State private var eating = false
 
     var body: some View {
         let soon = abs(d.hour - m.time) < 1.5 || d.hour > m.time
@@ -382,38 +497,42 @@ struct NextMealCard: View {
             .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.16)).frame(height: 1) }
             .padding(.top, 14)
             MealSums(s: leftSum).padding(.top, 14)
+            // 5.3 按下去缩一下；松手马上变成绿色的勾、手机震一下，然后这张卡片收起来、下一顿浮上来
             Button {
-                guard !eating else { return }
-                eating = true
-                Task {
-                    await model.eatSlot(m.id)
-                    model.toast = nil
-                    onAte()
-                    eating = false
-                }
+                guard !checked else { return }
+                onAte()
             } label: {
-                Label("吃了", systemImage: "checkmark").font(.system(size: 20, weight: .heavy))
-                    .foregroundStyle(hx(0x1a0608))
-                    .frame(maxWidth: .infinity).frame(height: 58)
-                    .background(Color.white, in: Capsule())
+                HStack(spacing: 8) {
+                    Image(systemName: checked ? "checkmark.circle.fill" : "checkmark")
+                        .contentTransition(.symbolEffect(.replace))
+                    Text(checked ? "记好了" : "吃了")
+                        .contentTransition(.interpolate)
+                }
+                .font(.system(size: 20, weight: .heavy))
+                .foregroundStyle(checked ? hx(0x10260a) : hx(0x1a0608))
+                .frame(maxWidth: .infinity).frame(height: 58)
+                .background(checked ? PS.pro : Color.white, in: Capsule())
+                .scaleEffect(checked ? 1.03 : 1)
+                .animation(.spring(response: 0.34, dampingFraction: 0.58), value: checked)
             }
-            .buttonStyle(.plain)
-            .sensoryFeedback(.success, trigger: eating) { _, new in !new }
+            .buttonStyle(.press(0.95))
             .padding(.top, 18)
             HStack(spacing: 8) {
-                small("pencil", "吃了别的", onOther)
+                small("pencil", "吃了别的", onOther).zoomSource(id: "rec-card", radius: 22)
                 small("camera.fill", "拍一下") { model.route = .snap }
-                small("arrow.triangle.2.circlepath", "换一个", onChange)
+                small("arrow.triangle.2.circlepath", "换一个", onChange).zoomSource(id: "c-\(m.id)", radius: 22)
                 Button(action: onMore) {
                     Image(systemName: "ellipsis").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
                         .frame(width: 44, height: 44).background(Color.black.opacity(0.24), in: Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(0.9))
+                .zoomSource(id: "m-\(m.id)", radius: 22)
                 .accessibilityLabel("调整这一顿")
             }
             .padding(.top, 10)
         }
         .padding(20)
+        // 5.3 影子只算卡片的外形（以前是整张卡片连字一起算，滑动时费劲）
         .background {
             RoundedRectangle(cornerRadius: 30, style: .continuous)
                 .fill(LinearGradient(stops: [
@@ -421,12 +540,12 @@ struct NextMealCard: View {
                     .init(color: hx(0xc92f3b), location: 0.45),
                     .init(color: hx(0x7c1520), location: 1)
                 ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .shadow(color: PS.red.opacity(0.32), radius: 24, y: 10)
         }
         .overlay {
             RoundedRectangle(cornerRadius: 30, style: .continuous)
                 .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.45), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
         }
-        .shadow(color: PS.red.opacity(0.35), radius: 26, y: 10)
     }
 
     private var leftSum: Totals {
@@ -443,7 +562,7 @@ struct NextMealCard: View {
                 .frame(maxWidth: .infinity).frame(height: 44)
                 .background(Color.black.opacity(0.24), in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.94))
     }
 }
 
@@ -512,7 +631,8 @@ struct AteBanner: View {
 struct PickTierCard: View {
     @Environment(AppModel.self) private var model
     let t: TiersVM
-    @State private var busy = false
+    /// 5.3 点了哪一档：马上亮起来打个勾，排好以后这张卡片收起来
+    @State private var picked: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -520,28 +640,47 @@ struct PickTierCard: View {
             Text("选好就按这个排一天，之后吃了别的也会跟着改").font(.system(size: 13)).foregroundStyle(PS.ink2)
             HStack(spacing: 8) {
                 ForEach(t.tiers.prefix(3)) { x in
-                    Button {
-                        guard !busy else { return }
-                        busy = true
-                        Task { await model.pickTier(x.key); await model.loadNow(); busy = false }
-                    } label: {
+                    let on = picked == x.key
+                    Button { pick(x.key) } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(x.n).font(.system(size: 15, weight: .heavy)).foregroundStyle(PS.ink).lineLimit(1).minimumScaleFactor(0.8)
+                            HStack(spacing: 4) {
+                                Text(x.n).font(.system(size: 15, weight: .heavy)).foregroundStyle(PS.ink).lineLimit(1).minimumScaleFactor(0.8)
+                                if on {
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.pro)
+                                        .transition(.scale(scale: 0.3).combined(with: .opacity))
+                                }
+                            }
                             Text("¥\(Fmt.yuan(x.cash))").font(.system(size: 20, weight: .black)).foregroundStyle(.white)
                             Text("蛋白 \(Fmt.n(x.p))g").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.pro)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
-                        .background(PS.card2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+                        .background(on ? hx(0x3a1a1e) : PS.card2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? PS.red : Color.white.opacity(0.08), lineWidth: on ? 1.5 : 1))
+                        .opacity(picked == nil || on ? 1 : 0.45)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press(0.95))
                 }
+            }
+            .sensoryFeedback(.selection, trigger: picked)
+        }
+        .task {
+            // 录屏用：-fpTierDemo 过一会儿自己点中间那一档
+            if LaunchArgs.has("-fpTierDemo"), t.tiers.count > 1 {
+                try? await Task.sleep(for: .milliseconds(3000))
+                pick(t.tiers[1].key)
             }
         }
         .padding(16)
         .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(PS.red.opacity(0.5), lineWidth: 1))
+    }
+
+    private func pick(_ key: String) {
+        guard picked == nil else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { picked = key }
+        Task { await model.pickTier(key); await model.loadNow() }
     }
 }
 
@@ -551,6 +690,8 @@ struct MissedCard: View {
     let meal: Meal
     let record: () -> Void
     let onAte: () -> Void
+    /// 5.3 点了「照计划吃了」：先变成绿色的勾，停一下再收起来
+    @State private var done = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -560,23 +701,49 @@ struct MissedCard: View {
             }
             Text("计划是：\(PF.list(meal.items))").font(.system(size: 13.5)).foregroundStyle(PS.ink2).lineLimit(2)
             HStack(spacing: 8) {
-                pill("照计划吃了", filled: true) { Task { await model.eatSlot(meal.slot); model.toast = nil; onAte() } }
-                pill("吃了别的", filled: false, record)
-                pill("没吃", filled: false) { Task { await model.skipMeal(meal.slot) } }
+                Button(action: ate) {
+                    HStack(spacing: 5) {
+                        if done { Image(systemName: "checkmark").transition(.scale(scale: 0.3).combined(with: .opacity)) }
+                        Text(done ? "记好了" : "照计划吃了").contentTransition(.interpolate)
+                    }
+                    .font(.system(size: 14.5, weight: .heavy)).foregroundStyle(done ? hx(0x10260a) : hx(0x1a0608))
+                    .frame(maxWidth: .infinity).frame(height: 42)
+                    .background(done ? PS.pro : Color.white, in: Capsule())
+                }
+                .buttonStyle(.press(0.95))
+                .sensoryFeedback(.success, trigger: done)
+                pill("吃了别的", record).zoomSource(id: "rec-missed", radius: 21)
+                pill("没吃") { Task { await model.skipMeal(meal.slot) } }
             }
         }
         .padding(16)
         .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .task {
+            // 录屏用：-fpMissedDemo 过一会儿自己点「照计划吃了」
+            if LaunchArgs.has("-fpMissedDemo") {
+                try? await Task.sleep(for: .milliseconds(3000))
+                ate()
+            }
+        }
     }
 
-    private func pill(_ t: String, filled: Bool, _ act: @escaping () -> Void) -> some View {
+    private func pill(_ t: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
-            Text(t).font(.system(size: 14.5, weight: .heavy)).foregroundStyle(filled ? hx(0x1a0608) : PS.ink)
+            Text(t).font(.system(size: 14.5, weight: .heavy)).foregroundStyle(PS.ink)
                 .frame(maxWidth: .infinity).frame(height: 42)
-                .background(filled ? Color.white : PS.card2, in: Capsule())
+                .background(PS.card2, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.95))
+    }
+
+    private func ate() {
+        guard !done else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) { done = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(420))
+            await model.eatSlot(meal.slot); model.toast = nil; onAte()
+        }
     }
 }
 
@@ -595,7 +762,7 @@ struct DayDoneCard: View {
                     Label("分享今天", systemImage: "square.and.arrow.up").font(.system(size: 15, weight: .heavy)).foregroundStyle(hx(0x1a0608))
                         .frame(maxWidth: .infinity).frame(height: 48).background(Color.white, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(0.95))
             }
             .padding(.top, 8)
         }
@@ -674,23 +841,31 @@ struct MealSheet: View {
                             }
                         }
                         VStack(spacing: 0) {
-                            ForEach(meal.items, id: \.rowID) { it in ItemLine(item: it, slot: slot) }
+                            ForEach(meal.items, id: \.rowID) { it in
+                                ItemLine(item: it, slot: slot)
+                                    .transition(.opacity.combined(with: .offset(y: -8)))
+                            }
                         }
                         .padding(.vertical, 6)
                         .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .animation(.spring(response: 0.4, dampingFraction: 0.86), value: meal.items.map(\.rowID))
                         MealSums(s: meal.sum)
+                            .contentTransition(.numericText())
+                            .animation(.spring(response: 0.5, dampingFraction: 0.86), value: meal.sum.p)
                         Button { add = true } label: {
                             Label("加一样", systemImage: "plus").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
                                 .frame(maxWidth: .infinity).frame(height: 50).background(PS.card2, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press(0.96))
+                        // 5.3 先关上，后面几顿在后台排，排好了首页自己动过去（不用等着）
                         Button {
-                            Task { await model.rebalance(slot); dismiss() }
+                            dismiss()
+                            Task { await model.rebalance(slot) }
                         } label: {
                             Text("这顿就这样，后面几顿重新排").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink2)
                                 .frame(maxWidth: .infinity).frame(height: 44)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press(0.96))
                     }
                     .padding(18)
                 }
@@ -713,15 +888,20 @@ struct ChangeSheet: View {
     @Environment(\.dismiss) private var dismiss
     let slot: String
     @State private var opts: OptsVM?
+    @State private var shownOpts = false
+    @State private var picked: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("\(slotName(slot))换一个").font(.system(size: 24, weight: .heavy)).foregroundStyle(PS.ink).padding(.top, 24)
                 if let o = opts {
-                    ForEach(o.opts) { x in
+                    ForEach(Array(o.opts.enumerated()), id: \.element.id) { i, x in
                         Button {
-                            Task { await model.pickOpt(slot, x.key); dismiss() }
+                            // 5.3 点了马上关上（缩回「换一个」），卡片在后台换好以后自己动过去
+                            picked = x.key
+                            dismiss()
+                            Task { await model.pickOpt(slot, x.key) }
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
@@ -737,25 +917,32 @@ struct ChangeSheet: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
+                        .rise(shownOpts, Double(i))
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
                 }
                 Button {
-                    Task { await model.replan(); dismiss() }
+                    dismiss()
+                    Task { await model.replan() }
                 } label: {
                     Text("都不想要，整天重新排").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink2)
                         .frame(maxWidth: .infinity).frame(height: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(0.96))
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 30)
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(hx(0x120d0e))
-        .task { opts = await model.mealOpts(slot) }
+        .sensoryFeedback(.selection, trigger: picked)
+        .task {
+            opts = await model.mealOpts(slot)
+            try? await Task.sleep(for: .milliseconds(30))
+            shownOpts = true
+        }
     }
 }
 
@@ -769,6 +956,9 @@ struct RecordSheet: View {
     @State private var foods: [Food] = []
     @State private var hits: [LibHit] = []
     @State private var gram: LibHit?
+    /// 5.3 选中的那一顿：白色的底从一个滑到另一个
+    @Namespace private var chipNS
+    @State private var tapped = 0
 
     private var dishes: [Food] {
         let k = q.trimmingCharacters(in: .whitespaces)
@@ -786,12 +976,15 @@ struct RecordSheet: View {
                 if !planned.isEmpty {
                     HStack(spacing: 10) {
                         tile("checkmark.circle.fill", "照计划吃了", "一键记上") {
-                            Task { await model.eatSlot(slot); dismiss() }
+                            let s = slot
+                            done { await model.eatSlot(s) }
                         }
                         tile("circle.lefthalf.filled", "吃了一半", "按计划的一半记") {
-                            Task { await model.eatHalf(slot); dismiss() }
+                            let s = slot
+                            done { await model.eatHalf(s) }
                         }
                     }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
                 tile("camera.fill", "拍一下", "拍下这顿饭，AI 帮你估算热量和蛋白") { dismiss(); model.route = .snap }
                 searchField
@@ -799,7 +992,8 @@ struct RecordSheet: View {
                     VStack(spacing: 0) {
                         ForEach(dishes) { f in
                             row(f.n, "1 \(f.u) · \(Fmt.n(f.k)) 千卡 · 蛋白 \(Fmt.n(f.p))g") {
-                                Task { await model.addFood(slot, id: f.id, qty: 1, done: true); await model.rebalance(slot); dismiss() }
+                                let s = slot
+                                done { await model.addFood(s, id: f.id, qty: 1, done: true); await model.rebalance(s) }
                             }
                         }
                         ForEach(hits.prefix(8)) { x in
@@ -811,12 +1005,14 @@ struct RecordSheet: View {
                         }
                     }
                     .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .transition(.opacity.combined(with: .offset(y: -6)))
                 }
                 Text(q.isEmpty ? "常吃的，点一下就记上" : "常吃的").font(.system(size: 14, weight: .bold)).foregroundStyle(PS.ink2).padding(.top, 4)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(foods.filter(\.out).prefix(12)) { f in
                         Button {
-                            Task { await model.addFood(slot, id: f.id, qty: 1, done: true); await model.rebalance(slot); dismiss() }
+                            let s = slot
+                            done { await model.addFood(s, id: f.id, qty: 1, done: true); await model.rebalance(s) }
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(f.n).font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink).lineLimit(1)
@@ -826,22 +1022,36 @@ struct RecordSheet: View {
                             .padding(.horizontal, 14).padding(.vertical, 11)
                             .background(PS.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press(0.95))
                     }
                 }
+                .animation(.spring(response: 0.45, dampingFraction: 0.86), value: foods.count)
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 40)
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: q.isEmpty)
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: planned.isEmpty)
+            .animation(.snappy(duration: 0.25), value: hits.map(\.id))
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .presentationDetents([.large])
         .presentationBackground(hx(0x120d0e))
+        .sensoryFeedback(.success, trigger: tapped)
+        .sensoryFeedback(.selection, trigger: slot)
         .task {
             foods = (await model.foods())?.foods ?? []
             await runSearch()
         }
         .onChange(of: q) { Task { await runSearch() } }
-        .sheet(item: $gram) { x in GramSheet(hit: x, slot: slot, done: { Task { await model.rebalance(slot); dismiss() } }) }
+        .sheet(item: $gram) { x in GramSheet(hit: x, slot: slot, done: { let s = slot; Task { await model.rebalance(s) }; dismiss() }) }
+    }
+
+    /// 5.3 记上：手机震一下、马上关上，记账和重排在后台做完，首页的数字自己滚过去（不用盯着转圈等）
+    private func done(_ work: @escaping () async -> Void) {
+        tapped += 1
+        dismiss()
+        Task { await work() }
     }
 
     private func runSearch() async {
@@ -852,13 +1062,22 @@ struct RecordSheet: View {
     private var slotChips: some View {
         HStack(spacing: 8) {
             ForEach(["b", "l", "s", "d"], id: \.self) { s in
-                Button { slot = s } label: {
+                Button {
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) { slot = s }
+                } label: {
                     Text(slotName(s)).font(.system(size: 15, weight: .bold))
                         .foregroundStyle(slot == s ? Color.black : PS.ink)
                         .padding(.horizontal, 16).padding(.vertical, 9)
-                        .background(slot == s ? Color.white : PS.card2, in: Capsule())
+                        .background {
+                            // 白色的底是同一块，从这个滑到那个
+                            if slot == s {
+                                Capsule().fill(Color.white).matchedGeometryEffect(id: "chip", in: chipNS)
+                            } else {
+                                Capsule().fill(PS.card2)
+                            }
+                        }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(0.93))
             }
         }
     }
@@ -891,7 +1110,7 @@ struct RecordSheet: View {
             .padding(16)
             .background(PS.card2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.96))
     }
 
     private func row(_ n: String, _ sub: String, _ add: @escaping () -> Void) -> some View {
@@ -908,7 +1127,7 @@ struct RecordSheet: View {
             .overlay(alignment: .bottom) { Rectangle().fill(PS.line).frame(height: 1).padding(.leading, 16) }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.98))
     }
 }
 
@@ -925,20 +1144,23 @@ struct RecordBar: ViewModifier {
                             Image(systemName: "plus.circle.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(PS.red)
                             Text("记一笔").font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.ink)
                             Text("吃了什么都能记").font(.system(size: 13, weight: .medium)).foregroundStyle(PS.ink2)
+                                .lineLimit(1)
                             Spacer(minLength: 0)
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press(0.96))
                     Button(action: snap) {
                         Image(systemName: "camera.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink2)
                             .frame(width: 40, height: 40).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press(0.88))
                     .accessibilityLabel("拍照记")
                 }
                 .padding(.leading, 16).padding(.trailing, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // 5.3「吃了什么」从这条里放大出来，关的时候缩回这条
+                .zoomSource(id: "rec-bar", radius: 26)
             }
             .tabBarMinimizeBehavior(.onScrollDown)
         } else {
@@ -948,7 +1170,8 @@ struct RecordBar: ViewModifier {
                         .frame(maxWidth: .infinity).frame(height: 48)
                         .background(PS.card2, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(0.96))
+                .zoomSource(id: "rec-bar", radius: 24)
                 .padding(.horizontal, 16).padding(.bottom, 6)
             }
         }
@@ -963,17 +1186,23 @@ extension Mascot {
         var body: some View {
             let still = LaunchArgs.has("-fpStill")
             let anchor = UnitPoint(x: Mascot.center, y: Mascot.ledge)
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tl in
-                let t = tl.date.timeIntervalSinceReferenceDate
-                let b = still ? 0 : sin(t * 2 * .pi / 3.6)
+            // 动作一分钟才可能换一次，所以只每分钟看一眼钟点；
+            // 呼吸交给动画系统去跑（5.2 是每秒重画 30 次，滑动时会抢时间，而且在 120Hz 的屏上一顿一顿的）
+            TimelineView(.everyMinute) { tl in
                 let name = "catS_" + Mascot.pose(home, date: tl.date)
-                if let img = UIImage(named: name) {
-                    Image(uiImage: img)
-                        .resizable()
-                        .scaleEffect(x: 1 - 0.008 * b, y: 1 + 0.014 * b, anchor: anchor)
-                        .id(name)
-                        .transition(.opacity)
-                        .animation(.spring(response: 0.5, dampingFraction: 0.7), value: name)
+                ZStack {
+                    if let img = UIImage(named: name) {
+                        Image(uiImage: img)
+                            .resizable()
+                            .id(name)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.spring(response: 0.5, dampingFraction: 0.7), value: name)
+                .phaseAnimator(still ? [0.0] : [-1.0, 1.0]) { c, b in
+                    c.scaleEffect(x: 1 - 0.008 * b, y: 1 + 0.014 * b, anchor: anchor)
+                } animation: { _ in
+                    .easeInOut(duration: 1.8)
                 }
             }
         }

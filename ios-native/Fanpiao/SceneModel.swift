@@ -41,7 +41,7 @@ extension AppModel {
     func tiers() async -> TiersVM? {
         guard hasProfile else { return nil }
         guard let r = try? await engine.call("tiers", [.raw(state), .str(Self.today)], as: StateWith<TiersVM>.self) else { return nil }
-        adopt(r.S)
+        adoptFast(r.S)
         return r.v
     }
     func pickTier(_ key: String) async {
@@ -55,7 +55,7 @@ extension AppModel {
     func mealOpts(_ slot: String) async -> OptsVM? {
         guard hasProfile else { return nil }
         guard let r = try? await engine.call("mealOpts", [.raw(state), .str(Self.today), .str(slot)], as: StateWith<OptsVM>.self) else { return nil }
-        adopt(r.S)
+        adoptFast(r.S)
         return r.v
     }
     func pickOpt(_ slot: String, _ key: String) async {
@@ -132,12 +132,12 @@ extension AppModel {
         guard hasProfile else { return nil }
         let json = String(data: (try? JSONSerialization.data(withJSONObject: flags)) ?? Data("{}".utf8), encoding: .utf8) ?? "{}"
         guard let r = try? await engine.call("tomorrow", [.raw(state), .str(Self.today), .raw(json)], as: StateAndHome.self) else { return nil }
-        adopt(r.S)
+        adoptFast(r.S)
         return r.v
     }
     func okTomorrow(_ d: String) async {
         guard hasProfile, let r = try? await engine.call("okDay", [.raw(state), .str(d)], as: StateAndHome.self) else { return }
-        adopt(r.S)
+        adoptFast(r.S)
         say(L.scTomorrowOk)
         show(.cheer)
     }

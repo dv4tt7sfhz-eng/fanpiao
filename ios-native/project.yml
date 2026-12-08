@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "5.2.1"
-    CURRENT_PROJECT_VERSION: "45"
+    MARKETING_VERSION: "5.3.0"
+    CURRENT_PROJECT_VERSION: "46"
 targets:
   Fanpiao:
     type: application
@@ -27,6 +27,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: zh-Hans
         UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false

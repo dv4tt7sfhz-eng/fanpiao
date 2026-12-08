@@ -101,7 +101,12 @@ jobs:
             perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
             sleep "$t"; kill -INT $P; ( sleep 25; kill -9 $P 2>/dev/null ) & W=$!; wait $P || true; kill $W 2>/dev/null || true; }
           rec v-boot 6
-          rec v-eat 14 $H -fpHour 11.6 -fpEaten b -fpEatDemo
+          # 5.3 顺滑：吃了 → 卡片换下一顿；往下滑大标题收成小胶囊；从点的地方放大出来；早上选档；吃了吗
+          rec v-eat 10 $H -fpHour 11.6 -fpEaten b -fpEatDemo
+          rec v-scroll 12 $H -fpHour 11.6 -fpEaten b -fpScrollDemo
+          rec v-sheet 19 $H -fpHour 11.6 -fpEaten b -fpSheetDemo s
+          rec v-tier 10 $H -fpMorning -fpHour 7.3 -fpTierDemo
+          rec v-missed 10 $H -fpHour 13.2 -fpEaten - -fpMissedDemo
           sleep 3
           xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
           cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true

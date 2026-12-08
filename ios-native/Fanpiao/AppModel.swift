@@ -87,7 +87,12 @@ final class AppModel {
         return f.string(from: anchor)
     }
 
-    private func save() { try? state.write(to: file, atomically: true, encoding: .utf8) }
+    /// 存文件放在后台的一条队列上（按顺序写，不会乱）
+    private static let io = DispatchQueue(label: "fanpiao.save", qos: .utility)
+    private func save() {
+        let s = state, f = file
+        Self.io.async { try? s.write(to: f, atomically: true, encoding: .utf8) }
+    }
 
     /// 4.8 备份：看看是不是饭票的数据（能被引擎读懂、有 days 和 prefs）
     func looksLikeBackup(_ s: String) -> Bool {
@@ -112,6 +117,19 @@ final class AppModel {
         hasProfile = (try? engine.callSync("hasProfile", [.raw(state)], as: Bool.self)) ?? false
         stats = try? engine.callSync("stats", [.raw(state)], as: StatsVM.self)
     }
+
+    /// 5.3 记一顿、打个勾这种常用操作：有没有建档不会变，统计数字放到后台慢慢算，存文件也放后台，
+    /// 主线程只换一下数据，「吃了」的动画就不会被卡住
+    func adoptFast(_ s: String) {
+        state = s; save()
+        statsTask?.cancel()
+        let snapshot = s
+        statsTask = Task { [engine] in
+            guard let st = try? await engine.call("stats", [.raw(snapshot)], as: StatsVM.self), !Task.isCancelled else { return }
+            self.stats = st
+        }
+    }
+    @ObservationIgnored private var statsTask: Task<Void, Never>?
 
     func say(_ text: String) {
         toast = text
@@ -195,14 +213,17 @@ final class AppModel {
         busy = true; defer { busy = false }
         do {
             let r = try await engine.call(name, args, as: StateAndHome.self)
-            adopt(r.S)
+            adoptFast(r.S)
             withAnimation(Motion.quick) { home = r.v }
             accent = r.v.accent
             if let p = r.v.prefs {
                 Route.times = p.times
                 Reminders.sync(p)
             }
-            if r.v.date == Self.today, let d = try? JSONEncoder().encode(r.v) { try? d.write(to: homeFile) }
+            if r.v.date == Self.today {
+                let v = r.v, f = homeFile
+                Self.io.async { if let d = try? JSONEncoder().encode(v) { try? d.write(to: f) } }
+            }
         } catch { say(error.localizedDescription) }
         await loadNow()
     }

@@ -66,7 +66,11 @@ struct RootView: View {
             if w > 0 { width = w }
         }
         .background(PS.bg)
-        .sheet(item: $ui.record) { p in RecordSheet(slot: p.slot) }
+        // 5.3「吃了什么」从点的那个框（底栏的记一笔 / 卡片上的吃了别的）放大出来
+        .sheet(item: $ui.record) { p in
+            RecordSheet(slot: p.slot)
+                .navigationTransition(.zoom(sourceID: p.from, in: zoom))
+        }
         .overlay(alignment: .top) {
             if let t = model.toast {
                 ToastView(text: t)

@@ -1178,13 +1178,16 @@ struct ItemLine: View {
     let item: MealItem
     let slot: String
     @Environment(AppModel.self) private var model
+    /// 5.3 点了马上打勾（先在这里改，引擎算完再对上），不用等
+    @State private var flip: Bool?
+    private var on: Bool { flip ?? item.done }
 
     var body: some View {
         HStack(spacing: 10) {
             ZStack {
                 Circle().strokeBorder(hx(0x4a4a4e), lineWidth: 1.6)
-                    .opacity(item.done ? 0 : 1)
-                if item.done {
+                    .opacity(on ? 0 : 1)
+                if on {
                     Circle().fill(hx(0xe8434c))
                         .shadow(color: hx(0xe8434c).opacity(0.6), radius: 6)
                         .transition(.scale(scale: 0.2).combined(with: .opacity))
@@ -1193,10 +1196,10 @@ struct ItemLine: View {
                 }
             }
             .frame(width: 22, height: 22)
-            .animation(.spring(response: 0.34, dampingFraction: 0.62), value: item.done)
+            .animation(.spring(response: 0.34, dampingFraction: 0.62), value: on)
             VStack(alignment: .leading, spacing: 2) {
-                T(item.n, 14, .semibold, item.done ? hx(0x6a6a6e) : hx(0xf2eded))
-                    .strikethrough(item.done, color: hx(0x6a6a6e))
+                T(item.n, 14, .semibold, on ? hx(0x6a6a6e) : hx(0xf2eded))
+                    .strikethrough(on, color: hx(0x6a6a6e))
                     .lineLimit(1)
                 HStack(spacing: 6) {
                     T(L.itemQty(item.qtyText, item.u), 10.5, .regular, hx(0x6a6a6e)).lineLimit(1)
@@ -1212,7 +1215,7 @@ struct ItemLine: View {
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    T(Fmt.n(item.kcal), 14, .bold, item.done ? hx(0x8a8a8e) : hx(0xf2eded))
+                    T(Fmt.n(item.kcal), 14, .bold, on ? hx(0x8a8a8e) : hx(0xf2eded))
                     T(L.kcal, 9.5, .regular, hx(0x8a8a8e))
                 }
                 T(L.itemSub(item.p, item.cost), 10, .regular, hx(0x6a6a6e))
@@ -1221,8 +1224,15 @@ struct ItemLine: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .contentShape(Rectangle())
-        .onTapGesture { Task { await model.toggle(slot, item.i) } }
-        .sensoryFeedback(.selection, trigger: item.done)
+        .onTapGesture {
+            let want = !item.done
+            flip = want
+            Task {
+                await model.toggle(slot, item.i)
+                flip = nil
+            }
+        }
+        .sensoryFeedback(.selection, trigger: on)
         .contextMenu {
             Button(L.itemMore, systemImage: "plus") { Task { await model.setQty(slot, item.i, item.qty + 0.5) } }
             Button(L.itemLess, systemImage: "minus") { Task { await model.setQty(slot, item.i, max(0.5, item.qty - 0.5)) } }
