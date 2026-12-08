@@ -333,7 +333,7 @@ struct TicketShape: Shape {
     }
 }
 
-/// 说话的气泡：尾巴朝上（指着上面的管饭猫）
+/// 说话的气泡：尾巴朝上（现在没用上，留着）
 struct BubbleUp: Shape {
     var radius: CGFloat = 28
     var tailX: CGFloat = 0.5
@@ -397,29 +397,37 @@ struct LabTile<C: View>: View {
     }
 }
 
-/// 玻璃小胶囊：一个数 + 「+」（随手记喝的）
+/// 玻璃小胶囊：上面一行小字说是什么，下面一行是数（随手记喝的点右边的 +）
 struct LabChip: View {
     let icon: String
     let color: Color
+    let label: String
     let value: String
-    let unit: String
+    var suffix: String = ""
     var plus = true
     let tap: () -> Void
     var body: some View {
         Button(action: tap) {
-            HStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(color)
-                VStack(alignment: .leading, spacing: -1) {
-                    Text(value).font(.num(18, .black)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(unit).font(.system(size: 10, weight: .semibold)).foregroundStyle(PS.ink3).lineLimit(1)
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Image(systemName: icon).font(.system(size: 10, weight: .bold)).foregroundStyle(color)
+                        Text(label).font(.system(size: 11, weight: .semibold)).foregroundStyle(PS.ink2)
+                    }
+                    .lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 1) {
+                        Text(value).font(.num(19, .black)).foregroundStyle(.white)
+                        if !suffix.isEmpty { Text(suffix).font(.num(11, .bold)).foregroundStyle(PS.ink3) }
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 0)
                 if plus {
-                    Image(systemName: "plus").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.black)
-                        .frame(width: 24, height: 24).background(color, in: Circle())
+                    Image(systemName: "plus").font(.system(size: 12, weight: .heavy)).foregroundStyle(Color.black)
+                        .frame(width: 26, height: 26).background(color, in: Circle())
                 }
             }
-            .padding(.leading, 12).padding(.trailing, 8).frame(height: 54)
+            .padding(.leading, 12).padding(.trailing, 8).frame(height: 56)
             .frame(maxWidth: .infinity)
             .glassCard(cornerRadius: 20, interactive: true)
         }
@@ -668,10 +676,13 @@ struct LabV1: View {
                 LabTile(icon: "bolt.fill", title: "蛋白", color: PS.pro) {
                     ZStack {
                         LabRing(frac: L.d.proteinFrac, color: PS.pro, line: 10)
-                        VStack(spacing: -3) {
-                            Text(Fmt.n(L.d.proteinLeft)).font(.num(30, .black))
-                                .contentTransition(.numericText(value: L.d.proteinLeft))
-                            Text("还差 g").font(.system(size: 10, weight: .bold)).foregroundStyle(PS.ink2)
+                        VStack(spacing: -2) {
+                            Text("还差").font(.system(size: 10, weight: .bold)).foregroundStyle(PS.ink2)
+                            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                                Text(Fmt.n(L.d.proteinLeft)).font(.num(28, .black))
+                                    .contentTransition(.numericText(value: L.d.proteinLeft))
+                                Text("g").font(.num(13, .bold)).foregroundStyle(PS.ink2)
+                            }
                         }
                     }
                     .frame(width: 86, height: 86)
@@ -852,9 +863,9 @@ struct LabV2: View {
             if let x = L.x {
                 GlassGroup(spacing: 8) {
                     HStack(spacing: 8) {
-                        LabChip(icon: "bolt.fill", color: PS.pro, value: L.d.proteinLeft > 0 ? "\(Fmt.n(L.d.proteinLeft))g" : "够了", unit: "还差蛋白", plus: false, tap: {})
-                        LabChip(icon: "drop.fill", color: DrinksRow.blue, value: Fmt.n(x.water.ml), unit: "/ \(Fmt.n(x.water.goal)) 毫升", tap: act.water)
-                        LabChip(icon: "cup.and.saucer.fill", color: DrinksRow.brown, value: Fmt.n(x.caf.mg), unit: "毫克咖啡因", tap: { act.drinks(1) })
+                        LabChip(icon: "bolt.fill", color: PS.pro, label: "还差蛋白", value: L.d.proteinLeft > 0 ? "\(Fmt.n(L.d.proteinLeft))g" : "够了", plus: false, tap: {})
+                        LabChip(icon: "drop.fill", color: DrinksRow.blue, label: "喝水", value: Fmt.n(x.water.ml), suffix: "/\(Fmt.n(x.water.goal))", tap: act.water)
+                        LabChip(icon: "cup.and.saucer.fill", color: DrinksRow.brown, label: "咖啡因", value: Fmt.n(x.caf.mg), suffix: "/\(Fmt.n(x.caf.max))", tap: { act.drinks(1) })
                     }
                 }
             }
@@ -904,9 +915,9 @@ struct LabV3: View {
             if let x = L.x {
                 GlassGroup(spacing: 8) {
                     HStack(spacing: 8) {
-                        LabChip(icon: "drop.fill", color: DrinksRow.blue, value: Fmt.n(x.water.ml), unit: "/ \(Fmt.n(x.water.goal)) 毫升", tap: act.water)
-                        LabChip(icon: "cup.and.saucer.fill", color: DrinksRow.brown, value: Fmt.n(x.caf.mg), unit: "毫克咖啡因", tap: { act.drinks(1) })
-                        LabChip(icon: "bolt.fill", color: PS.pro, value: "\(Fmt.one(x.supp.whey)) 勺", unit: "蛋白粉", tap: act.whey)
+                        LabChip(icon: "drop.fill", color: DrinksRow.blue, label: "喝水", value: Fmt.n(x.water.ml), suffix: "/\(Fmt.n(x.water.goal))", tap: act.water)
+                        LabChip(icon: "cup.and.saucer.fill", color: DrinksRow.brown, label: "咖啡因", value: Fmt.n(x.caf.mg), suffix: "/\(Fmt.n(x.caf.max))", tap: { act.drinks(1) })
+                        LabChip(icon: "bolt.fill", color: PS.pro, label: "蛋白粉", value: Fmt.one(x.supp.whey), suffix: "勺", tap: act.whey)
                     }
                 }
             }
@@ -1052,13 +1063,13 @@ struct LabV4: View {
         VStack(spacing: 14) {
             LabTop(h: L.h, act: act)
             ZStack {
-                Color.clear.frame(width: 312, height: 312).glassIn(Circle())
-                LabRing(frac: L.d.proteinFrac, color: PS.pro, line: 18).frame(width: 270, height: 270)
-                LabRing(frac: L.kcalFrac, color: PS.red, line: 18).frame(width: 222, height: 222)
-                LabRing(frac: L.waterFrac, color: DrinksRow.blue, line: 18).frame(width: 174, height: 174)
+                Color.clear.frame(width: 280, height: 280).glassIn(Circle())
+                LabRing(frac: L.d.proteinFrac, color: PS.pro, line: 16).frame(width: 244, height: 244)
+                LabRing(frac: L.kcalFrac, color: PS.red, line: 16).frame(width: 202, height: 202)
+                LabRing(frac: L.waterFrac, color: DrinksRow.blue, line: 16).frame(width: 160, height: 160)
                 VStack(spacing: -2) {
                     Text("还差").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
-                    Text(L.d.proteinLeft > 0 ? "\(Fmt.n(L.d.proteinLeft))g" : "够了").font(.num(44, .black)).foregroundStyle(.white)
+                    Text(L.d.proteinLeft > 0 ? "\(Fmt.n(L.d.proteinLeft))g" : "够了").font(.num(40, .black)).foregroundStyle(.white)
                         .contentTransition(.numericText(value: L.d.proteinLeft))
                     Text("蛋白").font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.pro)
                 }
@@ -1074,9 +1085,9 @@ struct LabV4: View {
             if let x = L.x {
                 GlassGroup(spacing: 8) {
                     HStack(spacing: 8) {
-                        LabChip(icon: "drop.fill", color: DrinksRow.blue, value: "+\(Fmt.n(x.water.cup))", unit: "喝了一杯水", tap: act.water)
-                        LabChip(icon: "cup.and.saucer.fill", color: DrinksRow.brown, value: Fmt.n(x.caf.mg), unit: "毫克咖啡因", tap: { act.drinks(1) })
-                        LabChip(icon: "bolt.fill", color: PS.pro, value: "\(Fmt.one(x.supp.whey)) 勺", unit: "蛋白粉", tap: act.whey)
+                        LabChip(icon: "drop.fill", color: DrinksRow.blue, label: "喝一杯水", value: "+\(Fmt.n(x.water.cup))", suffix: "毫升", tap: act.water)
+                        LabChip(icon: "cup.and.saucer.fill", color: DrinksRow.brown, label: "咖啡因", value: Fmt.n(x.caf.mg), suffix: "/\(Fmt.n(x.caf.max))", tap: { act.drinks(1) })
+                        LabChip(icon: "bolt.fill", color: PS.pro, label: "蛋白粉", value: Fmt.one(x.supp.whey), suffix: "勺", tap: act.whey)
                     }
                 }
             }
@@ -1118,17 +1129,14 @@ struct LabV5: View {
                 }
             }
             .foregroundStyle(.white)
-            // 管饭猫坐在玻璃台子上，身后一团暖光
-            ZStack(alignment: .bottom) {
-                Circle().fill(RadialGradient(colors: [hx(0xff8a3c).opacity(0.5), .clear], center: .center, startRadius: 0, endRadius: 150))
-                    .frame(width: 300, height: 300).offset(y: 70)
-                Color.clear.frame(width: 210, height: 34).glassIn(Ellipse()).offset(y: -30)
-                Mascot.Art(home: L.h)
-                    .frame(width: 196 * CatOnCard.aspect, height: 196)
-            }
-            .frame(height: 216)
-            .frame(maxWidth: .infinity)
-            // 它说的话（玻璃气泡，尾巴朝上指着猫）
+            // 管饭猫坐在卡片上沿，身后一团暖光
+            Color.clear.frame(height: 136)
+                .frame(maxWidth: .infinity)
+                .background {
+                    Circle().fill(RadialGradient(colors: [hx(0xff8a3c).opacity(0.42), .clear], center: .center, startRadius: 0, endRadius: 170))
+                        .frame(width: 340, height: 340).offset(y: 40)
+                }
+            // 它说的话
             VStack(alignment: .leading, spacing: 12) {
                 if let f = L.f {
                     Text(L.late ? "\(f.name)吃了吗？" : say(f)).font(.system(size: 22, weight: .heavy))
@@ -1161,16 +1169,19 @@ struct LabV5: View {
                 }
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 30)
+            .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 52)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassIn(BubbleUp(radius: 30, tailX: 0.5, tail: 14))
+            .glassCard(cornerRadius: 32)
+            .overlay(alignment: .top) {
+                CatOnCard(height: 172).offset(y: -172 * CatOnCard.ledge)
+            }
             // 小数字：还差多少蛋白、喝水、还能花多少
             if let x = L.x {
                 GlassGroup(spacing: 8) {
                     HStack(spacing: 8) {
-                        LabChip(icon: "bolt.fill", color: PS.pro, value: L.d.proteinLeft > 0 ? "\(Fmt.n(L.d.proteinLeft))g" : "够了", unit: "还差蛋白", plus: false, tap: {})
-                        LabChip(icon: "drop.fill", color: DrinksRow.blue, value: Fmt.n(x.water.ml), unit: "/ \(Fmt.n(x.water.goal)) 毫升", tap: act.water)
-                        LabChip(icon: "yensign", color: hx(0xffd27a), value: "¥\(Fmt.yuan(L.canSpend))", unit: "今天还能花", plus: false, tap: {})
+                        LabChip(icon: "bolt.fill", color: PS.pro, label: "还差蛋白", value: L.d.proteinLeft > 0 ? "\(Fmt.n(L.d.proteinLeft))g" : "够了", plus: false, tap: {})
+                        LabChip(icon: "drop.fill", color: DrinksRow.blue, label: "喝水", value: Fmt.n(x.water.ml), suffix: "/\(Fmt.n(x.water.goal))", tap: act.water)
+                        LabChip(icon: "yensign", color: hx(0xffd27a), label: "还能花", value: "¥\(Fmt.yuan(L.canSpend))", plus: false, tap: {})
                     }
                 }
                 .padding(.top, 14)
