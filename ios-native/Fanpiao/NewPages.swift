@@ -299,6 +299,8 @@ struct TeaSheet: View {
     private let bases: [(Double, Double, Double, Double)] = [(150, 2, 8, 15), (160, 7, 8, 12), (60, 0.5, 0, 15), (5, 0, 0, 1)]
     // 中杯每档甜度的糖（克）
     private let sugars: [Double] = [50, 35, 25, 15, 0]
+    // 5.4 中杯大约多少毫克咖啡因（奶茶、鲜奶茶多是红茶底；不同店差很多，只是个大概）
+    private let caffeine: [Double] = [100, 100, 40, 60]
     // 加料：千卡、蛋白、脂肪、碳水、其中的糖
     private let toppings: [(Double, Double, Double, Double, Double)] = [(150, 0, 0, 35, 10), (50, 0, 0, 12, 8), (120, 1, 0, 28, 5), (150, 2, 12, 8, 6), (100, 2, 4, 14, 10)]
 
@@ -312,6 +314,7 @@ struct TeaSheet: View {
         let fat = b.2 * m + tops.reduce(0.0) { $0 + toppings[$1].2 }
         let carb = b.3 * m + sg + tops.reduce(0.0) { $0 + toppings[$1].3 }
         let sugarAll = sg + tops.reduce(0.0) { $0 + toppings[$1].4 }
+        let caf = (caffeine[base] * m).rounded()
         SheetFrame(title: L.teaTitle) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L.teaKcal).font(.caption).foregroundStyle(Palette.ink2)
@@ -320,6 +323,8 @@ struct TeaSheet: View {
                     Text(L.kcal).font(.headline).foregroundStyle(Palette.ink2)
                 }
                 Text(L.teaSugarG(sugarAll)).font(.subheadline.weight(.semibold)).foregroundStyle(sugarAll >= 50 ? red : pink)
+                Label("咖啡因约 \(Fmt.n(caf)) 毫克 · 会一起记进今天的咖啡因", systemImage: "cup.and.saucer.fill")
+                    .font(.caption.weight(.semibold)).foregroundStyle(DrinksRow.brown)
                 Text(L.teaSub).font(.caption).foregroundStyle(Palette.ink3).padding(.top, 4)
             }
             .padding(16)
@@ -356,6 +361,7 @@ struct TeaSheet: View {
                     let cost = Double(price.replacingOccurrences(of: ",", with: ".")) ?? 0
                     Task {
                         await model.addQuick(model.focusSlot ?? "s", name: name, k: kcal.rounded(), p: prot, f: fat, cb: carb, cost: cost)
+                        await model.cafAdd(L.teaBases[base], mg: caf)
                         model.say("\(L.teaAdd)：\(name)")
                         dismiss()
                     }

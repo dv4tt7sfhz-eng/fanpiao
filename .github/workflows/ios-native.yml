@@ -32,6 +32,7 @@ jobs:
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD" || true
           test -f build/Build/Products/Release-iphoneos/Fanpiao.app/Fanpiao
+          ls build/Build/Products/Release-iphoneos/Fanpiao.app/PlugIns || echo "没有小组件"
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Fanpiao.app Payload/
           zip -qry ../fanpiao-native-unsigned.ipa Payload
       - name: 上传编译日志（失败时看）
@@ -74,6 +75,19 @@ jobs:
           shotl 79-home-scroll $H -fpHour 11.6 -fpEaten b -fpHomeScroll 520
           shotl 80-week $H -fpTab 1 -fpHour 20 -fpEaten b,l,s,d
           shotl 81-me $H -fpTab 3
+          # 5.4 每天的小事：喝水、咖啡因、蛋白粉；管饭猫说一句；心情打卡；导出；Apple 健康；桌面小组件；第一次用的提示
+          shotl 100-home-top $H -fpHour 15.2 -fpEaten b,l
+          shotl 101-home-drinks $H -fpHour 15.2 -fpEaten b,l -fpHomeScroll 330
+          shotl 102-drinks-water $H -fpHour 15.2 -fpEaten b,l -fpRoute drinks
+          shotl 103-drinks-caf $H -fpHour 15.2 -fpEaten b,l -fpRoute caf
+          shotl 104-drinks-supp $H -fpHour 15.2 -fpEaten b,l -fpRoute supp
+          shotl 105-week-today $H -fpTab 1 -fpHour 20.5 -fpEaten b,l,s,d
+          shotl 106-habits $H -fpTab 1 -fpRoute habits
+          shotl 107-export $H -fpTab 3 -fpRoute export
+          shotl 108-health $H -fpTab 3 -fpRoute health -fpHealthDemo
+          shotl 109-widgets $H -fpTab 3 -fpHour 11.6 -fpEaten b -fpRoute widgets
+          shotl 110-tips $H -fpHour 11.6 -fpEaten b -fpTips
+          shotl 111-home-evening $H -fpHour 20.6 -fpEaten b,l,s
           shot 48-settings -fpNoSplash -fpTab 3 -fpDemo -fpRoute settings
           # 5.2.1：设置里「用旧版界面」；打开后是 5.1 的那一套
           shot 90-legacy-today -fpNoSplash -fpLegacy -fpTab 0 -fpDemo
@@ -109,6 +123,7 @@ jobs:
           rec v-tier 21 $H -fpMorning -fpHour 7.3 -fpTierDemo
           rec v-missed 21 $H -fpHour 13.2 -fpEaten - -fpMissedDemo
           rec v-week 16 $H -fpTab 1 -fpHour 20 -fpEaten b,l,s,d
+          rec v-drinks 30 $H -fpHour 15.2 -fpEaten b,l -fpDrinkDemo
           sleep 3
           xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
           cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true

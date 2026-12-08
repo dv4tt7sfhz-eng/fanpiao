@@ -12,6 +12,7 @@ import { app } from "./ui-stub.js";
 import { IRON, herTargets, herView, herApi } from "./her.js";
 import { sceneApi, mealTimes } from "./scene.js";
 import { skinOf, skinTag, skinDay, skinSwap, acneScore, SKIN_FACTORS } from "./skin.js";
+import { dailyView, dayMini, dailyApi, dailyDemo } from "./daily.js";
 
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
@@ -145,7 +146,9 @@ function home(S, d) {
     planName: info.plan.n, planTag: info.plan.tag, week: weekOf(S, dateStr()), goalName: GOALS[T.goal].n, streak: streakOf(S, d), level: levelOf(S),
     profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: S.prefs.budget, accent: S.prefs.accent || "",
     prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind, skin: !!S.prefs.skin },
-    salt: r1(saltOf(tp.na)), learn: S.learn || {}, skin: skinView(SLOTS.flatMap((sl) => day.plan.meals[sl].map((it) => ({ ...it, slot: sl }))), get), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [] };
+    salt: r1(saltOf(tp.na)), learn: S.learn || {}, skin: skinView(SLOTS.flatMap((sl) => day.plan.meals[sl].map((it) => ({ ...it, slot: sl }))), get), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [],
+    // 5.4 喝水、咖啡因、补剂、心情、习惯、手表活动
+    x: dailyView(S, d, T, byId) };
 }
 
 const api = {
@@ -229,7 +232,7 @@ const api = {
   addWeight: (S, kg) => { S = norm(S); const d = dateStr(); S.weights = S.weights.filter((w) => w.d !== d).concat([{ d, kg }]).sort((a, b) => (a.d < b.d ? -1 : 1)); if (S.profile) S.profile.weight = kg; return { S }; },
   records: (S, n) => { S = norm(S); const today = dateStr(); const out = [];
     for (let i = (n || 7) - 1; i >= 0; i--) { const d = addDays(today, -i); const day = S.days[d]; const { byId, T } = ctx(norm(JSON.parse(JSON.stringify(S))), d);
-      const te = day && day.plan ? sumItems(planItems(day.plan, true), (id) => byId[id]) : { kcal: 0, p: 0, f: 0, cb: 0, cost: 0, na: 0, fb: 0, veg: 0 }; out.push({ d, T: tgt(T), e: tot(te) }); }
+      const te = day && day.plan ? sumItems(planItems(day.plan, true), (id) => byId[id]) : { kcal: 0, p: 0, f: 0, cb: 0, cost: 0, na: 0, fb: 0, veg: 0 }; out.push({ d, T: tgt(T), e: tot(te), x: dayMini(S, d, byId, T.protein) }); }
     return { days: out, weights: S.weights.slice(-60), level: levelOf(S), streak: streakOf(S, today) }; },
   plans: (S) => { S = norm(S); const cur = S.cycle ? S.cycle.id : "steady"; return { cur, plans: PLANS.map((p) => ({ id: p.id, g: p.g, n: p.n, tag: p.tag, d: p.d, simple: !p.edit && p.id !== "manual" && !p.ai && !p.kai })),
     rhythm: rhythm(S, dateStr(), 14).map((r) => ({ d: r.d, kind: r.kind, kcal: r.T.kcal })) }; },
@@ -253,6 +256,7 @@ const api = {
     const w0 = S.profile ? S.profile.weight : 65; S.weights = [];
     for (let i = 6; i >= 0; i--) S.weights.push({ d: addDays(today, -i), kg: Math.round((w0 - i * 0.12 + (i % 2) * 0.1) * 10) / 10 });
     if (S.profile) S.profile.weight = S.weights[S.weights.length - 1].kg;
+    dailyDemo(S, today);
     return { S }; },
   herSet: (S, d, patch) => { S = norm(S); herApi.herSet(S, patch); return { S, v: home(S, d) }; },
   periodStart: (S, d) => { S = norm(S); herApi.periodStart(S, d); return { S, v: home(S, d) }; },
@@ -263,6 +267,7 @@ const api = {
   herDemo: (S) => { S = norm(S); herApi.herDemo(S, dateStr()); return { S }; },
   goals: () => ({ goals: Object.entries(GOALS).map(([id, g]) => ({ id, n: g.n, d: g.d })), activity: ACTIVITY }),
 };
+Object.assign(api, dailyApi({ home, replan, norm }));
 Object.assign(api, sceneApi({ ctx, replan, rebalance, home, norm, r1, qtyText, MODE_S, stockView: (S) => api.stock(S), weekOf }));
 
 // Swift 只认字符串：fn 名 + JSON 参数数组 → JSON 结果；出错回 {error}

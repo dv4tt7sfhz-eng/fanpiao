@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import UIKit
 import Observation
+import WidgetKit
 
 /// 整个 App 的数据。状态（和网页版一样的 fanpiao.v1 格式）存在手机里的一个文件里。
 @MainActor
@@ -133,6 +134,8 @@ final class AppModel {
         }
     }
     @ObservationIgnored private var statsTask: Task<Void, Never>?
+    /// 5.4 记完东西过一会儿再写进 Apple 健康（连着记好几样只写最后一次）
+    @ObservationIgnored private var healthTask: Task<Void, Never>?
 
     func say(_ text: String) {
         toast = text
@@ -228,6 +231,18 @@ final class AppModel {
             if r.v.date == Self.today {
                 let v = r.v, f = homeFile
                 Self.io.async { if let d = try? JSONEncoder().encode(v) { try? d.write(to: f) } }
+                // 5.4 桌面小组件：数据变了就写一份给它，让它马上刷新
+                let snap = widgetSnap(r.v)
+                Self.io.async {
+                    if snap.save() { DispatchQueue.main.async { WidgetCenter.shared.reloadAllTimelines() } }
+                }
+                // 5.4 Apple 健康：停 2 秒再写（连着记好几样只写一次）
+                healthTask?.cancel()
+                healthTask = Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard !Task.isCancelled else { return }
+                    await self.healthWrite()
+                }
             }
         } catch {
             say(error.localizedDescription)
@@ -304,6 +319,7 @@ final class AppModel {
         let prev = stats?.w.last?.kg
         if let r = try? await engine.call("addWeight", [.raw(state), .num(kg)], as: StateOnly.self) {
             adopt(r.S)
+            if HealthSync.available, HealthSync.on { let d = Self.today; Task { await HealthSync.shared.writeWeight(kg, date: d) } }
             if let prev, kg - prev >= 0.3 { show(.water) } else { say("记下了：\(Fmt.one(kg)) kg") }
         }
     }

@@ -18,6 +18,8 @@ struct WeekPage: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("这周").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
                 summary
+                // 5.4 今天的心情、打卡
+                TodayCheckCard()
                 if !days.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(days.reversed().enumerated()), id: \.element.id) { i, d in
@@ -85,6 +87,19 @@ struct WeekPage: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(PF.date(d.d)).font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink)
                 Text("\(Fmt.k(d.e.kcal)) 千卡 · ¥\(Fmt.yuan(d.e.cost))").font(.system(size: 12.5)).foregroundStyle(PS.ink2)
+                // 5.4 喝了多少水、打了几个卡、心情
+                if let x = d.x, x.w > 0 || x.m > 0 || x.h > 0 {
+                    HStack(spacing: 6) {
+                        if x.w > 0 {
+                            Label("\(Fmt.one(x.w / 1000))L", systemImage: "drop.fill")
+                                .foregroundStyle(x.w >= x.wg ? DrinksRow.blue : PS.ink3)
+                        }
+                        if x.hn > 0 { Text("打卡 \(x.h)/\(x.hn)").foregroundStyle(x.h >= x.hn ? PS.pro : PS.ink3) }
+                        if x.m > 0 { Text(TodayCheckCard.faces[min(4, max(0, x.m - 1))]) }
+                    }
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .labelStyle(.titleAndIcon)
+                }
             }
             .frame(width: 128, alignment: .leading)
             VStack(alignment: .leading, spacing: 5) {
@@ -132,6 +147,7 @@ struct MyPage: View {
                     row("chart.bar.xaxis", "每元蛋白", "同样的钱，哪样蛋白最多", .value)
                     row("cup.and.saucer.fill", "奶茶计算", "这杯喝了要少吃多少", .tea)
                     row("magnifyingglass", "食物库", "1700 多种常见食物，能勾选能自己加", .foods)
+                    row("drop.fill", "喝水、咖啡因、补剂", "喝水目标、咖啡因上限、补剂清单", .drinks(0))
                     row("camera.viewfinder", "拍照识别设置", "用哪个 AI 帮你估算", .aiSettings)
                 }
                 group("学一点") {
@@ -144,6 +160,9 @@ struct MyPage: View {
                         .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     row("paintpalette.fill", "主题色", "", .themes)
                     row("externaldrive.fill", "备份和恢复", "换手机、重装前存一份", .backup)
+                    row("square.and.arrow.up.on.square", "导出全部数据", "一张表，Excel、WPS 都能打开", .export)
+                    row("square.grid.2x2.fill", "桌面小组件", "不打开 App 也能看下一顿吃什么", .widgets)
+                    row("heart.fill", "Apple 健康", healthText, .health)
                     row("sparkles", "这次更新了什么", "", .whatsNew, zoom: false)
                 }
                 Text("饭票 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
@@ -163,6 +182,10 @@ struct MyPage: View {
                 withAnimation { pos.scrollTo(edge: .bottom) }
             }
         }
+    }
+
+    private var healthText: String {
+        UserDefaults.standard.bool(forKey: "fp.health") ? "接上了 · 吃的喝的写进健康" : "用手表的运动消耗调整吃多少"
     }
 
     private var goalText: String {

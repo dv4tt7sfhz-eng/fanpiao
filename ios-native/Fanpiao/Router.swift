@@ -7,10 +7,14 @@ enum Route: Identifiable, Hashable {
     case school, achievements, level, themes, settings, weight, notice
     case stock, value, tea, snap, aiSettings, cycle, shareCard, skin, backup, whatsNew
     case article(Int)
+    // 5.4 喝水、咖啡因、补剂（0/1/2 是哪一页）；打卡；导出；Apple 健康；桌面小组件
+    case drinks(Int)
+    case habits, export, health, widgets
 
     var id: String {
         switch self {
         case .addFood(let s, let d): return "add-\(s)-\(d)"
+        case .drinks(let t): return "drinks-\(t)"
         case .article(let i): return "article-\(i)"
         default: return String(describing: self)
         }
@@ -22,7 +26,8 @@ enum Route: Identifiable, Hashable {
             "add": .addFood("l", false), "foods": .foods, "plans": .plans, "records": .records, "diet": .dietDetail,
             "profile": .profile, "ai": .importAI, "school": .school, "badges": .achievements, "level": .level,
             "themes": .themes, "settings": .settings, "weight": .weight, "notice": .notice, "article": .article(0),
-            "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup, "new": .whatsNew
+            "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup, "new": .whatsNew,
+            "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "widgets": .widgets
         ]
         return all[s]
     }
@@ -82,6 +87,11 @@ struct RouteView: View {
         case .backup: BackupSheet()
         case .whatsNew: WhatsNewSheet()
         case .article(let i): NavigationStack { ArticleView(a: Lore.articles[min(max(0, i), Lore.articles.count - 1)], closable: true) }
+        case .drinks(let t): DrinksSheet(tab: t)
+        case .habits: HabitsSheet()
+        case .export: ExportSheet()
+        case .health: HealthSheet()
+        case .widgets: WidgetsSheet()
         }
     }
 }

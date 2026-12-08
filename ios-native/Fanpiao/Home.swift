@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 // MARK: - 5.2 首页：从第一性原理重做
 //
@@ -142,6 +143,12 @@ struct HomePage: View {
     @State private var eating: String?
     /// 管饭猫从一张卡片跳到另一张卡片上
     @Namespace private var catNS
+    /// 5.4 第一次用时的提示：先「吃了」，再喝的，再管饭猫说的话（一次只弹一个）
+    @State private var tips = TipGroup(.ordered) {
+        EatTip()
+        DrinkTip()
+        CatTip()
+    }
 
     var body: some View {
         ScrollView {
@@ -222,6 +229,24 @@ struct HomePage: View {
                 try? await Task.sleep(for: .milliseconds(3500))
                 if let h = model.home, let f = plan(h).focus { eat(f.id) }
             }
+            // 5.4 录屏用：喝两杯水、一勺蛋白粉（数字滚过去），再打开咖啡因记一杯拿铁
+            if LaunchArgs.has("-fpDrinkDemo") {
+                while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
+                try? await Task.sleep(for: .milliseconds(2500))
+                withAnimation(.smooth(duration: 0.9)) { pos.scrollTo(y: 300) }
+                try? await Task.sleep(for: .milliseconds(1500))
+                for _ in 0..<2 {
+                    if let x = model.home?.x { await model.waterAdd(x.water.cup) }
+                    try? await Task.sleep(for: .milliseconds(1400))
+                }
+                await model.wheyAdd(1)
+                try? await Task.sleep(for: .milliseconds(1800))
+                model.route = .drinks(1)
+                try? await Task.sleep(for: .milliseconds(2200))
+                await model.cafAdd("拿铁", mg: 150, food: "o_latte")
+                try? await Task.sleep(for: .milliseconds(2400))
+                model.route = nil
+            }
             // 录屏用：慢慢滑下去再滑回来，看大标题收成小胶囊
             if LaunchArgs.has("-fpScrollDemo") {
                 for (ms, y) in [(2200, 260.0), (1500, 640.0), (1700, 260.0), (1300, 0.0)] {
@@ -246,6 +271,14 @@ struct HomePage: View {
                 ui.record = nil
             }
         }
+        // 5.4 桌面小组件上点了「吃了」：等首页准备好，和点卡片上的「吃了」一样记上
+        .task(id: ui.eatRequest) {
+            guard let s = ui.eatRequest else { return }
+            while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
+            try? await Task.sleep(for: .milliseconds(450))
+            eat(s)
+            ui.eatRequest = nil
+        }
         .onChange(of: justAte) { _, v in
             guard v != nil, !LaunchArgs.has("-fpJustAte") else { return }
             Task { try? await Task.sleep(for: .seconds(5)); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { justAte = nil } }
@@ -259,6 +292,7 @@ struct HomePage: View {
     /// 按了「吃了」：按钮先变成绿色的勾、手机震一下，停一下让人看清，再记上、换成下一顿
     private func eat(_ slot: String) {
         guard eating == nil else { return }
+        EatTip().invalidate(reason: .actionPerformed)
         withAnimation(.spring(response: 0.3, dampingFraction: 0.66)) { eating = slot }
         Task {
             try? await Task.sleep(for: .milliseconds(460))
@@ -278,7 +312,8 @@ struct HomePage: View {
         // 这几样一变（选好档、记了一顿、换下一顿……），整页一起用同一个弹簧动起来
         let key = "\(tierOn)|\(missedMeal?.slot ?? "")|\(d.focus?.id ?? "-")|\(justAte ?? "")|\(d.doneMeals.count)|\(d.later.count)"
         VStack(alignment: .leading, spacing: 16) {
-            HomeHeader(d: d, issues: Array(h.issues.prefix(2)))
+            HomeHeader(d: d, issues: Array(h.issues.prefix(2)), cat: CatTalk.lines(d, hour: model.hour),
+                       onCat: { g in catAct(g, h) }, catTip: tips.currentTip as? CatTip)
                 .headerFold()
                 .rise(shown, 0)
             // 管饭猫坐在最上面那张卡片的上沿（选档 → 吃了吗 → 下一顿，谁在最上面坐谁）；上面那张做完了，它跳到下一张上
@@ -299,7 +334,7 @@ struct HomePage: View {
             // 下一顿的大卡片：记好一顿，旧卡片收起来，下一顿从下面浮上来
             ZStack(alignment: .top) {
                 if let f = d.focus {
-                    NextMealCard(m: f, d: d, checked: eating == f.id,
+                    NextMealCard(m: f, d: d, checked: eating == f.id, tip: tips.currentTip as? EatTip,
                                  onAte: { eat(f.id) },
                                  onOther: { ui.record = SlotPick(slot: f.id, from: "rec-card") },
                                  onChange: { change = SlotPick(slot: f.id) },
@@ -322,6 +357,24 @@ struct HomePage: View {
                         insertion: AnyTransition.offset(y: -20).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .top))
                             .animation(.spring(response: 0.45, dampingFraction: 0.8).delay(0.3)),
                         removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))))
+            }
+            // 5.4 喝水、咖啡因、蛋白粉：点 + 就记上，点方块看详细
+            if let x = h.x {
+                DrinksRow(x: x,
+                          addWater: {
+                              DrinkTip().invalidate(reason: .actionPerformed)
+                              Task { await model.waterAdd(x.water.cup) }
+                          },
+                          addWhey: {
+                              DrinkTip().invalidate(reason: .actionPerformed)
+                              Task {
+                                  await model.wheyAdd(1)
+                                  model.say("蛋白粉 +1 勺 · 蛋白 +\(Fmt.n(x.supp.wheyP))g")
+                              }
+                          },
+                          open: { t in model.route = .drinks(t) })
+                    .popoverTip(tips.currentTip as? DrinkTip)
+                    .rise(shown, 2)
             }
             if !d.later.isEmpty {
                 section("接下来").rise(shown, 2.5)
@@ -356,6 +409,13 @@ struct HomePage: View {
         .animation(.spring(response: 0.5, dampingFraction: 0.84), value: key)
     }
 
+    /// 管饭猫那句话上的小按钮：1 去「这周」记心情，2 喝了一杯水
+    private func catAct(_ g: Int, _ h: HomeVM) {
+        CatTip().invalidate(reason: .actionPerformed)
+        if g == 1 { ui.tab = 1 }
+        else if g == 2, let x = h.x { Task { await model.waterAdd(x.water.cup) } }
+    }
+
     /// 过了饭点 2 小时还没记的那一顿（问一句「吃了吗」）
     private func missedSlot(_ h: HomeVM) -> String? {
         let hour = model.hour
@@ -374,6 +434,10 @@ struct HomePage: View {
 struct HomeHeader: View {
     let d: DayPlan
     var issues: [String] = []
+    /// 5.4 管饭猫说一句
+    var cat: [CatTalk.Line] = []
+    var onCat: (Int) -> Void = { _ in }
+    var catTip: CatTip? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -411,6 +475,11 @@ struct HomeHeader: View {
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(PS.warn)
                     .lineLimit(2)
                     .frame(maxWidth: 226, alignment: .leading)
+            }
+            if !cat.isEmpty {
+                CatLine(lines: cat, act: onCat)
+                    .popoverTip(catTip)
+                    .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -488,6 +557,8 @@ struct NextMealCard: View {
     let d: DayPlan
     /// 5.3 刚按了「吃了」：按钮变成绿色的勾（首页停一下再换成下一顿）
     var checked = false
+    /// 5.4 第一次用时提示「吃完点这里」
+    var tip: EatTip? = nil
     let onAte: () -> Void
     let onOther: () -> Void
     let onChange: () -> Void
@@ -532,6 +603,7 @@ struct NextMealCard: View {
                 .animation(.spring(response: 0.34, dampingFraction: 0.58), value: checked)
             }
             .buttonStyle(.press(0.95))
+            .popoverTip(tip)
             .padding(.top, 18)
             HStack(spacing: 8) {
                 small("pencil", "吃了别的", onOther).zoomSource(id: "rec-card", radius: 22)

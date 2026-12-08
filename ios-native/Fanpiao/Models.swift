@@ -118,6 +118,8 @@ struct HomeVM: Codable, Hashable, Sendable {
     var skin: SkinVM?
     // 4.8 习惯记忆
     var learn: LearnVM?
+    // 5.4 喝水、咖啡因、补剂、心情、习惯、手表活动
+    var x: DailyVM?
 }
 
 struct LearnVM: Codable, Hashable, Sendable {
@@ -239,6 +241,8 @@ struct DayRecord: Codable, Hashable, Identifiable, Sendable {
     var d: String
     var T: Targets
     var e: Totals
+    /// 5.4 这一天喝了多少水、咖啡因、心情、打卡
+    var x: DayMini?
     var id: String { d }
 }
 struct WeightRec: Codable, Hashable, Identifiable, Sendable { var d: String; var kg: Double; var id: String { d } }
@@ -391,4 +395,69 @@ struct AIInfo: Codable, Sendable {
     var vmodel: String
     var vision: AIEndpoint
     var text: AIEndpoint
+}
+
+// ---------- 5.4 每天的小事 ----------
+
+struct DailyVM: Codable, Hashable, Sendable {
+    var water: WaterVM
+    var caf: CafVM
+    var supp: SuppVM
+    var mood: MoodVM?
+    var habits: [HabitVM]
+    var act: ActVM
+}
+struct WaterVM: Codable, Hashable, Sendable {
+    var ml: Double
+    var goal: Double
+    /// 目标是不是按膳食指南自动定的（没自己改过）
+    var auto: Bool
+    var cup: Double
+    var log: [WaterLog]
+}
+struct WaterLog: Codable, Hashable, Sendable { var t: String; var ml: Double }
+struct CafVM: Codable, Hashable, Sendable {
+    var mg: Double
+    var max: Double
+    /// 几点睡（"23:30"）
+    var sleep: String
+    /// 最好几点前喝完（睡前 8 小时）
+    var cut: String
+    /// 睡觉时体内大约还剩多少毫克
+    var atBed: Double
+    /// 有没有在 cut 之后喝的
+    var late: Bool
+    var log: [CafLog]
+}
+struct CafLog: Codable, Hashable, Sendable { var t: String; var mg: Double; var n: String }
+struct SuppVM: Codable, Hashable, Sendable {
+    /// 今天喝了几勺蛋白粉
+    var whey: Double
+    /// 一勺多少蛋白
+    var wheyP: Double
+    var wheyU: String
+    var items: [SuppItem]
+}
+struct SuppItem: Codable, Hashable, Identifiable, Sendable { var id: String; var n: String; var protein: Bool; var done: Bool }
+struct MoodVM: Codable, Hashable, Sendable { var v: Int; var n: String; var tags: [String] }
+struct HabitVM: Codable, Hashable, Identifiable, Sendable {
+    var id: String
+    var n: String
+    /// water / protein：自动打勾；空的是自己点
+    var auto: String
+    var done: Bool
+    var streak: Double
+}
+struct ActVM: Codable, Hashable, Sendable {
+    /// 今天手表上的活动千卡（Apple 健康），nil = 没用
+    var kcal: Double?
+    var src: String
+}
+struct DayMini: Codable, Hashable, Sendable {
+    var w: Double
+    var wg: Double
+    var c: Double
+    var m: Int
+    var h: Int
+    var hn: Int
 }

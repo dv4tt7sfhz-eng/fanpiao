@@ -8,17 +8,29 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "5.3.0"
-    CURRENT_PROJECT_VERSION: "46"
+    MARKETING_VERSION: "5.4.0"
+    CURRENT_PROJECT_VERSION: "47"
 targets:
   Fanpiao:
     type: application
     platform: iOS
     sources:
       - path: Fanpiao
-        excludes: ["core.js", "Info.plist"]
+        excludes: ["core.js", "Info.plist", "Fanpiao.entitlements"]
       - path: Fanpiao/core.js
         buildPhase: resources
+      # 5.4 和桌面小组件共用：小组件的数据、样子（App 里的预览也用它）
+      - path: Shared
+    dependencies:
+      - target: FanpiaoWidget
+    # 5.4 App Group（和小组件共用一个文件夹）、Apple 健康
+    entitlements:
+      path: Fanpiao/Fanpiao.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.fanpiao.app
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     info:
       path: Fanpiao/Info.plist
       properties:
@@ -33,6 +45,12 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: 拍饭菜或营养成分表，让你自己选的 AI 认出吃了什么。
         NSPhotoLibraryUsageDescription: 从相册选一张饭菜或营养成分表的照片来识别。
+        # 5.4 Apple 健康；桌面小组件点进来用的链接 fanpiao://
+        NSHealthShareUsageDescription: 读 Apple Watch 记下的活动消耗，练得多的那天多排一点吃的。
+        NSHealthUpdateUsageDescription: 把每天吃了多少热量、蛋白、碳水、脂肪，喝了多少水、咖啡因，还有体重，写进「健康」App。
+        CFBundleURLTypes:
+          - CFBundleURLName: com.fanpiao.app
+            CFBundleURLSchemes: [fanpiao]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.fanpiao.app
@@ -41,3 +59,34 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGNING_ALLOWED: NO
+
+  # 5.4 桌面小组件：下一顿吃什么、还差多少蛋白；中号上有「吃了」
+  FanpiaoWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FanpiaoWidget
+        excludes: ["Info.plist", "FanpiaoWidget.entitlements"]
+      - path: Shared
+    info:
+      path: FanpiaoWidget/Info.plist
+      properties:
+        CFBundleDisplayName: 饭票
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: zh-Hans
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: FanpiaoWidget/FanpiaoWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.fanpiao.app
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fanpiao.app.widget
+        PRODUCT_NAME: FanpiaoWidget
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: NO
+        SKIP_INSTALL: YES

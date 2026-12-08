@@ -10,6 +10,8 @@ struct FanpiaoApp: App {
 
     init() {
         UNUserNotificationCenter.current().delegate = NotifDelegate.shared
+        // 5.4 第一次用时的提示
+        FPTips.configure()
     }
 
     var body: some Scene {
@@ -112,6 +114,8 @@ struct RootView: View {
             await model.refresh()
             await model.loadNow()
             ui.ready = true
+            // 5.4 Apple 健康：读手表的活动千卡、写今天吃的喝的
+            await model.healthRefresh()
             // 更新后第一次打开：弹一次「这次更新了什么」
             if model.hasProfile, WhatsNew.due(existing: WhatsNew.existingAtLaunch), model.route == nil, !LaunchArgs.has("-fpNoNews") {
                 try? await Task.sleep(for: .milliseconds(1400))
@@ -134,7 +138,35 @@ struct RootView: View {
         .onChange(of: model.hasProfile) { _, v in if v { Task { await model.refresh(); await model.loadNow() } } }
         // 回到前台：重新算「现在该吃哪一顿」
         .onChange(of: phase) { _, p in
-            if p == .active { Task { await model.refresh(); await model.loadNow() } }
+            if p == .active { Task { await model.refresh(); await model.loadNow(); await model.healthRefresh() } }
+        }
+        // 5.4 桌面小组件点进来：fanpiao://eat?slot=l&d=… 记上这一顿；fanpiao://water 喝了一杯水；fanpiao://record 打开记一笔
+        .onOpenURL { open($0) }
+    }
+
+    private func open(_ url: URL) {
+        guard url.scheme == "fanpiao" else { return }
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let v: (String) -> String? = { k in q.first(where: { $0.name == k })?.value }
+        model.route = nil
+        ui.tab = 0
+        switch url.host {
+        case "eat":
+            if let s = v("slot"), !s.isEmpty, (v("d") ?? AppModel.today) == AppModel.today { ui.eatRequest = s }
+        case "water":
+            Task {
+                while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
+                let ml = Double(v("ml") ?? "") ?? (model.home?.x?.water.cup ?? 250)
+                await model.waterAdd(ml)
+                model.say("记上了：喝水 \(Fmt.n(ml)) 毫升")
+            }
+        case "record":
+            Task {
+                while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
+                ui.record = SlotPick(slot: v("slot") ?? currentSlot)
+            }
+        default:
+            break
         }
     }
 

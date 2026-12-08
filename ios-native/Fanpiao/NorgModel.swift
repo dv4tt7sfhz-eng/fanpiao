@@ -24,6 +24,8 @@ final class UIState {
     var mealDetail: SlotPick? = nil
     /// 5.3 录屏用：打开时的准备（示例数据、算好今天）都做完了，演示动作等它再开始
     var ready = false
+    /// 5.4 桌面小组件上点了「吃了」：打开 App 以后首页把这一顿记上（和点卡片上的「吃了」一样的动画）
+    var eatRequest: String? = nil
 
     // MARK: 4.5.1 场景页（打开 App 先看它；选完、做完，它就缩进底栏的玻璃浮窗，露出主页面）
     /// 场景页在不在
