@@ -65,6 +65,32 @@ jobs:
           H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
           # 5.5 首页四种样式：提交说明里有 [lab] 时只拍这些（快）
           MSG=$(git log -1 --pretty=%B)
+          # 宣传片素材：提交说明里有 [promo] 时只拍干净的首页（预算调高，不出现「比预算多」）+ 两段录屏
+          if [[ "$MSG" == *"[promo]"* ]]; then
+            P="$H -fpBudget 40"
+            for v in 1 2 3 4; do shotl p$v-noon $P -fpHour 11.6 -fpEaten b -fpHomeV $v; done
+            shotl p1-morning $P -fpMorning -fpHour 7.3 -fpHomeV 1
+            shotl p4-morning $P -fpMorning -fpHour 7.3 -fpHomeV 4
+            shotl p2-ate $P -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l -fpHomeV 2
+            shotl p1-ate $P -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l -fpHomeV 1
+            shotl p4-evening $P -fpHour 17.6 -fpEaten b,l,s -fpHomeV 4
+            shotl p3-evening $P -fpHour 17.6 -fpEaten b,l,s -fpHomeV 3
+            shotl p2-done $P -fpHour 21.5 -fpEaten b,l,s,d -fpHomeV 2
+            shotl p-week $P -fpTab 1 -fpHour 20 -fpEaten b,l,s,d
+            shotl p-record $P -fpHour 11.6 -fpEaten b -fpRecord -fpQuery 黄焖鸡
+            shotl p-drinks $P -fpHour 15.2 -fpEaten b,l -fpRoute drinks
+            shotl p-style $P -fpRoute homeStyle
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 25; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec pv-eat2 22 $P -fpHour 11.6 -fpEaten b -fpEatDemo -fpHomeV 2
+            rec pv-eat1 22 $P -fpHour 11.6 -fpEaten b -fpEatDemo -fpHomeV 1
+            rec pv-scroll3 21 $P -fpHour 11.6 -fpEaten b -fpScrollDemo -fpHomeV 3
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           if [[ "$MSG" == *"[lab]"* ]]; then
             for v in 1 2 3 4; do
               shotl s$v-noon $H -fpHour 11.6 -fpEaten b -fpHomeV $v
