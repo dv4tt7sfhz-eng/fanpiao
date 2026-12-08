@@ -111,6 +111,7 @@ struct RootView: View {
             await prepare()
             await model.refresh()
             await model.loadNow()
+            ui.ready = true
             // 更新后第一次打开：弹一次「这次更新了什么」
             if model.hasProfile, WhatsNew.due(existing: WhatsNew.existingAtLaunch), model.route == nil, !LaunchArgs.has("-fpNoNews") {
                 try? await Task.sleep(for: .milliseconds(1400))

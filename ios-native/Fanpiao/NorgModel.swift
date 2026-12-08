@@ -22,6 +22,8 @@ final class UIState {
     var record: SlotPick? = nil
     /// 5.2 截图用：一打开就看某一顿的详细
     var mealDetail: SlotPick? = nil
+    /// 5.3 录屏用：打开时的准备（示例数据、算好今天）都做完了，演示动作等它再开始
+    var ready = false
 
     // MARK: 4.5.1 场景页（打开 App 先看它；选完、做完，它就缩进底栏的玻璃浮窗，露出主页面）
     /// 场景页在不在

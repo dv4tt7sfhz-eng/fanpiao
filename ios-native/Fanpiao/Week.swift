@@ -36,7 +36,7 @@ struct WeekPage: View {
                 VStack(spacing: 8) {
                     link("scalemass.fill", "体重", weightText, .weight)
                     link("face.smiling", "皮肤（会不会长痘）", "看看哪些吃的容易长痘", .skin)
-                    link("square.and.arrow.up", "这周的分享卡", "发给朋友看看这周吃得怎么样", .shareCard)
+                    link("square.and.arrow.up", "这周的分享卡", "发给朋友看看这周吃得怎么样", .shareCard, zoom: false)
                     link("calendar", "全部记录", "每一天吃了什么", .records)
                 }
             }
@@ -102,10 +102,11 @@ struct WeekPage: View {
         .overlay(alignment: .bottom) { Rectangle().fill(PS.line).frame(height: 1).padding(.leading, 16) }
     }
 
-    private func link(_ icon: String, _ t: String, _ s: String, _ r: Route) -> some View {
-        Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }
-            .buttonStyle(.press)
-            .zoomSource(r)
+    /// zoom：从这一行放大出来。首页、通知也会打开的页面不放大（不然会从看不见的这一行里长出来）
+    @ViewBuilder
+    private func link(_ icon: String, _ t: String, _ s: String, _ r: Route, zoom: Bool = true) -> some View {
+        let b = Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }.buttonStyle(.press)
+        if zoom { b.zoomSource(r) } else { b }
     }
 }
 
@@ -143,7 +144,7 @@ struct MyPage: View {
                         .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     row("paintpalette.fill", "主题色", "", .themes)
                     row("externaldrive.fill", "备份和恢复", "换手机、重装前存一份", .backup)
-                    row("sparkles", "这次更新了什么", "", .whatsNew)
+                    row("sparkles", "这次更新了什么", "", .whatsNew, zoom: false)
                 }
                 Text("饭票 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                     .font(.system(size: 12)).foregroundStyle(PS.ink3).frame(maxWidth: .infinity).padding(.top, 6)
@@ -194,10 +195,10 @@ struct MyPage: View {
         }
     }
 
-    private func row(_ icon: String, _ t: String, _ s: String, _ r: Route) -> some View {
-        Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }
-            .buttonStyle(.press)
-            .zoomSource(r)
+    @ViewBuilder
+    private func row(_ icon: String, _ t: String, _ s: String, _ r: Route, zoom: Bool = true) -> some View {
+        let b = Button { model.route = r } label: { MyRow(icon: icon, title: t, sub: s) }.buttonStyle(.press)
+        if zoom { b.zoomSource(r) } else { b }
     }
 }
 

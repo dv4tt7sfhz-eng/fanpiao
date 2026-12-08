@@ -190,7 +190,14 @@ struct HomePage: View {
         .onChange(of: ui.mealDetail) { _, v in if let v { detail = v; ui.mealDetail = nil } }
         .sheet(item: $change) { p in ChangeSheet(slot: p.slot).zoomFrom("c-\(p.slot)") }
         .task(id: model.now?.key) {
-            if let k = model.now?.key, k == "plan" || k == "early" { tiers = await model.tiers() } else { tiers = nil }
+            if let k = model.now?.key, k == "plan" || k == "early" {
+                // 早上一打开就摆好选档卡片（不动画，猫也不会从别的卡片飞过来）
+                let t = await model.tiers()
+                withTransaction(\.disablesAnimations, true) { tiers = t }
+            } else {
+                // 选好档：选档卡片收起来，猫跳到下一顿的卡片上（这个要动画）
+                tiers = nil
+            }
         }
         // 第一次有内容时（开场动画淡出的同时）内容依次浮上来
         .task(id: model.home != nil) {
@@ -200,6 +207,9 @@ struct HomePage: View {
         }
         .task {
             // 截图 / 录屏用
+            if LaunchArgs.has("-fpEatDemo") || LaunchArgs.has("-fpScrollDemo") || LaunchArgs.has("-fpSheetDemo") {
+                while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
+            }
             if let s = LaunchArgs.value("-fpChange") {
                 try? await Task.sleep(for: .milliseconds(1600))
                 change = SlotPick(slot: s)
@@ -209,7 +219,7 @@ struct HomePage: View {
                 withAnimation { pos.scrollTo(y: y) }
             }
             if LaunchArgs.has("-fpEatDemo") {
-                try? await Task.sleep(for: .milliseconds(3000))
+                try? await Task.sleep(for: .milliseconds(2200))
                 if let h = model.home, let f = plan(h).focus { eat(f.id) }
             }
             // 录屏用：慢慢滑下去再滑回来，看大标题收成小胶囊
@@ -220,9 +230,10 @@ struct HomePage: View {
                 }
             }
             // 录屏用：打开一顿的详细再关上，看它从那一行放大出来、缩回去
-            if let s = LaunchArgs.value("-fpSheetDemo") {
-                try? await Task.sleep(for: .milliseconds(2400))
-                detail = SlotPick(slot: s)
+            if LaunchArgs.has("-fpSheetDemo") {
+                // 从卡片右下角的「⋯」放大出这一顿的详细
+                try? await Task.sleep(for: .milliseconds(2000))
+                detail = SlotPick(slot: model.home.flatMap { plan($0).focus?.id } ?? "l")
                 try? await Task.sleep(for: .milliseconds(2600))
                 detail = nil
                 try? await Task.sleep(for: .milliseconds(1600))
@@ -630,6 +641,7 @@ struct AteBanner: View {
 /// 早上：今天吃哪一档
 struct PickTierCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(UIState.self) private var ui
     let t: TiersVM
     /// 5.3 点了哪一档：马上亮起来打个勾，排好以后这张卡片收起来
     @State private var picked: String?
@@ -668,7 +680,8 @@ struct PickTierCard: View {
         .task {
             // 录屏用：-fpTierDemo 过一会儿自己点中间那一档
             if LaunchArgs.has("-fpTierDemo"), t.tiers.count > 1 {
-                try? await Task.sleep(for: .milliseconds(3000))
+                while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
+                try? await Task.sleep(for: .milliseconds(2200))
                 pick(t.tiers[1].key)
             }
         }
@@ -687,6 +700,7 @@ struct PickTierCard: View {
 /// 过了饭点还没记的一顿：吃了吗
 struct MissedCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(UIState.self) private var ui
     let meal: Meal
     let record: () -> Void
     let onAte: () -> Void
@@ -722,7 +736,8 @@ struct MissedCard: View {
         .task {
             // 录屏用：-fpMissedDemo 过一会儿自己点「照计划吃了」
             if LaunchArgs.has("-fpMissedDemo") {
-                try? await Task.sleep(for: .milliseconds(3000))
+                while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
+                try? await Task.sleep(for: .milliseconds(2200))
                 ate()
             }
         }

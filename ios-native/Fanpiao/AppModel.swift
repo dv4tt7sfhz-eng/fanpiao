@@ -125,6 +125,9 @@ final class AppModel {
         statsTask?.cancel()
         let snapshot = s
         statsTask = Task { [engine] in
+            // 连着记好几样时只算最后一次
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
             guard let st = try? await engine.call("stats", [.raw(snapshot)], as: StatsVM.self), !Task.isCancelled else { return }
             self.stats = st
         }
@@ -214,7 +217,9 @@ final class AppModel {
         do {
             let r = try await engine.call(name, args, as: StateAndHome.self)
             adoptFast(r.S)
-            withAnimation(Motion.quick) { home = r.v }
+            // 5.3 第一次有内容时直接摆上（首页自己会让内容一块块浮上来）；
+            // 带动画的话 ScrollView 会从一条窄缝撑开，难看
+            if home == nil { home = r.v } else { withAnimation(Motion.quick) { home = r.v } }
             accent = r.v.accent
             if let p = r.v.prefs {
                 Route.times = p.times
