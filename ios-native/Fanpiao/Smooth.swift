@@ -102,8 +102,11 @@ private struct ZoomFrom: ViewModifier {
 extension AnyTransition {
     static var cardSwap: AnyTransition {
         .asymmetric(
-            insertion: .offset(y: 80).combined(with: .opacity).combined(with: .scale(scale: 0.94, anchor: .top)),
-            removal: .offset(y: -24).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .top))
+            // 新卡片晚一点点出来，等旧卡片先让开，两张不会叠在一起糊成一团
+            insertion: AnyTransition.offset(y: 90).combined(with: .opacity).combined(with: .scale(scale: 0.94, anchor: .top))
+                .animation(.spring(response: 0.52, dampingFraction: 0.82).delay(0.12)),
+            removal: AnyTransition.offset(y: -30).combined(with: .opacity).combined(with: .scale(scale: 0.88, anchor: .top))
+                .animation(.easeIn(duration: 0.2))
         )
     }
     /// 小卡片（选档、吃了吗）做完了：缩一下淡出

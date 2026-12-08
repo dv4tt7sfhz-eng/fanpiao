@@ -317,7 +317,11 @@ struct HomePage: View {
             // 刚记好的那一顿：就在「吃了」按钮下面告诉他
             if let s = justAte, let m = d.meals.first(where: { $0.id == s }) {
                 AteBanner(m: m, left: d.proteinLeft)
-                    .transition(.offset(y: -20).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .top)))
+                    .transition(.asymmetric(
+                        // 等下一顿的卡片落稳了再冒出来
+                        insertion: AnyTransition.offset(y: -20).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .top))
+                            .animation(.spring(response: 0.45, dampingFraction: 0.8).delay(0.3)),
+                        removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))))
             }
             if !d.later.isEmpty {
                 section("接下来").rise(shown, 2.5)
@@ -430,7 +434,8 @@ struct CatSeat: ViewModifier {
                     }
                 }
                 .offset(x: -12, y: -124 * CatOnCard.ledge)
-                .transition(.opacity)
+                // 不淡入淡出：旧位置的猫马上消失、新位置的猫从旧位置滑过去，看起来就是同一只猫跳过去（不会有两只半透明的叠在一起）
+                .transition(.identity)
             }
         }
     }
