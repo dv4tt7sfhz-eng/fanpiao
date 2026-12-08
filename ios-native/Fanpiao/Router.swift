@@ -10,6 +10,8 @@ enum Route: Identifiable, Hashable {
     // 5.4 喝水、咖啡因、补剂（0/1/2 是哪一页）；打卡；导出；Apple 健康；桌面小组件
     case drinks(Int)
     case habits, export, health, widgets
+    // 5.5 首页样式（四选一）
+    case homeStyle
 
     var id: String {
         switch self {
@@ -27,7 +29,7 @@ enum Route: Identifiable, Hashable {
             "profile": .profile, "ai": .importAI, "school": .school, "badges": .achievements, "level": .level,
             "themes": .themes, "settings": .settings, "weight": .weight, "notice": .notice, "article": .article(0),
             "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup, "new": .whatsNew,
-            "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "widgets": .widgets
+            "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "widgets": .widgets, "homeStyle": .homeStyle
         ]
         return all[s]
     }
@@ -92,6 +94,7 @@ struct RouteView: View {
         case .export: ExportSheet()
         case .health: HealthSheet()
         case .widgets: WidgetsSheet()
+        case .homeStyle: HomeStyleSheet()
         }
     }
 }

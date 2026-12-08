@@ -238,6 +238,9 @@ struct SettingsSheet: View {
         SheetFrame(title: L.setTitle) {
             // 5.2：新版 / 旧版界面
             Text("界面").font(.title3.weight(.bold))
+            // 5.5 首页四种样式
+            Text("首页样式").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink2)
+            HomeStylePicker()
             LegacyToggle(legacy: $legacy)
                 .padding(16)
                 .glassCard(cornerRadius: 22)

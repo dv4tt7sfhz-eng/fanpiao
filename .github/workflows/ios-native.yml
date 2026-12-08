@@ -63,17 +63,21 @@ jobs:
           shot 0-welcome -fpNoSplash -fpTab 0
           # 5.2 首页：下一顿吃什么 + 吃了；底栏上面「记一笔」
           H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
-          # 5.5 首页五个方案：提交说明里有 [lab] 时只拍这些（快）
+          # 5.5 首页四种样式：提交说明里有 [lab] 时只拍这些（快）
           MSG=$(git log -1 --pretty=%B)
           if [[ "$MSG" == *"[lab]"* ]]; then
-            for v in 1 2 3 4 5; do
-              shotl lab$v-a $H -fpHour 11.6 -fpEaten b -fpHomeV $v
-              shotl lab$v-b $H -fpHour 11.6 -fpEaten b -fpHomeV $v -fpHomeScroll 560
-              shotl lab$v-c $H -fpHour 20.9 -fpEaten b,l,s -fpHomeV $v
+            for v in 1 2 3 4; do
+              shotl s$v-noon $H -fpHour 11.6 -fpEaten b -fpHomeV $v
+              shotl s$v-scroll $H -fpHour 11.6 -fpEaten b -fpHomeV $v -fpHomeScroll 560
+              shotl s$v-missed $H -fpHour 13.2 -fpEaten - -fpHomeV $v
+              shotl s$v-night $H -fpHour 20.9 -fpEaten b,l,s -fpHomeV $v
+              shotl s$v-morning $H -fpMorning -fpHour 7.3 -fpHomeV $v
+              shotl s$v-ate $H -fpHour 12.7 -fpEaten b -fpAte l:o_hmj -fpJustAte l -fpHomeV $v
             done
-            shotl 111-home-evening $H -fpHour 20.9 -fpEaten b,l,s
-            shotl 73-home-missed $H -fpHour 13.2 -fpEaten -
-            xcrun simctl spawn "$DEV" log show --last 6m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            shotl s-done $H -fpHour 21.5 -fpEaten b,l,s,d -fpHomeV 2
+            shotl s-settings $H -fpTab 3 -fpRoute settings
+            shotl s-style $H -fpRoute homeStyle
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
             cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true
             ls -la ../shots
             exit 0
@@ -103,6 +107,9 @@ jobs:
           shotl 109-widgets $H -fpTab 3 -fpHour 11.6 -fpEaten b -fpRoute widgets
           shotl 110-tips $H -fpHour 11.6 -fpEaten b -fpTips
           shotl 111-home-evening $H -fpHour 20.6 -fpEaten b,l,s
+          # 5.5 首页四种样式（设置里选）
+          for v in 1 2 3 4; do shotl 12$v-style $H -fpHour 11.6 -fpEaten b -fpHomeV $v; done
+          shotl 125-style-sheet $H -fpRoute homeStyle
           shot 48-settings -fpNoSplash -fpTab 3 -fpDemo -fpRoute settings
           # 5.2.1：设置里「用旧版界面」；打开后是 5.1 的那一套
           shot 90-legacy-today -fpNoSplash -fpLegacy -fpTab 0 -fpDemo

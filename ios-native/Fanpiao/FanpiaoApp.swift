@@ -45,8 +45,8 @@ struct RootView: View {
             Tab("今天", systemImage: "fork.knife", value: 0) {
                 NavigationStack {
                     Group {
-                        // 5.5 首页五个方案：-fpHomeV 1…5（截图给用户挑）
-                        if let v = Int(LaunchArgs.value("-fpHomeV") ?? "") { HomeLab(v: v) } else { HomePage() }
+                        // 5.5 首页四种样式（设置里选）；截图用 -fpHomeV 0 看 5.4 的老首页
+                        if LaunchArgs.value("-fpHomeV") == "0" { HomePage() } else { HomeStyled() }
                     }
                     .toolbar(.hidden, for: .navigationBar)
                 }

@@ -764,8 +764,8 @@ struct PickTierCard: View {
             }
         }
         .padding(16)
-        .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(PS.red.opacity(0.5), lineWidth: 1))
+        // 5.5 液态玻璃（带一点饭票红）
+        .glassCard(cornerRadius: 24, tint: PS.red.opacity(0.22))
     }
 
     private func pick(_ key: String) {
@@ -901,8 +901,9 @@ struct DoneRow: View {
 
 // MARK: - 一顿的详细：一样样打勾、改分量、删掉、加一样、换做法
 
-/// 5.5 首页方案（HomeLab.swift）里也要打开这两个面板
+/// 5.5 首页四种样式（HomeStyles.swift）里也要打开这几个面板
 extension MealSheet { static func make(_ slot: String) -> MealSheet { MealSheet(slot: slot) } }
+extension PickTierCard { static func make(_ t: TiersVM) -> PickTierCard { PickTierCard(t: t) } }
 extension ChangeSheet { static func make(_ slot: String) -> ChangeSheet { ChangeSheet(slot: slot) } }
 
 struct MealSheet: View {
