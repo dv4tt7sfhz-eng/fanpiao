@@ -360,6 +360,8 @@ final class AppModel {
         let json = #"{"sex":"m","age":20,"height":175,"weight":65,"goal":"gain","activity":1.55}"#
         if let r = try? engine.callSync("setProfile", [.raw(state), .raw(json)], as: StateOnly.self) { adopt(r.S) }
         if let r = try? engine.callSync("demo", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
+        // 5.4 今天也放一点喝水、咖啡因的示例
+        if let r = try? engine.callSync("demoDaily", [.raw(state), .str(Self.today)], as: StateOnly.self) { adopt(r.S) }
         home = nil
     }
     /// 截图用：一个女生的演示数据，正在经前一周

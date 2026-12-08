@@ -166,5 +166,7 @@ export function dailyApi({ home, replan, norm }) {
       if (k == null || !Number.isFinite(k) || k < 0) { day.activeKcal = null; delete day.actSrc; } else { day.activeKcal = Math.min(4000, k); day.actSrc = "health"; }
       return { S, v: home(S, d) }; },
     exportCSV: (S) => exportCSV(norm(S)),
+    // 截图用：给真正的「今天」也放一点喝水、咖啡因的示例
+    demoDaily: (S, d) => { S = norm(S); dailyDemo(S, d); return { S }; },
   };
 }

@@ -206,7 +206,10 @@ struct HealthSheet: View {
         }
         .task {
             // 截图用：假装接上了，今天手表记了 520 千卡（不碰真的健康数据）
-            if demo, model.home?.x?.act.kcal == nil { await model.setActive(520) }
+            if demo {
+                while !(UIState.current?.ready ?? true) { try? await Task.sleep(for: .milliseconds(100)) }
+                await model.setActive(520)
+            }
         }
     }
 

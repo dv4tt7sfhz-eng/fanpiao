@@ -312,7 +312,7 @@ struct HomePage: View {
         // 这几样一变（选好档、记了一顿、换下一顿……），整页一起用同一个弹簧动起来
         let key = "\(tierOn)|\(missedMeal?.slot ?? "")|\(d.focus?.id ?? "-")|\(justAte ?? "")|\(d.doneMeals.count)|\(d.later.count)"
         VStack(alignment: .leading, spacing: 16) {
-            HomeHeader(d: d, issues: Array(h.issues.prefix(2)), cat: CatTalk.lines(d, hour: model.hour),
+            HomeHeader(d: d, issues: Array(h.issues.prefix(2)), cat: CatTalk.lines(DayPlan(h, hour: model.hour), hour: model.hour),
                        onCat: { g in catAct(g, h) }, catTip: tips.currentTip as? CatTip)
                 .headerFold()
                 .rise(shown, 0)
