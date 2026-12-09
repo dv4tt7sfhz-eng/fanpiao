@@ -222,12 +222,15 @@ struct HomeStyled: View {
                        missed: missed.flatMap { s in h.meals.first(where: { $0.slot == s }) },
                        eating: eating, ateSlot: justAte, tier: tiers,
                        eatTip: tips.currentTip as? EatTip, drinkTip: tips.currentTip as? DrinkTip, catTip: tips.currentTip as? CatTip,
-                       quiet: catLvl >= -1 && Persona.cat == .quiet, gentle: Persona.gentle)
+                       quiet: catLvl >= -1 && Persona.cat == .quiet, gentle: Persona.gentle || model.now?.sick == true)
         // 这几样一变（选好档、记了一顿、换下一顿、换样式……），整页一起用同一个弹簧动起来
         let key = "\(D.tierOn)|\(D.missed?.slot ?? "")|\(D.f?.id ?? "-")|\(justAte ?? "")|\(d.doneMeals.count)|\(d.later.count)|\(style.rawValue)"
         VStack(spacing: 12) {
             if welcome { HSWelcome { withAnimation { welcome = false } } }
             if Persona.rotate, LaunchArgs.value("-fpHomeV") == nil { HSRotateBar(style: style, keep: keepStyle, next: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { offset += 1 } }) }
+            // 5.7 场景回来了：此刻是什么场景、今天不一样
+            HSSceneCard()
+            HSDiffButton()
         Group {
             switch style {
             case .ticket: HSTicketHome(D: D, act: act)
@@ -1665,7 +1668,8 @@ struct HomeStylePicker: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             ForEach(HomeStyle.allCases) { s in
-                let on = s == .scene ? (legacy || LaunchArgs.has("-fpLegacy")) : (!legacy && stored == s.rawValue)
+                let isLegacy = legacy || LaunchArgs.has("-fpLegacy")
+                let on = s == .scene ? isLegacy : (!isLegacy && stored == s.rawValue)
                 Button {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                         if s == .scene { legacy = true; rotate = false }

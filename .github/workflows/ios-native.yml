@@ -92,6 +92,24 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 5.7 场景回到四种首页：提交说明里有 [scene] 时只拍这些
+          if [[ "$MSG" == *"[scene]"* ]]; then
+            shotl c-wrap-ISTJ $H -fpHour 20.6 -fpEaten b,l,s -fpMBTI ISTJ
+            shotl c-wrap-INFP $H -fpHour 20.6 -fpEaten b,l,s -fpMBTI INFP
+            shotl c-wrap-ENFP $H -fpHour 20.6 -fpEaten b,l,s -fpMBTI ENFP
+            shotl c-wrap-ENTJ $H -fpHour 20.6 -fpEaten b,l,s -fpMBTI ENTJ
+            shotl c-feast $H -fpHour 17.2 -fpEaten b,l,s -fpMBTI ESFP -fpFlag feast:d
+            shotl c-sick $H -fpHour 11.6 -fpEaten b -fpMBTI ISFJ -fpFlag sick
+            shotl c-night $H -fpHour 23.4 -fpEaten b,l,s,d -fpMBTI INTP
+            shotl c-away $H -fpHour 11.6 -fpEaten b -fpMBTI ESTP -fpFlag away
+            shotl c-diff $H -fpHour 9.2 -fpEaten b -fpMBTI ENFP -fpDiff
+            shotl c-diff-data $H -fpHour 9.2 -fpEaten b -fpMBTI ISTJ -fpDiff
+            shotl c-open-wrap $H -fpHour 20.6 -fpEaten b,l,s -fpMBTI ISTJ -fpSceneOpen wrap
+            shotl c-style-picker $H -fpRoute homeStyle -fpLegacy
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           if [[ "$MSG" == *"[mbti]"* ]]; then
             shotl m-style5 $H -fpRoute homeStyle
             shotl m-style5-on $H -fpRoute homeStyle -fpLegacy
