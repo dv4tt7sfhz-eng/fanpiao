@@ -191,7 +191,7 @@ struct HomeStyled: View {
         // 5.6 好几天没打开：说一句欢迎回来，不追问之前漏记的
         .task {
             let now = Date().timeIntervalSince1970
-            if lastOpen > 0, now - lastOpen > 2 * 86400 { welcome = true }
+            if lastOpen > 0, now - lastOpen > 2 * 86400, !LaunchArgs.has("-fpDemo") { welcome = true }
             lastOpen = now
         }
         // 桌面小组件上点了「吃了」：等首页准备好，和点卡片上的「吃了」一样记上

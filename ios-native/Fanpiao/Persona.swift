@@ -355,9 +355,10 @@ enum PushText {
     }
 
     static func evening(_ t: PType, _ tone: Tone, _ h: HomeVM?) -> (String, String) {
-        let done = h.map { $0.meals.filter { m in m.items.contains(where: \.done) }.count } ?? 0
-        let all = h.map { $0.meals.filter { !$0.items.isEmpty && !$0.skip }.count } ?? 0
-        let pct = h.map { Int(min(1, $0.eaten.p / max(1, $0.T.protein)) * 100) } ?? 0
+        guard let h else { return ("晚上小结", "看看今天吃得怎么样，明天的饭也排好了。") }
+        let done = h.meals.filter { m in m.items.contains(where: \.done) }.count
+        let all = h.meals.filter { !$0.items.isEmpty && !$0.skip }.count
+        let pct = Int(min(1, h.eaten.p / max(1, h.T.protein)) * 100)
         if t.goodFirst {
             return ("今天辛苦啦", done > 0 ? "今天好好吃了 \(done) 顿，你把自己照顾得很好。明天的饭也排好啦。" : "不管今天吃得怎样，明天的饭已经排好啦。")
         }
@@ -584,7 +585,7 @@ struct PersonaSettings: View {
                 Text("说话语气")
                 Spacer()
                 Picker("说话语气", selection: $tone) {
-                    Text("按类型（\(t?.tone.name ?? "温暖型")）").tag("")
+                    Text("按类型").tag("")
                     ForEach(Tone.allCases) { Text($0.name).tag($0.rawValue) }
                 }
             }
