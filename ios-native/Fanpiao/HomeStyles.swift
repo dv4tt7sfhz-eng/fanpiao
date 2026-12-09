@@ -49,8 +49,18 @@ struct HSData {
     var eatTip: EatTip? = nil
     var drinkTip: DrinkTip? = nil
     var catTip: CatTip? = nil
+    /// 5.6 管饭猫「安静」：便签上只写数字，不说话
+    var quiet = false
+    /// 5.6 F 型：超预算不用红字
+    var gentle = false
 
     var x: DailyVM? { h.x }
+    var overWarn: Bool { over && !gentle }
+    var quietLine: String {
+        let done = h.meals.filter { $0.items.contains(where: \.done) }.count
+        let all = h.meals.filter { !$0.items.isEmpty && !$0.skip }.count
+        return h.nonum ? "已吃 \(done)/\(all) 顿" : "已吃 \(done)/\(all) 顿 · 蛋白 \(Fmt.n(h.eaten.p))/\(Fmt.n(h.T.protein))g"
+    }
     var missedM: DayPlan.M? { missed.map { DayPlan.M(meal: $0, time: DayPlan.timeOf($0.slot)) } }
     /// 主卡片上的那一顿：下一顿；没有下一顿时就是过了饭点没记的那一顿
     var f: DayPlan.M? { d.focus ?? missedM }
@@ -117,6 +127,14 @@ struct HomeStyled: View {
     @Environment(AppModel.self) private var model
     @Environment(UIState.self) private var ui
     @AppStorage(HomeStyle.key) private var stored = HomeStyle.bento.rawValue
+    // 5.6 饭票人格：这几样一变首页马上跟着变
+    @AppStorage(Persona.key) private var mbti = ""
+    @AppStorage(Persona.rotateKey) private var rotate = false
+    @AppStorage(Persona.offsetKey) private var offset = 0
+    @AppStorage(Persona.catKey) private var catLvl = -1
+    @AppStorage(Persona.toneKey) private var toneRaw = ""
+    @AppStorage("fp.lastOpen") private var lastOpen = 0.0
+    @State private var welcome = LaunchArgs.has("-fpWelcome")
     @State private var change: SlotPick?
     @State private var detail: SlotPick?
     @State private var tiers: TiersVM?
@@ -133,7 +151,11 @@ struct HomeStyled: View {
 
     /// 截图用 -fpHomeV 1…4 指定样式；平时用设置里选的
     private var style: HomeStyle {
-        HomeStyle(rawValue: Int(LaunchArgs.value("-fpHomeV") ?? "") ?? stored) ?? .bento
+        if let v = Int(LaunchArgs.value("-fpHomeV") ?? ""), let s = HomeStyle(rawValue: v) { return s }
+        _ = mbti + toneRaw; _ = catLvl
+        if Persona.rotate { return Persona.rotated(offset: offset) }
+        if LaunchArgs.has("-fpMBTI"), let t = Persona.type { return t.style }
+        return HomeStyle(rawValue: stored) ?? .bento
     }
 
     var body: some View {
@@ -166,6 +188,12 @@ struct HomeStyled: View {
             shown = true
         }
         .task { await demo() }
+        // 5.6 好几天没打开：说一句欢迎回来，不追问之前漏记的
+        .task {
+            let now = Date().timeIntervalSince1970
+            if lastOpen > 0, now - lastOpen > 2 * 86400 { welcome = true }
+            lastOpen = now
+        }
         // 桌面小组件上点了「吃了」：等首页准备好，和点卡片上的「吃了」一样记上
         .task(id: ui.eatRequest) {
             guard let s = ui.eatRequest else { return }
@@ -187,9 +215,13 @@ struct HomeStyled: View {
         let D = HSData(h: h, d: d, hour: model.hour,
                        missed: missed.flatMap { s in h.meals.first(where: { $0.slot == s }) },
                        eating: eating, ateSlot: justAte, tier: tiers,
-                       eatTip: tips.currentTip as? EatTip, drinkTip: tips.currentTip as? DrinkTip, catTip: tips.currentTip as? CatTip)
+                       eatTip: tips.currentTip as? EatTip, drinkTip: tips.currentTip as? DrinkTip, catTip: tips.currentTip as? CatTip,
+                       quiet: catLvl >= -1 && Persona.cat == .quiet, gentle: Persona.gentle)
         // 这几样一变（选好档、记了一顿、换下一顿、换样式……），整页一起用同一个弹簧动起来
         let key = "\(D.tierOn)|\(D.missed?.slot ?? "")|\(D.f?.id ?? "-")|\(justAte ?? "")|\(d.doneMeals.count)|\(d.later.count)|\(style.rawValue)"
+        VStack(spacing: 12) {
+            if welcome { HSWelcome { withAnimation { welcome = false } } }
+            if Persona.rotate, LaunchArgs.value("-fpHomeV") == nil { HSRotateBar(style: style, keep: keepStyle, next: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { offset += 1 } }) }
         Group {
             switch style {
             case .ticket: HSTicketHome(D: D, act: act)
@@ -197,6 +229,7 @@ struct HomeStyled: View {
             case .rings: HSRingsHome(D: D, act: act)
             case .bento: HSBentoHome(D: D, act: act)
             }
+        }
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
@@ -249,8 +282,18 @@ struct HomeStyled: View {
         }
     }
 
-    /// 过了饭点 2 小时还没记的那一顿（加餐不问）
+    /// 「每天换一个」时点了「留着」：以后固定用今天这一种
+    private func keepStyle() {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+            stored = style.rawValue
+            rotate = false
+        }
+        model.say("以后就用「\(style.name)」了")
+    }
+
+    /// 过了饭点 2 小时还没记的那一顿（加餐不问）；好几天没打开回来时不追问
     private func missedSlot(_ h: HomeVM) -> String? {
+        if welcome { return nil }
         let hour = model.hour
         let cands = h.meals.filter { m in
             !m.skip && !m.items.isEmpty && !m.items.contains(where: \.done) && DayPlan.timeOf(m.slot) < hour - 2 && m.slot != "s"
@@ -267,6 +310,9 @@ struct HomeStyled: View {
 
     /// 截图 / 录屏用
     private func demo() async {
+        if let t = Persona.type, LaunchArgs.has("-fpMBTI"), t.nonum != (model.home?.nonum ?? false) {
+            await model.herSet(["nonum": t.nonum])
+        }
         if ["-fpEatDemo", "-fpScrollDemo", "-fpSheetDemo", "-fpMissedDemo", "-fpDrinkDemo"].contains(where: { LaunchArgs.has($0) }) {
             while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
         }
@@ -655,7 +701,7 @@ struct HSNote: View {
     var height: CGFloat = 172
     @State private var i = 0
     var body: some View {
-        let ls = D.lines
+        let ls = D.quiet ? [CatTalk.Line(text: D.quietLine)] : D.lines
         let l: CatTalk.Line? = ls.isEmpty ? nil : ls[i % ls.count]
         VStack(alignment: .leading, spacing: 8) {
             Text(l?.text ?? "").font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(hx(0xfbeed8))
@@ -899,13 +945,15 @@ struct HSAte: View {
 struct HSIssues: View {
     let D: HSData
     var body: some View {
-        if let s = D.h.issues.first {
+        if let s0 = D.h.issues.first {
+            let soft = D.gentle && s0.contains("预算")
+            let s = soft ? "比预算多一点，明天帮你调回来" : s0
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.circle.fill")
+                Image(systemName: soft ? "heart.fill" : "exclamationmark.circle.fill")
                 Text(s).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .font(.system(size: 13, weight: .bold)).foregroundStyle(PS.warn)
+            .font(.system(size: 13, weight: .bold)).foregroundStyle(soft ? PS.ink2 : PS.warn)
             .padding(.horizontal, 14).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassCard(cornerRadius: 18, tint: PS.warn.opacity(0.1))
@@ -974,7 +1022,7 @@ struct HSReceiptMini: View {
             Dashes()
             line("已花", "¥\(Fmt.yuan(D.spent))", .white)
             line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))",
-                 D.over ? PS.warn : PS.pro)
+                 D.overWarn ? PS.warn : PS.pro)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 24)
@@ -1257,7 +1305,7 @@ struct HSTicketHome: View {
             HSDrinkChips(D: D, act: act, protein: true)
             HStack(spacing: 6) {
                 Image(systemName: "yensign.circle.fill").foregroundStyle(hx(0xffd27a))
-                Text("已花 ¥\(Fmt.yuan(D.spent)) · \(D.moneyLine)").foregroundStyle(D.over ? PS.warn : PS.ink2)
+                Text("已花 ¥\(Fmt.yuan(D.spent)) · \(D.moneyLine)").foregroundStyle(D.overWarn ? PS.warn : PS.ink2)
                 Spacer()
                 if D.h.streak > 0 {
                     Image(systemName: "flame.fill").foregroundStyle(PS.red)
@@ -1329,7 +1377,7 @@ struct HSReceiptHome: View {
             line("蛋白", "\(Fmt.n(D.h.eaten.p)) / \(Fmt.n(D.h.T.protein)) g")
             line("热量", "\(Fmt.k(D.h.eaten.kcal)) / \(Fmt.k(D.h.T.kcal))")
             line("已花", "¥\(Fmt.yuan(D.spent))")
-            line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))", D.over ? PS.warn : PS.pro)
+            line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))", D.overWarn ? PS.warn : PS.pro)
             Dashes()
             if let x = D.x {
                 Text("喝水 \(Fmt.n(x.water.ml)) 毫升 · 咖啡因 \(Fmt.n(x.caf.mg)) 毫克 · 蛋白粉 \(Fmt.one(x.supp.whey)) 勺")
@@ -1583,6 +1631,7 @@ struct HomeStyleThumb: View {
 /// 首页样式：四选一，点了马上换（设置里和「换个首页样式」都用这个）
 struct HomeStylePicker: View {
     @AppStorage(HomeStyle.key) private var stored = HomeStyle.bento.rawValue
+    @AppStorage(Persona.rotateKey) private var rotate = false
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             ForEach(HomeStyle.allCases) { s in
@@ -1615,6 +1664,14 @@ struct HomeStylePicker: View {
             }
         }
         .sensoryFeedback(.selection, trigger: stored)
+        Toggle(isOn: $rotate) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("每天换一个").font(.system(size: 15, weight: .bold))
+                Text("四种轮着来，连着两天不会一样；喜欢哪天的可以点「留着」").font(.system(size: 12)).foregroundStyle(PS.ink2)
+            }
+        }
+        .padding(14)
+        .glassCard(cornerRadius: 18)
     }
 }
 
@@ -1626,5 +1683,46 @@ struct HomeStyleSheet: View {
                 .font(.system(size: 14)).foregroundStyle(PS.ink2)
             HomeStylePicker()
         }
+    }
+}
+
+
+/// 5.6 好几天没打开：欢迎回来（不提断了几天，也不追问漏记的）
+struct HSWelcome: View {
+    let close: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            Image("catS_wave").resizable().scaledToFit().frame(width: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("欢迎回来").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+                Text("从现在这一顿开始就好，之前的不用补。").font(.system(size: 13)).foregroundStyle(PS.ink2)
+            }
+            Spacer(minLength: 0)
+            Button(action: close) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink3) }
+        }
+        .padding(14)
+        .glassCard(cornerRadius: 22, tint: PS.red.opacity(0.18))
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+}
+
+/// 5.6 「每天换一个」：今天是哪一种，留着 / 换一个
+struct HSRotateBar: View {
+    let style: HomeStyle
+    let keep: () -> Void
+    let next: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "shuffle").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.red)
+            Text("今天的首页：\(style.name)").font(.system(size: 13, weight: .bold)).foregroundStyle(.white).contentTransition(.opacity)
+            Spacer(minLength: 0)
+            Button("留着", action: keep).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                .padding(.horizontal, 12).frame(height: 30).glassCapsule()
+            Button("换一个", action: next).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                .padding(.horizontal, 12).frame(height: 30).background(PS.red, in: Capsule())
+        }
+        .buttonStyle(.press(0.94))
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .glassCard(cornerRadius: 20)
     }
 }

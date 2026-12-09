@@ -125,6 +125,15 @@ struct RootView: View {
                 try? await Task.sleep(for: .milliseconds(1400))
                 if model.route == nil, ui.record == nil { model.route = .whatsNew }
             }
+            // 5.6 还没选过饭票人格：等「更新了什么」关掉后问一次（只问一次，可以跳过）
+            if model.hasProfile, !UserDefaults.standard.bool(forKey: Persona.askedKey), !LaunchArgs.has("-fpDemo"), !LaunchArgs.has("-fpNoNews") {
+                for _ in 0..<120 where model.route != nil { try? await Task.sleep(for: .milliseconds(500)) }
+                try? await Task.sleep(for: .milliseconds(800))
+                if model.route == nil, ui.record == nil {
+                    UserDefaults.standard.set(true, forKey: Persona.askedKey)
+                    model.route = .persona
+                }
+            }
             if let k = LaunchArgs.value("-fpMoment"), let kind = MomentKind(rawValue: k) {
                 try? await Task.sleep(for: .milliseconds(600))
                 model.show(kind)

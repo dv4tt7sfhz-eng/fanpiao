@@ -228,6 +228,7 @@ final class AppModel {
             if home == nil { home = r.v } else { withAnimation(Motion.quick) { home = r.v } }
             accent = r.v.accent
             if let p = r.v.prefs { Reminders.sync(p) }
+            if r.v.date == Self.today { PushPlan.sync(r.v) }
             if r.v.date == Self.today {
                 let v = r.v, f = homeFile
                 Self.io.async { if let d = try? JSONEncoder().encode(v) { try? d.write(to: f) } }

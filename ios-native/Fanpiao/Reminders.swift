@@ -7,11 +7,15 @@ import UserNotifications
 @MainActor
 enum Reminders {
     private static var last: PrefsVM?
+    private static var lastPersona = ""
 
     /// 设置变了才重排提醒（每次刷新都会调，没变就什么都不做）
     static func sync(_ p: PrefsVM) {
-        guard p != last else { return }
+        // 5.6 选了饭票人格、按类型推送时，三餐提醒交给 PushPlan（按类型推几条、什么时候推）
+        let persona = Persona.type != nil && Persona.pushOn ? Persona.code : ""
+        guard p != last || persona != lastPersona else { return }
         last = p
+        lastPersona = persona
         let c = UNUserNotificationCenter.current()
         let ids = ["fp.b", "fp.l", "fp.d", "fp.pay", "fp.stock"]
         c.removePendingNotificationRequests(withIdentifiers: ids)
@@ -21,7 +25,7 @@ enum Reminders {
             ("fp.l", p.times.l, L.remindL, L.remindLSub),
             ("fp.d", p.times.d, L.remindD, L.remindDSub),
         ]
-        for (id, h, title, body) in items {
+        for (id, h, title, body) in items where persona.isEmpty {
             var dc = DateComponents()
             dc.hour = Int(h)
             dc.minute = Int((h - Double(Int(h))) * 60 + 0.5)
@@ -69,6 +73,7 @@ final class NotifDelegate: NSObject, UNUserNotificationCenterDelegate, @unchecke
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        PushPlan.opened(response.notification.request.identifier)
         await MainActor.run {
             if UIMode.legacy { UIState.current?.gateShow() } else { UIState.current?.tab = 0 }
         }

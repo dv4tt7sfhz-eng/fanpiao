@@ -65,7 +65,15 @@ enum CatTalk {
         let nonum = h.nonum
         let next = d.focus?.name
         var out: [Line] = []
-        if d.focus == nil, !d.meals.isEmpty { out.append(Line(text: "今天都吃完啦，辛苦了～")) }
+        let tone = Persona.tone
+        // 5.6 F 型晚上第一句先说做得好的
+        if Persona.goodFirst, hour >= 19 {
+            let done = h.meals.filter { $0.items.contains(where: \.done) }.count
+            if done > 0 { out.append(Line(text: "今天好好吃了 \(done) 顿，你把自己照顾得很好")) }
+        }
+        if d.focus == nil, !d.meals.isEmpty {
+            out.append(Line(text: tone == .data ? "今天的计划全部完成。" : tone == .punchy ? "今天全部拿下！" : tone == .playful ? "今天的饭全吃完了，它们很满意" : "今天都吃完啦，辛苦了～"))
+        }
         if let x = h.x {
             if x.caf.max > 0, x.caf.mg >= x.caf.max {
                 out.append(Line(text: nonum ? "咖啡因今天喝到上限啦，后面换白水吧" : "咖啡因今天 \(Fmt.n(x.caf.mg)) 毫克，到上限啦，后面换白水吧"))
@@ -79,12 +87,19 @@ enum CatTalk {
             } else if hour >= 14 && d.proteinFrac < 0.45 {
                 out.append(Line(text: nonum ? "蛋白还差不少，\(next ?? "下一顿")多吃点肉蛋奶" : "蛋白质才 \(Fmt.n(h.eaten.p))g，还差 \(Fmt.n(d.proteinLeft))g，\(next ?? "下一顿")多吃点肉蛋奶"))
             } else if let next {
-                out.append(Line(text: nonum ? "\(next)照着吃，蛋白就差不多啦" : "还差 \(Fmt.n(d.proteinLeft))g 蛋白，\(next)照着吃就补上了"))
+                let g = Fmt.n(d.proteinLeft)
+                switch (tone, nonum) {
+                case (.data, false): out.append(Line(text: "还差 \(g)g 蛋白：\(next)照计划吃 = 补齐"))
+                case (.punchy, false): out.append(Line(text: "还差 \(g)g，\(next)拿下！"))
+                case (.hot, false): out.append(Line(text: "冲呀！还差 \(g)g 蛋白，\(next)吃完就搞定～"))
+                case (.playful, false): out.append(Line(text: "蛋白还差 \(g)g，它说它在\(next)里等你"))
+                default: out.append(Line(text: nonum ? "\(next)照着吃，蛋白就差不多啦" : "还差 \(g)g 蛋白，\(next)照着吃就补上了"))
+                }
             } else {
                 out.append(Line(text: nonum ? "蛋白还差一点，冲一勺蛋白粉也行" : "还差 \(Fmt.n(d.proteinLeft))g 蛋白，冲一勺蛋白粉也行"))
             }
         } else {
-            out.append(Line(text: "蛋白吃够啦，今天很棒～"))
+            out.append(Line(text: tone == .data ? "蛋白已达标。" : tone == .punchy ? "蛋白达标，搞定！" : tone == .playful ? "蛋白吃够了，肌肉表示很满意" : "蛋白吃够啦，今天很棒～"))
         }
         if let x = h.x {
             let goal = max(1, x.water.goal)

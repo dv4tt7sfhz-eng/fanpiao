@@ -91,6 +91,23 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          if [[ "$MSG" == *"[mbti]"* ]]; then
+            shotl m-pick $H -fpRoute persona
+            shotl m-quiz $H -fpRoute persona -fpPersonaStep 2
+            shotl m-card $H -fpRoute persona -fpPersonaStep 5 -fpMBTI ENFP
+            for t in ISTJ ISFP ENTJ ENFP INFP; do shotl m-home-$t $H -fpHour 12.7 -fpEaten b -fpMBTI $t; done
+            shotl m-night-ISFJ $H -fpHour 20.6 -fpEaten b,l,s -fpMBTI ISFJ
+            shotl m-night-ESTJ $H -fpHour 20.6 -fpEaten b,l,s -fpMBTI ESTJ
+            shotl m-entp $H -fpHour 11.6 -fpEaten b -fpMBTI ENTP
+            shotl m-welcome $H -fpHour 11.6 -fpEaten - -fpMBTI INFJ -fpWelcome
+            shotl m-push $H -fpHour 9 -fpEaten b -fpMBTI ENTJ -fpRoute pushPreview
+            shotl m-settings $H -fpTab 3 -fpRoute settings -fpMBTI INTP
+            shotl m-news $H -fpRoute new
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           if [[ "$MSG" == *"[lab]"* ]]; then
             for v in 1 2 3 4; do
               shotl s$v-noon $H -fpHour 11.6 -fpEaten b -fpHomeV $v

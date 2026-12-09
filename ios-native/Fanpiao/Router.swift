@@ -12,6 +12,8 @@ enum Route: Identifiable, Hashable {
     case habits, export, health, widgets
     // 5.5 首页样式（四选一）
     case homeStyle
+    // 5.6 饭票人格、提醒预览
+    case persona, pushPreview
 
     var id: String {
         switch self {
@@ -29,7 +31,8 @@ enum Route: Identifiable, Hashable {
             "profile": .profile, "ai": .importAI, "school": .school, "badges": .achievements, "level": .level,
             "themes": .themes, "settings": .settings, "weight": .weight, "notice": .notice, "article": .article(0),
             "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup, "new": .whatsNew,
-            "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "widgets": .widgets, "homeStyle": .homeStyle
+            "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "widgets": .widgets, "homeStyle": .homeStyle,
+            "persona": .persona, "pushPreview": .pushPreview
         ]
         return all[s]
     }
@@ -95,6 +98,8 @@ struct RouteView: View {
         case .health: HealthSheet()
         case .widgets: WidgetsSheet()
         case .homeStyle: HomeStyleSheet()
+        case .persona: PersonaSheet()
+        case .pushPreview: PushPreview()
         }
     }
 }
