@@ -49,7 +49,9 @@ final class AppModel {
             if args.contains("-fpMorning"), let r = try? engine.callSync("demoMorning", [.raw(state)], as: StateOnly.self) { adopt(r.S); home = nil }
         }
         // 上次打开是哪天（欢迎回来用），然后记下今天
-        prevOpen = LaunchArgs.value("-fpLastOpen") ?? UserDefaults.standard.string(forKey: "fp.lastOpen") ?? Self.today
+        // 5.6.0 有个 bug 往这个键里写过数字（时间戳）：不是日期就当今天
+        let saved = UserDefaults.standard.object(forKey: "fp.lastOpen") as? String
+        prevOpen = LaunchArgs.value("-fpLastOpen") ?? (saved?.count == 10 ? saved : nil) ?? Self.today
         UserDefaults.standard.set(Self.today, forKey: "fp.lastOpen")
         // 截图用：-fpScene wrap 直接看某一套页面
         sceneOverride = LaunchArgs.value("-fpScene")

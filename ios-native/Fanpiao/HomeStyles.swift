@@ -139,7 +139,7 @@ struct HomeStyled: View {
     @AppStorage(Persona.offsetKey) private var offset = 0
     @AppStorage(Persona.catKey) private var catLvl = -1
     @AppStorage(Persona.toneKey) private var toneRaw = ""
-    @AppStorage("fp.lastOpen") private var lastOpen = 0.0
+    @AppStorage("fp.lastOpenTs") private var lastOpen = 0.0
     @State private var welcome = LaunchArgs.has("-fpWelcome")
     @State private var change: SlotPick?
     @State private var detail: SlotPick?
