@@ -93,6 +93,12 @@ jobs:
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
           if [[ "$MSG" == *"[mbti]"* ]]; then
+            shotl m-style5 $H -fpRoute homeStyle
+            shotl m-style5-on $H -fpRoute homeStyle -fpLegacy
+            shotl m-scene-noon $H -fpLegacy -fpHour 11.6 -fpEaten b
+            shotl m-scene-morning $H -fpLegacy -fpMorning -fpHour 7.3
+            shotl m-scene-missed $H -fpLegacy -fpHour 13.2 -fpEaten -
+            shotl m-scene-night $H -fpLegacy -fpHour 21.2 -fpEaten b,l,s,d
             shotl m-pick $H -fpRoute persona
             shotl m-quiz $H -fpRoute persona -fpPersonaStep 2
             shotl m-card $H -fpRoute persona -fpPersonaStep 5 -fpMBTI ENFP

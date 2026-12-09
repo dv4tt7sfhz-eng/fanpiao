@@ -12,7 +12,11 @@ import TipKit
 
 enum HomeStyle: Int, CaseIterable, Identifiable {
     case bento = 1, ticket, receipt, rings
+    /// 5.6.1 第 5 种：此刻场景（原来的旧版界面：打开先看「此刻」场景页，按时间换场景）
+    case scene
     static let key = "fp.homeStyle"
+    /// 「每天换一个」只在前四种里轮（场景版是整套界面，不适合天天换）
+    static let daily: [HomeStyle] = [.bento, .ticket, .receipt, .rings]
     var id: Int { rawValue }
     var name: String {
         switch self {
@@ -20,6 +24,7 @@ enum HomeStyle: Int, CaseIterable, Identifiable {
         case .ticket: return "一张饭票"
         case .receipt: return "今日小票"
         case .rings: return "三个圆环"
+        case .scene: return "此刻场景"
         }
     }
     var sub: String {
@@ -28,6 +33,7 @@ enum HomeStyle: Int, CaseIterable, Identifiable {
         case .ticket: return "下一顿是一张票，吃了就撕下票根"
         case .receipt: return "一天是一张小票，吃了的打勾"
         case .rings: return "三个圆环：蛋白、热量、喝水"
+        case .scene: return "按时间换场景，打开先看现在该做什么"
         }
     }
 }
@@ -227,6 +233,7 @@ struct HomeStyled: View {
             case .ticket: HSTicketHome(D: D, act: act)
             case .receipt: HSReceiptHome(D: D, act: act)
             case .rings: HSRingsHome(D: D, act: act)
+            case .scene: HSBentoHome(D: D, act: act)
             case .bento: HSBentoHome(D: D, act: act)
             }
         }
@@ -409,7 +416,7 @@ struct HSBG: View {
             case .ticket: return [hx(0xe8434c), hx(0xffb04a), hx(0x7a2cff)]
             case .receipt: return [hx(0xd9a066), hx(0x3a6bff), hx(0xe8434c)]
             case .rings: return [hx(0x58d68d), hx(0xe8434c), hx(0x3aa0ff)]
-            case .bento: return [hx(0xe8434c), hx(0xff9a3c), hx(0x5a3cff)]
+            case .bento, .scene: return [hx(0xe8434c), hx(0xff9a3c), hx(0x5a3cff)]
             }
         }()
         ZStack {
@@ -1618,6 +1625,27 @@ struct HomeStyleThumb: View {
                 HSRing(frac: 0.4, color: PS.red, line: 6).frame(width: 54, height: 54)
                 HSRing(frac: 0.75, color: DrinksRow.blue, line: 6).frame(width: 36, height: 36)
             }
+        case .scene:
+            // 一张「此刻」场景卡，下面是底栏玻璃浮窗（它就是从浮窗里长出来的）
+            VStack(spacing: 5) {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(LinearGradient(colors: [hx(0xd8424c), hx(0x8e1d27)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 62, height: 52)
+                    .overlay(alignment: .topLeading) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Capsule().fill(Color.white.opacity(0.9)).frame(width: 26, height: 4)
+                            Capsule().fill(Color.white.opacity(0.45)).frame(width: 38, height: 4)
+                            Capsule().fill(Color.white.opacity(0.45)).frame(width: 30, height: 4)
+                        }
+                        .padding(8)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        Text("此刻").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(Color.white.opacity(0.22), in: Capsule()).padding(6)
+                    }
+                Capsule().fill(Color.white.opacity(0.22)).frame(width: 50, height: 12)
+            }
         }
     }
 
@@ -1632,12 +1660,17 @@ struct HomeStyleThumb: View {
 struct HomeStylePicker: View {
     @AppStorage(HomeStyle.key) private var stored = HomeStyle.bento.rawValue
     @AppStorage(Persona.rotateKey) private var rotate = false
+    /// 第 5 种「此刻场景」就是原来的旧版界面（整套换掉，不只是首页）
+    @AppStorage(UIMode.key) private var legacy = false
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             ForEach(HomeStyle.allCases) { s in
-                let on = stored == s.rawValue
+                let on = s == .scene ? (legacy || LaunchArgs.has("-fpLegacy")) : (!legacy && stored == s.rawValue)
                 Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { stored = s.rawValue }
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                        if s == .scene { legacy = true; rotate = false }
+                        else { legacy = false; stored = s.rawValue }
+                    }
                 } label: {
                     VStack(alignment: .leading, spacing: 8) {
                         HomeStyleThumb(style: s)
@@ -1664,7 +1697,8 @@ struct HomeStylePicker: View {
             }
         }
         .sensoryFeedback(.selection, trigger: stored)
-        Toggle(isOn: $rotate) {
+        .sensoryFeedback(.selection, trigger: legacy)
+        Toggle(isOn: Binding(get: { rotate }, set: { v in withAnimation { rotate = v; if v { legacy = false } } })) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("每天换一个").font(.system(size: 15, weight: .bold))
                 Text("四种轮着来，连着两天不会一样；喜欢哪天的可以点「留着」").font(.system(size: 12)).foregroundStyle(PS.ink2)
@@ -1679,7 +1713,7 @@ struct HomeStylePicker: View {
 struct HomeStyleSheet: View {
     var body: some View {
         SheetFrame(title: "首页样式") {
-            Text("选一个，首页马上换成这个样子。吃了什么、计划这些数据都是同一份，随时能换回来。")
+            Text("选一个，首页马上换成这个样子。第 5 种「此刻场景」是按时间换场景的那一套（原来的旧版）：打开先看现在该做什么——早上选档、饭点吃什么、过了饭点补记、晚上排明天。吃了什么、计划这些数据都是同一份，随时能换回来。")
                 .font(.system(size: 14)).foregroundStyle(PS.ink2)
             HomeStylePicker()
         }

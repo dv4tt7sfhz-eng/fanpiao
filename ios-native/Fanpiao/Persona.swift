@@ -134,7 +134,7 @@ enum Persona {
     static func rotated(_ date: Date = Date(), offset: Int? = nil) -> HomeStyle {
         let o = offset ?? d.integer(forKey: offsetKey)
         let n = Int(date.timeIntervalSince1970 / 86400 + 8.0 / 24)
-        return HomeStyle(rawValue: ((n + o) % 4 + 4) % 4 + 1) ?? .bento
+        return HomeStyle.daily[((n + o) % 4 + 4) % 4]
     }
 
     /// 选好类型：套上这一型的默认
@@ -144,6 +144,8 @@ enum Persona {
         d.set(true, forKey: askedKey)
         guard let t = byCode[code] else { return }
         d.set(t.style.rawValue, forKey: HomeStyle.key)
+        // 正在用「此刻场景」的不换掉（ENTP 的每天换除外）
+        if t.rotate { d.set(false, forKey: UIMode.key) }
         d.set(t.rotate, forKey: rotateKey)
         d.set(-1, forKey: catKey)
         d.set("", forKey: toneKey)

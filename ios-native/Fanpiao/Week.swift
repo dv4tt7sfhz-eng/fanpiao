@@ -155,9 +155,7 @@ struct MyPage: View {
                     row("rosette", "成就", "", .achievements)
                 }
                 group("其他") {
-                    LegacyToggle(legacy: $legacy)
-                        .padding(.horizontal, 16).padding(.vertical, 14)
-                        .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    row("square.grid.2x2.fill", "首页样式", "五种：小组件墙、一张饭票、今日小票、三个圆环、此刻场景", .homeStyle)
                     row("paintpalette.fill", "主题色", "", .themes)
                     row("externaldrive.fill", "备份和恢复", "换手机、重装前存一份", .backup)
                     row("square.and.arrow.up.on.square", "导出全部数据", "一张表，Excel、WPS 都能打开", .export)

@@ -244,9 +244,6 @@ struct SettingsSheet: View {
             // 5.5 首页四种样式
             Text("首页样式").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink2)
             HomeStylePicker()
-            LegacyToggle(legacy: $legacy)
-                .padding(16)
-                .glassCard(cornerRadius: 22)
 
             Text(L.setHabits).font(.title3.weight(.bold))
             VStack(spacing: 14) {
