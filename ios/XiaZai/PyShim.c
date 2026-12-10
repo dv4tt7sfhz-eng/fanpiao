@@ -84,9 +84,6 @@ int py_start(const char *res, char **err) {
     cfg.buffered_stdio = 0;
     cfg.write_bytecode = 0;
     cfg.install_signal_handlers = 1;
-#if PY_VERSION_HEX >= 0x030D0000
-    cfg.use_system_logger = 1;      // print 输出进系统日志（Xcode / 控制台里能看到）
-#endif
     st = PyConfig_SetBytesString(&cfg, &cfg.home, home);
     if (PyStatus_Exception(st)) goto fail;
     st = Py_InitializeFromConfig(&cfg);
