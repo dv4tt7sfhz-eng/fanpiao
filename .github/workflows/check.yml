@@ -1,0 +1,57 @@
+# 不签名试编译 + 模拟器截图（检查代码能不能编过）
+name: 定心-试编译
+on:
+  push:
+    branches: [dingxin]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      BUNDLE_PREFIX: com.dxcheck
+    steps:
+      - uses: actions/checkout@v4
+      - name: 选 Xcode 26，生成工程
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate
+      - name: 编译真机版（不签名）
+        run: |
+          xcodebuild -project DingXin.xcodeproj -scheme DingXin -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E "error:|BUILD" || true
+          test -d build/Build/Products/Release-iphoneos/DingXin.app
+          ls build/Build/Products/Release-iphoneos/DingXin.app/PlugIns
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/DingXin.app Payload/
+          zip -qry DingXin-unsigned.ipa Payload
+      - name: 模拟器截图
+        run: |
+          xcodebuild -project DingXin.xcodeproj -scheme DingXin -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || (grep -E "error:" sim.log; exit 1)
+          DEV=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for k,v in d.items() if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')]
+          print(c[0]['udid'] if c else '')")
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/DingXin.app
+          mkdir -p shots
+          xcrun simctl launch "$DEV" com.dxcheck.dingxin
+          sleep 10
+          xcrun simctl io "$DEV" screenshot shots/1-home.png
+      - name: 上传结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dingxin-check
+          path: |
+            build.log
+            sim.log
+            DingXin-unsigned.ipa
+            shots/
