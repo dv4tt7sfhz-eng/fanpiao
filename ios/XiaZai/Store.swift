@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 @MainActor @Observable final class Store {
-    static let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    nonisolated static let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     private static let itemsFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("items.json")
 

@@ -28,7 +28,7 @@ jobs:
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || true
           grep -E "error:|装好了|Python 切片|BUILD (SUCCEEDED|FAILED)" build.log | head -60
-          test -d build/Build/Products/Release-iphoneos/XiaZai.app
+          test -f build/Build/Products/Release-iphoneos/XiaZai.app/XiaZai
           APP=build/Build/Products/Release-iphoneos/XiaZai.app
           ls "$APP" | head -30; du -sh "$APP"; ls "$APP/Frameworks" | head -80 | tr '\n' ' '
           mkdir -p Payload && cp -R "$APP" Payload/

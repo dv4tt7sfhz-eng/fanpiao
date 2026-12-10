@@ -134,9 +134,10 @@ struct SavedItem: Codable, Identifiable, Hashable {
 enum Fmt {
     static func size(_ b: Int64) -> String {
         let d = Double(b)
-        if d >= 1 << 30 { return String(format: "%.2f GB", d / Double(1 << 30)) }
-        if d >= 1 << 20 { return String(format: "%.1f MB", d / Double(1 << 20)) }
-        if d >= 1 << 10 { return String(format: "%.0f KB", d / Double(1 << 10)) }
+        let kb = 1024.0, mb = kb * 1024, gb = mb * 1024
+        if d >= gb { return String(format: "%.2f GB", d / gb) }
+        if d >= mb { return String(format: "%.1f MB", d / mb) }
+        if d >= kb { return String(format: "%.0f KB", d / kb) }
         return "\(b) B"
     }
 
