@@ -1,0 +1,6 @@
+ios/Python.xcframework/
+ios/pyapp/
+ios/app_packages/
+ios/*.xcodeproj/
+ios/build/
+ios/simbuild/

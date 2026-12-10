@@ -1,0 +1,85 @@
+# 下载器 iPhone 版：编出没签名的 ipa，并在模拟器里真的解析 / 下载一次、截图
+name: 下载器 iPhone 版
+on:
+  push:
+    branches: [xiazaiqi]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 选 Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "用 $X"; sudo xcode-select -s "$X"; xcodebuild -version
+          brew install xcodegen
+      - name: 准备 Python 和解析核心
+        run: bash tools/prepare_python.sh
+      - name: 生成工程
+        run: cd ios && xcodegen generate
+      - name: 编译真机版（不签名）
+        run: |
+          cd ios
+          xcodebuild -project XiaZai.xcodeproj -scheme XiaZai -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || true
+          grep -E "error:|装好了|Python 切片|BUILD (SUCCEEDED|FAILED)" build.log | head -60
+          test -d build/Build/Products/Release-iphoneos/XiaZai.app
+          APP=build/Build/Products/Release-iphoneos/XiaZai.app
+          ls "$APP" | head -30; du -sh "$APP"; ls "$APP/Frameworks" | head -80 | tr '\n' ' '
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry ../xiazaiqi-unsigned.ipa Payload
+          ls -la ../xiazaiqi-unsigned.ipa
+      - name: 上传编译日志（失败时看）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ios/build.log
+      - name: 模拟器：截图 + 真实解析下载测试
+        run: |
+          cd ios
+          xcodebuild -project XiaZai.xcodeproj -scheme XiaZai -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || (grep -E "error:" sim.log | head -40; exit 1)
+          DEV=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(k,x) for k,v in d.items() if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')]
+          c.sort(key=lambda kx:(('17 Pro' not in kx[1]['name']), kx[0]))
+          print(c[0][1]['udid'] if c else '')")
+          echo "模拟器 $DEV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/XiaZai.app
+          xcrun simctl privacy "$DEV" grant photos-add com.xiazaiqi.app || true
+          xcrun simctl privacy "$DEV" grant photos com.xiazaiqi.app || true
+          mkdir -p ../shots
+          shot() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.xiazaiqi.app >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEV" com.xiazaiqi.app "$@" >/dev/null; sleep "$t"; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+          shot 1-empty 8
+          shot 2-demo 6 -xzDemo
+          shot 3-settings 6 -xzDemo -xzSettings
+          # 真实测试：B站 解析 → 自动下载最小的清晰度 → 合并 → 存相册
+          xcrun simctl terminate "$DEV" com.xiazaiqi.app >/dev/null 2>&1 || true
+          xcrun simctl launch "$DEV" com.xiazaiqi.app -xzURL "https://www.bilibili.com/video/BV1xx411c7mD" -xzAutoDL >/dev/null
+          for i in 1 2 3 4 5 6; do sleep 15; xcrun simctl io "$DEV" screenshot "../shots/4-bili-$i.png" >/dev/null; done
+          shot 5-youtube 40 -xzURL "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+          xcrun simctl spawn "$DEV" log show --last 6m --style compact --predicate 'process == "XiaZai"' 2>/dev/null | tail -300 > ../shots/applog.txt || true
+          cp ~/Library/Logs/DiagnosticReports/XiaZai* ../shots/ 2>/dev/null || true
+          C=$(xcrun simctl get_app_container "$DEV" com.xiazaiqi.app data)
+          ls -laR "$C/Documents" > ../shots/documents.txt 2>&1 || true
+          ls -la ../shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xiazaiqi
+          path: |
+            xiazaiqi-unsigned.ipa
+            shots/*
+            ios/sim.log
+          retention-days: 14
