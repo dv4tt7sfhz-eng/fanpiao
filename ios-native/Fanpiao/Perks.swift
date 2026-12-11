@@ -1,0 +1,767 @@
+import SwiftUI
+import UserNotifications
+
+// MARK: - 5.8 每型专属功能 · 第一批（每型 1–2 个，按方案文档「每型前 5 个最该先做」挑不用改引擎的）
+//
+// ISTJ 我的饮食规则 · 安静确认   ISFJ 晚安卡（今天我照顾好了自己）   ESTJ 饮食任务清单   ESFJ 聚餐 AA
+// ISTP 极简首页                 ISFP 季节主题                         ESTP 连击          ESFP 开心日 · 管饭猫跳舞
+// INTJ 方案对比器               INFJ 每周意图                         ENTJ 最大提升点    ENFJ 鼓励语模板
+// INTP 专注时吃饭定时器         INFP 管饭猫每周一封信                 ENTP 首页盲盒揭晓  ENFP 重启按钮
+// 自己的类型的放在首页；「全部专属功能」里 16 型的都能用（MBTI 只是默认）。
+
+enum Perk: String, CaseIterable, Identifiable {
+    case rules, quiet, goodnight, tasks, aa, minimal, season, combo, happy, compare, intent, lever, cheer, focus, letter, blindbox, restart
+    var id: String { rawValue }
+    var owner: String {
+        switch self {
+        case .rules, .quiet: return "ISTJ"
+        case .goodnight: return "ISFJ"
+        case .tasks: return "ESTJ"
+        case .aa: return "ESFJ"
+        case .minimal: return "ISTP"
+        case .season: return "ISFP"
+        case .combo: return "ESTP"
+        case .happy: return "ESFP"
+        case .compare: return "INTJ"
+        case .intent: return "INFJ"
+        case .lever: return "ENTJ"
+        case .cheer: return "ENFJ"
+        case .focus: return "INTP"
+        case .letter: return "INFP"
+        case .blindbox: return "ENTP"
+        case .restart: return "ENFP"
+        }
+    }
+    var name: String {
+        switch self {
+        case .rules: return "我的饮食规则"
+        case .quiet: return "安静确认"
+        case .goodnight: return "晚安卡"
+        case .tasks: return "今天的任务"
+        case .aa: return "聚餐 AA"
+        case .minimal: return "极简首页"
+        case .season: return "季节主题"
+        case .combo: return "连击"
+        case .happy: return "开心日"
+        case .compare: return "方案对比"
+        case .intent: return "这周的意图"
+        case .lever: return "最大提升点"
+        case .cheer: return "鼓励一句"
+        case .focus: return "专注定时"
+        case .letter: return "管饭猫的信"
+        case .blindbox: return "首页盲盒"
+        case .restart: return "重新开始"
+        }
+    }
+    var sub: String {
+        switch self {
+        case .rules: return "把自己的规矩写下来，首页小票底下提醒"
+        case .quiet: return "记好只轻轻震一下，不放动画"
+        case .goodnight: return "每晚一句：今天我照顾好了自己"
+        case .tasks: return "今天要做的几件事，做完自动勾掉"
+        case .aa: return "总价 ÷ 人数，一键发到群里"
+        case .minimal: return "首页只剩还差多少蛋白和一个「吃了」"
+        case .season: return "春夏秋冬换一套颜色"
+        case .combo: return "连着吃够几顿，连击数越来越大"
+        case .happy: return "今天开心随便吃：不算超，不提醒"
+        case .compare: return "三档并排比：蛋白、热量、钱"
+        case .intent: return "每周写一句这周想怎么照顾自己"
+        case .lever: return "改哪一个地方效果最大"
+        case .cheer: return "几句不给压力的鼓励，一点就发"
+        case .focus: return "写代码、看书时开着，到点叫你吃饭"
+        case .letter: return "每周日管饭猫写给你一封信"
+        case .blindbox: return "每天第一次打开，翻牌揭晓今天的首页"
+        case .restart: return "以前的不算失败，从今天算第一天"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .rules: return "list.bullet.clipboard.fill"
+        case .quiet: return "speaker.slash.fill"
+        case .goodnight: return "moon.zzz.fill"
+        case .tasks: return "checklist"
+        case .aa: return "person.3.fill"
+        case .minimal: return "circle.dashed"
+        case .season: return "leaf.fill"
+        case .combo: return "flame.fill"
+        case .happy: return "party.popper.fill"
+        case .compare: return "chart.bar.xaxis"
+        case .intent: return "heart.text.square.fill"
+        case .lever: return "arrow.up.forward.circle.fill"
+        case .cheer: return "hands.clap.fill"
+        case .focus: return "timer"
+        case .letter: return "envelope.open.fill"
+        case .blindbox: return "gift.fill"
+        case .restart: return "arrow.counterclockwise.circle.fill"
+        }
+    }
+    var color: UInt32 {
+        let s = owner.contains("S"), j = owner.hasSuffix("J")
+        return s ? (j ? 0xffd27a : 0xff8a90) : (j ? 0x9a8cff : 0x7fd6c2)
+    }
+    /// 只是开关，不用打开一页
+    var isToggle: Bool { [.quiet, .minimal, .season, .combo, .blindbox].contains(self) }
+    var key: String { "fp.perk.\(rawValue)" }
+    /// 开关的默认：是这一型的就开
+    var on: Bool {
+        if let v = UserDefaults.standard.object(forKey: key) as? Bool { return v }
+        return Persona.code == owner
+    }
+    static func mine() -> [Perk] { allCases.filter { $0.owner == Persona.code } }
+}
+
+enum PerkStore {
+    static var today: String { AppModel.today }
+    static var week: String {
+        let c = Calendar(identifier: .iso8601)
+        let d = Date()
+        return "\(c.component(.yearForWeekOfYear, from: d))-W\(c.component(.weekOfYear, from: d))"
+    }
+    static var happyToday: Bool { LaunchArgs.has("-fpHappy") || UserDefaults.standard.string(forKey: "fp.happyDay") == today }
+    static var rules: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "fp.rules") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "fp.rules") }
+    }
+    static var intent: String {
+        get { UserDefaults.standard.string(forKey: "fp.intent.\(week)") ?? (LaunchArgs.has("-fpMBTI") ? "这周不熬夜吃夜宵" : "") }
+        set { UserDefaults.standard.set(newValue, forKey: "fp.intent.\(week)") }
+    }
+    static var restartDay: String? { UserDefaults.standard.string(forKey: "fp.restart") }
+    static func daysSince(_ d: String) -> Int {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        guard let a = f.date(from: d), let b = f.date(from: today) else { return 1 }
+        return (Calendar.current.dateComponents([.day], from: a, to: b).day ?? 0) + 1
+    }
+}
+
+/// 首页：音乐 + 自己类型的专属功能 + 按需出现的几张小卡
+struct HSPerks: View {
+    @Environment(AppModel.self) private var model
+    let h: HomeVM
+    let d: DayPlan
+    @State private var open: Perk?
+    @State private var all = LaunchArgs.has("-fpPerks")
+    @State private var tick = 0
+    @AppStorage("fp.restart") private var restart = ""
+    @AppStorage("fp.happyDay") private var happy = ""
+
+    var body: some View {
+        let mine = Perk.mine().filter { !$0.isToggle }
+        VStack(spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    MusicPill().frame(width: 196)
+                    ForEach(mine) { p in chip(p) }
+                    Button { all = true } label: {
+                        Label("专属功能", systemImage: "sparkles").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
+                    }
+                    .buttonStyle(.press(0.95))
+                }
+                .padding(.horizontal, 1)
+            }
+            .scrollClipDisabled()
+            banners
+        }
+        .sheet(item: $open) { p in PerkSheet(perk: p, h: h, d: d).environment(model).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $all) { AllPerks(h: h, d: d).environment(model) }
+        .onAppear { AppModelRef.model = model }
+        .task { if let s = LaunchArgs.value("-fpPerk"), let p = Perk(rawValue: s) { try? await Task.sleep(for: .milliseconds(1800)); open = p } }
+    }
+
+    private func chip(_ p: Perk) -> some View {
+        Button { open = p } label: {
+            HStack(spacing: 7) {
+                Image(systemName: p.icon).font(.system(size: 13, weight: .bold)).foregroundStyle(hx(p.color))
+                Text(p.name).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+            }
+            .padding(.horizontal, 14).frame(height: 44)
+            .glassCard(cornerRadius: 22, tint: hx(p.color).opacity(0.1), interactive: true)
+        }
+        .buttonStyle(.press(0.95))
+    }
+
+    @ViewBuilder private var banners: some View {
+        let code = Persona.code
+        if PerkStore.happyToday {
+            line("party.popper.fill", hx(0xff8a90), "今天开心随便吃", "不算超、不提醒，明天照常", action: ("不了", { happy = "" }))
+                .shimmer()
+        }
+        if !restart.isEmpty {
+            let n = PerkStore.daysSince(restart)
+            line("arrow.counterclockwise.circle.fill", hx(0x7fd6c2), "重新开始第 \(n) 天", n == 1 ? "从今天算第一天，以前的不算失败" : "一天一天来，已经 \(n) 天了")
+        }
+        if code == "INFJ" || UserDefaults.standard.object(forKey: "fp.intent.\(PerkStore.week)") != nil, !PerkStore.intent.isEmpty {
+            line("heart.text.square.fill", hx(0x9a8cff), "这周：\(PerkStore.intent)", nil, action: ("改", { open = .intent }))
+        }
+        if let r = PerkStore.rules.first ?? (code == "ISTJ" && LaunchArgs.has("-fpMBTI") ? "晚上不喝奶茶" : nil) {
+            line("list.bullet.clipboard.fill", hx(0xffd27a), "我的规则：\(r)", nil, action: ("看", { open = .rules }))
+        }
+        if Perk.combo.on {
+            let n = combo
+            if n >= 2 { HStack { ComboBadge(n: n); Spacer() }.animation(.spring(response: 0.4, dampingFraction: 0.55), value: n) }
+        }
+        if code == "ISFJ", model.hour >= 21 || LaunchArgs.has("-fpGoodnight") {
+            GoodnightCard()
+        }
+        if code == "INFP", Calendar.current.component(.weekday, from: Date()) == 1 || LaunchArgs.has("-fpLetter") {
+            line("envelope.open.fill", hx(0x7fd6c2), "管饭猫给你写了一封信", "这周的你，它都看到了", action: ("拆开", { open = .letter }))
+                .shimmer()
+        }
+        if code == "ENTJ", let l = Lever.best(h) {
+            line("arrow.up.forward.circle.fill", hx(0x9a8cff), l.0, l.1)
+        }
+    }
+
+    /// 今天从第一顿开始连着吃完的顿数
+    private var combo: Int {
+        var n = 0
+        for m in d.meals { if m.done { n += 1 } else { break } }
+        return n
+    }
+
+    private func line(_ icon: String, _ c: Color, _ title: String, _ sub: String?, action: (String, () -> Void)? = nil) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(c)
+                .frame(width: 32, height: 32).background(c.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 14, weight: .heavy)).foregroundStyle(.white).lineLimit(1)
+                if let sub { Text(sub).font(.system(size: 11.5)).foregroundStyle(PS.ink2).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            if let a = action {
+                Button(a.0, action: a.1).font(.system(size: 12.5, weight: .heavy)).foregroundStyle(.white)
+                    .padding(.horizontal, 11).frame(height: 28).glassCapsule()
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .glassCard(cornerRadius: 18, tint: c.opacity(0.08))
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+}
+
+/// ENTJ：最大提升点（只按今天的缺口算，便宜、宿舍能拿到的）
+enum Lever {
+    static func best(_ h: HomeVM) -> (String, String)? {
+        let left = h.T.protein - h.eaten.p
+        if left > 6 {
+            let eggs = Int((left / 6.5).rounded(.up))
+            if left <= 20 { return ("最大提升点：加 \(eggs) 个蛋", "今天还差 \(Fmt.n(left))g，鸡蛋每个约 6.5g、¥0.8") }
+            let milk = Int((left / 8).rounded(.up))
+            return ("最大提升点：牛奶 \(min(milk, 3)) 盒 + 蛋", "还差 \(Fmt.n(left))g；长期看：每天早餐多 1 个蛋 = 每周 +45g")
+        }
+        return ("今天已经达标", "长期看：每天早餐多 1 个蛋 = 每周 +45g 蛋白")
+    }
+}
+
+/// ISFJ 晚安卡
+struct GoodnightCard: View {
+    @State private var text = UserDefaults.standard.string(forKey: "fp.gn.\(PerkStore.today)") ?? ""
+    @State private var saved = false
+    @FocusState private var focus: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image("catS_night").resizable().scaledToFit().frame(width: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("今天辛苦了").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+                    Text("照顾别人的时候，也照顾了自己吗？").font(.system(size: 12.5)).foregroundStyle(PS.ink2)
+                }
+            }
+            HStack {
+                TextField("今天我照顾好了自己：", text: $text).focused($focus)
+                    .font(.system(size: 14)).foregroundStyle(.white)
+                    .padding(.horizontal, 12).frame(height: 40).background(.white.opacity(0.07), in: Capsule())
+                Button(saved ? "记好了" : "记下") {
+                    UserDefaults.standard.set(text, forKey: "fp.gn.\(PerkStore.today)")
+                    focus = false
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { saved = true }
+                }
+                .font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                .padding(.horizontal, 14).frame(height: 40).background(saved ? hx(0x58b26a) : PS.red, in: Capsule())
+                .contentTransition(.opacity)
+            }
+        }
+        .padding(14)
+        .glassCard(cornerRadius: 22, tint: hx(0x7a5cff).opacity(0.14))
+        .sensoryFeedback(.success, trigger: saved)
+    }
+}
+
+/// 全部专属功能：16 型都能用
+struct AllPerks: View {
+    @Environment(AppModel.self) private var model
+    let h: HomeVM
+    let d: DayPlan
+    @State private var open: Perk?
+    @State private var bump = 0
+
+    var body: some View {
+        SheetFrame(title: "专属功能") {
+            Text("每种饭票人格有自己的专属功能（这次先做了每型 1–2 个）。不是你的类型也能打开用。").font(.system(size: 14)).foregroundStyle(PS.ink2)
+            ForEach(Persona.types) { t in
+                let ps = Perk.allCases.filter { $0.owner == t.code }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(t.code).font(.system(size: 14, weight: .black, design: .rounded)).foregroundStyle(.white)
+                        Text(t.name).font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
+                        if t.code == Persona.code { Text("你").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 2).background(PS.red, in: Capsule()) }
+                    }
+                    ForEach(ps) { p in row(p) }
+                }
+            }
+        }
+        .sheet(item: $open) { p in PerkSheet(perk: p, h: h, d: d).environment(model).presentationDetents([.medium, .large]) }
+    }
+
+    private func row(_ p: Perk) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: p.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(hx(p.color))
+                .frame(width: 40, height: 40).background(hx(p.color).opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .symbolEffect(.bounce, value: bump)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.name).font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
+                Text(p.sub).font(.system(size: 12)).foregroundStyle(PS.ink2)
+            }
+            Spacer(minLength: 0)
+            if p.isToggle {
+                Toggle("", isOn: Binding(get: { p.on }, set: { UserDefaults.standard.set($0, forKey: p.key); bump += 1 })).labelsHidden()
+            } else {
+                Image(systemName: "chevron.right").foregroundStyle(PS.ink3)
+            }
+        }
+        .padding(12)
+        .glassCard(cornerRadius: 18, interactive: !p.isToggle)
+        .contentShape(Rectangle())
+        .onTapGesture { if !p.isToggle { open = p } }
+    }
+}
+
+/// 每个专属功能打开的那一页
+struct PerkSheet: View {
+    @Environment(AppModel.self) private var model
+    let perk: Perk
+    let h: HomeVM
+    let d: DayPlan
+
+    var body: some View {
+        SheetFrame(title: perk.name) {
+            Text(perk.sub).font(.system(size: 14)).foregroundStyle(PS.ink2)
+            switch perk {
+            case .rules: RulesView()
+            case .goodnight: GoodnightCard()
+            case .tasks: TasksView(h: h, d: d)
+            case .aa: AAView()
+            case .happy: HappyView()
+            case .compare: CompareView()
+            case .intent: IntentView()
+            case .lever: LeverView(h: h)
+            case .cheer: CheerView()
+            case .focus: FocusView()
+            case .letter: LetterView(h: h, d: d)
+            case .restart: RestartView()
+            default: EmptyView()
+            }
+        }
+    }
+}
+
+struct RulesView: View {
+    @State private var rules = PerkStore.rules
+    @State private var new = ""
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(Array(rules.enumerated()), id: \.offset) { i, r in
+                HStack {
+                    Text("\(i + 1).").font(.system(size: 14, weight: .heavy, design: .monospaced)).foregroundStyle(hx(0xffd27a))
+                    Text(r).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    Spacer()
+                    Button { withAnimation { rules.remove(at: i); PerkStore.rules = rules } } label: { Image(systemName: "minus.circle.fill").foregroundStyle(PS.ink3) }
+                }
+                .padding(12).glassCard(cornerRadius: 16)
+                .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+            HStack {
+                TextField("比如：晚上不喝奶茶", text: $new).padding(.horizontal, 12).frame(height: 42).background(.white.opacity(0.07), in: Capsule())
+                Button("加上") {
+                    guard !new.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { rules.append(new); PerkStore.rules = rules; new = "" }
+                }
+                .font(.system(size: 14, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(PS.red, in: Capsule())
+            }
+            if rules.isEmpty {
+                Text("常见的：晚上不喝奶茶 · 一周外卖不超过 3 次 · 早饭一定吃 · 每天两盒奶").font(.system(size: 12)).foregroundStyle(PS.ink3)
+            }
+        }
+    }
+}
+
+struct TasksView: View {
+    let h: HomeVM
+    let d: DayPlan
+    var body: some View {
+        let items: [(String, Bool)] = d.meals.map { ("\($0.name)记了", $0.done) }
+            + [("蛋白吃够 \(Fmt.n(h.T.protein))g", h.eaten.p >= h.T.protein - 2),
+               ("水喝够 \(Fmt.n(h.x?.water.goal ?? 1700)) 毫升", (h.x?.water.ml ?? 0) >= (h.x?.water.goal ?? 1700)),
+               ("不超今天的饭钱", h.eaten.cost <= h.budget + 0.01)]
+        let done = items.filter(\.1).count
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("完成 \(done)/\(items.count)").font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Spacer()
+                ProgressView(value: Double(done), total: Double(items.count)).tint(hx(0xffd27a)).frame(width: 120)
+            }
+            ForEach(items, id: \.0) { it in
+                HStack(spacing: 10) {
+                    Image(systemName: it.1 ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(it.1 ? hx(0xa9d38f) : PS.ink3)
+                        .symbolEffect(.bounce, value: it.1)
+                    Text(it.0).font(.system(size: 15, weight: .semibold)).foregroundStyle(it.1 ? PS.ink2 : .white).strikethrough(it.1)
+                    Spacer()
+                }
+                .padding(.vertical, 6)
+            }
+            Text("自动勾：记了、吃够了就打勾，不用手点。").font(.system(size: 12)).foregroundStyle(PS.ink3)
+        }
+        .padding(16).glassCard(cornerRadius: 22)
+    }
+}
+
+struct AAView: View {
+    @State private var total = 180.0
+    @State private var people = 4
+    var body: some View {
+        let each = total / Double(max(1, people))
+        VStack(spacing: 14) {
+            HStack {
+                Text("一共").foregroundStyle(PS.ink2)
+                TextField("总价", value: $total, format: .number).keyboardType(.decimalPad)
+                    .font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Text("元").foregroundStyle(PS.ink2)
+            }
+            .padding(14).glassCard(cornerRadius: 18)
+            Stepper("\(people) 个人", value: $people, in: 1...30).font(.system(size: 16, weight: .bold))
+            Text("每人 ¥\(String(format: "%.2f", each))")
+                .font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(hx(0xffd27a))
+                .contentTransition(.numericText()).animation(.spring, value: each)
+            ShareLink(item: "今天这顿一共 ¥\(String(format: "%.2f", total))，\(people) 个人，每人 ¥\(String(format: "%.2f", each))～（饭票算的）") {
+                Label("发到群里", systemImage: "square.and.arrow.up").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
+            }
+        }
+    }
+}
+
+struct HappyView: View {
+    @AppStorage("fp.happyDay") private var happy = ""
+    @State private var boom = 0
+    var body: some View {
+        let on = happy == PerkStore.today
+        VStack(spacing: 16) {
+            ZStack {
+                Image(systemName: "party.popper.fill").font(.system(size: 80)).foregroundStyle(LinearGradient(colors: [hx(0xffd27a), hx(0xff8a90)], startPoint: .top, endPoint: .bottom))
+                    .symbolEffect(.bounce, value: boom)
+                Burst(trigger: boom, origin: .init(x: 0.5, y: 0.5), count: 60)
+            }
+            .frame(height: 160)
+            Text(on ? "今天是开心日！" : "今天想放开吃一天？").font(.system(size: 22, weight: .heavy)).foregroundStyle(.white)
+            Text("这一天不算超、不推送、首页不出红字。明天自动回到平常。一个月别超过几次就好～").font(.system(size: 13)).foregroundStyle(PS.ink2).multilineTextAlignment(.center)
+            Button(on ? "不开心日了" : "今天开心随便吃") {
+                happy = on ? "" : PerkStore.today
+                if !on { boom += 1 }
+                if let h = AppModelRef.home { PushPlan.reset(); PushPlan.sync(h) }
+            }
+            .font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+            .frame(maxWidth: .infinity).frame(height: 52).background(on ? Color.white.opacity(0.1) : PS.red, in: Capsule())
+            .buttonStyle(.press(0.95))
+        }
+        .sensoryFeedback(.success, trigger: boom)
+    }
+}
+
+/// 给不在 View 里的地方拿到首页数据
+@MainActor enum AppModelRef { static weak var model: AppModel?; static var home: HomeVM? { model?.home } }
+
+struct CompareView: View {
+    @Environment(AppModel.self) private var model
+    @State private var t: TiersVM?
+    @State private var loaded = false
+    var body: some View {
+        Group { inner }
+            .task { t = await model.tiers(); withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) { loaded = true } }
+    }
+    @ViewBuilder private var inner: some View {
+        if let t, !t.tiers.isEmpty {
+            let maxP = t.tiers.map(\.p).max() ?? 1, maxC = t.tiers.map(\.cash).max() ?? 1, maxK = t.tiers.map(\.kcal).max() ?? 1
+            let best = t.tiers.max { a, b in a.p / max(1, a.cash) < b.p / max(1, b.cash) }
+            VStack(spacing: 12) {
+                ForEach(t.tiers) { x in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(x.n).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+                            if x.key == best?.key { Text("每元蛋白最高").font(.system(size: 11, weight: .heavy)).foregroundStyle(.black).padding(.horizontal, 7).padding(.vertical, 2).background(hx(0xffd27a), in: Capsule()) }
+                            Spacer()
+                            Text("¥\(Fmt.n(x.cash))").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                        }
+                        bar("蛋白", loaded ? x.p / maxP : 0, "\(Fmt.n(x.p))g", hx(0xa9d38f))
+                        bar("热量", loaded ? x.kcal / maxK : 0, "\(Fmt.n(x.kcal)) 千卡", hx(0xff8a90))
+                        bar("花费", loaded ? x.cash / maxC : 0, "¥\(Fmt.n(x.cash))", hx(0xffd27a))
+                        Text("每块钱 \(String(format: "%.1f", x.p / max(1, x.cash)))g 蛋白 · 用到柜子 \(Fmt.n(x.stockN)) 样").font(.system(size: 12)).foregroundStyle(PS.ink3)
+                    }
+                    .padding(14).glassCard(cornerRadius: 20, tint: x.key == best?.key ? hx(0xffd27a).opacity(0.1) : nil)
+                }
+            }
+        } else {
+            if loaded { Text("现在算不出三档（还没设饭钱或计划）。").font(.system(size: 14)).foregroundStyle(PS.ink2) } else { ProgressView().tint(.white) }
+        }
+    }
+    private func bar(_ n: String, _ v: Double, _ s: String, _ c: Color) -> some View {
+        HStack(spacing: 8) {
+            Text(n).font(.system(size: 12, weight: .bold)).foregroundStyle(PS.ink2).frame(width: 30, alignment: .leading)
+            GeometryReader { g in
+                Capsule().fill(.white.opacity(0.07)).overlay(alignment: .leading) { Capsule().fill(c).frame(width: g.size.width * v) }
+            }
+            .frame(height: 8)
+            Text(s).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white).frame(width: 74, alignment: .trailing)
+        }
+    }
+}
+
+struct IntentView: View {
+    @State private var text = PerkStore.intent
+    @Environment(\.dismiss) private var dismiss
+    let picks = ["这周不熬夜吃夜宵", "每天都吃早饭", "少点两次外卖", "每天两盒奶", "对自己温柔一点"]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("这周我想……", text: $text, axis: .vertical).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                .padding(14).glassCard(cornerRadius: 18)
+            FlowChips(items: picks) { text = $0 }
+            Button("就这个") { PerkStore.intent = text; dismiss() }
+                .font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
+            Text("一周只写一句。周日晚上管饭猫会问你：这周做到了吗？做到一半也算。").font(.system(size: 12)).foregroundStyle(PS.ink3)
+        }
+    }
+}
+
+struct FlowChips: View {
+    let items: [String]
+    let tap: (String) -> Void
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(items, id: \.self) { s in
+                    Button(s) { tap(s) }.font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).frame(height: 34).glassCapsule()
+                }
+            }
+        }
+    }
+}
+
+struct LeverView: View {
+    let h: HomeVM
+    var body: some View {
+        let l = Lever.best(h)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(l?.0 ?? "").font(.system(size: 24, weight: .heavy)).foregroundStyle(.white)
+            Text(l?.1 ?? "").font(.system(size: 14)).foregroundStyle(PS.ink2)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("一周能多出多少").font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.ink2)
+                lever("早餐多 1 个蛋", 45, "¥5.6")
+                lever("每天加 1 盒奶", 56, "¥17")
+                lever("午饭荤菜多半份", 70, "¥21")
+                lever("奶茶换无糖豆浆", 21, "省 ¥40")
+            }
+            .padding(14).glassCard(cornerRadius: 20)
+        }
+    }
+    private func lever(_ n: String, _ g: Double, _ c: String) -> some View {
+        HStack {
+            Text(n).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+            Spacer()
+            Text("+\(Int(g))g").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(hx(0xa9d38f))
+            Text(c).font(.system(size: 12)).foregroundStyle(PS.ink3).frame(width: 56, alignment: .trailing)
+        }
+    }
+}
+
+struct CheerView: View {
+    let lines = ["今天吃饭了吗？一起去二食堂～", "你这周已经很棒了，慢慢来", "不用每天都完美，吃了就好", "明天早饭我给你带个蛋？", "一起加油，下周一起吃够 5 天"]
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(lines, id: \.self) { s in
+                ShareLink(item: s) {
+                    HStack {
+                        Text(s).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).multilineTextAlignment(.leading)
+                        Spacer()
+                        Image(systemName: "paperplane.fill").foregroundStyle(hx(0x9a8cff))
+                    }
+                    .padding(14).glassCard(cornerRadius: 18, interactive: true)
+                }
+            }
+            Text("都是不会给人压力的话：不提体重，不比谁吃得少。").font(.system(size: 12)).foregroundStyle(PS.ink3)
+        }
+    }
+}
+
+struct FocusView: View {
+    @State private var end: Date? = UserDefaults.standard.object(forKey: "fp.focusEnd") as? Date
+    @State private var total: Double = UserDefaults.standard.double(forKey: "fp.focusTotal")
+    var body: some View {
+        VStack(spacing: 16) {
+            if let end, end > Date() {
+                TimelineView(.periodic(from: .now, by: 1)) { tl in
+                    let left = max(0, end.timeIntervalSince(tl.date))
+                    ZStack {
+                        Circle().stroke(.white.opacity(0.08), lineWidth: 12)
+                        Circle().trim(from: 0, to: left / max(1, total))
+                            .stroke(AngularGradient(colors: [hx(0x7fd6c2), hx(0x9a8cff), hx(0x7fd6c2)], center: .center), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                            .rotationEffect(.degrees(-90)).animation(.linear(duration: 1), value: left)
+                        VStack(spacing: 2) {
+                            Text(String(format: "%d:%02d", Int(left) / 60, Int(left) % 60)).font(.system(size: 38, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                                .contentTransition(.numericText(countsDown: true))
+                            Text("到点叫你吃饭").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.ink2)
+                        }
+                    }
+                    .frame(width: 200, height: 200)
+                }
+                Button("提前结束") { stop() }.font(.system(size: 15, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 20).frame(height: 44).glassCapsule()
+            } else {
+                Text("专心做事的时候最容易忘了吃饭。开一个，到点轻轻叫你一声。").font(.system(size: 14)).foregroundStyle(PS.ink2)
+                HStack(spacing: 8) {
+                    ForEach([25, 50, 90], id: \.self) { m in
+                        Button("\(m) 分钟") { start(m) }.font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity).frame(height: 48).background(m == 50 ? PS.red : Color.white.opacity(0.08), in: Capsule())
+                    }
+                }
+                .buttonStyle(.press(0.95))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .task { if LaunchArgs.has("-fpFocus"), end == nil { start(50) } }
+    }
+    private func start(_ m: Int) {
+        let e = Date().addingTimeInterval(Double(m * 60))
+        total = Double(m * 60)
+        UserDefaults.standard.set(e, forKey: "fp.focusEnd"); UserDefaults.standard.set(total, forKey: "fp.focusTotal")
+        let n = UNMutableNotificationContent()
+        n.title = "专注 \(m) 分钟到了"
+        n.body = "大脑也要吃饭。打开看看这一顿吃什么。"
+        n.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "fp.focus", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: Double(m * 60), repeats: false)))
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { end = e }
+    }
+    private func stop() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["fp.focus"])
+        UserDefaults.standard.removeObject(forKey: "fp.focusEnd")
+        withAnimation { end = nil }
+    }
+}
+
+struct LetterView: View {
+    let h: HomeVM
+    let d: DayPlan
+    @State private var open = false
+    var body: some View {
+        let days = Int(h.week ?? 0)
+        VStack(spacing: 14) {
+            ZStack {
+                // 信封打开：信纸从里面抽出来
+                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(hx(0xf3e3c3))
+                    .frame(height: open ? 360 : 120)
+                    .overlay(alignment: .topLeading) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("亲爱的你：").font(.system(size: 17, weight: .heavy))
+                            Text("这周你有 \(days) 天好好吃了饭\(days >= 4 ? "，比你想的要厉害" : "。没做到每天也没关系，你一直在回来")。")
+                            Text("我看到你在忙的时候也记得吃一口，在不开心的时候也没有放弃自己。")
+                            Text("下周不用更努力，照现在这样就很好。想吃什么，我们一起慢慢排。")
+                            Spacer()
+                            HStack { Spacer(); Text("—— 管饭猫").font(.system(size: 14, weight: .heavy)) }
+                        }
+                        .font(.system(size: 15)).foregroundStyle(hx(0x3a2a20)).padding(18)
+                        .opacity(open ? 1 : 0)
+                    }
+                    .overlay {
+                        if !open {
+                            VStack(spacing: 6) {
+                                Image(systemName: "envelope.fill").font(.system(size: 44)).foregroundStyle(PS.red)
+                                Text("点一下拆开").font(.system(size: 13, weight: .bold)).foregroundStyle(hx(0x7a5a40))
+                            }
+                        }
+                    }
+                    .onTapGesture { withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) { open = true } }
+                Image("catS_wave").resizable().scaledToFit().frame(width: 80)
+                    .offset(x: 120, y: open ? 170 : 50).opacity(open ? 1 : 0)
+            }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: open)
+        .task { if LaunchArgs.has("-fpLetter") { try? await Task.sleep(for: .milliseconds(1200)); withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) { open = true } } }
+    }
+}
+
+struct RestartView: View {
+    @AppStorage("fp.restart") private var restart = ""
+    @State private var boom = 0
+    var body: some View {
+        VStack(spacing: 16) {
+            ZStack {
+                Image(systemName: "sunrise.fill").font(.system(size: 76)).foregroundStyle(LinearGradient(colors: [hx(0xffd27a), hx(0xff8a90)], startPoint: .top, endPoint: .bottom))
+                    .symbolEffect(.bounce, value: boom)
+                Fireworks(trigger: boom)
+            }
+            .frame(height: 170)
+            Text(restart.isEmpty ? "随时可以重新开始" : "重新开始第 \(PerkStore.daysSince(restart)) 天").font(.system(size: 22, weight: .heavy)).foregroundStyle(.white)
+            Text("以前断掉的不算失败，记录也都还在。点一下，从今天算第一天。").font(.system(size: 13)).foregroundStyle(PS.ink2).multilineTextAlignment(.center)
+            Button(restart.isEmpty ? "从今天重新开始" : "再重新开始一次") { restart = PerkStore.today; boom += 1 }
+                .font(.system(size: 17, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 52).background(PS.red, in: Capsule())
+                .buttonStyle(.press(0.95))
+        }
+        .sensoryFeedback(.success, trigger: boom)
+    }
+}
+
+/// ISTP 极简首页：一个数字、一个按钮
+struct HSMinimal: View {
+    let D: HSData
+    let act: HSAct
+    var body: some View {
+        let left = max(0, D.h.T.protein - D.h.eaten.p)
+        VStack(spacing: 18) {
+            Spacer(minLength: 30)
+            Text(left > 0 ? "\(Fmt.n(left))" : "0").font(.system(size: 120, weight: .black, design: .rounded)).foregroundStyle(.white)
+                .contentTransition(.numericText(countsDown: true)).animation(.spring(response: 0.6, dampingFraction: 0.8), value: left)
+            Text(left > 0 ? "g 蛋白还差" : "今天够了").font(.system(size: 17, weight: .bold)).foregroundStyle(PS.ink2)
+            if let f = D.f {
+                VStack(spacing: 6) {
+                    Text("\(f.name) · \(f.left.prefix(3).map(\.n).joined(separator: "、"))").font(.system(size: 14, weight: .semibold)).foregroundStyle(PS.ink2).lineLimit(1)
+                    HSEatButton(on: D.eating == f.id, title: "吃了", height: 64, size: 22) { act.eat(f.id) }
+                        .frame(maxWidth: 260)
+                }
+            }
+            Spacer(minLength: 30)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+        .glassCard(cornerRadius: 32)
+    }
+}
+
+/// ISFP 季节主题：页面后面一团当季的颜色
+struct SeasonGlow: View {
+    var body: some View {
+        let m = Calendar.current.component(.month, from: Date())
+        let c: [Color] = switch m {
+        case 3...5: [hx(0xffa8c8), hx(0xa9e8a0)]     // 春：樱花、嫩绿
+        case 6...8: [hx(0x7fd6ff), hx(0xfff07a)]     // 夏：海、柠檬
+        case 9...11: [hx(0xffb06a), hx(0xd86a4a)]    // 秋：橘、枫
+        default: [hx(0xb8d8ff), hx(0xffffff)]        // 冬：雪
+        }
+        TimelineView(.animation(minimumInterval: 1 / 20)) { tl in
+            let t = tl.date.timeIntervalSinceReferenceDate
+            ZStack {
+                Circle().fill(c[0].opacity(0.22)).frame(width: 320).blur(radius: 70).offset(x: -90 + 30 * sin(t / 5), y: -40 + 20 * cos(t / 6))
+                Circle().fill(c[1].opacity(0.16)).frame(width: 260).blur(radius: 70).offset(x: 120 + 25 * cos(t / 7), y: 60 + 25 * sin(t / 4))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}

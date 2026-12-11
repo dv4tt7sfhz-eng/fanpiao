@@ -141,6 +141,15 @@ struct HomeStyled: View {
     @AppStorage(Persona.toneKey) private var toneRaw = ""
     @AppStorage("fp.lastOpenTs") private var lastOpen = 0.0
     @State private var welcome = LaunchArgs.has("-fpWelcome")
+    @State private var burst = 0
+    @State private var fireworks = 0
+    @State private var blind = false
+    @AppStorage("fp.blindDay") private var blindDay = ""
+    private var doneCount: Int { model.home?.meals.filter { m in !m.items.isEmpty && m.items.allSatisfy(\.done) }.count ?? 0 }
+    private var allDone: Bool {
+        guard let ms = model.home?.meals.filter({ !$0.skip && !$0.items.isEmpty }), !ms.isEmpty else { return false }
+        return ms.allSatisfy { $0.items.allSatisfy(\.done) }
+    }
     @State private var change: SlotPick?
     @State private var detail: SlotPick?
     @State private var tiers: TiersVM?
@@ -174,6 +183,26 @@ struct HomeStyled: View {
         .scrollIndicators(.hidden)
         .softEdges()
         .background(HSBG(style: style))
+        // 5.8 动画：吃了炸米粒、全部吃完放烟花 + 管饭猫跳舞、ENTP 翻牌
+        .overlay { Burst(trigger: burst, origin: .init(x: 0.5, y: 0.45)).ignoresSafeArea() }
+        .overlay { Fireworks(trigger: fireworks).ignoresSafeArea() }
+        .overlay(alignment: .center) { CatDance(trigger: fireworks).offset(y: 60) }
+        .overlay {
+            if blind, let _ = model.home {
+                BlindBox(style: style) { withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { blind = false; blindDay = AppModel.today } }
+                    .transition(.opacity)
+            }
+        }
+        .onChange(of: doneCount) { old, new in
+            guard new > old, !Perk.quiet.on else { return }
+            burst += 1
+            if allDone { Task { try? await Task.sleep(for: .milliseconds(500)); fireworks += 1 } }
+        }
+        .task(id: ui.ready) {
+            guard ui.ready, Perk.blindbox.on || LaunchArgs.has("-fpBlindBox"), Persona.rotate || LaunchArgs.has("-fpBlindBox") else { return }
+            if blindDay != AppModel.today || LaunchArgs.has("-fpBlindBox") { try? await Task.sleep(for: .milliseconds(600)); withAnimation { blind = true } }
+        }
+        .task { if let v = LaunchArgs.value("-fpFireworks") { try? await Task.sleep(for: .seconds(Double(v) ?? 2.2)); fireworks += 1; burst += 1 } }
         .sensoryFeedback(.success, trigger: eating) { _, new in new != nil }
         .sheet(item: $detail) { p in MealSheet.make(p.slot) }
         .onChange(of: ui.mealDetail) { _, v in if let v { detail = v; ui.mealDetail = nil } }
@@ -222,7 +251,7 @@ struct HomeStyled: View {
                        missed: missed.flatMap { s in h.meals.first(where: { $0.slot == s }) },
                        eating: eating, ateSlot: justAte, tier: tiers,
                        eatTip: tips.currentTip as? EatTip, drinkTip: tips.currentTip as? DrinkTip, catTip: tips.currentTip as? CatTip,
-                       quiet: catLvl >= -1 && Persona.cat == .quiet, gentle: Persona.gentle || model.now?.sick == true)
+                       quiet: catLvl >= -1 && Persona.cat == .quiet, gentle: Persona.gentle || model.now?.sick == true || PerkStore.happyToday)
         // 这几样一变（选好档、记了一顿、换下一顿、换样式……），整页一起用同一个弹簧动起来
         let key = "\(D.tierOn)|\(D.missed?.slot ?? "")|\(D.f?.id ?? "-")|\(justAte ?? "")|\(d.doneMeals.count)|\(d.later.count)|\(style.rawValue)"
         VStack(spacing: 12) {
@@ -231,6 +260,8 @@ struct HomeStyled: View {
             // 5.7 场景回来了：此刻是什么场景、今天不一样
             HSSceneCard()
             HSDiffButton()
+            // 5.8 饭点音乐 + 每型专属功能
+            HSPerks(h: h, d: d)
         Group {
             switch style {
             case .ticket: HSTicketHome(D: D, act: act)
@@ -240,7 +271,10 @@ struct HomeStyled: View {
             case .bento: HSBentoHome(D: D, act: act)
             }
         }
+        .opacity(Perk.minimal.on ? 0 : 1).frame(height: Perk.minimal.on ? 0 : nil).clipped()
+        if Perk.minimal.on { HSMinimal(D: D, act: act) }
         }
+        .background(alignment: .top) { if Perk.season.on { SeasonGlow().offset(y: 120) } }
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 40)

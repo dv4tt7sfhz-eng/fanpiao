@@ -193,6 +193,8 @@ enum PushPlan {
         let moodLow = (h.x?.mood?.v ?? 3) <= 2
         var out: [Item] = []
         for day in 0...1 {
+            // 5.8 开心日：今天不推
+            if day == 0, PerkStore.happyToday { continue }
             guard let base = cal.date(byAdding: .day, value: day, to: cal.startOfDay(for: now)) else { continue }
             let today = day == 0
             let doy = cal.ordinality(of: .day, in: .year, for: base) ?? 0

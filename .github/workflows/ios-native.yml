@@ -92,6 +92,39 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 5.8 专属功能 / 音乐 / 动画：提交说明里有 [perks] 时只拍这些
+          if [[ "$MSG" == *"[perks]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            shotl q-music $H $N -fpMBTI ENFP -fpMusic
+            shotl q-all $H $N -fpMBTI ENFP -fpPerks
+            shotl q-ISTJ $H $N -fpMBTI ISTJ
+            shotl q-ISFJ $H -fpHour 21.5 -fpEaten b,l,s,d -fpMBTI ISFJ
+            shotl q-ESTJ $H $N -fpMBTI ESTJ -fpPerk tasks
+            shotl q-ESFJ $H $N -fpMBTI ESFJ -fpPerk aa
+            shotl q-ISTP $H $N -fpMBTI ISTP
+            shotl q-ISFP $H $N -fpMBTI ISFP
+            shotl q-ESTP $H -fpHour 16.2 -fpEaten b,l,s -fpMBTI ESTP
+            shotl q-ESFP $H $N -fpMBTI ESFP -fpHappy
+            shotl q-INTJ $H -fpMorning -fpHour 7.3 -fpMBTI INTJ -fpPerk compare
+            shotl q-INFJ $H $N -fpMBTI INFJ
+            shotl q-ENTJ $H $N -fpMBTI ENTJ
+            shotl q-ENFJ $H $N -fpMBTI ENFJ -fpPerk cheer
+            shotl q-INTP $H $N -fpMBTI INTP -fpPerk focus -fpFocus
+            shotl q-INFP $H $N -fpMBTI INFP -fpPerk letter -fpLetter
+            shotl q-ENTP $H $N -fpMBTI ENTP -fpBlindBox
+            shotl q-ENFP $H $N -fpMBTI ENFP -fpPerk restart
+            shotl q-fireworks $H -fpHour 20.6 -fpEaten b,l,s,d -fpMBTI ESFP -fpFireworks 11.9
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 25; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec qv-fireworks 16 $H -fpHour 20.6 -fpEaten b,l,s,d -fpMBTI ESFP -fpFireworks 9
+            rec qv-blindbox 16 $H $N -fpMBTI ENTP -fpBlindBox
+            rec qv-music 16 $H $N -fpMBTI ENFP -fpMusic
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 5.7 场景回到四种首页：提交说明里有 [scene] 时只拍这些
           if [[ "$MSG" == *"[scene]"* ]]; then
             shotl c-wrap-ISTJ $H -fpHour 20.6 -fpEaten b,l,s -fpMBTI ISTJ
