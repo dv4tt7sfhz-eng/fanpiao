@@ -21,7 +21,7 @@ tar -xzf _py/*.tar.gz -C _py
 mv _py/Python.xcframework .
 ls Python.xcframework
 ls Python.xcframework/ios-arm64 | head
-ls Python.xcframework/ios-arm64/lib | head
+ls Python.xcframework/build Python.xcframework/lib Python.xcframework/ios-arm64/lib-arm64 2>&1 | head -20
 
 echo "== 拿解析核心源码 $LD_COMMIT"
 git init -q _ld
