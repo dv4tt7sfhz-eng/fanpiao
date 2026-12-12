@@ -125,13 +125,26 @@ enum Assets3D {
               let s = try? SCNScene(url: url, options: nil) else { return nil }
         let holder = SCNNode()
         for c in s.rootNode.childNodes { holder.addChildNode(c) }
+        // 贴图自己挂上（USDZ 里的贴图 SceneKit 没读出来，猫是一团白）：材质 m_xxx 对应 CatTex/tex_xxx.png
+        var hit = 0
+        holder.enumerateHierarchy { n, _ in
+            for m in n.geometry?.materials ?? [] {
+                let key = (m.name ?? "").replacingOccurrences(of: "m_", with: "", options: .anchored)
+                // 材质名找不到就用物体名（USD 里网格和材质都按物体起名）
+                let cands = [key, (n.name ?? ""), (n.parent?.name ?? "")].map { $0.replacingOccurrences(of: "_0", with: ".0") } + [key, n.name ?? ""]
+                if let path = cands.lazy.compactMap({ Bundle.main.path(forResource: "tex_" + $0, ofType: "png") }).first, let img = UIImage(contentsOfFile: path) {
+                    m.diffuse.contents = img
+                    m.lightingModel = .physicallyBased
+                    m.roughness.contents = 0.5
+                    m.metalness.contents = 0.0
+                    hit += 1
+                }
+            }
+        }
+        NSLog("fp3d: cat textures %d", hit)
         // 包围盒要在合并前按顶点算（合并后的 boundingBox 读出来是 0）
         let b = bounds(holder)
-        let w = normalize(holder.flattenedClone(), height: 1, box: b)
-        // 导出的模型脸朝后，转过来面对镜头
-        w.eulerAngles.y = .pi
-        let outer = SCNNode(); outer.addChildNode(w)
-        return outer
+        return normalize(holder.flattenedClone(), height: 1, box: b)
     }()
 
     static let food: SCNScene? = {
