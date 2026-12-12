@@ -51,6 +51,7 @@ jobs:
         timeout-minutes: 40
         continue-on-error: true
         run: |
+          mkdir -p shots; exec > >(tee shots/steplog.txt) 2>&1
           cd ios-native
           xcodebuild -project Fanpiao.xcodeproj -scheme Fanpiao -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || (grep -E "error:" sim.log; exit 1)
