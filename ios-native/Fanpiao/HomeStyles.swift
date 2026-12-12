@@ -182,11 +182,18 @@ struct HomeStyled: View {
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .softEdges()
-        .background(HSBG(style: style))
+        .background(HSBG(style: style).depthParallax(18))
         // 5.8 动画：吃了炸米粒、全部吃完放烟花 + 管饭猫跳舞、ENTP 翻牌
-        .overlay { Burst(trigger: fx.burst, origin: .init(x: 0.5, y: 0.45)).ignoresSafeArea() }
-        .overlay { Fireworks(trigger: fx.fireworks).ignoresSafeArea() }
-        .overlay(alignment: .center) { CatDance(trigger: fx.fireworks).offset(y: 60) }
+        // 5.9 立体：吃了 → 3D 的碗和菜；全部吃完 → 3D 烟花（管饭猫在卡片上跳舞）；关了立体就是平面的
+        .overlay {
+            if Depth.on { EatStage3D(trigger: fx.burst).ignoresSafeArea().allowsHitTesting(false) }
+            else { Burst(trigger: fx.burst, origin: .init(x: 0.5, y: 0.45)).ignoresSafeArea() }
+        }
+        .overlay {
+            if Depth.on { Fireworks3D(trigger: fx.fireworks).ignoresSafeArea().allowsHitTesting(false) }
+            else { Fireworks(trigger: fx.fireworks).ignoresSafeArea() }
+        }
+        .overlay(alignment: .center) { if !Depth.on { CatDance(trigger: fx.fireworks).offset(y: 60) } }
         .overlay {
             if blind, let _ = model.home {
                 BlindBox(style: style) { withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { blind = false; blindDay = AppModel.today } }
@@ -271,6 +278,7 @@ struct HomeStyled: View {
             case .bento: HSBentoHome(D: D, act: act)
             }
         }
+        .depthTilt(2.2)
         .opacity(Perk.minimal.on ? 0 : 1).frame(height: Perk.minimal.on ? 0 : nil).clipped()
         if Perk.minimal.on { HSMinimal(D: D, act: act) }
         }
@@ -1744,6 +1752,7 @@ struct HomeStylePicker: View {
         }
         .padding(14)
         .glassCard(cornerRadius: 18)
+        DepthToggle()
     }
 }
 

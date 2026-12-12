@@ -156,6 +156,7 @@ struct HSSceneCard: View {
             .padding(14)
             .glassCard(cornerRadius: 22, tint: s.tint.opacity(0.12), interactive: true)
             .shimmer()
+            .depthTilt(5, shine: true, radius: 22)
         }
         .buttonStyle(.press(0.97))
     }

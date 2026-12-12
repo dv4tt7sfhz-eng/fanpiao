@@ -10,7 +10,17 @@ final class FXBus {
     static let shared = FXBus()
     var burst = 0
     var fireworks = 0
+    /// 5.9 管饭猫小跳一下
+    var hop = 0
     init() {
+        if let v = LaunchArgs.value("-fpBurst") {
+            Task { @MainActor in try? await Task.sleep(for: .seconds(Double(v) ?? 3)); self.burst += 1 }
+        }
+        if LaunchArgs.has("-fpCatHop") {
+            Task { @MainActor in
+                for _ in 0..<12 { try? await Task.sleep(for: .seconds(2.2)); self.hop += 1 }
+            }
+        }
         // 截图 / 录屏：-fpFireworks 秒数 → 到点放一次
         if let v = LaunchArgs.value("-fpFireworks") {
             Task { @MainActor in

@@ -547,6 +547,7 @@ struct PersonaCard: View {
             LinearGradient(colors: [hx(0xc8323c), hx(0x5a0d16), hx(0x1a0507)], startPoint: .topLeading, endPoint: .bottomTrailing),
             in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
+        .depthTilt(12, shine: true, radius: 28)
     }
 }
 

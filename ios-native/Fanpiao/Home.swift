@@ -535,7 +535,22 @@ struct CatOnCard: View {
     static let ledge = 0.7708
     @State private var hop = false
 
+    @State private var fx = FXBus.shared
+
     var body: some View {
+        if Depth.on {
+            // 5.9 真 3D 的管饭猫：视图比原来大一圈（跳起来、转身不被切掉），脚底对准卡片顶边
+            let H = height * 1.55
+            Cat3DView(catFrac: Float(height * 0.74 / H), baseFrac: Float((H - height * (1 - Self.ledge)) / H), hop: fx.hop, dance: fx.fireworks)
+                .frame(width: height * 1.25, height: H)
+                .offset(x: height * 0.12, y: -(H - height) + height * 0.0)
+                .accessibilityLabel("管饭猫，点一下会跳，拖着能转")
+        } else {
+            flat
+        }
+    }
+
+    private var flat: some View {
         Mascot.Art(home: model.home)
             .frame(width: height * Self.aspect, height: height)
             .offset(y: hop ? -12 : 0)
