@@ -236,16 +236,16 @@ enum Assets3D {
     static func baseScene() -> SCNScene {
         let s = SCNScene()
         s.lightingEnvironment.contents = environment
-        s.lightingEnvironment.intensity = 1.4
+        s.lightingEnvironment.intensity = 0.8
         let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient
-        amb.light!.color = UIColor(red: 1, green: 0.92, blue: 0.9, alpha: 1); amb.light!.intensity = 260
+        amb.light!.color = UIColor(red: 1, green: 0.92, blue: 0.9, alpha: 1); amb.light!.intensity = 120
         s.rootNode.addChildNode(amb)
         let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional
-        key.light!.intensity = 900; key.light!.color = UIColor(red: 1, green: 0.96, blue: 0.9, alpha: 1)
+        key.light!.intensity = 650; key.light!.color = UIColor(red: 1, green: 0.96, blue: 0.9, alpha: 1)
         key.eulerAngles = SCNVector3(-0.7, -0.5, 0)
         s.rootNode.addChildNode(key)
         let rim = SCNNode(); rim.light = SCNLight(); rim.light!.type = .directional
-        rim.light!.intensity = 700; rim.light!.color = UIColor(red: 1, green: 0.35, blue: 0.38, alpha: 1)
+        rim.light!.intensity = 520; rim.light!.color = UIColor(red: 1, green: 0.35, blue: 0.38, alpha: 1)
         rim.eulerAngles = SCNVector3(-0.3, .pi * 0.85, 0)
         s.rootNode.addChildNode(rim)
         return s
@@ -547,7 +547,8 @@ enum FireBuild {
     static func make() -> (SCNScene, SCNNode) {
         let s = SCNScene()
         let cam = SCNNode(); cam.camera = SCNCamera(); cam.camera!.fieldOfView = 50
-        cam.camera!.wantsHDR = true; cam.camera!.bloomIntensity = 0.7; cam.camera!.bloomThreshold = 0.6; cam.camera!.bloomBlurRadius = 6
+        cam.camera!.projectionDirection = .horizontal
+        cam.camera!.wantsHDR = true; cam.camera!.bloomIntensity = 1.2; cam.camera!.bloomThreshold = 0.5; cam.camera!.bloomBlurRadius = 8
         cam.position = SCNVector3(0, 1.2, 9); cam.look(at: SCNVector3(0, 2.4, 0))
         s.rootNode.addChildNode(cam)
         // 相机慢慢绕一点，远近层次更明显
@@ -575,34 +576,42 @@ enum FireBuild {
     }
 
     static func burst(at n: SCNNode, color: UIColor, big: Bool) {
-            let ps = SCNParticleSystem()
-            ps.particleImage = Assets3D.dot(48, soft: true)
-            ps.birthRate = big ? 4000 : 2800
-            ps.emissionDuration = 0.04
-            ps.loops = false
-            ps.particleLifeSpan = 1.7
-            ps.particleLifeSpanVariation = 0.5
-            ps.particleVelocity = big ? 3.4 : 2.6
-            ps.particleVelocityVariation = 0.4
-            ps.spreadingAngle = 180
-            ps.emitterShape = SCNSphere(radius: 0.05)
-            ps.birthDirection = .random
-            ps.particleSize = 0.055
-            ps.particleColor = color
-            ps.particleColorVariation = SCNVector4(0.05, 0.1, 0.1, 0)
-            ps.acceleration = SCNVector3(0, -1.6, 0)
-            ps.dampingFactor = 0.3
-            ps.stretchFactor = 0.06
-            ps.blendMode = .additive
-            ps.isLightingEnabled = false
-            let fade = CAKeyframeAnimation(); fade.values = [1, 1, 0]; fade.keyTimes = [0, 0.6, 1]
-            ps.propertyControllers = [.opacity: SCNParticlePropertyController(animation: fade)]
-            n.addParticleSystem(ps)
-            // 炸开那一下的闪光
-            let flash = SCNNode(); flash.light = SCNLight(); flash.light!.type = .omni; flash.light!.color = color; flash.light!.intensity = 0
-            n.addChildNode(flash)
-            flash.runAction(.customAction(duration: 0.6) { f, e in f.light?.intensity = CGFloat(4000 * (1 - e / 0.6)) })
+        let count = big ? 70 : 48
+        let geo = SCNSphere(radius: big ? 0.045 : 0.038)
+        geo.segmentCount = 8
+        let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = color; m.emission.contents = color
+        m.blendMode = .add; m.writesToDepthBuffer = false
+        geo.firstMaterial = m
+        let R = Float(big ? 2.2 : 1.6)
+        for k in 0..<count {
+            // 球面上均匀撒点（黄金角）
+            let y = 1 - 2 * (Float(k) + 0.5) / Float(count)
+            let r = sqrt(max(0, 1 - y * y))
+            let th = Float(k) * 2.39996
+            let dir = SCNVector3(r * cos(th), y, r * sin(th))
+            let sp = SCNNode(geometry: geo)
+            n.parent?.addChildNode(sp)
+            sp.position = n.position
+            let out = SCNAction.move(by: SCNVector3(dir.x * R, dir.y * R, dir.z * R), duration: 0.9); out.timingMode = .easeOut
+            let fall = SCNAction.move(by: SCNVector3(0, -0.9, 0), duration: 0.9); fall.timingMode = .easeIn
+            let shrink = SCNAction.scale(to: 0.2, duration: 0.9)
+            sp.runAction(.sequence([out, .group([fall, shrink, .fadeOut(duration: 0.9)]), .removeFromParentNode()]))
+            // 一半拖一条短尾巴
+            if k % 2 == 0 {
+                let tail = SCNNode(geometry: geo)
+                n.parent?.addChildNode(tail)
+                tail.position = n.position; tail.scale = SCNVector3(0.6, 0.6, 0.6); tail.opacity = 0.5
+                let o2 = SCNAction.move(by: SCNVector3(dir.x * R * 0.82, dir.y * R * 0.82, dir.z * R * 0.82), duration: 1.0); o2.timingMode = .easeOut
+                tail.runAction(.sequence([o2, .group([.fadeOut(duration: 0.6), .move(by: SCNVector3(0, -0.6, 0), duration: 0.6)]), .removeFromParentNode()]))
+            }
         }
+        // 炸开那一下的闪光
+        let flash = SCNNode(geometry: SCNSphere(radius: 0.35))
+        let fm = SCNMaterial(); fm.lightingModel = .constant; fm.diffuse.contents = Assets3D.dot(64, soft: true); fm.blendMode = .add; fm.writesToDepthBuffer = false
+        flash.geometry!.firstMaterial = fm
+        n.parent?.addChildNode(flash); flash.position = n.position
+        flash.runAction(.sequence([.group([.scale(to: 3, duration: 0.25), .fadeOut(duration: 0.25)]), .removeFromParentNode()]))
+    }
 }
 
 /// 设置里的开关
@@ -626,7 +635,7 @@ enum EatBuild {
         let s = Assets3D.baseScene()
         s.physicsWorld.gravity = SCNVector3(0, -14, 0)
         s.physicsWorld.speed = 1
-        let cam = SCNNode(); cam.camera = SCNCamera(); cam.camera!.fieldOfView = 38
+        let cam = SCNNode(); cam.camera = SCNCamera(); cam.camera!.projectionDirection = .horizontal; cam.camera!.fieldOfView = 44
         cam.position = SCNVector3(0, 3.0, 7.2); cam.look(at: SCNVector3(0, 0.6, 0))
         s.rootNode.addChildNode(cam)
         // 相机慢慢推近一点点

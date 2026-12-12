@@ -144,6 +144,7 @@ struct HomeStyled: View {
     /// 5.8 动画触发放在全局（首页被重建时不会丢）
     @State private var fx = FXBus.shared
     @State private var blind = false
+    @State private var shownAt = Date()
     @AppStorage("fp.blindDay") private var blindDay = ""
     private var doneCount: Int { model.home?.meals.filter { m in !m.items.isEmpty && m.items.allSatisfy(\.done) }.count ?? 0 }
     private var allDone: Bool {
@@ -201,7 +202,8 @@ struct HomeStyled: View {
             }
         }
         .onChange(of: doneCount) { old, new in
-            guard new > old, !Perk.quiet.on else { return }
+            // 刚打开时数据加载进来也会让「吃了几顿」变多，那不是用户按的，不放动画
+            guard new > old, !Perk.quiet.on, Date().timeIntervalSince(shownAt) > 4 else { return }
             fx.burst += 1
             if allDone { Task { try? await Task.sleep(for: .milliseconds(500)); FXBus.shared.fireworks += 1 } }
         }
