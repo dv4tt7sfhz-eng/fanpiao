@@ -133,7 +133,7 @@ jobs:
             rec dv-cat 20 $H $N -fpHomeV 2 -fpCatHop -fpTilt
             rec dv-eat 18 $H $N -fpHomeV 1 -fpBurst 9
             rec dv-fire 20 $H -fpHour 20.6 -fpEaten b,l,s,d -fpHomeV 1 -fpFireworks 9
-            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition|usdz|SceneKit" | tail -60 > ../shots/applog.txt || true
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition|fp3d" | tail -60 > ../shots/applog.txt || true
             cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true
             ls -la ../shots
             exit 0

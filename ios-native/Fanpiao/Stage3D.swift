@@ -135,18 +135,27 @@ enum Assets3D {
 
     /// 按名字取一个道具（复制一份，原点放到中心）
     static func prop(_ name: String, size: Float) -> SCNNode? {
-        guard let n = food?.rootNode.childNode(withName: name, recursively: true) else { return nil }
+        guard let n = food?.rootNode.childNode(withName: name, recursively: true) else {
+            NSLog("fp3d: prop %@ not found; food=%@ names=%@", name, food == nil ? "nil" : "ok", names(food?.rootNode).joined(separator: ","))
+            return nil
+        }
         let c = n.clone()
         c.transform = SCNMatrix4Identity
         let f = c.flattenedClone()
         let (mn, mx) = f.boundingBox
         let ext = max(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z)
+        NSLog("fp3d: prop %@ ext=%.3f geo=%@ names=%@", name, ext, f.geometry == nil ? "none" : "yes", names(n).joined(separator: ","))
         let s = size / max(ext, 0.0001)
         let w = SCNNode()
         f.position = SCNVector3(-(mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, -(mn.z + mx.z) / 2)
         w.addChildNode(f)
         w.scale = SCNVector3(s, s, s)
         return w
+    }
+
+    static func names(_ n: SCNNode?, depth: Int = 0) -> [String] {
+        guard let n, depth < 4 else { return [] }
+        return [String(repeating: "-", count: depth) + (n.name ?? "?")] + n.childNodes.flatMap { names($0, depth: depth + 1) }
     }
 
     static func normalize(_ n: SCNNode, height: Float) -> SCNNode {
@@ -270,11 +279,15 @@ struct Cat3DView: UIViewRepresentable {
             holder.addChildNode(jumper)
             if let c = Assets3D.cat?.clone() {
                 cat = c
-                jumper.addChildNode(c)
-                // 呼吸
+                // 呼吸：放在单独一层上（不能直接缩放模型那一层，那层的缩放是把模型变成高 1 的）
+                let breath = SCNNode()
+                breath.addChildNode(c)
+                jumper.addChildNode(breath)
                 let up = SCNAction.scale(to: 1.025, duration: 1.6); up.timingMode = .easeInEaseOut
                 let dn = SCNAction.scale(to: 1.0, duration: 1.6); dn.timingMode = .easeInEaseOut
-                c.childNodes.first?.runAction(.repeatForever(.sequence([up, dn])))
+                breath.runAction(.repeatForever(.sequence([up, dn])))
+            } else {
+                NSLog("fp3d: cat model missing")
             }
             // 脚下一团软影子
             let sh = SCNNode(geometry: SCNPlane(width: 0.9, height: 0.5))
@@ -499,7 +512,7 @@ enum FireBuild {
     static func make() -> (SCNScene, SCNNode) {
         let s = SCNScene()
         let cam = SCNNode(); cam.camera = SCNCamera(); cam.camera!.fieldOfView = 50
-        cam.camera!.wantsHDR = true; cam.camera!.bloomIntensity = 1.6; cam.camera!.bloomThreshold = 0.3; cam.camera!.bloomBlurRadius = 10
+        cam.camera!.wantsHDR = true; cam.camera!.bloomIntensity = 0.7; cam.camera!.bloomThreshold = 0.6; cam.camera!.bloomBlurRadius = 6
         cam.position = SCNVector3(0, 1.2, 9); cam.look(at: SCNVector3(0, 2.4, 0))
         s.rootNode.addChildNode(cam)
         // 相机慢慢绕一点，远近层次更明显
@@ -528,8 +541,8 @@ enum FireBuild {
 
     static func burst(at n: SCNNode, color: UIColor, big: Bool) {
             let ps = SCNParticleSystem()
-            ps.particleImage = Assets3D.dot(48, soft: false)
-            ps.birthRate = big ? 9000 : 6000
+            ps.particleImage = Assets3D.dot(48, soft: true)
+            ps.birthRate = big ? 4000 : 2800
             ps.emissionDuration = 0.04
             ps.loops = false
             ps.particleLifeSpan = 1.7
@@ -543,7 +556,7 @@ enum FireBuild {
             ps.particleColor = color
             ps.particleColorVariation = SCNVector4(0.05, 0.1, 0.1, 0)
             ps.acceleration = SCNVector3(0, -1.6, 0)
-            ps.dampingFactor = 1.4
+            ps.dampingFactor = 0.3
             ps.stretchFactor = 0.06
             ps.blendMode = .additive
             ps.isLightingEnabled = false
@@ -636,9 +649,9 @@ enum EatBuild {
         let sp = SCNParticleSystem()
         sp.particleImage = Assets3D.dot(96, soft: true)
         sp.birthRate = 18; sp.emissionDuration = 2.4; sp.loops = false
-        sp.particleLifeSpan = 1.6; sp.particleSize = 0.35; sp.particleSizeVariation = 0.15
+        sp.particleLifeSpan = 1.6; sp.particleSize = 0.22; sp.particleSizeVariation = 0.1
         sp.particleVelocity = 0.7; sp.spreadingAngle = 18; sp.emittingDirection = SCNVector3(0, 1, 0)
-        sp.particleColor = UIColor.white.withAlphaComponent(0.18)
+        sp.particleColor = UIColor.white.withAlphaComponent(0.08)
         sp.emitterShape = SCNSphere(radius: 0.5); sp.birthLocation = .volume
         sp.blendMode = .screen; sp.isLightingEnabled = false
         let grow = CAKeyframeAnimation(); grow.values = [0.5, 1.6]
