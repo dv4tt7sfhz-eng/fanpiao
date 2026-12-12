@@ -125,7 +125,9 @@ enum Assets3D {
               let s = try? SCNScene(url: url, options: nil) else { return nil }
         let holder = SCNNode()
         for c in s.rootNode.childNodes { holder.addChildNode(c) }
-        return normalize(holder.flattenedClone(), height: 1)
+        // 包围盒要在合并前按顶点算（合并后的 boundingBox 读出来是 0）
+        let b = bounds(holder)
+        return normalize(holder.flattenedClone(), height: 1, box: b)
     }()
 
     static let food: SCNScene? = {
@@ -141,8 +143,9 @@ enum Assets3D {
         }
         let c = n.clone()
         c.transform = SCNMatrix4Identity
-        let f = c.flattenedClone()
-        let (mn, mx) = f.boundingBox
+        let holder = SCNNode(); holder.addChildNode(c)
+        let (mn, mx) = bounds(holder)
+        let f = holder.flattenedClone()
         let ext = max(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z)
         NSLog("fp3d: prop %@ ext=%.3f geo=%@ names=%@", name, ext, f.geometry == nil ? "none" : "yes", names(n).joined(separator: ","))
         let s = size / max(ext, 0.0001)
@@ -158,8 +161,40 @@ enum Assets3D {
         return [String(repeating: "-", count: depth) + (n.name ?? "?")] + n.childNodes.flatMap { names($0, depth: depth + 1) }
     }
 
-    static func normalize(_ n: SCNNode, height: Float) -> SCNNode {
-        let (mn, mx) = n.boundingBox
+    /// 按顶点算整棵树的包围盒（在 root 的坐标里）
+    static func bounds(_ root: SCNNode) -> (SCNVector3, SCNVector3) {
+        var mn = SCNVector3(Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
+        var mx = SCNVector3(-Float.greatestFiniteMagnitude, -Float.greatestFiniteMagnitude, -Float.greatestFiniteMagnitude)
+        root.enumerateHierarchy { n, _ in
+            guard let g = n.geometry, let src = g.sources(for: .vertex).first,
+                  src.bytesPerComponent == 4, src.componentsPerVector >= 3 else { return }
+            let data = src.data
+            let stride = src.dataStride, off = src.dataOffset
+            // 抽样（顶点多时隔几个取一个，够准了）
+            let step = max(1, src.vectorCount / 4000)
+            data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+                var i = 0
+                while i < src.vectorCount {
+                    let base = i * stride + off
+                    if base + 12 <= raw.count {
+                        let x = raw.loadUnaligned(fromByteOffset: base, as: Float.self)
+                        let y = raw.loadUnaligned(fromByteOffset: base + 4, as: Float.self)
+                        let z = raw.loadUnaligned(fromByteOffset: base + 8, as: Float.self)
+                        let p = n.convertPosition(SCNVector3(x, y, z), to: root)
+                        mn = SCNVector3(min(mn.x, p.x), min(mn.y, p.y), min(mn.z, p.z))
+                        mx = SCNVector3(max(mx.x, p.x), max(mx.y, p.y), max(mx.z, p.z))
+                    }
+                    i += step
+                }
+            }
+        }
+        if mn.x > mx.x { return (SCNVector3(-0.5, 0, -0.5), SCNVector3(0.5, 1, 0.5)) }
+        return (mn, mx)
+    }
+
+    static func normalize(_ n: SCNNode, height: Float, box: (SCNVector3, SCNVector3)? = nil) -> SCNNode {
+        let (mn, mx) = box ?? bounds(n)
+        NSLog("fp3d: model box %.2f %.2f %.2f – %.2f %.2f %.2f", mn.x, mn.y, mn.z, mx.x, mx.y, mx.z)
         let h = mx.y - mn.y
         let s = height / max(h, 0.0001)
         n.position = SCNVector3(-(mn.x + mx.x) / 2 * s, -mn.y * s, -(mn.z + mx.z) / 2 * s)
