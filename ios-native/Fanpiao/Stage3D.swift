@@ -24,8 +24,8 @@ enum Depth {
 // MARK: 手机倾斜
 
 @MainActor @Observable
-final class Motion {
-    static let shared = Motion()
+final class Tilt {
+    static let shared = Tilt()
     /// 左右歪（-1…1）、前后歪（-1…1），已经平滑过
     var roll = 0.0
     var pitch = 0.0
@@ -48,7 +48,7 @@ final class Motion {
                 Task { @MainActor in
                     self?.roll = 0.8 * sin(t * 1.3)
                     self?.pitch = 0.5 * sin(t * 0.9 + 1)
-                    Motion.rawRoll = self?.roll ?? 0; Motion.rawPitch = self?.pitch ?? 0
+                    Tilt.rawRoll = self?.roll ?? 0; Tilt.rawPitch = self?.pitch ?? 0
                 }
             }
             return
@@ -63,7 +63,7 @@ final class Motion {
             let tr = max(-1, min(1, a.roll / 0.5)), tp = max(-1, min(1, a.pitch / 0.5))
             self.roll += (tr - self.roll) * 0.18
             self.pitch += (tp - self.pitch) * 0.18
-            Motion.rawRoll = self.roll; Motion.rawPitch = self.pitch
+            Tilt.rawRoll = self.roll; Tilt.rawPitch = self.pitch
             // 漂移校正：每帧把参考姿势往现在挪一点点
             if abs(a.roll) > 0.9 || abs(a.pitch) > 0.9 { self.ref = m.attitude.copy() as? CMAttitude }
         }
@@ -75,7 +75,7 @@ struct DepthTilt: ViewModifier {
     var angle = 4.0
     var shine = false
     var radius: CGFloat = 26
-    @State private var m = Motion.shared
+    @State private var m = Tilt.shared
     func body(content: Content) -> some View {
         if Depth.on {
             content
@@ -103,7 +103,7 @@ struct DepthTilt: ViewModifier {
 /// 背景往反方向挪：前后两层动得不一样快，就有了深度
 struct DepthParallax: ViewModifier {
     var amount: CGFloat = 16
-    @State private var m = Motion.shared
+    @State private var m = Tilt.shared
     func body(content: Content) -> some View {
         if Depth.on {
             content.offset(x: -m.roll * amount, y: -m.pitch * amount).scaleEffect(1.06).onAppear { m.start() }
@@ -305,7 +305,7 @@ struct Cat3DView: UIViewRepresentable {
 
         func tick() {
             let t = Float(CACurrentMediaTime() - t0)
-            let roll = Motion.rawRoll, pitch = Motion.rawPitch
+            let roll = Tilt.rawRoll, pitch = Tilt.rawPitch
             // 没拖的时候：慢慢晃 + 跟着手机歪看过来；松手后转的惯性慢慢停
             if !dragging {
                 spin += spinVel
