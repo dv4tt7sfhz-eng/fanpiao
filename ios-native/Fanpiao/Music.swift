@@ -53,6 +53,7 @@ final class MusicBox {
     }
 
     func play(_ t: MusicTrack) {
+        if HubPlayer.shared.playing { HubPlayer.shared.pause() }
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         if current?.id != t.id || player == nil {
@@ -95,7 +96,7 @@ final class MusicBox {
     func startSlow(minutes: Int, hour: Double) {
         slowTotal = minutes * 60
         withAnimation { slowLeft = slowTotal }
-        if !playing { play(current ?? Self.forHour(hour)) }
+        if !playing && !HubPlayer.shared.playing { play(current ?? Self.forHour(hour)) }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -120,6 +121,7 @@ final class MusicBox {
         if done {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             pause(fade: 4)
+            HubPlayer.shared.pause()
         }
     }
 }
@@ -144,40 +146,49 @@ struct EQBars: View {
     }
 }
 
-/// 首页上的音乐小胶囊：点一下放 / 停，长按打开音乐页
+/// 首页上的音乐小胶囊：点一下放 / 停，点别处打开音乐页（5.9.1 起是完整的音乐页：Apple Music、本地音乐、饭票小曲）
 struct MusicPill: View {
     @Environment(AppModel.self) private var model
     @State private var box = MusicBox.shared
+    @State private var hub = HubPlayer.shared
     @State private var open = LaunchArgs.has("-fpMusic")
 
     var body: some View {
         let t = box.current ?? MusicBox.forHour(model.hour)
+        let hubOn = hub.active && (hub.playing || !box.playing)
+        let on = hubOn ? hub.playing : box.playing
+        let c = hubOn ? hx(0xe8434c) : hx(t.color)
         Button { open = true } label: {
             HStack(spacing: 8) {
                 ZStack {
-                    Circle().fill(hx(t.color).opacity(0.22)).frame(width: 30, height: 30)
-                    if box.playing { EQBars(on: true, color: hx(t.color), count: 3) }
-                    else { Image(systemName: "music.note").font(.system(size: 13, weight: .bold)).foregroundStyle(hx(t.color)) }
+                    if hubOn, let s = hub.current {
+                        ArtThumb(url: s.artURL(120), size: 30, radius: 15)
+                        if on { Circle().fill(.black.opacity(0.4)).frame(width: 30, height: 30); EQBars(on: true, color: .white, count: 3).scaleEffect(0.8) }
+                    } else {
+                        Circle().fill(c.opacity(0.22)).frame(width: 30, height: 30)
+                        if on { EQBars(on: true, color: c, count: 3) }
+                        else { Image(systemName: "music.note").font(.system(size: 13, weight: .bold)).foregroundStyle(c) }
+                    }
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(box.playing ? t.name : "饭点音乐").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white).contentTransition(.opacity)
-                    Text(box.slowLeft.map { "慢慢吃 \(Self.mmss($0))" } ?? (box.playing ? t.mood : "来一首边吃边听"))
-                        .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(PS.ink2).contentTransition(.numericText())
+                    Text(hubOn ? (hub.current?.title ?? "音乐") : (on ? t.name : "音乐")).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white).lineLimit(1).contentTransition(.opacity)
+                    Text(box.slowLeft.map { "慢慢吃 \(Self.mmss($0))" } ?? (hubOn ? (hub.current?.artist ?? "") : (on ? t.mood : "Apple Music · 本地 · 小曲")))
+                        .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(PS.ink2).lineLimit(1).contentTransition(.numericText())
                 }
                 Spacer(minLength: 0)
-                Image(systemName: box.playing ? "pause.fill" : "play.fill")
+                Image(systemName: on ? "pause.fill" : "play.fill")
                     .font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
-                    .frame(width: 28, height: 28).background(hx(t.color).opacity(0.85), in: Circle())
+                    .frame(width: 28, height: 28).background(c.opacity(0.85), in: Circle())
                     .contentTransition(.symbolEffect(.replace))
-                    .onTapGesture { box.toggle(hour: model.hour) }
+                    .onTapGesture { if hubOn { hub.toggle() } else { box.toggle(hour: model.hour) } }
             }
             .padding(.leading, 6).padding(.trailing, 8).frame(height: 44)
             .glassCard(cornerRadius: 22, interactive: true)
         }
         .buttonStyle(.press(0.97))
-        .sensoryFeedback(.selection, trigger: box.playing)
+        .sensoryFeedback(.selection, trigger: on)
         .onChange(of: model.now?.key) { _, _ in box.follow(hour: model.hour) }
-        .sheet(isPresented: $open) { MusicSheet().environment(model).presentationDetents([.medium, .large]) }
+        .fullScreenCover(isPresented: $open) { MusicHubView().environment(model) }
     }
 
     static func mmss(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }

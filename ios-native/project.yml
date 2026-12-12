@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "5.9.0"
-    CURRENT_PROJECT_VERSION: "54"
+    MARKETING_VERSION: "5.9.1"
+    CURRENT_PROJECT_VERSION: "55"
 targets:
   Fanpiao:
     type: application
@@ -48,6 +48,9 @@ targets:
         # 5.4 Apple 健康；桌面小组件点进来用的链接 fanpiao://
         NSHealthShareUsageDescription: 读 Apple Watch 记下的活动消耗，练得多的那天多排一点吃的。
         NSHealthUpdateUsageDescription: 把每天吃了多少热量、蛋白、碳水、脂肪，喝了多少水、咖啡因，还有体重，写进「健康」App。
+        # 5.9.1 音乐：读「音乐」App 资料库、用 Apple Music 放歌；锁屏后接着放
+        NSAppleMusicUsageDescription: 用 Apple Music 放歌、读「音乐」App 里你自己的歌单。
+        UIBackgroundModes: [audio]
         CFBundleURLTypes:
           - CFBundleURLName: com.fanpiao.app
             CFBundleURLSchemes: [fanpiao]

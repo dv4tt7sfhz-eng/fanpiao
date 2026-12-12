@@ -138,6 +138,17 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 5.9.1 音乐页：提交说明里有 [music] 时只拍这些
+          if [[ "$MSG" == *"[music]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            shotl m-hub $H $N -fpMBTI ENFP -fpMusic
+            shotl m-import $H $N -fpMBTI ENFP -fpMusic -fpMusicImport
+            shotl m-import-run $H $N -fpMBTI ENFP -fpMusic -fpMusicImport -fpMusicImportRun
+            shotl m-pill $H $N -fpMBTI ENFP
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 5.8 专属功能 / 音乐 / 动画：提交说明里有 [perks] 时只拍这些
           if [[ "$MSG" == *"[perks]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

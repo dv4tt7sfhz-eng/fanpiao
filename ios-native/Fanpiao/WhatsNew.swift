@@ -4,6 +4,9 @@ import SwiftUI
 
 enum WhatsNew {
     static let items: [(String, String, String, UInt32)] = [
+        ("music.note.house.fill", "真正的音乐：接 Apple Music", "首页音乐胶囊点开是完整的音乐页：热门歌单、搜歌，用 Apple Music 放（开会员听完整，没开试听 30 秒）；「音乐」App 资料库里你自己的歌单直接放。锁屏、耳机都能切歌。", 0xfa2d48),
+        ("square.and.arrow.down.on.square", "导入歌单", "QQ 音乐、网易云、Spotify 等的歌单链接，或者一行一首的歌名，粘进来点「解析」，饭票去 Apple Music 里找一样的歌，存成你的歌单。", 0xff8a90),
+        ("folder.fill", "本地音乐", "右上角换成「本地音乐」：从「文件」导入 mp3、m4a、flac，存在手机里离线放。原来的 5 首小曲在「饭票小曲」里。", 0xffd27a),
         ("cube.transparent.fill", "管饭猫变成真 3D 的了", "坐在卡片上沿的管饭猫是真的 3D 模型：一直呼吸、轻轻晃；手指拖着能转一圈；点一下跳起来转身、冒小爱心；手机一歪它跟着看过来。", 0xffb27a),
         ("sparkles.square.filled.on.square", "立体的动画", "按「吃了」：一只碗弹出来，鸡蛋、鸡腿、西兰花从上面掉进碗里（会弹），冒热气，彩纸炸开，一张 3D 饭票转着飞向你。全部吃完：3D 烟花在远近不同的地方炸开。", 0xff8a90),
         ("iphone.gen3.radiowaves.left.and.right", "跟着手机倾斜", "手机一歪，首页的卡片跟着微微转、背景往反方向挪，像有前后层次；人格卡上的反光跟着跑。设置 → 首页样式 底下「立体效果」能关。", 0x9ad4ff),
