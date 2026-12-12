@@ -124,7 +124,7 @@ jobs:
             shotl d-flat $H $N -fpHomeV 2 -fpFlat
             shotl d-card $H -fpRoute persona -fpPersonaStep 5 -fpMBTI ENFP -fpTilt
             shotl d-eat $H $N -fpHomeV 1 -fpBurst 11.6
-            shotl d-fire $H -fpHour 20.6 -fpEaten b,l,s,d -fpHomeV 1 -fpFireworks 11.2
+            shotl d-fire $H -fpHour 20.6 -fpEaten b,l,s,d -fpHomeV 1 -fpFireworks 10.4
             shotl d-settings $H -fpRoute homeStyle
             rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
               xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
@@ -132,7 +132,7 @@ jobs:
               sleep "$t"; kill -INT $R; ( sleep 25; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
             rec dv-cat 20 $H $N -fpHomeV 2 -fpCatHop -fpTilt
             rec dv-eat 18 $H $N -fpHomeV 1 -fpBurst 9
-            rec dv-fire 20 $H -fpHour 20.6 -fpEaten b,l,s,d -fpHomeV 1 -fpFireworks 9
+            rec dv-fire 24 $H -fpHour 20.6 -fpEaten b,l,s,d -fpHomeV 1 -fpFireworks 15
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition|fp3d" | tail -60 > ../shots/applog.txt || true
             cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true
             ls -la ../shots

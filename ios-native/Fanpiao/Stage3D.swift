@@ -142,9 +142,28 @@ enum Assets3D {
             }
         }
         NSLog("fp3d: cat textures %d", hit)
+        // 摆正：按「身体→头」是上、「头→鼻子」是前，把猫转成站着、脸朝镜头
+        // （不同的导入方式坐标轴不一样，5.9 第一版猫是躺着的）
+        func center(_ name: String) -> simd_float3? {
+            guard let n = holder.childNode(withName: name, recursively: true) else { return nil }
+            let (a, b) = bounds(n, in: holder)
+            if a.x > b.x { return nil }
+            return simd_float3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
+        }
+        let orient = SCNNode(); orient.addChildNode(holder)
+        if let head = center("head"), let body = center("body"), let nose = center("nose") {
+            let up = simd_normalize(head - body)
+            var q = simd_quatf(from: up, to: simd_float3(0, 1, 0))
+            let f = q.act(nose - head)
+            let ang = atan2(f.x, f.z)
+            q = simd_quatf(angle: -ang, axis: simd_float3(0, 1, 0)) * q
+            orient.simdOrientation = q
+            NSLog("fp3d: cat up %.2f %.2f %.2f nose-dir %.2f %.2f %.2f", up.x, up.y, up.z, f.x, f.y, f.z)
+        }
+        let top = SCNNode(); top.addChildNode(orient)
         // 包围盒要在合并前按顶点算（合并后的 boundingBox 读出来是 0）
-        let b = bounds(holder)
-        return normalize(holder.flattenedClone(), height: 1, box: b)
+        let b = bounds(top)
+        return normalize(top.flattenedClone(), height: 1, box: b)
     }()
 
     static let food: SCNScene? = {
@@ -179,7 +198,8 @@ enum Assets3D {
     }
 
     /// 按顶点算整棵树的包围盒（在 root 的坐标里）
-    static func bounds(_ root: SCNNode) -> (SCNVector3, SCNVector3) {
+    static func bounds(_ root: SCNNode, in space: SCNNode? = nil) -> (SCNVector3, SCNVector3) {
+        let space = space ?? root
         var mn = SCNVector3(Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
         var mx = SCNVector3(-Float.greatestFiniteMagnitude, -Float.greatestFiniteMagnitude, -Float.greatestFiniteMagnitude)
         root.enumerateHierarchy { n, _ in
@@ -197,7 +217,7 @@ enum Assets3D {
                         let x = raw.loadUnaligned(fromByteOffset: base, as: Float.self)
                         let y = raw.loadUnaligned(fromByteOffset: base + 4, as: Float.self)
                         let z = raw.loadUnaligned(fromByteOffset: base + 8, as: Float.self)
-                        let p = n.convertPosition(SCNVector3(x, y, z), to: root)
+                        let p = n.convertPosition(SCNVector3(x, y, z), to: space)
                         mn = SCNVector3(min(mn.x, p.x), min(mn.y, p.y), min(mn.z, p.z))
                         mx = SCNVector3(max(mx.x, p.x), max(mx.y, p.y), max(mx.z, p.z))
                     }
