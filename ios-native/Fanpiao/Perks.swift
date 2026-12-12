@@ -110,6 +110,7 @@ enum Perk: String, CaseIterable, Identifiable {
     static func mine() -> [Perk] { allCases.filter { $0.owner == Persona.code } }
 }
 
+@MainActor
 enum PerkStore {
     static var today: String { AppModel.today }
     static var week: String {
@@ -534,7 +535,7 @@ struct IntentView: View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("这周我想……", text: $text, axis: .vertical).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
                 .padding(14).glassCard(cornerRadius: 18)
-            FlowChips(items: picks) { text = $0 }
+            PerkChips(items: picks) { text = $0 }
             Button("就这个") { PerkStore.intent = text; dismiss() }
                 .font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
             Text("一周只写一句。周日晚上管饭猫会问你：这周做到了吗？做到一半也算。").font(.system(size: 12)).foregroundStyle(PS.ink3)
@@ -542,7 +543,7 @@ struct IntentView: View {
     }
 }
 
-struct FlowChips: View {
+struct PerkChips: View {
     let items: [String]
     let tap: (String) -> Void
     var body: some View {

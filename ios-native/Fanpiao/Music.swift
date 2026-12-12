@@ -9,7 +9,7 @@ import UserNotifications
 // 和别的 App 的音乐混着放（不打断你在听的歌）；按场景自动换曲；「慢慢吃」计时 15 分钟，到点音乐慢慢停。
 // Apple Music 歌单要交开发者账号才能接，等用户定了再做。
 
-struct Track: Identifiable, Hashable {
+struct MusicTrack: Identifiable, Hashable {
     let id: String
     let name: String
     let mood: String
@@ -20,15 +20,15 @@ struct Track: Identifiable, Hashable {
 @MainActor @Observable
 final class MusicBox {
     static let shared = MusicBox()
-    static let tracks: [Track] = [
-        Track(id: "fp_morning", name: "晨光煎蛋", mood: "早上 · 轻快", color: 0xffb27a, icon: "sunrise.fill"),
-        Track(id: "fp_lunch", name: "食堂排队", mood: "中午 · 有劲", color: 0xff6a6a, icon: "fork.knife"),
-        Track(id: "fp_tea", name: "三分糖", mood: "下午 · 爵士", color: 0xd8a2ff, icon: "cup.and.saucer.fill"),
-        Track(id: "fp_dinner", name: "回宿舍", mood: "晚上 · 暖", color: 0xffd27a, icon: "house.fill"),
-        Track(id: "fp_night", name: "泡面时间", mood: "深夜 · 慢", color: 0x7a8cff, icon: "moon.stars.fill"),
+    static let tracks: [MusicTrack] = [
+        MusicTrack(id: "fp_morning", name: "晨光煎蛋", mood: "早上 · 轻快", color: 0xffb27a, icon: "sunrise.fill"),
+        MusicTrack(id: "fp_lunch", name: "食堂排队", mood: "中午 · 有劲", color: 0xff6a6a, icon: "fork.knife"),
+        MusicTrack(id: "fp_tea", name: "三分糖", mood: "下午 · 爵士", color: 0xd8a2ff, icon: "cup.and.saucer.fill"),
+        MusicTrack(id: "fp_dinner", name: "回宿舍", mood: "晚上 · 暖", color: 0xffd27a, icon: "house.fill"),
+        MusicTrack(id: "fp_night", name: "泡面时间", mood: "深夜 · 慢", color: 0x7a8cff, icon: "moon.stars.fill"),
     ]
 
-    var current: Track?
+    var current: MusicTrack?
     var playing = false
     /// 「慢慢吃」还剩几秒（nil = 没开）
     var slowLeft: Int?
@@ -42,7 +42,7 @@ final class MusicBox {
     }
 
     /// 按现在几点挑一首
-    static func forHour(_ h: Double) -> Track {
+    static func forHour(_ h: Double) -> MusicTrack {
         switch h {
         case 5..<10: return tracks[0]
         case 10..<14: return tracks[1]
@@ -52,7 +52,7 @@ final class MusicBox {
         }
     }
 
-    func play(_ t: Track) {
+    func play(_ t: MusicTrack) {
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         if current?.id != t.id || player == nil {
@@ -282,25 +282,31 @@ struct SlowEat: View {
 
 /// 转动的唱片
 struct Disc: View {
-    let track: Track
+    let track: MusicTrack
     let spinning: Bool
-    @State private var angle = 0.0
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: !spinning)) { tl in
-            let a = spinning ? tl.date.timeIntervalSinceReferenceDate * 40 : 0
-            ZStack {
-                Circle().fill(RadialGradient(colors: [hx(0x2a2a2e), hx(0x0c0c0e)], center: .center, startRadius: 4, endRadius: 56))
-                ForEach(0..<6, id: \.self) { i in
-                    Circle().stroke(.white.opacity(0.05), lineWidth: 1).padding(CGFloat(10 + i * 7))
-                }
-                Circle().fill(LinearGradient(colors: [hx(track.color), hx(track.color).opacity(0.6)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 42, height: 42)
-                    .overlay(Image(systemName: track.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(.white))
-                // 一道反光
-                Circle().trim(from: 0.05, to: 0.18).stroke(.white.opacity(0.18), lineWidth: 18).padding(18)
-            }
-            .rotationEffect(.degrees(a.truncatingRemainder(dividingBy: 360)))
-            .shadow(color: hx(track.color).opacity(spinning ? 0.5 : 0.1), radius: spinning ? 18 : 6)
+            face.rotationEffect(.degrees(angle(tl.date)))
+        }
+        .shadow(color: hx(track.color).opacity(spinning ? 0.5 : 0.1), radius: spinning ? 18 : 6)
+    }
+    private func angle(_ d: Date) -> Double {
+        spinning ? (d.timeIntervalSinceReferenceDate * 40).truncatingRemainder(dividingBy: 360) : 0
+    }
+    private var face: some View {
+        let c = hx(track.color)
+        let grooves = ForEach(0..<6, id: \.self) { (i: Int) in
+            Circle().stroke(Color.white.opacity(0.05), lineWidth: 1).padding(CGFloat(10 + i * 7))
+        }
+        let label = Circle().fill(LinearGradient(colors: [c, c.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+            .frame(width: 42, height: 42)
+            .overlay(Image(systemName: track.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(Color.white))
+        let shine = Circle().trim(from: 0.05, to: 0.18).stroke(Color.white.opacity(0.18), lineWidth: 18).padding(18)
+        return ZStack {
+            Circle().fill(RadialGradient(colors: [hx(0x2a2a2e), hx(0x0c0c0e)], center: .center, startRadius: 4, endRadius: 56))
+            grooves
+            label
+            shine
         }
     }
 }
