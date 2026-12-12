@@ -50,10 +50,12 @@ enum AppleCat {
 
     static func get(_ s: String, headers: [String: String] = [:]) async throws -> Data {
         guard let u = URL(string: s) else { throw URLError(.badURL) }
-        var r = URLRequest(url: u, timeoutInterval: 15)
+        var r = URLRequest(url: u, timeoutInterval: 10)
         r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
         for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
-        let (d, resp) = try await URLSession.shared.data(for: r)
+        let d: Data, resp: URLResponse
+        do { (d, resp) = try await URLSession.shared.data(for: r) }
+        catch { NSLog("[music] net error %@ %@", s, error.localizedDescription); throw error }
         if let h = resp as? HTTPURLResponse, h.statusCode == 403 || h.statusCode == 429 { throw URLError(.resourceUnavailable) }
         return d
     }
@@ -93,13 +95,13 @@ enum AppleCat {
 
     /// 热门：排行榜（最多人听的歌、专辑）
     static func topSongs(_ n: Int = 50) async throws -> [HubSong] {
-        let d = try await get("https://rss.applemarketingtools.com/api/v2/\(country)/music/most-played/\(n)/songs.json")
+        let d = try await get("https://rss.marketingtools.apple.com/api/v2/\(country)/music/most-played/\(n)/songs.json")
         let res = (json(d)["feed"] as? [String: Any])?["results"] as? [[String: Any]] ?? []
         return res.compactMap(song)
     }
 
     static func topAlbums(_ n: Int = 12) async throws -> [Chart] {
-        let d = try await get("https://rss.applemarketingtools.com/api/v2/\(country)/music/most-played/\(n)/albums.json")
+        let d = try await get("https://rss.marketingtools.apple.com/api/v2/\(country)/music/most-played/\(n)/albums.json")
         let res = (json(d)["feed"] as? [String: Any])?["results"] as? [[String: Any]] ?? []
         return res.compactMap { r in
             guard let id = r["id"] as? String, let n = r["name"] as? String else { return nil }
@@ -115,6 +117,40 @@ enum AppleCat {
         ("晚饭 · 回宿舍", "Lofi", "house.fill", 0xffd27a),
         ("深夜 · 泡面", "钢琴 治愈", "moon.stars.fill", 0x7a8cff),
     ]
+}
+
+// MARK: - 热门歌单缓存：加载不跟着页面走（首页重建时页面会重来，请求不该被取消）
+
+@MainActor @Observable
+final class HubCatalog {
+    static let shared = HubCatalog()
+    var top: [HubSong] = []
+    var albums: [AppleCat.Chart] = []
+    var failed = false
+    @ObservationIgnored private var loading = false
+    @ObservationIgnored private var loadedAt: Date?
+
+    func load(force: Bool = false) {
+        if loading { return }
+        if !force, let t = loadedAt, Date().timeIntervalSince(t) < 1800, !top.isEmpty { return }
+        loading = true; failed = false
+        Task { @MainActor in
+            await HubPlayer.shared.refreshCaps()
+            for attempt in 0..<3 {
+                do {
+                    async let a = AppleCat.topSongs(50)
+                    async let b = AppleCat.topAlbums(12)
+                    let (x, y) = try await (a, b)
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { top = x; albums = y }
+                    loadedAt = Date(); break
+                } catch {
+                    NSLog("[music] chart error attempt %d: %@", attempt, error.localizedDescription)
+                    if attempt == 2 { failed = true } else { try? await Task.sleep(for: .seconds(2)) }
+                }
+            }
+            loading = false
+        }
+    }
 }
 
 // MARK: - 播放器（Apple Music / 本地 / 试听 合在一起）
@@ -702,9 +738,9 @@ enum PlaylistParse {
     static func match(_ w: WantSong) async -> HubSong? {
         let term = (w.title + " " + w.artist).trimmingCharacters(in: .whitespaces)
         var res: [HubSong] = []
-        for attempt in 0..<3 {
+        for attempt in 0..<2 {
             do { res = try await AppleCat.search(term, limit: 8); break }
-            catch { try? await Task.sleep(for: .seconds(attempt == 0 ? 2 : 5)) }
+            catch { if attempt == 0 { try? await Task.sleep(for: .seconds(1.5)) } }
         }
         if res.isEmpty, !w.artist.isEmpty { res = (try? await AppleCat.search(w.title, limit: 8)) ?? [] }
         let nt = norm(w.title), na = norm(w.artist)

@@ -27,9 +27,7 @@ struct MusicHubView: View {
     @State private var hub = HubPlayer.shared
     @State private var path: [HubRoute] = []
     @AppStorage("fp.hubSource") private var srcRaw = HubSource.apple.rawValue
-    @State private var top: [HubSong] = []
-    @State private var albums: [AppleCat.Chart] = []
-    @State private var loadErr = false
+    @State private var cat = HubCatalog.shared
     @State private var importing = LaunchArgs.has("-fpMusicImport")
     @State private var nowOpen = false
     @State private var libLists: [MPMediaPlaylist] = []
@@ -106,14 +104,14 @@ struct MusicHubView: View {
         sectionTitle("热门歌单")
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 14) {
-                if top.isEmpty && albums.isEmpty {
+                if cat.top.isEmpty && cat.albums.isEmpty {
                     ForEach(0..<2, id: \.self) { _ in
                         RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white.opacity(0.06)).frame(width: 250, height: 300)
-                            .overlay { if loadErr { Text("连不上 Apple Music，下拉或稍后再试").font(.system(size: 13)).foregroundStyle(PS.ink3).padding() } else { ProgressView() } }
+                            .overlay { if cat.failed { Text("连不上 Apple Music，点这里再试").onTapGesture { cat.load(force: true) }.font(.system(size: 13)).foregroundStyle(PS.ink3).padding() } else { ProgressView() } }
                     }
                 } else {
-                    BigCard(title: "热门 50 首", sub: "现在 Apple Music 最多人听", art: top.first?.artURL(600), color: 0xe8434c) { path.append(.top) }
-                    ForEach(albums) { a in
+                    BigCard(title: "热门 50 首", sub: "现在 Apple Music 最多人听", art: cat.top.first?.artURL(600), color: 0xe8434c) { path.append(.top) }
+                    ForEach(cat.albums) { a in
                         BigCard(title: a.name, sub: a.sub, art: HubSong(id: a.id, title: "", artist: "", art: a.art).artURL(600), color: 0x3a3a40) { path.append(.album(a)) }
                     }
                 }
@@ -191,15 +189,9 @@ struct MusicHubView: View {
     }
 
     private func load() async {
-        await hub.refreshCaps()
+        cat.load()
         hub.libAuth = MPMediaLibrary.authorizationStatus()
         if hub.libAuth == .authorized { libLists = (MPMediaQuery.playlists().collections as? [MPMediaPlaylist]) ?? [] }
-        do {
-            async let a = AppleCat.topSongs(50)
-            async let b = AppleCat.topAlbums(12)
-            let (x, y) = try await (a, b)
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { top = x; albums = y }
-        } catch { loadErr = true }
     }
 }
 
@@ -356,7 +348,7 @@ struct HubRoutePage: View {
         case .search: MusicSearch()
         case .lib(let id): LibraryPage(pid: id)
         case .mine(let id): MineListPage(id: id)
-        case .top: SongListPage(title: "热门 50 首", sub: "Apple Music · 现在最多人听") { try await AppleCat.topSongs(50) }
+        case .top: SongListPage(title: "热门 50 首", sub: "Apple Music · 现在最多人听") { let c = await HubCatalog.shared.top; if c.isEmpty { return try await AppleCat.topSongs(50) }; return c }
         case .album(let a): SongListPage(title: a.name, sub: a.sub, art: HubSong(id: a.id, title: "", artist: "", art: a.art).artURL(600)) { try await AppleCat.lookup([a.id], album: true) }
         case .term(let t, let k): SongListPage(title: t, sub: "在 Apple Music 里找「\(k)」") { try await AppleCat.search(k, limit: 40) }
         }
@@ -843,7 +835,7 @@ struct PlaylistImport: View {
                 ForEach(Self.platforms, id: \.0) { p in
                     HStack(spacing: 10) {
                         Image(systemName: p.1).font(.system(size: 18, weight: .bold)).foregroundStyle(hx(p.2)).frame(width: 26)
-                        Text(p.0).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                        Text(p.0).font(.system(size: 16, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 18).frame(height: 56).background(Color.white.opacity(0.05), in: Capsule())
@@ -871,7 +863,7 @@ struct PlaylistImport: View {
                     Text(total > 0 ? "在 Apple Music 里找" : "读歌单").font(.system(size: 12)).foregroundStyle(PS.ink2)
                 }
             }
-            .frame(width: 160, height: 160).padding(.top, 40)
+            .frame(width: 160, height: 160).padding(.top, 40).frame(maxWidth: .infinity)
             Text("来自\(from)").font(.system(size: 14)).foregroundStyle(PS.ink2)
             ForEach(Array(found.suffix(4).enumerated()), id: \.offset) { _, f in
                 HStack {
@@ -964,11 +956,22 @@ struct PlaylistImport: View {
             want = want.filter { seen.insert(PlaylistParse.norm($0.title + $0.artist)).inserted }
             total = apple.count + want.count
             for s in apple { found.append((WantSong(title: s.title, artist: s.artist), s)); done += 1 }
-            for w in want {
+            var i = 0
+            while i < want.count {
                 if Task.isCancelled { return }
-                let m = await PlaylistParse.match(w)
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { found.append((w, m)); done += 1 }
-                try? await Task.sleep(for: .milliseconds(250))   // 别太快，苹果的搜索接口有频率限制
+                let batch = Array(want[i..<min(want.count, i + 4)])
+                let got: [(Int, HubSong?)] = await withTaskGroup(of: (Int, HubSong?).self) { g in
+                    for (k, w) in batch.enumerated() { g.addTask { (k, await PlaylistParse.match(w)) } }
+                    var r: [(Int, HubSong?)] = []
+                    for await x in g { r.append(x) }
+                    return r.sorted { $0.0 < $1.0 }
+                }
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                    for (k, m) in got { found.append((batch[k], m)) }
+                    done += got.count
+                }
+                i += 4
+                try? await Task.sleep(for: .milliseconds(300))   // 别太快，苹果的搜索接口有频率限制
             }
             keep = Set(found.compactMap { $0.1?.id })
             let df = DateFormatter(); df.dateFormat = "M月d日"
