@@ -41,7 +41,15 @@ jobs:
         with:
           name: build-log
           path: ios-native/build.log
+      # 截图出问题也先把 ipa 传上去
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fanpiao-ipa
+          path: fanpiao-native-unsigned.ipa
+          retention-days: 14
       - name: 模拟器版 + 截图
+        timeout-minutes: 40
+        continue-on-error: true
         run: |
           cd ios-native
           xcodebuild -project Fanpiao.xcodeproj -scheme Fanpiao -configuration Debug -sdk iphonesimulator \
@@ -52,9 +60,26 @@ jobs:
           c=[(k,x) for k,v in d.items() if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')]
           c.sort(key=lambda kx:(('17 Pro' not in kx[1]['name']), kx[0]), reverse=False)
           print(c[0][1]['udid'] if c else '')")
+          if [ -z "$DEV" ]; then
+            # macos-15 机器上可能没装 iOS 26 模拟器：下载一个，再建一台 iPhone
+            echo "没有 iOS 26 模拟器，下载中"
+            perl -e 'alarm shift; exec @ARGV' 1200 xcodebuild -downloadPlatform iOS || true
+            DEV=$(python3 - <<'PY'
+          import json,subprocess
+          rt=json.loads(subprocess.check_output(['xcrun','simctl','list','runtimes','-j']))['runtimes']
+          rt=[r for r in rt if r.get('platform')=='iOS' and r.get('isAvailable') and r['version'].startswith('26')]
+          if not rt: print(''); raise SystemExit
+          r=sorted(rt,key=lambda r:r['version'])[-1]
+          types=[t['identifier'] for t in r.get('supportedDeviceTypes',[]) if t['name'].startswith('iPhone')]
+          pick=next((t for t in types if '17-Pro' in t and 'Max' not in t), None) or next((t for t in types if 'Pro' in t and 'Max' not in t), types[-1])
+          print(subprocess.check_output(['xcrun','simctl','create','iPhone Shot',pick,r['identifier']]).decode().strip())
+          PY
+          )
+          fi
           echo "模拟器 $DEV"
+          test -n "$DEV"
           xcrun simctl boot "$DEV" || true
-          xcrun simctl bootstatus "$DEV" -b
+          perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl bootstatus "$DEV" -b
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Fanpiao.app
           mkdir -p ../shots
@@ -251,6 +276,7 @@ jobs:
           cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true
           ls -la ../shots
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: fanpiao-native
           path: |
