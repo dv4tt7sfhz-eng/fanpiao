@@ -163,7 +163,8 @@ enum Assets3D {
         let top = SCNNode(); top.addChildNode(orient)
         // 包围盒要在合并前按顶点算（合并后的 boundingBox 读出来是 0）
         let b = bounds(top)
-        return normalize(top.flattenedClone(), height: 1, box: b)
+        // 不合并成一个网格：合并会丢掉贴图坐标和一部分网格（第一版猫没身子、没脸、一团白）
+        return normalize(top, height: 1, box: b)
     }()
 
     static let food: SCNScene? = {
@@ -181,7 +182,7 @@ enum Assets3D {
         c.transform = SCNMatrix4Identity
         let holder = SCNNode(); holder.addChildNode(c)
         let (mn, mx) = bounds(holder)
-        let f = holder.flattenedClone()
+        let f = holder
         let ext = max(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z)
         NSLog("fp3d: prop %@ ext=%.3f geo=%@ names=%@", name, ext, f.geometry == nil ? "none" : "yes", names(n).joined(separator: ","))
         let s = size / max(ext, 0.0001)
