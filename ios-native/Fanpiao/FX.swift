@@ -25,7 +25,7 @@ final class FXBus {
         if let v = LaunchArgs.value("-fpFireworks") {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(Double(v) ?? 2.2))
-                self.fireworks += 1; self.burst += 1
+                self.fireworks += 1
             }
         }
     }

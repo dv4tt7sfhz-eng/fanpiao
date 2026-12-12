@@ -127,7 +127,11 @@ enum Assets3D {
         for c in s.rootNode.childNodes { holder.addChildNode(c) }
         // 包围盒要在合并前按顶点算（合并后的 boundingBox 读出来是 0）
         let b = bounds(holder)
-        return normalize(holder.flattenedClone(), height: 1, box: b)
+        let w = normalize(holder.flattenedClone(), height: 1, box: b)
+        // 导出的模型脸朝后，转过来面对镜头
+        w.eulerAngles.y = .pi
+        let outer = SCNNode(); outer.addChildNode(w)
+        return outer
     }()
 
     static let food: SCNScene? = {
