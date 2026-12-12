@@ -5,6 +5,22 @@ import SwiftUI
 // 场景卡一道光扫过；ENTP 每天第一次打开翻牌揭晓今天的首页。
 // 都只按时间算（TimelineView / keyframe），开了「减弱动态效果」就只做淡入淡出。
 
+@MainActor @Observable
+final class FXBus {
+    static let shared = FXBus()
+    var burst = 0
+    var fireworks = 0
+    init() {
+        // 截图 / 录屏：-fpFireworks 秒数 → 到点放一次
+        if let v = LaunchArgs.value("-fpFireworks") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(Double(v) ?? 2.2))
+                self.fireworks += 1; self.burst += 1
+            }
+        }
+    }
+}
+
 struct Particle {
     var x, y, vx, vy, spin, size: Double
     var color: Color

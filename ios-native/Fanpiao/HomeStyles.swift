@@ -141,8 +141,8 @@ struct HomeStyled: View {
     @AppStorage(Persona.toneKey) private var toneRaw = ""
     @AppStorage("fp.lastOpenTs") private var lastOpen = 0.0
     @State private var welcome = LaunchArgs.has("-fpWelcome")
-    @State private var burst = 0
-    @State private var fireworks = 0
+    /// 5.8 动画触发放在全局（首页被重建时不会丢）
+    @State private var fx = FXBus.shared
     @State private var blind = false
     @AppStorage("fp.blindDay") private var blindDay = ""
     private var doneCount: Int { model.home?.meals.filter { m in !m.items.isEmpty && m.items.allSatisfy(\.done) }.count ?? 0 }
@@ -184,9 +184,9 @@ struct HomeStyled: View {
         .softEdges()
         .background(HSBG(style: style))
         // 5.8 动画：吃了炸米粒、全部吃完放烟花 + 管饭猫跳舞、ENTP 翻牌
-        .overlay { Burst(trigger: burst, origin: .init(x: 0.5, y: 0.45)).ignoresSafeArea() }
-        .overlay { Fireworks(trigger: fireworks).ignoresSafeArea() }
-        .overlay(alignment: .center) { CatDance(trigger: fireworks).offset(y: 60) }
+        .overlay { Burst(trigger: fx.burst, origin: .init(x: 0.5, y: 0.45)).ignoresSafeArea() }
+        .overlay { Fireworks(trigger: fx.fireworks).ignoresSafeArea() }
+        .overlay(alignment: .center) { CatDance(trigger: fx.fireworks).offset(y: 60) }
         .overlay {
             if blind, let _ = model.home {
                 BlindBox(style: style) { withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { blind = false; blindDay = AppModel.today } }
@@ -195,14 +195,14 @@ struct HomeStyled: View {
         }
         .onChange(of: doneCount) { old, new in
             guard new > old, !Perk.quiet.on else { return }
-            burst += 1
-            if allDone { Task { try? await Task.sleep(for: .milliseconds(500)); fireworks += 1 } }
+            fx.burst += 1
+            if allDone { Task { try? await Task.sleep(for: .milliseconds(500)); FXBus.shared.fireworks += 1 } }
         }
         .task(id: ui.ready) {
             guard ui.ready, Perk.blindbox.on || LaunchArgs.has("-fpBlindBox"), Persona.rotate || LaunchArgs.has("-fpBlindBox") else { return }
             if blindDay != AppModel.today || LaunchArgs.has("-fpBlindBox") { try? await Task.sleep(for: .milliseconds(600)); withAnimation { blind = true } }
         }
-        .task { if let v = LaunchArgs.value("-fpFireworks") { try? await Task.sleep(for: .seconds(Double(v) ?? 2.2)); fireworks += 1; burst += 1 } }
+
         .sensoryFeedback(.success, trigger: eating) { _, new in new != nil }
         .sheet(item: $detail) { p in MealSheet.make(p.slot) }
         .onChange(of: ui.mealDetail) { _, v in if let v { detail = v; ui.mealDetail = nil } }

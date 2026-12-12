@@ -690,8 +690,8 @@ struct LetterView: View {
                         }
                     }
                     .onTapGesture { withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) { open = true } }
-                Image("catS_wave").resizable().scaledToFit().frame(width: 80)
-                    .offset(x: 120, y: open ? 170 : 50).opacity(open ? 1 : 0)
+                Image("catS_wave").resizable().scaledToFit().frame(width: 72)
+                    .offset(x: -120, y: open ? 150 : 50).opacity(open ? 1 : 0)
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: open)
