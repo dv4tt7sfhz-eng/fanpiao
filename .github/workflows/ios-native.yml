@@ -127,6 +127,23 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.1 专属功能第二批：提交说明里有 [perks2] 时只拍这些
+          if [[ "$MSG" == *"[perks2]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            shotl r-ESTP $H $N -fpMBTI ESTP
+            shotl r-ESFP $H $N -fpMBTI ESFP
+            shotl r-ENTJ $H $N -fpMBTI ENTJ
+            shotl r-ENFP $H $N -fpMBTI ENFP
+            shotl r-ISFP-night $H -fpHour 21.6 -fpEaten b,l,s -fpMBTI ISFP
+            shotl r-INFJ-back $H $N -fpMBTI INFJ -fpLetterBack
+            for p in fixedTier:ISTJ safeCard:ISFJ board:ESTJ shareMenu:ESFJ toolbox:ISTP whatIf:INTJ futureLetter:INFJ cheerCard:ENFJ talkCards:ENTP idea:ENFP; do
+              shotl r-${p%%:*} $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*}
+            done
+            shotl r-all $H $N -fpMBTI INTP -fpPerks
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition|fp3d" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.0 黑金 + 立体标志：提交说明里有 [gold] 时只拍这些
           if [[ "$MSG" == *"[gold]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

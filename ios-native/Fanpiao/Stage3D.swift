@@ -405,6 +405,8 @@ struct Cat3DView: UIViewRepresentable {
         }
 
         @MainActor @objc func tap() {
+            // 6.1 INFP 管饭猫抱抱：点它不是跳，而是往前倾、张开一点、冒很多爱心
+            if Perk.hug.on { hug(); UIImpactFeedbackGenerator(style: .soft).impactOccurred(); return }
             jump(small: false)
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
@@ -446,6 +448,17 @@ struct Cat3DView: UIViewRepresentable {
                 seq += [down, land]
             }
             jumper.runAction(.sequence(seq), forKey: "jump")
+        }
+
+        func hug() {
+            guard jumper.action(forKey: "jump") == nil else { return }
+            let lean = SCNAction.rotateTo(x: 0.32, y: 0, z: 0, duration: 0.35, usesShortestUnitArc: true); lean.timingMode = .easeOut
+            let big = SCNAction.scale(to: 1.12, duration: 0.35); big.timingMode = .easeOut
+            let hold = SCNAction.wait(duration: 0.6)
+            let back = SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.45, usesShortestUnitArc: true); back.timingMode = .easeInEaseOut
+            let small = SCNAction.scale(to: 1, duration: 0.45); small.timingMode = .easeInEaseOut
+            jumper.runAction(.sequence([.group([lean, big]), hold, .group([back, small])]), forKey: "jump")
+            hearts(count: 70)
         }
 
         func dance() {

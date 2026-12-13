@@ -116,6 +116,8 @@ enum CatTalk {
         }
         if h.budget > 0, h.eaten.cost > h.budget + 0.5 { out.append(Line(text: "今天花得有点多，下一顿挑个省钱的吧")) }
         if out.isEmpty { out.append(Line(text: "饿了就看看下一顿吃什么～")) }
+        // 6.1 INTP 冷笑话管饭猫：便签里插一句冷笑话（点一下换下一句时会轮到）
+        if Perk.jokes.on { out.insert(Line(text: Fun.jokes[Fun.dayIndex(Fun.jokes.count)]), at: min(1, out.count)) }
         return out
     }
 }

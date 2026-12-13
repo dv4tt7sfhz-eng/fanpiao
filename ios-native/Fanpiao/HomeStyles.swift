@@ -184,6 +184,12 @@ struct HomeStyled: View {
         .scrollIndicators(.hidden)
         .softEdges()
         .background(HSBG(style: style).depthParallax(18))
+        // 6.1 ISFP 夜晚暖光：晚上 9 点以后整页偏暖、不刺眼
+        .overlay {
+            if Perk.warmNight.on, model.hour >= 21 || model.hour < 5 {
+                Color(hex: 0xff9a3c).opacity(0.09).blendMode(.overlay).ignoresSafeArea().allowsHitTesting(false)
+            }
+        }
         // 5.8 动画：吃了炸米粒、全部吃完放烟花 + 管饭猫跳舞、ENTP 翻牌
         // 5.9 立体：吃了 → 3D 的碗和菜；全部吃完 → 3D 烟花（管饭猫在卡片上跳舞）；关了立体就是平面的
         .overlay {
@@ -205,6 +211,8 @@ struct HomeStyled: View {
             // 刚打开时数据加载进来也会让「吃了几顿」变多，那不是用户按的，不放动画
             guard new > old, !Perk.quiet.on, Date().timeIntervalSince(shownAt) > 4 else { return }
             fx.burst += 1
+            // 6.1 ESTP 记录音效：叮
+            if Perk.sound.on { Ding.play() }
             if allDone { Task { try? await Task.sleep(for: .milliseconds(500)); FXBus.shared.fireworks += 1 } }
         }
         .task(id: ui.ready) {
@@ -220,6 +228,12 @@ struct HomeStyled: View {
             if let k = model.now?.key, k == "plan" || k == "early" {
                 // 早上一打开就摆好选档卡片
                 let t = await model.tiers()
+                // 6.1 ISTP / ISTJ 固定档位：早上不用选，直接按定好的那一档排
+                if let k = UserDefaults.standard.string(forKey: "fp.fixedTier"), !k.isEmpty, t?.tiers.contains(where: { $0.key == k }) == true {
+                    await model.pickTier(k)
+                    tiers = nil
+                    return
+                }
                 withTransaction(\.disablesAnimations, true) { tiers = t }
             } else {
                 tiers = nil

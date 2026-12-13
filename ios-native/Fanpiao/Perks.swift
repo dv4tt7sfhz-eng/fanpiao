@@ -11,6 +11,8 @@ import UserNotifications
 
 enum Perk: String, CaseIterable, Identifiable {
     case rules, quiet, goodnight, tasks, aa, minimal, season, combo, happy, compare, intent, lever, cheer, focus, letter, blindbox, restart
+    // 6.1 第二批
+    case fixedTier, safeCard, board, shareMenu, toolbox, warmNight, hpBar, sound, surprise, whatIf, futureLetter, countdown, cheerCard, jokes, hug, talkCards, idea
     var id: String { rawValue }
     var owner: String {
         switch self {
@@ -30,6 +32,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .letter: return "INFP"
         case .blindbox: return "ENTP"
         case .restart: return "ENFP"
+        case .fixedTier: return "ISTJ"
+        case .safeCard: return "ISFJ"
+        case .board: return "ESTJ"
+        case .shareMenu: return "ESFJ"
+        case .toolbox: return "ISTP"
+        case .warmNight: return "ISFP"
+        case .hpBar, .sound: return "ESTP"
+        case .surprise: return "ESFP"
+        case .whatIf: return "INTJ"
+        case .futureLetter: return "INFJ"
+        case .countdown: return "ENTJ"
+        case .cheerCard: return "ENFJ"
+        case .jokes: return "INTP"
+        case .hug: return "INFP"
+        case .talkCards: return "ENTP"
+        case .idea: return "ENFP"
         }
     }
     var name: String {
@@ -51,6 +69,23 @@ enum Perk: String, CaseIterable, Identifiable {
         case .letter: return "管饭猫的信"
         case .blindbox: return "首页盲盒"
         case .restart: return "重新开始"
+        case .fixedTier: return "固定档位"
+        case .safeCard: return "报平安卡"
+        case .board: return "大字看板"
+        case .shareMenu: return "一键分享菜单"
+        case .toolbox: return "工具箱"
+        case .warmNight: return "夜晚暖光"
+        case .hpBar: return "蛋白能量条"
+        case .sound: return "记录音效"
+        case .surprise: return "每日惊喜"
+        case .whatIf: return "假如模拟"
+        case .futureLetter: return "给一个月后的自己"
+        case .countdown: return "目标倒计时"
+        case .cheerCard: return "带一句话的分享卡"
+        case .jokes: return "冷笑话管饭猫"
+        case .hug: return "管饭猫抱抱"
+        case .talkCards: return "饭桌话题卡"
+        case .idea: return "今日灵感"
         }
     }
     var sub: String {
@@ -72,6 +107,23 @@ enum Perk: String, CaseIterable, Identifiable {
         case .letter: return "每周日管饭猫写给你一封信"
         case .blindbox: return "每天第一次打开，翻牌揭晓今天的首页"
         case .restart: return "以前的不算失败，从今天算第一天"
+        case .fixedTier: return "早上不用选档，一直用同一档"
+        case .safeCard: return "给家里发一张「我吃得很好」"
+        case .board: return "四个数字放到最大，一眼看完"
+        case .shareMenu: return "室友问吃啥，直接把今天的菜单发过去"
+        case .toolbox: return "每元蛋白、奶茶、囤货柜……都在一页"
+        case .warmNight: return "晚上 9 点后界面变暖，不刺眼"
+        case .hpBar: return "蛋白像游戏血条，一格一格填满"
+        case .sound: return "记一下「叮」一声，像游戏得分"
+        case .surprise: return "每天打开一句好玩的话，不重复"
+        case .whatIf: return "每天多花几块钱，能多吃多少蛋白"
+        case .futureLetter: return "写一封信，一个月后饭票拿给你看"
+        case .countdown: return "首页显示离目标还有几天"
+        case .cheerCard: return "分享卡上写一句给朋友的话"
+        case .jokes: return "管饭猫会讲冷笑话"
+        case .hug: return "点管饭猫，它会抱抱你"
+        case .talkCards: return "和朋友吃饭时聊的冷知识，点一下翻面"
+        case .idea: return "每天一个有意思的吃法"
         }
     }
     var icon: String {
@@ -93,6 +145,23 @@ enum Perk: String, CaseIterable, Identifiable {
         case .letter: return "envelope.open.fill"
         case .blindbox: return "gift.fill"
         case .restart: return "arrow.counterclockwise.circle.fill"
+        case .fixedTier: return "lock.fill"
+        case .safeCard: return "house.fill"
+        case .board: return "rectangle.grid.2x2.fill"
+        case .shareMenu: return "bubble.left.and.bubble.right.fill"
+        case .toolbox: return "wrench.and.screwdriver.fill"
+        case .warmNight: return "moon.haze.fill"
+        case .hpBar: return "bolt.heart.fill"
+        case .sound: return "speaker.wave.2.fill"
+        case .surprise: return "sparkles"
+        case .whatIf: return "function"
+        case .futureLetter: return "envelope.badge.fill"
+        case .countdown: return "flag.checkered"
+        case .cheerCard: return "heart.text.square.fill"
+        case .jokes: return "face.smiling.inverse"
+        case .hug: return "heart.circle.fill"
+        case .talkCards: return "rectangle.on.rectangle.angled"
+        case .idea: return "lightbulb.fill"
         }
     }
     var color: UInt32 {
@@ -100,7 +169,7 @@ enum Perk: String, CaseIterable, Identifiable {
         return s ? (j ? 0xffd27a : 0xff8a90) : (j ? 0x9a8cff : 0x7fd6c2)
     }
     /// 只是开关，不用打开一页
-    var isToggle: Bool { [.quiet, .minimal, .season, .combo, .blindbox].contains(self) }
+    var isToggle: Bool { [.quiet, .minimal, .season, .combo, .blindbox, .warmNight, .hpBar, .sound, .surprise, .jokes, .hug, .idea].contains(self) }
     var key: String { "fp.perk.\(rawValue)" }
     /// 开关的默认：是这一型的就开
     var on: Bool {
@@ -163,6 +232,8 @@ struct HSPerks: View {
             }
             .scrollClipDisabled()
             banners
+            // 6.1 第二批：能量条、每日惊喜、目标倒计时、一个月后的信、今日灵感
+            HSPerks2(h: h, open: $open)
         }
         .sheet(item: $open) { p in PerkSheet(perk: p, h: h, d: d).environment(model).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $all) { AllPerks(h: h, d: d).environment(model) }
@@ -348,6 +419,8 @@ struct PerkSheet: View {
 
     var body: some View {
         SheetFrame(title: perk.name) {
+            // 6.0 每个功能页顶上一个金黄立体标志（字是功能名的第一个字）
+            EmblemHeader(kind: .perks, glyph: String(perk.name.prefix(1)), height: 170)
             Text(perk.sub).font(.system(size: 14)).foregroundStyle(PS.ink2)
             switch perk {
             case .rules: RulesView()
@@ -362,7 +435,18 @@ struct PerkSheet: View {
             case .focus: FocusView()
             case .letter: LetterView(h: h, d: d)
             case .restart: RestartView()
-            default: EmptyView()
+            case .fixedTier: FixedTierView()
+            case .safeCard: MessageCardView(presets: ["我这周吃得很好，别担心", "今天按时吃了三顿饭", "食堂的饭还挺好吃的", "我会照顾好自己的"], title: "报平安")
+            case .cheerCard: MessageCardView(presets: ["一起加油，下周一起吃够 5 天", "你这周已经很棒了", "明天一起去食堂吧"], title: "给你的一句话")
+            case .board: BoardView(h: h)
+            case .shareMenu: ShareMenuView(h: h)
+            case .toolbox: ToolboxView()
+            case .whatIf: WhatIfView()
+            case .futureLetter: FutureLetterView()
+            case .countdown: CountdownView()
+            case .talkCards: TalkCardsView()
+            case .idea: IdeaView()
+            default: if perk.isToggle { PerkToggleView(perk: perk) } else { EmptyView() }
             }
         }
     }
