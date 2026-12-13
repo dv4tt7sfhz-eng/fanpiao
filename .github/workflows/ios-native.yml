@@ -79,8 +79,17 @@ jobs:
           fi
           echo "模拟器 $DEV"
           test -n "$DEV"
-          xcrun simctl boot "$DEV" || true
-          perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl bootstatus "$DEV" -b
+          # 模拟器有时开机卡住（bootstatus 一直等）：最多试 3 次，卡住就关机、抹掉重来
+          ok=""
+          for try in 1 2 3; do
+            xcrun simctl boot "$DEV" || true
+            if perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl bootstatus "$DEV" -b; then ok=1; break; fi
+            echo "模拟器开机卡住，第 $try 次，重来"
+            xcrun simctl shutdown "$DEV" || true
+            sleep 5
+            [ "$try" = 2 ] && { xcrun simctl erase "$DEV" || true; }
+          done
+          test -n "$ok"
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Fanpiao.app
           mkdir -p ../shots
