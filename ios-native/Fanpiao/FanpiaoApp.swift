@@ -7,6 +7,13 @@ struct FanpiaoApp: App {
     @State private var ui = UIState()
     @State private var motion = TodayMotion()
     @AppStorage(UIMode.key) private var legacy = false
+    @AppStorage(Look.key) private var look = "gold"
+    /// 打开动画：每次冷启动放一次；截图（-fpDemo）时不放，除非 -fpIntro
+    @State private var intro: Bool = {
+        if LaunchArgs.has("-fpIntro") { return true }
+        if LaunchArgs.has("-fpDemo") || LaunchArgs.has("-fpNoNews") { return false }
+        return UserDefaults.standard.object(forKey: "fp.intro") as? Bool ?? true
+    }()
 
     init() {
         UNUserNotificationCenter.current().delegate = NotifDelegate.shared
@@ -20,6 +27,16 @@ struct FanpiaoApp: App {
                 // 设置里「用旧版界面」打开了就用 5.1 那一套
                 if legacy || LaunchArgs.has("-fpLegacy") { LegacyRootView() } else { RootView() }
             }
+                // 6.0 配色一换，整个界面重画
+                .id(look)
+                // 6.0 打开软件：金黄的 fanpiao 从屏幕里拉出来（照着 Msats 教练页）
+                .overlay {
+                    if intro {
+                        LaunchIntro { intro = false }
+                            .transition(.opacity)
+                            .zIndex(10)
+                    }
+                }
                 .environment(model)
                 .environment(ui)
                 .environment(motion)

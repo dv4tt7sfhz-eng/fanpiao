@@ -218,7 +218,7 @@ struct AMStatus: View {
                 Text(sub).font(.system(size: 12.5)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            Button(button, action: act).font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
+            Button(button, action: act).font(.system(size: 14, weight: .heavy)).foregroundStyle(PS.onRed)
                 .padding(.horizontal, 14).frame(height: 36).background(PS.red, in: Capsule()).buttonStyle(.press(0.95))
         }
         .padding(14).glassCard(cornerRadius: 22)
@@ -413,7 +413,7 @@ struct ListHeader: View {
             }
             HStack(spacing: 12) {
                 Button(action: play) {
-                    Label("播放", systemImage: "play.fill").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
+                    Label("播放", systemImage: "play.fill").font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed)
                         .frame(maxWidth: .infinity).frame(height: 48).background(PS.red, in: Capsule())
                 }
                 Button(action: shuffle) {
@@ -566,7 +566,7 @@ struct LocalBody: View {
                 .font(.system(size: 13.5)).foregroundStyle(PS.ink2)
             HStack(spacing: 10) {
                 Button { picking = true } label: {
-                    Label("导入歌曲", systemImage: "plus").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
+                    Label("导入歌曲", systemImage: "plus").font(.system(size: 15, weight: .heavy)).foregroundStyle(PS.onRed)
                         .frame(maxWidth: .infinity).frame(height: 46).background(PS.red, in: Capsule())
                 }
                 Button { hub.shuffle = false; hub.play(songs) } label: {
@@ -694,7 +694,7 @@ struct NowPlayingView: View {
                     .animation(.spring(response: 0.5, dampingFraction: 0.7), value: hub.playing)
                     .padding(.top, 34)
                 VStack(spacing: 6) {
-                    Text(s?.title ?? "没在放").font(.system(size: 24, weight: .heavy)).foregroundStyle(.white).multilineTextAlignment(.center).contentTransition(.opacity)
+                    Text(s?.title ?? "没在放").font(.system(size: 24, weight: .heavy)).foregroundStyle(PS.onRed).multilineTextAlignment(.center).contentTransition(.opacity)
                     Text(s?.artist ?? "").font(.system(size: 16, weight: .semibold)).foregroundStyle(PS.ink2)
                     if hub.previewOnly {
                         Text("试听 30 秒 · 开 Apple Music 会员听完整").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.red)
@@ -821,7 +821,7 @@ struct PlaylistImport: View {
                     }
                     Spacer()
                     Button { parse() } label: {
-                        Text("解析").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+                        Text("解析").font(.system(size: 17, weight: .heavy)).foregroundStyle(PS.onRed)
                             .frame(width: 96, height: 50).background(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.white.opacity(0.18) : PS.red, in: Capsule())
                     }
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -890,7 +890,7 @@ struct PlaylistImport: View {
             if ok.isEmpty {
                 Text("链接可能是私密歌单，或者这个平台的网页读不出来。试试把歌单里的歌名复制进来（一行一首）。").font(.system(size: 13)).foregroundStyle(PS.ink2)
                 Button { phase = 0 } label: {
-                    Text("回去改").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 48).background(PS.red, in: Capsule())
+                    Text("回去改").font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed).frame(maxWidth: .infinity).frame(height: 48).background(PS.red, in: Capsule())
                 }
             } else {
                 TextField("歌单名字", text: $name).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
@@ -900,7 +900,7 @@ struct PlaylistImport: View {
                         Text("存成歌单").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 48).background(Color.white.opacity(0.1), in: Capsule())
                     }
                     Button { save(play: true) } label: {
-                        Label("存好就放", systemImage: "play.fill").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 48).background(PS.red, in: Capsule())
+                        Label("存好就放", systemImage: "play.fill").font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed).frame(maxWidth: .infinity).frame(height: 48).background(PS.red, in: Capsule())
                     }
                 }
                 .buttonStyle(.press(0.96)).disabled(keep.isEmpty)

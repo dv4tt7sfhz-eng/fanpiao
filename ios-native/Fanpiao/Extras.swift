@@ -14,6 +14,7 @@ struct SheetFrame<Content: View>: View {
                 VStack(alignment: .leading, spacing: 14) { content }
                     .padding(16)
                     .padding(.bottom, 30)
+                    .modifier(DepthAppear())
             }
             .background(Backdrop(accent: Accent.of(model.accent)))
             .navigationTitle(title)

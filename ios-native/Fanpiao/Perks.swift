@@ -237,7 +237,7 @@ struct HSPerks: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
         .glassCard(cornerRadius: 18, tint: c.opacity(0.08))
-        .transition(.opacity.combined(with: .move(edge: .top)))
+        .transition(.depthDrop)
     }
 }
 
@@ -278,7 +278,7 @@ struct GoodnightCard: View {
                     focus = false
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { saved = true }
                 }
-                .font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                .font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.onRed)
                 .padding(.horizontal, 14).frame(height: 40).background(saved ? hx(0x58b26a) : PS.red, in: Capsule())
                 .contentTransition(.opacity)
             }
@@ -299,6 +299,7 @@ struct AllPerks: View {
 
     var body: some View {
         SheetFrame(title: "专属功能") {
+            EmblemHeader(kind: .perks)
             Text("每种饭票人格有自己的专属功能（这次先做了每型 1–2 个）。不是你的类型也能打开用。").font(.system(size: 14)).foregroundStyle(PS.ink2)
             ForEach(Persona.types) { t in
                 let ps = Perk.allCases.filter { $0.owner == t.code }
@@ -306,7 +307,7 @@ struct AllPerks: View {
                     HStack {
                         Text(t.code).font(.system(size: 14, weight: .black, design: .rounded)).foregroundStyle(.white)
                         Text(t.name).font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
-                        if t.code == Persona.code { Text("你").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 2).background(PS.red, in: Capsule()) }
+                        if t.code == Persona.code { Text("你").font(.system(size: 11, weight: .heavy)).foregroundStyle(PS.onRed).padding(.horizontal, 7).padding(.vertical, 2).background(PS.red, in: Capsule()) }
                     }
                     ForEach(ps) { p in row(p) }
                 }
@@ -388,7 +389,7 @@ struct RulesView: View {
                     guard !new.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { rules.append(new); PerkStore.rules = rules; new = "" }
                 }
-                .font(.system(size: 14, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(PS.red, in: Capsule())
+                .font(.system(size: 14, weight: .heavy)).foregroundStyle(PS.onRed).padding(.horizontal, 16).frame(height: 42).background(PS.red, in: Capsule())
             }
             if rules.isEmpty {
                 Text("常见的：晚上不喝奶茶 · 一周外卖不超过 3 次 · 早饭一定吃 · 每天两盒奶").font(.system(size: 12)).foregroundStyle(PS.ink3)
@@ -445,7 +446,7 @@ struct AAView: View {
                 .font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(hx(0xffd27a))
                 .contentTransition(.numericText()).animation(.spring, value: each)
             ShareLink(item: "今天这顿一共 ¥\(String(format: "%.2f", total))，\(people) 个人，每人 ¥\(String(format: "%.2f", each))～（饭票算的）") {
-                Label("发到群里", systemImage: "square.and.arrow.up").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
+                Label("发到群里", systemImage: "square.and.arrow.up").font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed)
                     .frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
             }
         }
@@ -471,7 +472,7 @@ struct HappyView: View {
                 if !on { boom += 1 }
                 if let h = AppModelRef.home { PushPlan.reset(); PushPlan.sync(h) }
             }
-            .font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+            .font(.system(size: 17, weight: .heavy)).foregroundStyle(PS.onRed)
             .frame(maxWidth: .infinity).frame(height: 52).background(on ? Color.white.opacity(0.1) : PS.red, in: Capsule())
             .buttonStyle(.press(0.95))
         }
@@ -537,7 +538,7 @@ struct IntentView: View {
                 .padding(14).glassCard(cornerRadius: 18)
             PerkChips(items: picks) { text = $0 }
             Button("就这个") { PerkStore.intent = text; dismiss() }
-                .font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
+                .font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed).frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
             Text("一周只写一句。周日晚上管饭猫会问你：这周做到了吗？做到一半也算。").font(.system(size: 12)).foregroundStyle(PS.ink3)
         }
     }
@@ -713,7 +714,7 @@ struct RestartView: View {
             Text(restart.isEmpty ? "随时可以重新开始" : "重新开始第 \(PerkStore.daysSince(restart)) 天").font(.system(size: 22, weight: .heavy)).foregroundStyle(.white)
             Text("以前断掉的不算失败，记录也都还在。点一下，从今天算第一天。").font(.system(size: 13)).foregroundStyle(PS.ink2).multilineTextAlignment(.center)
             Button(restart.isEmpty ? "从今天重新开始" : "再重新开始一次") { restart = PerkStore.today; boom += 1 }
-                .font(.system(size: 17, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 52).background(PS.red, in: Capsule())
+                .font(.system(size: 17, weight: .heavy)).foregroundStyle(PS.onRed).frame(maxWidth: .infinity).frame(height: 52).background(PS.red, in: Capsule())
                 .buttonStyle(.press(0.95))
         }
         .sensoryFeedback(.success, trigger: boom)

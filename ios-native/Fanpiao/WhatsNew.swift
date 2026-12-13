@@ -4,6 +4,8 @@ import SwiftUI
 
 enum WhatsNew {
     static let items: [(String, String, String, UInt32)] = [
+        ("circle.lefthalf.filled", "黑金配色", "照着 Msats 重新调了色：苹果那种纯黑底、深灰卡片、金黄强调色。设置 → 首页样式 底下能换回「饭票红」。", 0xfec500),
+        ("cube.fill", "每个动画都是立体的", "卡片翻过去换下一顿、按钮像压进屏幕、页面从下面翻起来、列表滑到边上像贴在圆筒上；打开软件是金黄 3D 的 fanpiao 从屏幕里拉出来，每个功能页顶上也有自己的金黄立体标志。", 0xfec500),
         ("music.note.house.fill", "真正的音乐：接 Apple Music", "首页音乐胶囊点开是完整的音乐页：热门歌单、搜歌，用 Apple Music 放（开会员听完整，没开试听 30 秒）；「音乐」App 资料库里你自己的歌单直接放。锁屏、耳机都能切歌。", 0xfa2d48),
         ("square.and.arrow.down.on.square", "导入歌单", "QQ 音乐、网易云、Spotify 等的歌单链接，或者一行一首的歌名，粘进来点「解析」，饭票去 Apple Music 里找一样的歌，存成你的歌单。", 0xff8a90),
         ("folder.fill", "本地音乐", "右上角换成「本地音乐」：从「文件」导入 mp3、m4a、flac，存在手机里离线放。原来的 5 首小曲在「饭票小曲」里。", 0xffd27a),

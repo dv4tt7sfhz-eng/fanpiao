@@ -1,0 +1,368 @@
+import SwiftUI
+import SceneKit
+
+// MARK: - 6.0 金黄 3D 标志动画（照着 Msats「教练」页做的）
+//
+// 用户发了 Msats 的录屏：点进「教练」时，镜头一开始贴在标志上（整屏都是黄色、带动态模糊），
+// 然后一边转一边往后拉，露出一个金黄色的立体标志，停在页面顶上，下面的玻璃卡片透出后面的黄色。
+// 用户要：打开软件做一个一样的动画，字母是 fanpiao；不同功能各做一个这样的黄色立体动画。
+// 做法：SceneKit 里一个「C 形圆环 + 字」的立体标志（字是挤出来的真 3D 字，有倒角高光），
+// 相机从贴近圆环的地方沿一条弧线拉远、同时转正，开动态模糊；停下后标志跟着手机倾斜轻轻转。
+
+enum EmblemKind {
+    case launch, perks, persona, diff, music, style, push, week, me
+
+    func glyph() -> String {
+        switch self {
+        case .launch: return "fanpiao"
+        case .perks: return Persona.code.isEmpty ? "16" : Persona.code
+        case .persona: return "MBTI"
+        case .diff: return "变"
+        case .music: return "♪"
+        case .style: return "5"
+        case .push: return "铃"
+        case .week: return "7"
+        case .me: return "我"
+        }
+    }
+}
+
+/// 搭标志和相机（不在主线程上的东西：里面的动作回调在 3D 渲染线程跑）
+enum EmblemBuild {
+    static let gold = UIColor(red: 254 / 255, green: 197 / 255, blue: 0, alpha: 1)
+
+    static func material(_ c: UIColor, emission: CGFloat, rough: CGFloat = 0.32, metal: CGFloat = 0.15) -> SCNMaterial {
+        let m = SCNMaterial()
+        m.lightingModel = .physicallyBased
+        m.diffuse.contents = c
+        m.metalness.contents = metal
+        m.roughness.contents = rough
+        m.emission.contents = c.withAlphaComponent(1)
+        m.emission.intensity = emission
+        return m
+    }
+
+    /// 中性的环境光（上白下黑），金色才有干净的高光
+    static let env: UIImage = {
+        UIGraphicsImageRenderer(size: CGSize(width: 256, height: 128)).image { ctx in
+            let cs = CGColorSpaceCreateDeviceRGB()
+            let g = CGGradient(colorsSpace: cs, colors: [UIColor.white.cgColor, UIColor(white: 0.55, alpha: 1).cgColor, UIColor(white: 0.05, alpha: 1).cgColor] as CFArray,
+                               locations: [0, 0.45, 1])!
+            ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 128), options: [])
+        }
+    }()
+
+    /// 圆环半径 1，字在中间；正面在 z ≈ 0.08
+    static func emblem(_ text: String) -> SCNNode {
+        let root = SCNNode()
+        let front = material(gold, emission: 0.18)
+        let side = material(UIColor(red: 0.78, green: 0.56, blue: 0, alpha: 1), emission: 0.05, rough: 0.4)
+        let bevel = material(UIColor(red: 1, green: 0.86, blue: 0.35, alpha: 1), emission: 0.25, rough: 0.18, metal: 0.4)
+
+        // C 形圆环：缺口在右下（字的尾巴从这里出去，和 Msats 一样）
+        let arc = UIBezierPath(arcCenter: .zero, radius: 1, startAngle: -0.55, endAngle: -0.55 + 5.2, clockwise: true)
+        let outline = arc.cgPath.copy(strokingWithWidth: 0.2, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        let ringPath = UIBezierPath(cgPath: outline)
+        ringPath.flatness = 0.002
+        let ring = SCNShape(path: ringPath, extrusionDepth: 0.16)
+        ring.chamferRadius = 0.04
+        ring.chamferMode = .both
+        ring.materials = [front, front, side, bevel, bevel]
+        root.addChildNode(SCNNode(geometry: ring))
+
+        // 字：苹果圆体最粗那一档；中文用苹方
+        let cjk = text.unicodeScalars.contains { $0.value >= 0x2E80 }
+        let size: CGFloat = 100
+        let font: UIFont = {
+            if cjk { return UIFont(name: "PingFangSC-Semibold", size: size) ?? .systemFont(ofSize: size, weight: .heavy) }
+            let base = UIFont.systemFont(ofSize: size, weight: .black)
+            if let d = base.fontDescriptor.withDesign(.rounded) { return UIFont(descriptor: d, size: size) }
+            return base
+        }()
+        let t = SCNText(string: text, extrusionDepth: 16)
+        t.font = font
+        t.flatness = 0.15
+        t.chamferRadius = 3.5
+        t.materials = [front, front, side, bevel]
+        let tn = SCNNode(geometry: t)
+        let (mn, mx) = t.boundingBox
+        let w = CGFloat(mx.x - mn.x), h = CGFloat(mx.y - mn.y)
+        // 字越多越扁：长的（fanpiao）宽 1.9，短的（我、7）高 1.05
+        let target: CGFloat = text.count >= 4 ? 1.9 / max(w, 1) : min(1.05 / max(h, 1), 1.45 / max(w, 1))
+        tn.pivot = SCNMatrix4MakeTranslation((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, (mn.z + mx.z) / 2)
+        tn.scale = SCNVector3(target, target, target)
+        // 往右斜一点，像手写的那样有速度感
+        let shear = SCNNode()
+        var m = matrix_identity_float4x4
+        m.columns.1 = simd_float4(text.count >= 4 ? 0.2 : 0.12, 1, 0, 0)
+        shear.simdTransform = m
+        shear.addChildNode(tn)
+        shear.position = SCNVector3(0, text.count >= 4 ? -0.02 : 0, 0.02)
+        root.addChildNode(shear)
+        return root
+    }
+
+    struct Pose { var p: simd_float3; var roll: Float }
+
+    /// 相机：从贴着圆环左上角（整屏黄色）沿弧线拉远、转正，停在 end
+    static func pose(_ t: Float, end: Pose) -> Pose {
+        let start = Pose(p: simd_float3(-0.82, 0.62, 0.36), roll: -0.7)
+        let k = min(max(t, 0), 1)
+        // 拉远用对数插值（每一帧放大的比例一样，像 Msats 那样「刷」地一下拉开），平移快一点先到位
+        let ez = 1 - pow(1 - k, 3.2)
+        let exy = 1 - pow(1 - k, 2.4)
+        let er = 1 - pow(1 - k, 2.8)
+        let z = start.p.z * pow(end.p.z / start.p.z, ez)
+        // 中途往右甩一点（扫过字），再回到中间
+        let swing = sin(k * .pi) * 0.55 * (1 - k)
+        let x = start.p.x + (end.p.x - start.p.x) * exy + swing
+        let y = start.p.y + (end.p.y - start.p.y) * exy
+        return Pose(p: simd_float3(x, y, z), roll: start.roll + (end.roll - start.roll) * er)
+    }
+
+    /// 相机那一段飞行（回调在 3D 渲染线程跑，所以放在这里建）
+    static func fly(end: Pose, duration dur: Double, done: @escaping () -> Void) -> SCNAction {
+        let move = SCNAction.customAction(duration: dur) { n, e in
+            let k = Float(e / CGFloat(dur))
+            let p = pose(k, end: end)
+            n.simdPosition = p.p
+            n.simdEulerAngles = simd_float3(0, 0, p.roll)
+            // 快停的时候把模糊收掉
+            n.camera?.motionBlurIntensity = CGFloat(max(0, 0.9 * (1 - k * 1.25)))
+        }
+        return .sequence([move, .run { _ in done() }])
+    }
+
+    static func scene() -> SCNScene {
+        let s = SCNScene()
+        s.lightingEnvironment.contents = env
+        s.lightingEnvironment.intensity = 1.1
+        let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 900
+        key.eulerAngles = SCNVector3(-0.55, -0.6, 0); s.rootNode.addChildNode(key)
+        let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 180
+        s.rootNode.addChildNode(amb)
+        let rim = SCNNode(); rim.light = SCNLight(); rim.light!.type = .directional; rim.light!.intensity = 500
+        rim.light!.color = UIColor(red: 1, green: 0.9, blue: 0.6, alpha: 1)
+        rim.eulerAngles = SCNVector3(-0.2, .pi * 0.8, 0); s.rootNode.addChildNode(rim)
+        return s
+    }
+}
+
+/// 视图有了大小才开始（要按宽高算标志最后停在哪）
+final class EmblemSCNView: SCNView {
+    var onLayout: ((CGSize) -> Void)?
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.width > 10, bounds.height > 10, let f = onLayout { onLayout = nil; f(bounds.size) }
+    }
+}
+
+/// 金黄立体标志。centerY：标志最后停在离视图顶多少点；diameter：最后多大（点）
+struct Emblem3D: UIViewRepresentable {
+    let text: String
+    var centerY: CGFloat
+    var diameter: CGFloat
+    var duration: Double = 1.3
+    var onSettle: (() -> Void)? = nil
+
+    func makeCoordinator() -> Coord { Coord() }
+
+    func makeUIView(context: Context) -> EmblemSCNView {
+        let v = EmblemSCNView(frame: .zero, options: [SCNView.Option.preferredRenderingAPI.rawValue: SCNRenderingAPI.metal.rawValue])
+        v.backgroundColor = .clear
+        v.isOpaque = false
+        v.antialiasingMode = .multisampling4X
+        v.preferredFramesPerSecond = 60
+        v.rendersContinuously = true
+        v.isPlaying = true
+        v.isUserInteractionEnabled = false
+        let c = context.coordinator
+        c.onSettle = onSettle
+        let s = EmblemBuild.scene()
+        v.scene = s
+        v.delegate = c
+        c.holder.addChildNode(EmblemBuild.emblem(text))
+        s.rootNode.addChildNode(c.holder)
+        c.cam.camera = SCNCamera()
+        c.cam.camera!.projectionDirection = .horizontal
+        c.cam.camera!.fieldOfView = 40
+        c.cam.camera!.zNear = 0.01
+        s.rootNode.addChildNode(c.cam)
+        v.pointOfView = c.cam
+        let (cy, dia, dur) = (centerY, diameter, duration)
+        v.onLayout = { [weak c] size in
+            c?.start(size: size, centerY: cy, diameter: dia, duration: dur)
+        }
+        return v
+    }
+
+    func updateUIView(_ v: EmblemSCNView, context: Context) {}
+
+    final class Coord: NSObject, SCNSceneRendererDelegate {
+        let holder = SCNNode()
+        let cam = SCNNode()
+        var onSettle: (() -> Void)?
+        var settled = false
+        var t0 = CACurrentMediaTime()
+
+        @MainActor func start(size: CGSize, centerY: CGFloat, diameter: CGFloat, duration: Double) {
+            // 最后：标志直径 = diameter 点。横向视角 40°，可见宽度 W = 2·D·tan20°
+            let span: Float = 2.25                         // 圆环加粗边的总宽
+            let frac = Float(diameter / size.width)
+            let tanH = Float(tan(20 * Double.pi / 180))
+            let D = span / (frac * 2 * tanH)
+            let visW = 2 * D * tanH
+            let visH = visW * Float(size.height / size.width)
+            let offY = (0.5 - Float(centerY / size.height)) * visH   // 标志在中心上方多少
+            let end = EmblemBuild.Pose(p: simd_float3(0, -offY, D), roll: 0)
+            let animate = Depth.on && duration > 0
+            if !animate {
+                cam.simdPosition = end.p
+                settled = true
+                DispatchQueue.main.async { [weak self] in self?.onSettle?() }
+                return
+            }
+            cam.camera?.motionBlurIntensity = 0.9
+            let p0 = EmblemBuild.pose(0, end: end)
+            cam.simdPosition = p0.p
+            cam.simdEulerAngles = simd_float3(0, 0, p0.roll)
+            cam.runAction(EmblemBuild.fly(end: end, duration: duration) { [weak self] in
+                DispatchQueue.main.async {
+                    UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.7)
+                    self?.settled = true
+                    self?.onSettle?()
+                }
+            })
+            // 停下前标志轻轻「顶」一下（落稳的弹性）
+            let pop = SCNAction.sequence([.wait(duration: dur * 0.82), .scale(to: 1.045, duration: 0.12), .scale(to: 1, duration: 0.22)])
+            holder.runAction(pop)
+            t0 = CACurrentMediaTime()
+        }
+
+        func renderer(_ r: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+            // 停稳以后：跟着手机倾斜转一点，再慢慢晃
+            let t = Float(CACurrentMediaTime() - t0)
+            let w: Float = settled ? 1 : 0
+            holder.eulerAngles.y = w * (Float(Tilt.rawRoll) * 0.35 + 0.08 * sin(t * 0.8))
+            holder.eulerAngles.x = w * (Float(Tilt.rawPitch) * -0.22 + 0.04 * sin(t * 0.6))
+        }
+    }
+}
+
+/// 页面顶上的标志：占 height 高；拉镜头那一下的黄色会铺到下面的卡片后面（卡片是玻璃，透出黄色）
+struct EmblemHeader: View {
+    let kind: EmblemKind
+    var glyph: String? = nil
+    var height: CGFloat = 210
+    @State private var tilt = Tilt.shared
+
+    var body: some View {
+        let H = max(UIScreen.main.bounds.height, 700)
+        Color.clear
+            .frame(height: height)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .top) {
+                Emblem3D(text: glyph ?? kind.glyph(), centerY: height * 0.5, diameter: height * 0.82)
+                    .frame(height: H)
+                    .padding(.horizontal, -16)
+                    .allowsHitTesting(false)
+            }
+            .onAppear { tilt.start() }
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: 打开软件的动画
+
+struct LaunchIntro: View {
+    let done: () -> Void
+    @State private var tag = false
+    @State private var out = false
+    @State private var finished = false
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            // 背后一团很淡的金光，标志停下时亮一下
+            RadialGradient(colors: [Color(hex: 0xfec500).opacity(tag ? 0.22 : 0), .clear], center: .center, startRadius: 0, endRadius: 320)
+                .ignoresSafeArea()
+                .animation(.easeOut(duration: 0.6), value: tag)
+            GeometryReader { g in
+                Emblem3D(text: "fanpiao", centerY: g.size.height * 0.46, diameter: g.size.width * 0.7, duration: 1.35) {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { tag = true }
+                }
+            }
+            .ignoresSafeArea()
+            VStack(spacing: 6) {
+                Spacer()
+                Text("饭票").font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Text("下一顿，吃这个").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+            }
+            .padding(.bottom, 90)
+            .opacity(tag ? 1 : 0)
+            .offset(y: tag ? 0 : 14)
+            .rotation3DEffect(.degrees(tag ? 0 : -50), axis: (1, 0, 0), anchor: .bottom, perspective: 0.5)
+        }
+        .opacity(out ? 0 : 1)
+        .scaleEffect(out ? 1.12 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture { finish() }
+        .task {
+            try? await Task.sleep(for: .seconds(LaunchArgs.has("-fpIntroHold") ? 6 : 2.4))
+            finish()
+        }
+        .accessibilityLabel("饭票")
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        withAnimation(.easeIn(duration: 0.38)) { out = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { done() }
+    }
+}
+
+/// 设置里：配色 + 打开动画
+struct LookPicker: View {
+    @AppStorage(Look.key) private var look = "gold"
+    @AppStorage("fp.intro") private var intro = true
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("配色").font(.system(size: 15, weight: .bold))
+            HStack(spacing: 10) {
+                swatch("gold", "黑金", "照着 Msats：纯黑、深灰卡片、金黄", [hx(0x000000), hx(0x1c1c1e), hx(0xfec500)])
+                swatch("red", "饭票红", "原来的红色卡片", [hx(0x0c0a0b), hx(0xe8434c), hx(0xa9d38f)])
+            }
+            Toggle(isOn: $intro) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("打开时的标志动画").font(.system(size: 15, weight: .bold))
+                    Text("金黄的 fanpiao 从屏幕里拉出来，点一下就跳过").font(.system(size: 12)).foregroundStyle(PS.ink2)
+                }
+            }
+        }
+        .padding(14)
+        .glassCard(cornerRadius: 18)
+    }
+
+    private func swatch(_ id: String, _ name: String, _ sub: String, _ cs: [Color]) -> some View {
+        let on = look == id
+        return Button {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { look = id }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: -6) {
+                    ForEach(0..<cs.count, id: \.self) { i in
+                        Circle().fill(cs[i]).frame(width: 24, height: 24).overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+                    }
+                }
+                Text(name).font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
+                Text(sub).font(.system(size: 11)).foregroundStyle(PS.ink2).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .glassCard(cornerRadius: 16, tint: on ? hx(0xfec500).opacity(0.18) : nil, interactive: true)
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? hx(0xfec500) : .clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.press(0.96))
+    }
+}

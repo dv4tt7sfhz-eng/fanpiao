@@ -16,16 +16,34 @@ struct SlotPick: Identifiable, Hashable {
     var id: String { slot }
 }
 
+/// 6.0 配色：默认「黑金」（照着 Msats 调的，苹果系统那种纯黑底 + 系统灰卡片 + 一个金黄强调色）；设置里能换回「饭票红」
+enum Look {
+    static let key = "fp.look"
+    static var gold: Bool {
+        if let v = LaunchArgs.value("-fpLook") { return v != "red" }
+        return UserDefaults.standard.string(forKey: key) != "red"
+    }
+}
+
 enum PS {
-    static let bg = hx(0x0c0a0b)
-    static let card = hx(0x161112)
-    static let card2 = hx(0x1e1618)
+    static var bg: Color { Look.gold ? hx(0x000000) : hx(0x0c0a0b) }
+    /// 苹果深色模式的二级底色（systemGray6）
+    static var card: Color { Look.gold ? hx(0x1c1c1e) : hx(0x161112) }
+    static var card2: Color { Look.gold ? hx(0x2c2c2e) : hx(0x1e1618) }
     static let line = Color.white.opacity(0.08)
-    static let red = hx(0xe8434c)
+    /// 强调色：黑金是 Msats 的金黄，饭票红是原来的红
+    static var red: Color { Look.gold ? hx(0xfec500) : hx(0xe8434c) }
+    /// 放在强调色上面的字：金黄底用黑字才看得清
+    static var onRed: Color { Look.gold ? .black : .white }
+    /// 主卡片的玻璃底色：黑金是深灰（像 Msats 的卡片），饭票红是红
+    static var hero: Color { Look.gold ? hx(0x3a3a3c) : hx(0xe8434c) }
+    static var heroHi: Color { Look.gold ? hx(0x3a3a3c) : hx(0xd8424c) }
+    static var heroLo: Color { Look.gold ? hx(0x1c1c1e) : hx(0x8e1d27) }
     static let ink = Color.white.opacity(0.95)
-    static let ink2 = Color.white.opacity(0.6)
-    static let ink3 = Color.white.opacity(0.36)
-    static let pro = hx(0xa9d38f)
+    /// 苹果的 secondaryLabel / tertiaryLabel
+    static let ink2 = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.6)
+    static let ink3 = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.3)
+    static var pro: Color { Look.gold ? hx(0xa4d233) : hx(0xa9d38f) }
     static let warn = hx(0xff6b72)
 }
 
@@ -166,7 +184,7 @@ struct HomePage: View {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { folded = v }
         }
         .background(alignment: .top) {
-            RadialGradient(colors: [hx(0x5a1018).opacity(0.5), .clear], center: .top, startRadius: 0, endRadius: 420)
+            RadialGradient(colors: [(Look.gold ? hx(0x3a3a3c) : hx(0x5a1018)).opacity(0.5), .clear], center: .top, startRadius: 0, endRadius: 420)
                 .frame(height: 520).ignoresSafeArea()
         }
         .background(PS.bg.ignoresSafeArea())
@@ -640,9 +658,9 @@ struct NextMealCard: View {
         .background {
             RoundedRectangle(cornerRadius: 30, style: .continuous)
                 .fill(LinearGradient(stops: [
-                    .init(color: hx(0xf0505a), location: 0),
-                    .init(color: hx(0xc92f3b), location: 0.45),
-                    .init(color: hx(0x7c1520), location: 1)
+                    .init(color: Look.gold ? hx(0x3a3a3c) : hx(0xf0505a), location: 0),
+                    .init(color: Look.gold ? hx(0x2c2c2e) : hx(0xc92f3b), location: 0.45),
+                    .init(color: Look.gold ? hx(0x1c1c1e) : hx(0x7c1520), location: 1)
                 ], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .shadow(color: PS.red.opacity(0.32), radius: 24, y: 10)
         }
@@ -870,7 +888,7 @@ struct DayDoneCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(LinearGradient(colors: [hx(0xd8424c), hx(0x6e131d)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(LinearGradient(colors: [PS.heroHi, PS.heroLo], startPoint: .topLeading, endPoint: .bottomTrailing))
         }
     }
 }

@@ -459,6 +459,8 @@ struct HSBG: View {
     let style: HomeStyle
     var body: some View {
         let c: [Color] = {
+            // 黑金：几乎纯黑，只留很淡的金和灰（Msats 那种干净的黑底）
+            if Look.gold { return [hx(0xfec500).opacity(0.35), hx(0x8a6a10).opacity(0.5), hx(0x3a3a3c)] }
             switch style {
             case .ticket: return [hx(0xe8434c), hx(0xffb04a), hx(0x7a2cff)]
             case .receipt: return [hx(0xd9a066), hx(0x3a6bff), hx(0xe8434c)]
@@ -946,7 +948,7 @@ struct HSHero: View {
             }
             .foregroundStyle(.white)
             .padding(compact ? 18 : 20)
-            .glassCard(cornerRadius: 32, tint: PS.red.opacity(0.55))
+            .glassCard(cornerRadius: 32, tint: PS.hero.opacity(0.55))
             .id(f.id)
             .transition(.cardSwap)
         } else {
@@ -1304,7 +1306,7 @@ struct HSTicket: View {
                 Capsule().fill(LinearGradient(colors: [hx(0xffd27a), hx(0xff8a90), hx(0xb48cff)], startPoint: .leading, endPoint: .trailing))
                     .frame(height: 2).padding(.horizontal, 40).padding(.top, 1).opacity(0.7)
             }
-            .glassIn(TicketShape(radius: 30, notchFromBottom: stub), tint: PS.red.opacity(0.55))
+            .glassIn(TicketShape(radius: 30, notchFromBottom: stub), tint: PS.hero.opacity(0.55))
             .id(f.id)
             .transition(.cardSwap)
         } else {
@@ -1342,7 +1344,7 @@ struct HSTicketHome: View {
                         .frame(maxWidth: .infinity)
                         .background {
                             RoundedRectangle(cornerRadius: 30, style: .continuous)
-                                .fill(LinearGradient(colors: [hx(i == 0 ? 0x4a161c : 0x33100f), hx(0x1c0709)], startPoint: .top, endPoint: .bottom))
+                                .fill(LinearGradient(colors: Look.gold ? [hx(i == 0 ? 0x2c2c2e : 0x232325), hx(0x111113)] : [hx(i == 0 ? 0x4a161c : 0x33100f), hx(0x1c0709)], startPoint: .top, endPoint: .bottom))
                                 .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.6))
                         }
                     }
@@ -1636,7 +1638,7 @@ struct HomeStyleThumb: View {
         case .bento:
             VStack(spacing: 4) {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(LinearGradient(colors: [hx(0xd8424c), hx(0x8e1d27)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(LinearGradient(colors: [PS.heroHi, PS.heroLo], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(height: 28)
                 HStack(spacing: 4) { tile(PS.pro); tile(DrinksRow.blue) }
                 HStack(spacing: 4) { tile(hx(0xc8935a)); tile(DrinksRow.brown) }
@@ -1649,7 +1651,7 @@ struct HomeStyleThumb: View {
                     .scaleEffect(0.9, anchor: .top)
                     .offset(y: -8)
                 TicketShape(radius: 9, notchFromBottom: 22, notchR: 5)
-                    .fill(LinearGradient(colors: [hx(0xd8424c), hx(0x8e1d27)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [PS.heroHi, PS.heroLo], startPoint: .top, endPoint: .bottom))
                     .frame(width: 66, height: 74)
                     .overlay(alignment: .bottom) {
                         HLine().stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(Color.white.opacity(0.55))
@@ -1676,7 +1678,7 @@ struct HomeStyleThumb: View {
             // 一张「此刻」场景卡，下面是底栏玻璃浮窗（它就是从浮窗里长出来的）
             VStack(spacing: 5) {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(LinearGradient(colors: [hx(0xd8424c), hx(0x8e1d27)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(LinearGradient(colors: [PS.heroHi, PS.heroLo], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 62, height: 52)
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -1755,6 +1757,7 @@ struct HomeStylePicker: View {
         .padding(14)
         .glassCard(cornerRadius: 18)
         DepthToggle()
+        LookPicker()
     }
 }
 
@@ -1762,6 +1765,7 @@ struct HomeStylePicker: View {
 struct HomeStyleSheet: View {
     var body: some View {
         SheetFrame(title: "首页样式") {
+            EmblemHeader(kind: .style)
             Text("选一个，首页马上换成这个样子。第 5 种「此刻场景」是按时间换场景的那一套（原来的旧版）：打开先看现在该做什么——早上选档、饭点吃什么、过了饭点补记、晚上排明天。吃了什么、计划这些数据都是同一份，随时能换回来。")
                 .font(.system(size: 14)).foregroundStyle(PS.ink2)
             HomeStylePicker()
@@ -1785,7 +1789,7 @@ struct HSWelcome: View {
         }
         .padding(14)
         .glassCard(cornerRadius: 22, tint: PS.red.opacity(0.18))
-        .transition(.opacity.combined(with: .move(edge: .top)))
+        .transition(.depthDrop)
     }
 }
 
@@ -1801,7 +1805,7 @@ struct HSRotateBar: View {
             Spacer(minLength: 0)
             Button("留着", action: keep).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
                 .padding(.horizontal, 12).frame(height: 30).glassCapsule()
-            Button("换一个", action: next).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+            Button("换一个", action: next).font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.onRed)
                 .padding(.horizontal, 12).frame(height: 30).background(PS.red, in: Capsule())
         }
         .buttonStyle(.press(0.94))

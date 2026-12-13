@@ -17,6 +17,8 @@ struct WeekPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("这周").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
+                // 6.0 金黄立体标志（照着 Msats 教练页：从整屏黄色拉出来）
+                EmblemHeader(kind: .week, height: 170)
                 summary
                 // 5.4 今天的心情、打卡
                 TodayCheckCard()
@@ -136,6 +138,7 @@ struct MyPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("我的").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
+                EmblemHeader(kind: .me, height: 170)
                 head
                 group("吃什么、花多少") {
                     row("target", "目标和身体资料", goalText, .profile)

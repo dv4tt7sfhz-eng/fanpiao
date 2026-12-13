@@ -50,6 +50,14 @@ extension Color {
 struct Backdrop: View {
     let accent: Accent
     var body: some View {
+        if Look.gold && accent.id.isEmpty {
+            ZStack {
+                Color.black
+                RadialGradient(colors: [Color(hex: 0xfec500).opacity(0.08), .clear], center: UnitPoint(x: 0, y: -0.05), startRadius: 0, endRadius: 420)
+                RadialGradient(colors: [Color(hex: 0x3a3a3c).opacity(0.35), .clear], center: UnitPoint(x: 1.1, y: 0.3), startRadius: 0, endRadius: 400)
+            }
+            .ignoresSafeArea()
+        } else {
         ZStack {
             Color(hex: 0x0c0a0b)
             RadialGradient(colors: [accent.glowA.opacity(0.55), .clear], center: UnitPoint(x: 0, y: -0.05), startRadius: 0, endRadius: 420)
@@ -57,6 +65,7 @@ struct Backdrop: View {
             RadialGradient(colors: [Color(hex: 0x4d4436).opacity(0.35), .clear], center: UnitPoint(x: -0.1, y: 1.05), startRadius: 0, endRadius: 360)
         }
         .ignoresSafeArea()
+        }
     }
 }
 

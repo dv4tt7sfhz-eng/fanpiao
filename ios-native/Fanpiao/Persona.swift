@@ -426,6 +426,7 @@ struct PersonaSheet: View {
 
     private var pick: some View {
         VStack(alignment: .leading, spacing: 14) {
+            EmblemHeader(kind: .persona, height: 190)
             Text("选你的 MBTI，首页、管饭猫说话的方式和提醒会换成适合你的样子。不准随时能改。")
                 .font(.system(size: 14)).foregroundStyle(PS.ink2)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
@@ -444,7 +445,7 @@ struct PersonaSheet: View {
             }
             Button { withAnimation { ans = []; step = 1 } } label: {
                 Label("不知道？做 4 道吃饭小题", systemImage: "questionmark.bubble.fill")
-                    .font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
+                    .font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed)
                     .frame(maxWidth: .infinity).frame(height: 52)
                     .background(PS.red, in: Capsule())
             }
@@ -488,7 +489,7 @@ struct PersonaSheet: View {
             Button {
                 Task { await Persona.apply(code, model: model); dismiss() }
             } label: {
-                Text("就用这个").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+                Text("就用这个").font(.system(size: 17, weight: .heavy)).foregroundStyle(PS.onRed)
                     .frame(maxWidth: .infinity).frame(height: 54).background(PS.red, in: Capsule())
             }
             .buttonStyle(.press(0.96))
@@ -544,7 +545,7 @@ struct PersonaCard: View {
         .padding(22)
         .frame(height: 420)
         .background(
-            LinearGradient(colors: [hx(0xc8323c), hx(0x5a0d16), hx(0x1a0507)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            LinearGradient(colors: Look.gold ? [hx(0x3a3a3c), hx(0x1c1c1e), hx(0x000000)] : [hx(0xc8323c), hx(0x5a0d16), hx(0x1a0507)], startPoint: .topLeading, endPoint: .bottomTrailing),
             in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
         .depthTilt(12, shine: true, radius: 28)
@@ -567,7 +568,7 @@ struct PersonaSettings: View {
         VStack(alignment: .leading, spacing: 14) {
             Button { sheet = true } label: {
                 HStack(spacing: 12) {
-                    Text(t?.code ?? "?").font(.system(size: 22, weight: .black, design: .rounded)).foregroundStyle(.white)
+                    Text(t?.code ?? "?").font(.system(size: 22, weight: .black, design: .rounded)).foregroundStyle(PS.onRed)
                         .frame(width: 66, height: 50).background(PS.red.opacity(0.85), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(t?.name ?? "还没选").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
@@ -614,6 +615,7 @@ struct PushPreview: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         SheetFrame(title: "提醒预览") {
+            EmblemHeader(kind: .push, height: 180)
             let t = Persona.type
             Text(t == nil ? "还没选类型，先在「我的饭票人格」里选一个。" : "\(t!.code) \(t!.name)：每天最多 \(t!.cap) 条，23 点到 7 点不推；已经做了的事不会再提醒；同一种提醒连着 3 次没点开，就隔一天推一次。")
                 .font(.system(size: 14)).foregroundStyle(PS.ink2)

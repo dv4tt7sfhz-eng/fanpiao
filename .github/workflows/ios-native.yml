@@ -118,6 +118,28 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.0 黑金 + 立体标志：提交说明里有 [gold] 时只拍这些
+          if [[ "$MSG" == *"[gold]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            for v in 1 2 3 4; do shotl g-home$v $H $N -fpHomeV $v; done
+            shotl g-red $H $N -fpHomeV 2 -fpLook red
+            shotl g-perks $H $N -fpMBTI ENFP -fpPerks
+            shotl g-diff $H $N -fpDiff
+            shotl g-style $H -fpRoute homeStyle
+            shotl g-week $H $N -fpTab 1
+            shotl g-me $H $N -fpTab 3
+            shotl g-intro $H $N -fpIntro -fpIntroHold
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 25; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec gv-intro 12 $H $N -fpIntro -fpIntroHold
+            rec gv-perks 14 $H $N -fpMBTI ENFP -fpPerks
+            rec gv-me 14 $H $N -fpTab 3
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition|fp3d" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 5.9 立体：提交说明里有 [depth] 时只拍这些
           if [[ "$MSG" == *"[depth]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

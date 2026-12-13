@@ -241,13 +241,13 @@ struct BlindBox: View {
 
     @ViewBuilder private func face(back: Bool) -> some View {
         RoundedRectangle(cornerRadius: 28, style: .continuous)
-            .fill(back ? AnyShapeStyle(LinearGradient(colors: [hx(0xe8434c), hx(0x5a0d16)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .fill(back ? AnyShapeStyle(LinearGradient(colors: Look.gold ? [hx(0xfec500), hx(0x9a7400)] : [hx(0xe8434c), hx(0x5a0d16)], startPoint: .topLeading, endPoint: .bottomTrailing))
                        : AnyShapeStyle(LinearGradient(colors: [hx(0x2a2433), hx(0x121016)], startPoint: .top, endPoint: .bottom)))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: 1.2))
             .overlay {
                 if back {
                     VStack(spacing: 10) {
-                        Text("?").font(.system(size: 110, weight: .black, design: .rounded)).foregroundStyle(.white.opacity(0.9))
+                        Text("?").font(.system(size: 110, weight: .black, design: .rounded)).foregroundStyle(PS.onRed.opacity(0.9))
                         Text("饭票").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white.opacity(0.7))
                     }
                 } else {
@@ -258,7 +258,7 @@ struct BlindBox: View {
                     }
                 }
             }
-            .shadow(color: hx(0xe8434c).opacity(0.5), radius: 30)
+            .shadow(color: PS.red.opacity(0.5), radius: 30)
     }
 }
 

@@ -99,12 +99,12 @@ struct HSSceneCard: View {
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .glassCard(cornerRadius: 18, tint: hx(0xff8a90).opacity(0.12))
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(.depthDrop)
             }
             if let n = model.now, let h = model.home, let s = SceneTalk.spec(n, h, model: model) {
                 card(s)
                     .id(s.key)
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top)), removal: .opacity))
+                    .transition(.depthDrop)
             }
         }
         .animation(.spring(response: 0.5, dampingFraction: 0.86), value: model.now?.key)
@@ -235,6 +235,7 @@ struct DiffSheet: View {
 
     var body: some View {
         SheetFrame(title: "今天不一样") {
+            EmblemHeader(kind: .diff, height: 170)
             Text(intro).font(.system(size: 14)).foregroundStyle(PS.ink2)
             ForEach(opts, id: \.id) { o in
                 let on = isOn(o.id)
