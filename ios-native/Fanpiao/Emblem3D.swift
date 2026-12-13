@@ -234,7 +234,7 @@ struct Emblem3D: UIViewRepresentable {
                 }
             })
             // 停下前标志轻轻「顶」一下（落稳的弹性）
-            let pop = SCNAction.sequence([.wait(duration: dur * 0.82), .scale(to: 1.045, duration: 0.12), .scale(to: 1, duration: 0.22)])
+            let pop = SCNAction.sequence([.wait(duration: duration * 0.82), .scale(to: 1.045, duration: 0.12), .scale(to: 1, duration: 0.22)])
             holder.runAction(pop)
             t0 = CACurrentMediaTime()
         }
