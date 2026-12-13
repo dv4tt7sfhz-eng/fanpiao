@@ -55,9 +55,10 @@ enum EmblemBuild {
     /// 圆环半径 1，字在中间；正面在 z ≈ 0.08
     static func emblem(_ text: String) -> SCNNode {
         let root = SCNNode()
-        let front = material(gold, emission: 0.18)
-        let side = material(UIColor(red: 0.78, green: 0.56, blue: 0, alpha: 1), emission: 0.05, rough: 0.4)
-        let bevel = material(UIColor(red: 1, green: 0.86, blue: 0.35, alpha: 1), emission: 0.25, rough: 0.18, metal: 0.4)
+        // 6.1.2 像金属的金（以前自发光太强，看起来是柠檬黄塑料）：正面 #FEC500、金属感更强；侧面更深；倒角最亮
+        let front = material(gold, emission: 0.05, rough: 0.26, metal: 0.55)
+        let side = material(UIColor(red: 0.66, green: 0.45, blue: 0, alpha: 1), emission: 0.02, rough: 0.34, metal: 0.6)
+        let bevel = material(UIColor(red: 1, green: 0.88, blue: 0.5, alpha: 1), emission: 0.1, rough: 0.14, metal: 0.75)
 
         // C 形圆环：缺口朝右（三点钟方向，稍微偏下），长的字（fanpiao、ENFP）尾巴从缺口穿出去，不会被圆环挡住
         let gapMid: CGFloat = -0.12, gap: CGFloat = 1.12
@@ -138,7 +139,7 @@ enum EmblemBuild {
     static func scene() -> SCNScene {
         let s = SCNScene()
         s.lightingEnvironment.contents = env
-        s.lightingEnvironment.intensity = 1.1
+        s.lightingEnvironment.intensity = 1.45
         let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 900
         key.eulerAngles = SCNVector3(-0.55, -0.6, 0); s.rootNode.addChildNode(key)
         let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 180
@@ -154,13 +155,15 @@ enum EmblemBuild {
 /// 第二次打开同一个字直接复用。软件一打开就先把常用的几个搭好。
 final class EmblemCache: @unchecked Sendable {
     static let shared = EmblemCache()
+    /// 页面真的要用的走快队列；提前搭的走慢队列（不挡着要用的）
     private let q = DispatchQueue(label: "fp.emblem", qos: .userInitiated)
+    private let slow = DispatchQueue(label: "fp.emblem.prewarm", qos: .utility)
     private let lock = NSLock()
     private var protos: [String: SCNNode] = [:]
     private var waiting: [String: [(SCNNode) -> Void]] = [:]
 
     /// 要一个标志；搭好了在主线程回调（搭过的几乎马上）
-    func get(_ text: String, _ done: @escaping (SCNNode) -> Void) {
+    func get(_ text: String, prewarm: Bool = false, _ done: @escaping (SCNNode) -> Void) {
         lock.lock()
         if let p = protos[text] {
             lock.unlock()
@@ -171,7 +174,7 @@ final class EmblemCache: @unchecked Sendable {
         waiting[text, default: []].append(done)
         lock.unlock()
         guard first else { return }
-        q.async {
+        (prewarm ? slow : q).async {
             let n = EmblemBuild.emblem(text)
             self.lock.lock()
             self.protos[text] = n
@@ -181,7 +184,7 @@ final class EmblemCache: @unchecked Sendable {
         }
     }
 
-    func prewarm(_ texts: [String]) { for t in texts { get(t) { _ in } } }
+    func prewarm(_ texts: [String]) { for t in texts { get(t, prewarm: true) { _ in } } }
 }
 
 /// 视图有了大小才开始（要按宽高算标志最后停在哪）
@@ -207,6 +210,8 @@ struct Emblem3D: UIViewRepresentable {
     var onSettle: (() -> Void)? = nil
     /// 外面说「来不及了，用平面的」→ 不再开始
     var cancelled: Bool = false
+    /// 外面已经用平面的标志放过进场了：3D 好了以后直接停在最后的位置（不再飞一次），画出第一帧时叫 onStart
+    var skipFly: Bool = false
 
     func makeCoordinator() -> Coord { Coord() }
 
@@ -257,6 +262,7 @@ struct Emblem3D: UIViewRepresentable {
 
     func updateUIView(_ v: EmblemSCNView, context: Context) {
         context.coordinator.cancelled = cancelled
+        context.coordinator.skipFly = skipFly
     }
 
     final class Coord: NSObject, SCNSceneRendererDelegate {
@@ -271,6 +277,9 @@ struct Emblem3D: UIViewRepresentable {
         var prepared = false
         var started = false
         var cancelled = false
+        var skipFly = false
+        /// 直接停好的那种：第一帧画出来以后只叫 onStart，不飞
+        var still = false
         var settled = false
         /// 渲染线程画完下一帧后再开始飞（这时候标志已经停在起点、看得见了）
         var armFirstFrame = false
@@ -290,12 +299,13 @@ struct Emblem3D: UIViewRepresentable {
             let visH = visW * Float(size.height / size.width)
             let offY = (0.5 - Float(centerY / size.height)) * visH   // 标志在中心上方多少
             end = EmblemBuild.Pose(p: simd_float3(0, -offY, D), roll: 0)
-            if !(Depth.on && duration > 0) {
+            if !(Depth.on && duration > 0) || skipFly {
                 cam.simdPosition = end.p
                 holder.opacity = 1
                 settled = true
-                onStart?()
-                DispatchQueue.main.async { [weak self] in self?.onSettle?() }
+                still = true
+                view?.preferredFramesPerSecond = 30
+                armFirstFrame = true
                 return
             }
             let p0 = EmblemBuild.pose(0, end: end, near: near)
@@ -308,6 +318,19 @@ struct Emblem3D: UIViewRepresentable {
 
         @MainActor func beginFly() {
             guard !cancelled else { holder.opacity = 0; return }
+            // 刚要飞的时候外面已经换成平面的了：直接停好，不飞
+            if skipFly && !still {
+                still = true
+                cam.simdPosition = end.p
+                cam.simdEulerAngles = .zero
+                settled = true
+                view?.preferredFramesPerSecond = 30
+            }
+            if still {
+                onStart?()
+                DispatchQueue.main.async { [weak self] in self?.onSettle?() }
+                return
+            }
             let duration = cfg.2
             onStart?()
             cam.camera?.motionBlurIntensity = 0.9
@@ -376,38 +399,48 @@ struct EmblemHeader: View {
     var height: CGFloat = 210
     @State private var tilt = Tilt.shared
     @State private var started = false
+    /// 3D 没能马上开始：先用平面的翻进来，3D 好了再无缝换成 3D（停好的，不再飞一次）
     @State private var flat = false
     @State private var flatIn = false
+    @State private var handed = false
 
     var body: some View {
         let H = max(UIScreen.main.bounds.height, 700)
         let text = glyph ?? kind.glyph()
+        // 3D 层往上多铺一截（盖到页面标题那里），飞进来时不会被一条直边切掉
+        let lift: CGFloat = 160
         Color.clear
             .frame(height: height)
             .frame(maxWidth: .infinity)
             .background(alignment: .top) {
-                Emblem3D(text: text, centerY: height * 0.5, diameter: height * 0.82, near: false,
-                         onStart: { started = true }, cancelled: flat)
-                    .frame(height: H)
+                Emblem3D(text: text, centerY: height * 0.5 + lift, diameter: height * 0.82, near: false,
+                         onStart: {
+                             started = true
+                             if flat { withAnimation(.easeOut(duration: 0.3)) { handed = true } }
+                         },
+                         skipFly: flat)
+                    .frame(height: H + lift)
                     .padding(.horizontal, -16)
+                    .offset(y: -lift)
                     .allowsHitTesting(false)
-                    .opacity(flat ? 0 : 1)
             }
             .overlay {
-                if flat {
+                if flat && !handed {
                     FlatEmblem(text: text, size: height * 0.82)
                         .scaleEffect(flatIn ? 1 : 1.9)
                         .rotation3DEffect(.degrees(flatIn ? 0 : 60), axis: (x: 1, y: -0.6, z: 0), perspective: 0.55)
                         .opacity(flatIn ? 1 : 0)
                         .blur(radius: flatIn ? 0 : 10)
+                        .transition(.opacity)
                 }
             }
             .onAppear { tilt.start() }
             .task {
-                // 截图时可以用 -fpFlatAfter 秒数 把等 3D 的时间拉长（模拟器没有显卡，3D 第一次要好几秒）
-                try? await Task.sleep(for: .seconds(Double(LaunchArgs.value("-fpFlatAfter") ?? "") ?? 1.2))
-                guard !started else { return }
+                // 3D 0.35 秒内还没开始飞：先放平面的进场（截图时可以用 -fpFlatAfter 秒数 拉长等 3D 的时间）
+                try? await Task.sleep(for: .seconds(Double(LaunchArgs.value("-fpFlatAfter") ?? "") ?? 0.35))
+                guard !started, !Task.isCancelled else { return }
                 flat = true
+                try? await Task.sleep(for: .milliseconds(16))
                 withAnimation(.spring(response: 0.8, dampingFraction: 0.78)) { flatIn = true }
             }
             .accessibilityHidden(true)
@@ -514,9 +547,38 @@ struct LookPicker: View {
                     Text("金黄的 fanpiao 从屏幕里拉出来，点一下就跳过").font(.system(size: 12)).foregroundStyle(PS.ink2)
                 }
             }
+            // 6.1.2 桌面图标：黑金 / 原来的绿色（换的时候系统会弹一下提示，这是苹果规定的）
+            Text("桌面图标").font(.system(size: 15, weight: .bold))
+            HStack(spacing: 14) {
+                iconChoice(nil, "iconPrevGreen", "原来的绿色")
+                iconChoice("AppIconGold", "iconPrevGold", "黑金")
+                Spacer(minLength: 0)
+            }
         }
         .padding(14)
         .glassCard(cornerRadius: 18)
+    }
+
+    @State private var icon: String? = UIApplication.shared.alternateIconName
+
+    private func iconChoice(_ name: String?, _ preview: String, _ label: String) -> some View {
+        let on = icon == name
+        return Button {
+            guard UIApplication.shared.supportsAlternateIcons, !on else { return }
+            UIApplication.shared.setAlternateIconName(name) { err in
+                if err == nil { DispatchQueue.main.async { icon = name } }
+            }
+        } label: {
+            VStack(spacing: 6) {
+                Image(preview).resizable().scaledToFit().frame(width: 58, height: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(on ? hx(0xfec500) : .white.opacity(0.15), lineWidth: on ? 2 : 0.5))
+                    .rotation3DEffect(.degrees(on ? 0 : 8), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+                Text(label).font(.system(size: 11.5, weight: on ? .heavy : .semibold)).foregroundStyle(on ? .white : PS.ink2)
+            }
+        }
+        .buttonStyle(.press(0.94))
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: on)
     }
 
     private func swatch(_ id: String, _ name: String, _ sub: String, _ cs: [Color]) -> some View {

@@ -9,18 +9,25 @@ struct FanpiaoApp: App {
     @AppStorage(UIMode.key) private var legacy = false
     @AppStorage(Look.key) private var look = "gold"
     /// 打开动画：每次冷启动放一次；截图（-fpDemo）时不放，除非 -fpIntro
-    @State private var intro: Bool = {
+    @State private var intro: Bool = FanpiaoApp.wantsIntro()
+
+    static func wantsIntro() -> Bool {
         if LaunchArgs.has("-fpIntro") { return true }
         if LaunchArgs.has("-fpDemo") || LaunchArgs.has("-fpNoNews") { return false }
         return UserDefaults.standard.object(forKey: "fp.intro") as? Bool ?? true
-    }()
+    }
 
     init() {
         UNUserNotificationCenter.current().delegate = NotifDelegate.shared
         // 5.4 第一次用时的提示
         FPTips.configure()
         // 6.1.1 先在后台把打开动画和常用页面的金色标志搭好（第一次打开那一页就不卡）
-        EmblemCache.shared.prewarm(["fanpiao", EmblemKind.perks.glyph(), "7", "我", "变", "5"])
+        EmblemCache.shared.prewarm(["fanpiao"])
+        let later = [EmblemKind.perks.glyph(), "7", "我", "变", "5"]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { EmblemCache.shared.prewarm(later) }
+        // 6.1.2 3D 管饭猫和 3D 食物模型也在后台先读进来；打开动画放完之前首页不建 3D 视图（不和动画抢主线程）
+        if !Self.wantsIntro() { Boot.shared.introDone = true }
+        DispatchQueue.global(qos: .utility).async { _ = Assets3D.cat; _ = Assets3D.food }
     }
 
     var body: some Scene {
@@ -34,7 +41,10 @@ struct FanpiaoApp: App {
                 // 6.0 打开软件：金黄的 fanpiao 从屏幕里拉出来（照着 Msats 教练页）
                 .overlay {
                     if intro {
-                        LaunchIntro { intro = false }
+                        LaunchIntro {
+                            intro = false
+                            Boot.shared.introDone = true
+                        }
                             .transition(.opacity)
                             .zIndex(10)
                     }
@@ -67,18 +77,19 @@ struct RootView: View {
                         // 5.5 首页四种样式（设置里选）；截图用 -fpHomeV 0 看 5.4 的老首页
                         if LaunchArgs.value("-fpHomeV") == "0" { HomePage() } else { HomeStyled() }
                     }
+                    .barFade()
                     .toolbar(.hidden, for: .navigationBar)
                     .modifier(PerkSheets())
                 }
             }
             Tab("这周", systemImage: "chart.bar.fill", value: 1) {
                 NavigationStack {
-                    WeekPage().toolbar(.hidden, for: .navigationBar)
+                    WeekPage().barFade().toolbar(.hidden, for: .navigationBar)
                 }
             }
             Tab("我的", systemImage: "person.fill", value: 3) {
                 NavigationStack {
-                    MyPage().toolbar(.hidden, for: .navigationBar)
+                    MyPage().barFade().toolbar(.hidden, for: .navigationBar)
                 }
             }
         }
@@ -210,6 +221,8 @@ struct RootView: View {
 
     /// 截图用：-fpFresh 换一份干净的示例；-fpEaten b,l 只把这几顿打勾；-fpAte l:o_hmj 午饭吃了别的
     private func prepare() async {
+        FXBus.shared.mute = true
+        defer { FXBus.shared.mute = false; FXBus.shared.armedAt = .distantPast }
         if LaunchArgs.has("-fpFresh") { model.protoReset() }
         guard LaunchArgs.has("-fpEaten") || LaunchArgs.has("-fpAte") else { return }
         await model.refresh()

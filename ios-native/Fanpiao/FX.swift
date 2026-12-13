@@ -5,6 +5,13 @@ import SwiftUI
 // 场景卡一道光扫过；ENTP 每天第一次打开翻牌揭晓今天的首页。
 // 都只按时间算（TimelineView / keyframe），开了「减弱动态效果」就只做淡入淡出。
 
+/// 6.1.2 打开动画放完了没有：放完之前首页先不建 3D 视图（3D 管饭猫、吃了、烟花），主线程留给打开动画
+@MainActor @Observable
+final class Boot {
+    static let shared = Boot()
+    var introDone = false
+}
+
 @MainActor @Observable
 final class FXBus {
     static let shared = FXBus()
@@ -15,8 +22,10 @@ final class FXBus {
     /// 6.1.1 用户刚刚按了「记一笔 / 吃了」这类按钮的时间：只有这之后几秒内「吃了几顿」变多才放庆祝动画
     /// （打开软件时数据加载进来、或者引擎刷新，都不会再误放）
     var armedAt = Date.distantPast
+    /// 截图时程序自己打勾那几秒：不算用户按的
+    var mute = false
     func arm() { armedAt = Date() }
-    var armed: Bool { Date().timeIntervalSince(armedAt) < 8 }
+    var armed: Bool { !mute && Date().timeIntervalSince(armedAt) < 8 }
     init() {
         if let v = LaunchArgs.value("-fpBurst") {
             Task { @MainActor in try? await Task.sleep(for: .seconds(Double(v) ?? 3)); self.burst += 1 }

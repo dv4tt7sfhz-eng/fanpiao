@@ -233,7 +233,7 @@ struct MyRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: icon).font(.system(size: 17, weight: .bold)).foregroundStyle(PS.red)
-                .frame(width: 34, height: 34).background(hx(0x2a1417), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(width: 34, height: 34).background(Look.gold ? PS.red.opacity(0.14) : hx(0x2a1417), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink)
                 if !sub.isEmpty { Text(sub).font(.system(size: 12.5)).foregroundStyle(PS.ink2).lineLimit(1) }

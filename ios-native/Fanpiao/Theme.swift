@@ -75,7 +75,18 @@ extension View {
     /// 一块玻璃卡片。tint 不为空时是带颜色的玻璃。
     @ViewBuilder
     func glassCard(cornerRadius: CGFloat = 26, tint: Color? = nil, interactive: Bool = false) -> some View {
-        if #available(iOS 26.0, *) {
+        if Look.gold {
+            // 6.1.2 黑金：卡片是实心的深灰（#1C1C1E，和 Msats、苹果「健身」一样），纯黑底上玻璃没东西可折射，看起来发灰发脏
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            self.background {
+                ZStack {
+                    shape.fill(Color(hex: 0x1c1c1e))
+                    if let tint { shape.fill(tint.opacity(0.3)) }
+                    shape.strokeBorder(.white.opacity(0.07), lineWidth: 0.5)
+                }
+            }
+            .contentShape(shape)
+        } else if #available(iOS 26.0, *) {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             let g: Glass = tint.map { Glass.regular.tint($0) } ?? .regular
             self.glassEffect(interactive ? g.interactive() : g, in: shape)

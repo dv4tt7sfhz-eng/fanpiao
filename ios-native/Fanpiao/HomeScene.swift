@@ -241,18 +241,18 @@ struct DiffSheet: View {
                 let on = isOn(o.id)
                 Button { Task { busy = o.id; await toggle(o.id, on); busy = "" } } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: o.icon).font(.system(size: 18, weight: .bold)).foregroundStyle(o.tint)
-                            .frame(width: 42, height: 42).background(o.tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        Image(systemName: o.icon).font(.system(size: 18, weight: .bold)).foregroundStyle((Look.gold ? PS.red : o.tint))
+                            .frame(width: 42, height: 42).background((Look.gold ? PS.red : o.tint).opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(o.name).font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
-                            Text(on ? "已打开 · 点一下取消" : o.sub).font(.system(size: 12.5)).foregroundStyle(on ? o.tint : PS.ink2)
+                            Text(on ? "已打开 · 点一下取消" : o.sub).font(.system(size: 12.5)).foregroundStyle(on ? (Look.gold ? PS.red : o.tint) : PS.ink2)
                         }
                         Spacer(minLength: 0)
                         if busy == o.id { ProgressView().tint(.white) }
-                        else { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(on ? o.tint : PS.ink3) }
+                        else { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(on ? (Look.gold ? PS.red : o.tint) : PS.ink3) }
                     }
                     .padding(12)
-                    .glassCard(cornerRadius: 20, tint: on ? o.tint.opacity(0.14) : nil, interactive: true)
+                    .glassCard(cornerRadius: 20, tint: on ? (Look.gold ? PS.red : o.tint).opacity(0.14) : nil, interactive: true)
                 }
                 .buttonStyle(.press(0.97))
                 .disabled(!busy.isEmpty)

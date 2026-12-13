@@ -143,6 +143,7 @@ struct HomeStyled: View {
     @State private var welcome = LaunchArgs.has("-fpWelcome")
     /// 5.8 动画触发放在全局（首页被重建时不会丢）
     @State private var fx = FXBus.shared
+    @State private var boot = Boot.shared
     @State private var blind = false
     @State private var shownAt = Date()
     @AppStorage("fp.blindDay") private var blindDay = ""
@@ -193,11 +194,11 @@ struct HomeStyled: View {
         // 5.8 动画：吃了炸米粒、全部吃完放烟花 + 管饭猫跳舞、ENTP 翻牌
         // 5.9 立体：吃了 → 3D 的碗和菜；全部吃完 → 3D 烟花（管饭猫在卡片上跳舞）；关了立体就是平面的
         .overlay {
-            if Depth.on { EatStage3D(trigger: fx.burst).ignoresSafeArea().allowsHitTesting(false) }
+            if Depth.on { if boot.introDone { EatStage3D(trigger: fx.burst).ignoresSafeArea().allowsHitTesting(false) } }
             else { Burst(trigger: fx.burst, origin: .init(x: 0.5, y: 0.45)).ignoresSafeArea() }
         }
         .overlay {
-            if Depth.on { Fireworks3D(trigger: fx.fireworks).ignoresSafeArea().allowsHitTesting(false) }
+            if Depth.on { if boot.introDone { Fireworks3D(trigger: fx.fireworks).ignoresSafeArea().allowsHitTesting(false) } }
             else { Fireworks(trigger: fx.fireworks).ignoresSafeArea() }
         }
         .overlay(alignment: .center) { if !Depth.on { CatDance(trigger: fx.fireworks).offset(y: 60) } }
@@ -475,7 +476,7 @@ struct HSBG: View {
     var body: some View {
         let c: [Color] = {
             // 黑金：几乎纯黑，只留很淡的金和灰（Msats 那种干净的黑底）
-            if Look.gold { return [hx(0xfec500).opacity(0.35), hx(0x8a6a10).opacity(0.5), hx(0x3a3a3c)] }
+            if Look.gold { return [hx(0xfec500).opacity(0.12), .clear, hx(0x3a3a3c).opacity(0.6)] }
             switch style {
             case .ticket: return [hx(0xe8434c), hx(0xffb04a), hx(0x7a2cff)]
             case .receipt: return [hx(0xd9a066), hx(0x3a6bff), hx(0xe8434c)]
@@ -516,7 +517,7 @@ struct HSTop: View {
             Image("catAvatar").resizable().scaledToFill()
                 .frame(width: 34, height: 34).clipShape(Circle())
                 .padding(3)
-                .overlay(Circle().strokeBorder(AngularGradient(colors: [PS.red, hx(0xffb27a), hx(0x8fb8e8), PS.red], center: .center), lineWidth: 2))
+                .overlay(Circle().strokeBorder(AngularGradient(colors: Look.gold ? [PS.red, .white, hx(0xb98200), PS.red] : [PS.red, hx(0xffb27a), hx(0x8fb8e8), PS.red], center: .center), lineWidth: 2))
                 .glassIn(Circle())
         }
     }
@@ -1141,8 +1142,8 @@ struct HSCalendar: View {
         let day = p.count == 3 ? p[2] : 1
         VStack(spacing: 0) {
             ZStack {
-                LinearGradient(colors: [hx(0xf0505a), hx(0xc92f3b)], startPoint: .top, endPoint: .bottom)
-                Text("\(month) 月").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                LinearGradient(colors: Look.gold ? [hx(0xfec500), hx(0xd9a600)] : [hx(0xf0505a), hx(0xc92f3b)], startPoint: .top, endPoint: .bottom)
+                Text("\(month) 月").font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.onRed)
             }
             .frame(height: 32)
             VStack(spacing: 0) {
@@ -1318,7 +1319,7 @@ struct HSTicket: View {
             .foregroundStyle(.white)
             .overlay(alignment: .top) {
                 // 票面上一道烫金的亮边
-                Capsule().fill(LinearGradient(colors: [hx(0xffd27a), hx(0xff8a90), hx(0xb48cff)], startPoint: .leading, endPoint: .trailing))
+                Capsule().fill(LinearGradient(colors: Look.gold ? [hx(0xb98200), hx(0xffe680), hx(0xb98200)] : [hx(0xffd27a), hx(0xff8a90), hx(0xb48cff)], startPoint: .leading, endPoint: .trailing))
                     .frame(height: 2).padding(.horizontal, 40).padding(.top, 1).opacity(0.7)
             }
             .glassIn(TicketShape(radius: 30, notchFromBottom: stub), tint: PS.hero.opacity(0.55))
@@ -1551,7 +1552,7 @@ struct HSTimeline: View {
                                 .shadow(color: k == .cur ? PS.red.opacity(0.75) : .clear, radius: 8)
                             Image(systemName: icon(k))
                                 .font(.system(size: k == .later ? 5 : 12, weight: .heavy))
-                                .foregroundStyle(k == .done || k == .missed ? Color.black : Color.white)
+                                .foregroundStyle(k == .done || k == .missed || (k == .cur && Look.gold) ? Color.black : Color.white)
                         }
                         .frame(height: 32)
                         Text(m.name).font(.system(size: 13, weight: k == .cur ? .heavy : .semibold)).foregroundStyle(k == .cur ? Color.white : PS.ink2)
@@ -1605,7 +1606,7 @@ struct HSRingsHome: View {
             ZStack {
                 Color.clear.frame(width: 280, height: 280).glassIn(Circle())
                 HSRing(frac: D.d.proteinFrac, color: PS.pro, line: 16).frame(width: 244, height: 244)
-                HSRing(frac: D.kcalFrac, color: PS.red, line: 16).frame(width: 202, height: 202)
+                HSRing(frac: D.kcalFrac, color: PS.kcal, line: 16).frame(width: 202, height: 202)
                 HSRing(frac: D.waterFrac, color: DrinksRow.blue, line: 16).frame(width: 160, height: 160)
                 VStack(spacing: -2) {
                     Text("还差").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
@@ -1617,7 +1618,7 @@ struct HSRingsHome: View {
             .padding(.top, 6)
             HStack(spacing: 8) {
                 legend("蛋白", "\(Fmt.n(D.h.eaten.p))/\(Fmt.n(D.h.T.protein))g", PS.pro)
-                legend("热量", "\(Fmt.k(D.h.eaten.kcal))/\(Fmt.k(D.h.T.kcal))", PS.red)
+                legend("热量", "\(Fmt.k(D.h.eaten.kcal))/\(Fmt.k(D.h.T.kcal))", PS.kcal)
                 legend("喝水", "\(Fmt.n(D.x?.water.ml ?? 0))/\(Fmt.n(D.x?.water.goal ?? 0))", DrinksRow.blue)
             }
             HSTimeline(D: D, act: act)
@@ -1781,7 +1782,7 @@ struct HomeStyleSheet: View {
     var body: some View {
         SheetFrame(title: "首页样式") {
             EmblemHeader(kind: .style)
-            Text("选一个，首页马上换成这个样子。第 5 种「此刻场景」是按时间换场景的那一套（原来的旧版）：打开先看现在该做什么——早上选档、饭点吃什么、过了饭点补记、晚上排明天。吃了什么、计划这些数据都是同一份，随时能换回来。")
+            Text("选一个，首页马上换成这个样子。第 5 种「此刻场景」会按时间换：早上选档、饭点吃什么、过了饭点补记、晚上排明天。不管选哪种，吃了什么、计划都是同一份，随时能换回来。")
                 .font(.system(size: 14)).foregroundStyle(PS.ink2)
             HomeStylePicker()
         }

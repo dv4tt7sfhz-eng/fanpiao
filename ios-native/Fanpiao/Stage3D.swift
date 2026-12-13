@@ -687,10 +687,18 @@ enum EatBuild {
         s.physicsWorld.gravity = SCNVector3(0, -14, 0)
         s.physicsWorld.speed = 1
         let cam = SCNNode(); cam.camera = SCNCamera(); cam.camera!.projectionDirection = .horizontal; cam.camera!.fieldOfView = 44
-        cam.position = SCNVector3(0, 3.0, 7.2); cam.look(at: SCNVector3(0, 0.6, 0))
+        // 6.1.2 斜 3/4 的角度（以前偏俯视，碗看起来像一个白盘子）
+        cam.position = SCNVector3(-0.9, 1.7, 6.9); cam.look(at: SCNVector3(0, 0.45, 0))
         s.rootNode.addChildNode(cam)
-        // 相机慢慢推近一点点
-        cam.runAction(.move(to: SCNVector3(0.3, 2.6, 6.4), duration: 2.6))
+        // 相机一边推近一边绕过去一点
+        let orbit = SCNAction.customAction(duration: 2.6) { n, e in
+            let k = Float(e / 2.6)
+            let a = -0.13 + 0.22 * k
+            let r: Float = 6.95 - 0.6 * k
+            n.position = SCNVector3(sin(a) * r, 1.7 - 0.25 * k, cos(a) * r)
+            n.look(at: SCNVector3(0, 0.45, 0))
+        }
+        cam.runAction(orbit)
 
         let stage = SCNNode()
         stage.position = SCNVector3(0, -0.6, 0)
@@ -714,8 +722,8 @@ enum EatBuild {
             bowl.physicsBody?.restitution = 0.35
             bowl.physicsBody?.friction = 0.8
         }
-        if let rice = Assets3D.prop("rice", size: 1.9) {
-            rice.position = SCNVector3(0, 0.62, 0)
+        if let rice = Assets3D.prop("rice", size: 1.6) {
+            rice.position = SCNVector3(0, 0.5, 0)
             rice.opacity = 0
             stage.addChildNode(rice)
             rice.runAction(.sequence([.wait(duration: 0.25), .fadeIn(duration: 0.15)]))
@@ -746,15 +754,17 @@ enum EatBuild {
         sp.birthRate = 18; sp.emissionDuration = 2.4; sp.loops = false
         sp.particleLifeSpan = 1.6; sp.particleSize = 0.22; sp.particleSizeVariation = 0.1
         sp.particleVelocity = 0.7; sp.spreadingAngle = 18; sp.emittingDirection = SCNVector3(0, 1, 0)
-        sp.particleColor = UIColor.white.withAlphaComponent(0.08)
-        sp.emitterShape = SCNSphere(radius: 0.5); sp.birthLocation = .volume
-        sp.blendMode = .screen; sp.isLightingEnabled = false
+        sp.particleColor = UIColor.white.withAlphaComponent(0.13)
+        sp.emitterShape = SCNSphere(radius: 0.45); sp.birthLocation = .volume
+        sp.blendMode = .additive; sp.isLightingEnabled = false
         let grow = CAKeyframeAnimation(); grow.values = [0.5, 1.6]
         sp.propertyControllers = [.size: SCNParticlePropertyController(animation: grow)]
         steam.runAction(.sequence([.wait(duration: 0.8), .run { $0.addParticleSystem(sp) }]))
         // 彩纸：从碗里炸出来（真 3D 小纸片，有物理、会转）
-        let colors: [UIColor] = [UIColor(red: 1, green: 0.82, blue: 0.48, alpha: 1), UIColor(red: 0.66, green: 0.83, blue: 0.56, alpha: 1),
-                                 UIColor(red: 1, green: 0.54, blue: 0.56, alpha: 1), .white, UIColor(red: 0.6, green: 0.8, blue: 1, alpha: 1)]
+        let colors: [UIColor] = Look.gold
+            ? [UIColor(red: 0.996, green: 0.773, blue: 0, alpha: 1), .white, UIColor(red: 1, green: 0.88, blue: 0.5, alpha: 1), UIColor(red: 0.72, green: 0.5, blue: 0, alpha: 1), .white]
+            : [UIColor(red: 1, green: 0.82, blue: 0.48, alpha: 1), UIColor(red: 0.66, green: 0.83, blue: 0.56, alpha: 1),
+               UIColor(red: 1, green: 0.54, blue: 0.56, alpha: 1), .white, UIColor(red: 0.6, green: 0.8, blue: 1, alpha: 1)]
         stage.runAction(.sequence([.wait(duration: 1.25), .run { st in
             for i in 0..<46 {
                 let g = SCNBox(width: 0.1, height: 0.012, length: 0.16, chamferRadius: 0.004)
@@ -775,6 +785,19 @@ enum EatBuild {
         }]))
         // 饭票：从碗里转着升起来、飞向你
         if let tk = Assets3D.prop("ticket", size: 1.5) {
+            // 黑金：饭票是金色的（票面换成金色金属，白条不动）
+            if Look.gold {
+                tk.enumerateHierarchy { n, _ in
+                    guard n.name == "ticket", let g = n.geometry?.copy() as? SCNGeometry else { return }
+                    let m = SCNMaterial()
+                    m.lightingModel = .physicallyBased
+                    m.diffuse.contents = UIColor(red: 0.996, green: 0.773, blue: 0, alpha: 1)
+                    m.metalness.contents = 0.6
+                    m.roughness.contents = 0.28
+                    g.materials = [m]
+                    n.geometry = g
+                }
+            }
             tk.position = SCNVector3(0, 0.8, 0)
             tk.opacity = 0
             let base = tk.scale
@@ -789,6 +812,15 @@ enum EatBuild {
             let away = SCNAction.move(to: SCNVector3(0.4, 3.6, 5.5), duration: 0.45); away.timingMode = .easeIn
             tk.runAction(.sequence([.wait(duration: 1.3), .fadeIn(duration: 0.08), .group([rise, grow, spin]), .wait(duration: 0.15), .group([away, .fadeOut(duration: 0.45)])]))
         }
+        // 6.1.2 立体地退场：碗和菜一起往下、往后缩走（以前是整层平面地淡掉，留下一个半透明的碗）
+        stage.runAction(.sequence([.wait(duration: 2.45), .run { st in
+            st.enumerateHierarchy { n, _ in n.physicsBody = nil }
+        }, {
+            let drop = SCNAction.move(by: SCNVector3(0, -1.6, -2.4), duration: 0.42); drop.timingMode = .easeIn
+            let shrink = SCNAction.scale(to: 0.25, duration: 0.42); shrink.timingMode = .easeIn
+            let tip = SCNAction.rotateBy(x: 0.5, y: 0.6, z: 0, duration: 0.42)
+            return SCNAction.group([drop, shrink, tip, .fadeOut(duration: 0.42)])
+        }()]))
         return (s, cam)
     }
 }

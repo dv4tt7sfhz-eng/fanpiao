@@ -42,9 +42,14 @@ enum PS {
     static let ink = Color.white.opacity(0.95)
     /// 苹果的 secondaryLabel / tertiaryLabel
     static let ink2 = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.6)
-    static let ink3 = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.3)
-    static var pro: Color { Look.gold ? hx(0xa4d233) : hx(0xa9d38f) }
-    static let warn = hx(0xff6b72)
+    /// 6.1.2 三级字调亮到黑底上对比度 4.5:1 以上（原来 0.3 只有 2.5:1，看不清）
+    static let ink3 = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.5)
+    /// 蛋白：黑金里也是金黄（Msats 只有金和灰，不再用绿色）
+    static var pro: Color { Look.gold ? hx(0xfec500) : hx(0xa9d38f) }
+    /// 热量：黑金里用白（和金色的蛋白分开），饭票红里还是红
+    static var kcal: Color { Look.gold ? Color.white.opacity(0.92) : hx(0xe8434c) }
+    /// 提醒（比预算多等）：黑金里用苹果的橙色，不用红
+    static var warn: Color { Look.gold ? hx(0xff9f0a) : hx(0xff6b72) }
 }
 
 /// 今天：按饭点排好的几顿、现在该看哪一顿
@@ -554,13 +559,23 @@ struct CatOnCard: View {
     @State private var hop = false
 
     @State private var fx = FXBus.shared
+    @State private var boot = Boot.shared
 
     var body: some View {
-        if Depth.on {
+        if Depth.on && boot.introDone {
             // 5.9 真 3D 的管饭猫：视图比原来大一圈（跳起来、转身不被切掉），脚底对准卡片顶边
             let H = height * 1.55
-            Cat3DView(catFrac: Float(height * 0.74 / H), baseFrac: Float((H - height * (1 - Self.ledge)) / H), hop: fx.hop, dance: fx.fireworks)
+            let base = (H - height * (1 - Self.ledge)) / H
+            Cat3DView(catFrac: Float(height * 0.74 / H), baseFrac: Float(base), hop: fx.hop, dance: fx.fireworks)
                 .frame(width: height * 1.25, height: H)
+                // 6.1.2 脚底下一小片影子，像真的坐在卡片上
+                .background(alignment: .top) {
+                    Ellipse().fill(.black.opacity(0.6))
+                        .frame(width: height * 0.5, height: height * 0.09)
+                        .blur(radius: 5)
+                        .offset(y: base * H - height * 0.055)
+                        .allowsHitTesting(false)
+                }
                 .offset(x: height * 0.12, y: -(H - height) + height * 0.0)
                 .accessibilityLabel("管饭猫，点一下会跳，拖着能转")
         } else {

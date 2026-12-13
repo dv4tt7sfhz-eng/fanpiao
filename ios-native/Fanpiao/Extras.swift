@@ -22,6 +22,8 @@ struct SheetFrame<Content: View>: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.done) { dismiss() } } }
             .navigationDestination(for: Article.self) { ArticleView(a: $0) }
         }
+        // 6.1.2 「完成」等按钮跟着配色走（黑金是金黄），不再有的页红、有的页金
+        .tint(PS.red)
     }
 }
 

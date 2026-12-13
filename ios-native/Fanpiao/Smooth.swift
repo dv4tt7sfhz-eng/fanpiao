@@ -67,6 +67,20 @@ extension View {
         }
     }
 
+    /// 6.1.2 黑金：底栏（记一笔 + 标签栏）下面垫一层往下变黑的渐变，后面的数字不会从玻璃里透出来、看着乱
+    @ViewBuilder
+    func barFade() -> some View {
+        if Look.gold {
+            self.overlay(alignment: .bottom) {
+                LinearGradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.78), location: 0.55), .init(color: .black.opacity(0.94), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 120)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+            }
+        } else { self }
+    }
+
     /// iOS 26：内容滑到顶栏、底栏下面时是柔和地变模糊，而不是一刀切掉
     @ViewBuilder
     func softEdges() -> some View {

@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "6.1.1"
-    CURRENT_PROJECT_VERSION: "59"
+    MARKETING_VERSION: "6.1.2"
+    CURRENT_PROJECT_VERSION: "60"
 targets:
   Fanpiao:
     type: application
@@ -59,6 +59,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.fanpiao.app
         PRODUCT_NAME: Fanpiao
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 6.1.2 黑金的桌面图标（设置 → 首页样式 → 配色 里换）
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconGold
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGNING_ALLOWED: NO

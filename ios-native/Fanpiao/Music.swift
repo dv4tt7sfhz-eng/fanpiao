@@ -157,7 +157,7 @@ struct MusicPill: View {
         let t = box.current ?? MusicBox.forHour(model.hour)
         let hubOn = hub.active && (hub.playing || !box.playing)
         let on = hubOn ? hub.playing : box.playing
-        let c = hubOn ? hx(0xe8434c) : hx(t.color)
+        let c = Look.gold ? PS.red : (hubOn ? hx(0xe8434c) : hx(t.color))
         Button { open = true } label: {
             HStack(spacing: 8) {
                 ZStack {
@@ -177,7 +177,7 @@ struct MusicPill: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: on ? "pause.fill" : "play.fill")
-                    .font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
+                    .font(.system(size: 12, weight: .heavy)).foregroundStyle(Look.gold ? Color.black : Color.white)
                     .frame(width: 28, height: 28).background(c.opacity(0.85), in: Circle())
                     .contentTransition(.symbolEffect(.replace))
                     .onTapGesture { if hubOn { hub.toggle() } else { box.toggle(hour: model.hour) } }

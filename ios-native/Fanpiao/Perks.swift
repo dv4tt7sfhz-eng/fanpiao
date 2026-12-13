@@ -442,8 +442,9 @@ struct AllPerks: View {
     var body: some View {
         SheetFrame(title: "专属功能") {
             EmblemHeader(kind: .perks)
-            Text("每种饭票人格有自己的专属功能（这次先做了每型 1–2 个）。不是你的类型也能打开用。").font(.system(size: 14)).foregroundStyle(PS.ink2)
-            ForEach(Persona.types) { t in
+            Text("每种饭票人格都有自己的专属功能，你的排在最前面。别的类型的也能打开用。").font(.system(size: 14)).foregroundStyle(PS.ink2)
+            // 自己的类型排第一个
+            ForEach(Persona.types.filter { $0.code == Persona.code } + Persona.types.filter { $0.code != Persona.code }) { t in
                 let ps = Perk.allCases.filter { $0.owner == t.code }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
