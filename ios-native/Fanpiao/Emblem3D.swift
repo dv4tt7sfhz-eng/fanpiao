@@ -61,7 +61,7 @@ enum EmblemBuild {
         let bevel = material(UIColor(red: 1, green: 0.88, blue: 0.5, alpha: 1), emission: 0.1, rough: 0.14, metal: 0.75)
 
         // C 形圆环：缺口朝右（三点钟方向，稍微偏下），长的字（fanpiao、ENFP）尾巴从缺口穿出去，不会被圆环挡住
-        let gapMid: CGFloat = -0.12, gap: CGFloat = 1.12
+        let gapMid: CGFloat = -0.06, gap: CGFloat = 1.2
         let arc = UIBezierPath(arcCenter: .zero, radius: 1, startAngle: gapMid + gap / 2, endAngle: gapMid + gap / 2 + (2 * .pi - gap), clockwise: true)
         let outline = arc.cgPath.copy(strokingWithWidth: 0.2, lineCap: .round, lineJoin: .round, miterLimit: 1)
         let ringPath = UIBezierPath(cgPath: outline)
@@ -89,8 +89,8 @@ enum EmblemBuild {
         let tn = SCNNode(geometry: t)
         let (mn, mx) = t.boundingBox
         let w = CGFloat(mx.x - mn.x), h = CGFloat(mx.y - mn.y)
-        // 字越多越扁：长的（fanpiao）宽 1.9，短的（我、7）高 1.05
-        let target: CGFloat = text.count >= 4 ? 1.9 / max(w, 1) : min(1.05 / max(h, 1), 1.45 / max(w, 1))
+        // 字越多越扁：长的（fanpiao）宽 1.9、尾巴从缺口穿出去；四个字母（ENFP）宽 1.62 待在圈里；短的（我、7）高 1.05
+        let target: CGFloat = text.count >= 5 ? 1.9 / max(w, 1) : text.count == 4 ? 1.62 / max(w, 1) : min(1.05 / max(h, 1), 1.45 / max(w, 1))
         tn.pivot = SCNMatrix4MakeTranslation((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, (mn.z + mx.z) / 2)
         tn.scale = SCNVector3(target, target, target)
         // 往右斜一点，像手写的那样有速度感
@@ -99,7 +99,7 @@ enum EmblemBuild {
         m.columns.1 = simd_float4(text.count >= 4 ? 0.2 : 0.12, 1, 0, 0)
         shear.simdTransform = m
         shear.addChildNode(tn)
-        shear.position = SCNVector3(text.count >= 4 ? 0.05 : 0, text.count >= 4 ? -0.02 : 0, 0.07)
+        shear.position = SCNVector3(text.count >= 5 ? 0.05 : -0.03, text.count >= 4 ? -0.02 : 0, 0.07)
         root.addChildNode(shear)
         return root
     }
@@ -373,9 +373,9 @@ struct FlatEmblem: View {
         let gold = LinearGradient(colors: [hx(0xffe680), hx(0xfec500), hx(0xc88e00)], startPoint: .topLeading, endPoint: .bottomTrailing)
         ZStack {
             Circle()
-                .trim(from: 0.09, to: 0.91)
+                .trim(from: 0.095, to: 0.905)
                 .stroke(gold, style: StrokeStyle(lineWidth: size * 0.088, lineCap: .round))
-                .rotationEffect(.degrees(4))
+                .rotationEffect(.degrees(3.4))
                 .padding(size * 0.044)
             Text(text)
                 .font(.system(size: size * (text.count >= 4 ? 0.21 : 0.42), weight: .black, design: .rounded))
@@ -597,7 +597,7 @@ struct LookPicker: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .glassCard(cornerRadius: 16, tint: on ? hx(0xfec500).opacity(0.18) : nil, interactive: true)
+            .glassCard(cornerRadius: 16, interactive: true)
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? hx(0xfec500) : .clear, lineWidth: 1.5))
         }
         .buttonStyle(.press(0.96))

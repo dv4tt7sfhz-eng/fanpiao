@@ -24,6 +24,8 @@ struct StockSheet: View {
     var body: some View {
         let items = (vm?.items ?? []).filter { filter == 0 || $0.low }
         SheetFrame(title: L.stockTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "囤", height: 150)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L.stockSumA).font(.caption).foregroundStyle(Palette.ink2)
@@ -219,6 +221,8 @@ struct ValueSheet: View {
             ? all.filter { $0.p >= 1 }.sorted { $0.gpy > $1.gpy }
             : all.filter { $0.k > 0 }.sorted { $0.kpy > $1.kpy }
         SheetFrame(title: L.valueTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "¥", height: 150)
             Text(L.valueSub).font(.subheadline).foregroundStyle(Palette.ink2)
             Picker("", selection: $mode) {
                 ForEach(0..<2, id: \.self) { i in Text(L.valueModes[i]).tag(i) }
@@ -316,6 +320,8 @@ struct TeaSheet: View {
         let sugarAll = sg + tops.reduce(0.0) { $0 + toppings[$1].4 }
         let caf = (caffeine[base] * m).rounded()
         SheetFrame(title: L.teaTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "茶", height: 150)
             VStack(alignment: .leading, spacing: 4) {
                 Text(L.teaKcal).font(.caption).foregroundStyle(Palette.ink2)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {

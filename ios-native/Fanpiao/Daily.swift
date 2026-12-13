@@ -290,6 +290,8 @@ struct DrinksSheet: View {
 
     var body: some View {
         SheetFrame(title: "喝的和补剂") {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "水", height: 150)
             Picker("", selection: $tab) {
                 Text("喝水").tag(0)
                 Text("咖啡因").tag(1)
@@ -776,6 +778,8 @@ struct HabitsSheet: View {
 
     var body: some View {
         SheetFrame(title: "要打卡的") {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "卡", height: 150)
             Text("「喝够水」「吃够蛋白」会自动打勾；别的每天做到了自己点一下。连着做到几天，旁边就写连续几天。")
                 .font(.footnote).foregroundStyle(Palette.ink2)
             VStack(spacing: 0) {
@@ -855,6 +859,8 @@ struct ExportSheet: View {
 
     var body: some View {
         SheetFrame(title: "导出全部数据") {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "CSV", height: 150)
             Text("把饭票里的数据导出来，用 Excel、WPS、Numbers 打开看，或者发给自己存着。")
                 .font(.footnote).foregroundStyle(Palette.ink2)
             Text("现在有 \(Int(model.stats?.days ?? 0)) 天的记录").font(.subheadline.weight(.semibold))

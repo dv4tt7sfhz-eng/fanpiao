@@ -74,7 +74,7 @@ extension View {
             self.overlay(alignment: .bottom) {
                 LinearGradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.78), location: 0.55), .init(color: .black.opacity(0.94), location: 1)],
                                startPoint: .top, endPoint: .bottom)
-                    .frame(height: 120)
+                    .frame(height: 36)
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
             }

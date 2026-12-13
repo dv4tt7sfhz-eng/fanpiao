@@ -288,6 +288,8 @@ struct CycleSheet: View {
     var body: some View {
         let her = model.home?.her
         SheetFrame(title: L.herCycleRow) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "她", height: 150)
             if let her {
                 let ph = L.phases[her.phase]
                 // 大圆环

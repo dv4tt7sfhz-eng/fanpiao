@@ -145,6 +145,8 @@ struct HealthSheet: View {
 
     var body: some View {
         SheetFrame(title: "Apple 健康") {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "健", height: 150)
             Text("接上以后，饭票会：\n· 读 Apple Watch 记下的活动消耗，练得多的那天多排一点吃的；\n· 把每天吃了多少热量、蛋白、碳水、脂肪，喝了多少水、咖啡因，还有体重，写进「健康」App。")
                 .font(.footnote).foregroundStyle(Palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)

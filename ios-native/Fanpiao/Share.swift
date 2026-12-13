@@ -28,6 +28,8 @@ struct ShareCardSheet: View {
 
     var body: some View {
         SheetFrame(title: L.shareCardTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "享", height: 150)
             Text(L.shareCardSub).font(.footnote).foregroundStyle(Palette.ink2)
             TabView(selection: $page) {
                 ForEach(0..<3, id: \.self) { i in

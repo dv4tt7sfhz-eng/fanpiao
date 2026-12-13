@@ -24,6 +24,8 @@ struct BackupSheet: View {
 
     var body: some View {
         SheetFrame(title: L.backupTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "备", height: 150)
             Text(L.backupSub).font(.footnote).foregroundStyle(Palette.ink2)
             Text(L.backupInfo(Int(model.stats?.days ?? 0), max(1, model.state.utf8.count / 1024)))
                 .font(.subheadline.weight(.semibold))

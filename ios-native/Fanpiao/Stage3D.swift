@@ -179,7 +179,11 @@ enum Assets3D {
             return nil
         }
         let c = n.clone()
-        c.transform = SCNMatrix4Identity
+        // 6.1.3 以前这里把变换清成单位矩阵，连导出时「Z 朝上 → Y 朝上」的旋转也清掉了：碗躺着、碗口对着镜头（看起来像个白盘子）。
+        // 现在保留世界变换里的旋转和缩放，只把位置归零
+        var t = n.worldTransform
+        t.m41 = 0; t.m42 = 0; t.m43 = 0
+        c.transform = t
         let holder = SCNNode(); holder.addChildNode(c)
         let (mn, mx) = bounds(holder)
         let f = holder
@@ -723,7 +727,7 @@ enum EatBuild {
             bowl.physicsBody?.friction = 0.8
         }
         if let rice = Assets3D.prop("rice", size: 1.6) {
-            rice.position = SCNVector3(0, 0.5, 0)
+            rice.position = SCNVector3(0, 0.85, 0)
             rice.opacity = 0
             stage.addChildNode(rice)
             rice.runAction(.sequence([.wait(duration: 0.25), .fadeIn(duration: 0.15)]))
@@ -799,6 +803,8 @@ enum EatBuild {
                 }
             }
             tk.position = SCNVector3(0, 0.8, 0)
+            // 饭票在 Blender 里是平放的；道具现在保留了「Y 朝上」，要立起来正对镜头
+            tk.eulerAngles = SCNVector3(Float.pi / 2, 0, 0)
             tk.opacity = 0
             let base = tk.scale
             tk.scale = SCNVector3(base.x * 0.3, base.y * 0.3, base.z * 0.3)

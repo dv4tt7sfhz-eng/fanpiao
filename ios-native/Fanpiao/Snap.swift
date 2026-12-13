@@ -33,6 +33,8 @@ struct SnapSheet: View {
         let textOK = info.map { !$0.text.key.isEmpty } ?? false
         let ready = mode == 2 ? textOK : visionOK
         SheetFrame(title: L.snapTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "拍", height: 150)
             Picker("", selection: $mode) {
                 ForEach(0..<L.snapModes.count, id: \.self) { i in Text(L.snapModes[i]).tag(i) }
             }
@@ -317,6 +319,8 @@ struct AISettingsSheet: View {
     var body: some View {
         let p = info?.providers.first { $0.id == provider }
         SheetFrame(title: L.aiSetTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "AI", height: 150)
             Text(L.aiSetSub).font(.subheadline).foregroundStyle(Palette.ink2)
             VStack(alignment: .leading, spacing: 12) {
                 Picker(L.aiProvider, selection: $provider) {

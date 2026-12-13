@@ -143,9 +143,10 @@ jobs:
               xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
               perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
               sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
-            rec gv-intro 14 $H $N -fpIntro
+            # 打开动画不带示例数据的参数（示例数据在主线程上建，会把动画卡住；真实用户没有这一步）
+            rec gv-intro 10 -fpNoSplash -fpIntro
             rec gv-eat 16 $H $N -fpHomeV 2 -fpBurst 9 $F
-            rec gv-me 10 $H $N -fpTab 3
+            rec gv-me 8 -fpNoSplash -fpTab 3
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
             ls -la ../shots
             exit 0

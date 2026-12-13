@@ -1520,7 +1520,11 @@ struct HSReceiptHome: View {
         .padding(.horizontal, open ? 8 : 0)
         .background {
             if open {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill((late ? hx(0xffd27a) : PS.red).opacity(late ? 0.1 : 0.16))
+                // 6.1.3 黑金：现在这顿用浅一档的灰底（金色透明叠在深灰上会发橄榄色），左边一道金
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Look.gold ? Color(hex: 0x2c2c2e) : (late ? hx(0xffd27a) : PS.red).opacity(late ? 0.1 : 0.16))
+                    .overlay(alignment: .leading) {
+                        if Look.gold { Capsule().fill(late ? hx(0xffd27a) : PS.red).frame(width: 3).padding(.vertical, 10) }
+                    }
             }
         }
     }
@@ -1753,7 +1757,7 @@ struct HomeStylePicker: View {
                             .multilineTextAlignment(.leading)
                     }
                     .padding(10)
-                    .glassCard(cornerRadius: 20, tint: on ? PS.red.opacity(0.28) : nil, interactive: true)
+                    .glassCard(cornerRadius: 20, tint: on && !Look.gold ? PS.red.opacity(0.28) : nil, interactive: true)
                     .overlay {
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .strokeBorder(on ? PS.red.opacity(0.9) : Color.clear, lineWidth: 1.5)

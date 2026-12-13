@@ -25,6 +25,8 @@ struct WidgetsSheet: View {
     var body: some View {
         let s = model.home.map { model.widgetSnap($0) } ?? .demo
         SheetFrame(title: "桌面小组件") {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "件", height: 150)
             Text("不打开饭票，在桌面上就能看下一顿吃什么、还差多少蛋白。中号的上面有「吃了」，点一下打开饭票直接记上。")
                 .font(.footnote).foregroundStyle(Palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)

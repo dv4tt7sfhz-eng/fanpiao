@@ -32,6 +32,8 @@ struct SheetFrame<Content: View>: View {
 struct SchoolSheet: View {
     var body: some View {
         SheetFrame(title: Lore.schoolTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "学", height: 150)
             Text(Lore.schoolSub).font(.subheadline).foregroundStyle(Palette.ink2)
             ForEach(Lore.articles) { a in
                 NavigationLink(value: a) { ArticleRow(a: a) }
@@ -99,6 +101,8 @@ struct BadgesSheet: View {
         let list = Lore.badges(model.stats)
         let got = list.filter(\.got).count
         SheetFrame(title: L.meBadgesN(got) + " / \(list.count)") {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "章", height: 150)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, b in BadgeCell(b: b).appear(i) }
             }
@@ -133,6 +137,8 @@ struct LevelSheet: View {
     var body: some View {
         let lv = model.home?.level ?? model.stats?.level
         SheetFrame(title: L.rankTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "Lv", height: 150)
             if let lv {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L.rankTitle).font(.caption).foregroundStyle(Palette.ink2)
@@ -185,6 +191,8 @@ struct LevelSheet: View {
 struct ThemeSheet: View {
     var body: some View {
         SheetFrame(title: L.themeTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "色", height: 150)
             ThemeList()
         }
     }
@@ -239,6 +247,8 @@ struct SettingsSheet: View {
     var body: some View {
         let accent = Accent.of(model.accent)
         SheetFrame(title: L.setTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "设", height: 150)
             // 5.2：新版 / 旧版界面
             Text("界面").font(.title3.weight(.bold))
             // 5.6 饭票人格
@@ -345,6 +355,8 @@ struct WeightSheet: View {
     var body: some View {
         let accent = Accent.of(model.accent)
         SheetFrame(title: L.weightTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "kg", height: 150)
             VStack(alignment: .leading, spacing: 12) {
                 if let last = vm?.weights.last {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -417,6 +429,8 @@ struct WeightSheet: View {
 struct NoticeSheet: View {
     var body: some View {
         SheetFrame(title: L.noticeTitle) {
+            // 6.1.3 每个功能页顶上都有自己的金色立体标志
+            EmblemHeader(kind: .perks, glyph: "铃", height: 150)
             VStack(spacing: 10) {
                 Image(systemName: "bell.slash").font(.system(size: 34)).foregroundStyle(Palette.ink3)
                 Text(L.noticeEmpty).font(.headline)
