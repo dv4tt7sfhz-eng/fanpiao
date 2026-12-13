@@ -208,8 +208,8 @@ struct HomeStyled: View {
             }
         }
         .onChange(of: doneCount) { old, new in
-            // 刚打开时数据加载进来也会让「吃了几顿」变多，那不是用户按的，不放动画
-            guard new > old, !Perk.quiet.on, Date().timeIntervalSince(shownAt) > 4 else { return }
+            // 刚打开时数据加载进来也会让「吃了几顿」变多，那不是用户按的，不放动画（6.1.1：只认用户刚按过的）
+            guard new > old, !Perk.quiet.on, fx.armed else { return }
             fx.burst += 1
             // 6.1 ESTP 记录音效：叮
             if Perk.sound.on { Ding.play() }
@@ -229,7 +229,8 @@ struct HomeStyled: View {
                 // 早上一打开就摆好选档卡片
                 let t = await model.tiers()
                 // 6.1 ISTP / ISTJ 固定档位：早上不用选，直接按定好的那一档排
-                if let k = UserDefaults.standard.string(forKey: "fp.fixedTier"), !k.isEmpty, t?.tiers.contains(where: { $0.key == k }) == true {
+                if let k = UserDefaults.standard.string(forKey: "fp.fixedTier"), !k.isEmpty,
+                   t?.tiers.contains(where: { $0.key == k }) == true || (k == "same" && t?.same != nil) {
                     await model.pickTier(k)
                     tiers = nil
                     return

@@ -186,7 +186,8 @@ struct FixedTierView: View {
             ForEach(t?.tiers ?? []) { x in
                 row(x.key, x.n, "约 ¥\(Fmt.n(x.cash)) · 蛋白 \(Fmt.n(x.p))g")
             }
-            if t == nil { row("lo", "省钱档", ""); row("mid", "标准档", ""); row("hi", "宽松档", "") }
+            if t == nil { row("save", "省钱版", ""); row("even", "刚好", ""); row("treat", "吃好点", "") }
+            if let s = t?.same { row(s.key, s.n, "约 ¥\(Fmt.n(s.cash)) · 蛋白 \(Fmt.n(s.p))g") } else if t == nil { row("same", "和昨天一样", "") }
             row("", "不固定（每天早上自己选）", "")
         }
         .task { t = await model.tiers() }
@@ -254,7 +255,7 @@ struct MessageCardView: View {
             HStack(spacing: 18) {
                 stat("\(done)", "顿好好吃了")
                 stat("\(Fmt.n(h?.eaten.p ?? 0))g", "蛋白")
-                stat("\(h?.streak ?? 0)", "天连着记")
+                stat("\(Int(h?.streak ?? 0))", "天连着记")
             }
             HStack {
                 Text("饭票 · fanpiao").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white.opacity(0.4))
@@ -306,7 +307,7 @@ struct ShareMenuView: View {
     let h: HomeVM
     var body: some View {
         let lines = h.meals.filter { !$0.items.isEmpty && !$0.skip }.map { m in
-            "\(m.name)：\(m.items.prefix(4).map { "\($0.n)\($0.qtyText ?? "")" }.joined(separator: "、"))\(m.items.allSatisfy(\.done) ? "（吃过了）" : "")"
+            "\(m.name)：\(m.items.prefix(4).map { "\($0.n) \($0.qtyText)" }.joined(separator: "、"))\(m.items.allSatisfy(\.done) ? "（吃过了）" : "")"
         }
         let text = "今天吃什么？饭票帮我排的：\n" + lines.joined(separator: "\n") + "\n一起去吗～"
         VStack(alignment: .leading, spacing: 12) {

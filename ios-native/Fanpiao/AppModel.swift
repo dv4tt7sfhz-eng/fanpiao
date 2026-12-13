@@ -148,6 +148,7 @@ final class AppModel {
     func refresh() async { await homeCall("home", [.raw(state), .str(day)]) }
     func replan() async { await homeCall("replan", [.raw(state), .str(day)]); say(L.replanStock) }
     func toggle(_ slot: String, _ i: Int) async {
+        FXBus.shared.arm()
         let before = home
         await homeCall("toggle", [.raw(state), .str(day), .str(slot), .num(Double(i))])
         guard let a = before, let b = home, dayOffset == 0 else { return }
@@ -156,6 +157,7 @@ final class AppModel {
     }
     /// 这一餐没打勾的全部打勾（底栏浮窗上的 ✓）
     func eatMeal(_ slot: String) async {
+        FXBus.shared.arm()
         guard let meal = home?.meals.first(where: { $0.slot == slot }) else { return }
         let before = home
         for it in meal.items where !it.done {
@@ -209,9 +211,11 @@ final class AppModel {
     func setQty(_ slot: String, _ i: Int, _ q: Double) async { await homeCall("setQty", [.raw(state), .str(day), .str(slot), .num(Double(i)), .num(q)]) }
     func setMode(_ slot: String, _ mode: String) async { await homeCall("setMode", [.raw(state), .str(day), .str(slot), .str(mode)]) }
     func addFood(_ slot: String, id: String, qty: Double, done: Bool) async {
+        FXBus.shared.arm()
         await homeCall("addFood", [.raw(state), .str(day), .str(slot), .str(id), .num(qty), .bool(done)])
     }
     func addLib(_ hit: LibHit, grams: Double, slot: String, done: Bool) async {
+        FXBus.shared.arm()
         await homeCall("addLib", [.raw(state), .str(day), .num(Double(hit.lid)), .num(grams), .str(slot), .bool(done)])
         say("已记到\(slotName(slot))：\(hit.n) \(Fmt.n(grams)) 克")
     }
@@ -256,6 +260,7 @@ final class AppModel {
     // ---------- 其他页 ----------
     /// 和昨天一样
     func copyYesterday() async {
+        FXBus.shared.arm()
         guard hasProfile else { return }
         do {
             let r = try await engine.call("copyDay", [.raw(state), .str(day)], as: CopyResult.self)

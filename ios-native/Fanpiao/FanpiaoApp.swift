@@ -19,6 +19,8 @@ struct FanpiaoApp: App {
         UNUserNotificationCenter.current().delegate = NotifDelegate.shared
         // 5.4 第一次用时的提示
         FPTips.configure()
+        // 6.1.1 先在后台把打开动画和常用页面的金色标志搭好（第一次打开那一页就不卡）
+        EmblemCache.shared.prewarm(["fanpiao", EmblemKind.perks.glyph(), "7", "我", "变", "5"])
     }
 
     var body: some Scene {
@@ -66,6 +68,7 @@ struct RootView: View {
                         if LaunchArgs.value("-fpHomeV") == "0" { HomePage() } else { HomeStyled() }
                     }
                     .toolbar(.hidden, for: .navigationBar)
+                    .modifier(PerkSheets())
                 }
             }
             Tab("这周", systemImage: "chart.bar.fill", value: 1) {

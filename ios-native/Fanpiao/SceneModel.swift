@@ -65,6 +65,7 @@ extension AppModel {
 
     // 记一顿
     func eatSlot(_ slot: String) async {
+        FXBus.shared.arm()
         toToday()
         let before = home
         await homeCall("eatSlot", [.raw(state), .str(Self.today), .str(slot)])
@@ -73,12 +74,14 @@ extension AppModel {
         cheerIfNeeded(before)
     }
     func eatOther(_ slot: String, size: Int, cost: Double) async {
+        FXBus.shared.arm()
         toToday()
         await homeCall("eatOther", [.raw(state), .str(Self.today), .str(slot), .num(Double(size)), .num(cost)])
         clearOverride()
         say(L.scLaterFixed)
     }
     func eatWeigh(_ slot: String, yuan: Double, kind: String, rice: Int) async {
+        FXBus.shared.arm()
         toToday()
         let before = home
         await homeCall("eatWeigh", [.raw(state), .str(Self.today), .str(slot), .num(yuan), .str(kind), .num(Double(rice))])
@@ -100,6 +103,7 @@ extension AppModel {
 
     /// 记一样吃了的（柜子里有就扣掉）
     func eatFood(_ slot: String, _ id: String, qty: Double = 1) async {
+        FXBus.shared.arm()
         toToday()
         let before = home
         await homeCall("eatFood", [.raw(state), .str(Self.today), .str(slot), .str(id), .num(qty)])
@@ -112,6 +116,7 @@ extension AppModel {
         await homeCall("setFlag", [.raw(state), .str(Self.today), .str(key), value])
     }
     func feastDone(size: Int, cost: Double) async {
+        FXBus.shared.arm()
         toToday()
         await homeCall("feastDone", [.raw(state), .str(Self.today), .num(Double(size)), .num(cost)])
         clearOverride()

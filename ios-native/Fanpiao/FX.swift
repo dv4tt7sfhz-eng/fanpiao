@@ -12,6 +12,11 @@ final class FXBus {
     var fireworks = 0
     /// 5.9 管饭猫小跳一下
     var hop = 0
+    /// 6.1.1 用户刚刚按了「记一笔 / 吃了」这类按钮的时间：只有这之后几秒内「吃了几顿」变多才放庆祝动画
+    /// （打开软件时数据加载进来、或者引擎刷新，都不会再误放）
+    var armedAt = Date.distantPast
+    func arm() { armedAt = Date() }
+    var armed: Bool { Date().timeIntervalSince(armedAt) < 8 }
     init() {
         if let v = LaunchArgs.value("-fpBurst") {
             Task { @MainActor in try? await Task.sleep(for: .seconds(Double(v) ?? 3)); self.burst += 1 }

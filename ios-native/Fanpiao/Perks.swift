@@ -168,6 +168,45 @@ enum Perk: String, CaseIterable, Identifiable {
         let s = owner.contains("S"), j = owner.hasSuffix("J")
         return s ? (j ? 0xffd27a : 0xff8a90) : (j ? 0x9a8cff : 0x7fd6c2)
     }
+    /// 6.1.1 功能页顶上金色标志里的字（挑意思最贴的一个字 / 词，不是名字的第一个字）
+    var glyph: String {
+        switch self {
+        case .rules: return "规"
+        case .quiet: return "静"
+        case .goodnight: return "晚"
+        case .tasks: return "任"
+        case .aa: return "AA"
+        case .minimal: return "简"
+        case .season: return "季"
+        case .combo: return "连"
+        case .happy: return "乐"
+        case .compare: return "比"
+        case .intent: return "意"
+        case .lever: return "升"
+        case .cheer: return "赞"
+        case .focus: return "专"
+        case .letter: return "信"
+        case .blindbox: return "盲"
+        case .restart: return "新"
+        case .fixedTier: return "固"
+        case .safeCard: return "安"
+        case .board: return "大"
+        case .shareMenu: return "享"
+        case .toolbox: return "工"
+        case .warmNight: return "暖"
+        case .hpBar: return "HP"
+        case .sound: return "叮"
+        case .surprise: return "喜"
+        case .whatIf: return "if"
+        case .futureLetter: return "寄"
+        case .countdown: return "GO"
+        case .cheerCard: return "心"
+        case .jokes: return "哈"
+        case .hug: return "抱"
+        case .talkCards: return "聊"
+        case .idea: return "灵"
+        }
+    }
     /// 只是开关，不用打开一页
     var isToggle: Bool { [.quiet, .minimal, .season, .combo, .blindbox, .warmNight, .hpBar, .sound, .surprise, .jokes, .hug, .idea].contains(self) }
     var key: String { "fp.perk.\(rawValue)" }
@@ -205,12 +244,47 @@ enum PerkStore {
 }
 
 /// 首页：音乐 + 自己类型的专属功能 + 按需出现的几张小卡
+/// 6.1.1 专属功能的弹页放在全局（挂在「今天」页最外层）：首页数据刷新、重建时，打开着的页不会被关掉又弹出来
+@MainActor @Observable
+final class PerkBus {
+    static let shared = PerkBus()
+    var open: Perk?
+    var all = false
+    private init() {
+        if LaunchArgs.has("-fpPerks") {
+            Task { @MainActor in try? await Task.sleep(for: .milliseconds(1500)); self.all = true }
+        }
+        if let s = LaunchArgs.value("-fpPerk"), let p = Perk(rawValue: s) {
+            Task { @MainActor in try? await Task.sleep(for: .milliseconds(1800)); self.open = p }
+        }
+    }
+}
+
+struct PerkSheets: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var bus = PerkBus.shared
+    /// 内容多的功能一打开就是大页（半页只看得到标志），只是开关的用半页
+    @State private var detent: PresentationDetent = .large
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $bus.open) { p in
+                if let h = model.home {
+                    PerkSheet(perk: p, h: h, d: DayPlan(h, hour: model.hour, skip: [])).environment(model)
+                        .presentationDetents([.medium, .large], selection: $detent)
+                }
+            }
+            .onChange(of: bus.open) { _, p in if let p { detent = p.isToggle ? .medium : .large } }
+            .sheet(isPresented: $bus.all) {
+                if let h = model.home { AllPerks(h: h, d: DayPlan(h, hour: model.hour, skip: [])).environment(model) }
+            }
+    }
+}
+
 struct HSPerks: View {
     @Environment(AppModel.self) private var model
     let h: HomeVM
     let d: DayPlan
-    @State private var open: Perk?
-    @State private var all = LaunchArgs.has("-fpPerks")
+    @State private var bus = PerkBus.shared
     @State private var tick = 0
     @AppStorage("fp.restart") private var restart = ""
     @AppStorage("fp.happyDay") private var happy = ""
@@ -222,7 +296,7 @@ struct HSPerks: View {
                 HStack(spacing: 8) {
                     MusicPill().frame(width: 196)
                     ForEach(mine) { p in chip(p) }
-                    Button { all = true } label: {
+                    Button { bus.all = true } label: {
                         Label("专属功能", systemImage: "sparkles").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
                             .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
                     }
@@ -233,16 +307,13 @@ struct HSPerks: View {
             .scrollClipDisabled()
             banners
             // 6.1 第二批：能量条、每日惊喜、目标倒计时、一个月后的信、今日灵感
-            HSPerks2(h: h, open: $open)
+            HSPerks2(h: h, open: $bus.open)
         }
-        .sheet(item: $open) { p in PerkSheet(perk: p, h: h, d: d).environment(model).presentationDetents([.medium, .large]) }
-        .sheet(isPresented: $all) { AllPerks(h: h, d: d).environment(model) }
         .onAppear { AppModelRef.model = model }
-        .task { if let s = LaunchArgs.value("-fpPerk"), let p = Perk(rawValue: s) { try? await Task.sleep(for: .milliseconds(1800)); open = p } }
     }
 
     private func chip(_ p: Perk) -> some View {
-        Button { open = p } label: {
+        Button { bus.open = p } label: {
             HStack(spacing: 7) {
                 Image(systemName: p.icon).font(.system(size: 13, weight: .bold)).foregroundStyle(hx(p.color))
                 Text(p.name).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
@@ -264,10 +335,10 @@ struct HSPerks: View {
             line("arrow.counterclockwise.circle.fill", hx(0x7fd6c2), "重新开始第 \(n) 天", n == 1 ? "从今天算第一天，以前的不算失败" : "一天一天来，已经 \(n) 天了")
         }
         if code == "INFJ" || UserDefaults.standard.object(forKey: "fp.intent.\(PerkStore.week)") != nil, !PerkStore.intent.isEmpty {
-            line("heart.text.square.fill", hx(0x9a8cff), "这周：\(PerkStore.intent)", nil, action: ("改", { open = .intent }))
+            line("heart.text.square.fill", hx(0x9a8cff), "这周：\(PerkStore.intent)", nil, action: ("改", { bus.open = .intent }))
         }
         if let r = PerkStore.rules.first ?? (code == "ISTJ" && LaunchArgs.has("-fpMBTI") ? "晚上不喝奶茶" : nil) {
-            line("list.bullet.clipboard.fill", hx(0xffd27a), "我的规则：\(r)", nil, action: ("看", { open = .rules }))
+            line("list.bullet.clipboard.fill", hx(0xffd27a), "我的规则：\(r)", nil, action: ("看", { bus.open = .rules }))
         }
         if Perk.combo.on {
             let n = combo
@@ -277,7 +348,7 @@ struct HSPerks: View {
             GoodnightCard()
         }
         if code == "INFP", Calendar.current.component(.weekday, from: Date()) == 1 || LaunchArgs.has("-fpLetter") {
-            line("envelope.open.fill", hx(0x7fd6c2), "管饭猫给你写了一封信", "这周的你，它都看到了", action: ("拆开", { open = .letter }))
+            line("envelope.open.fill", hx(0x7fd6c2), "管饭猫给你写了一封信", "这周的你，它都看到了", action: ("拆开", { bus.open = .letter }))
                 .shimmer()
         }
         if code == "ENTJ", let l = Lever.best(h) {
@@ -420,7 +491,7 @@ struct PerkSheet: View {
     var body: some View {
         SheetFrame(title: perk.name) {
             // 6.0 每个功能页顶上一个金黄立体标志（字是功能名的第一个字）
-            EmblemHeader(kind: .perks, glyph: String(perk.name.prefix(1)), height: 170)
+            EmblemHeader(kind: .perks, glyph: perk.glyph, height: 150)
             Text(perk.sub).font(.system(size: 14)).foregroundStyle(PS.ink2)
             switch perk {
             case .rules: RulesView()

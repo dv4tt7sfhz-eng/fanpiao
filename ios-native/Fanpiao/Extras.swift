@@ -434,14 +434,21 @@ struct WelcomeView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: 0x0c0a0b).ignoresSafeArea()
-            RadialGradient(colors: [Color(hex: 0x5a1a20).opacity(0.9), .clear], center: UnitPoint(x: 0.5, y: 0.25), startRadius: 0, endRadius: 360)
+            // 6.1.1 黑金：纯黑底 + 很淡的金光，顶上是金色立体的 fanpiao 标志（饭票红还是原来的样子）
+            Color(hex: Look.gold ? 0x000000 : 0x0c0a0b).ignoresSafeArea()
+            RadialGradient(colors: [Look.gold ? Color(hex: 0xfec500).opacity(0.14) : Color(hex: 0x5a1a20).opacity(0.9), .clear],
+                           center: UnitPoint(x: 0.5, y: 0.25), startRadius: 0, endRadius: 360)
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 18) {
                 Spacer()
-                HStack(spacing: 8) {
-                    NI.logoSplash().frame(width: 34, height: 37)
+                if Look.gold {
+                    EmblemHeader(kind: .launch, height: 200)
                     T(L.brand, 34, .heavy, .white, track: -1)
+                } else {
+                    HStack(spacing: 8) {
+                        NI.logoSplash().frame(width: 34, height: 37)
+                        T(L.brand, 34, .heavy, .white, track: -1)
+                    }
                 }
                 Text(L.welcomeTitle).font(.system(size: 36, weight: .heavy)).foregroundStyle(.white)
                 Text(L.welcomeSub).foregroundStyle(Palette.ink2)
@@ -450,6 +457,7 @@ struct WelcomeView: View {
                     VStack(spacing: 12) {
                         Button { form = true } label: {
                             Text(L.welcomeSelf).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 8)
+                                .foregroundStyle(Look.gold ? Color.black : Color.white)
                         }
                         .glassProminentButton()
                         Button { importing = true } label: {
@@ -465,7 +473,7 @@ struct WelcomeView: View {
             }
             .padding(24)
         }
-        .tint(Color(hex: 0xf04d58))
+        .tint(Look.gold ? Color(hex: 0xfec500) : Color(hex: 0xf04d58))
         .sheet(isPresented: $form) { ProfileForm(isFirst: true).presentationDetents([.large]) }
         .sheet(isPresented: $importing) { ImportSheet().presentationDetents([.large]) }
     }
