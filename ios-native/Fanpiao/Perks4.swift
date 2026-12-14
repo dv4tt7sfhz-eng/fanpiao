@@ -64,7 +64,6 @@ struct FavWindowsView: View {
         let book = LineBook(key: "fp.windows")
         let rows = book.rows.filter { $0.count >= 2 }
         VStack(alignment: .leading, spacing: 10) {
-            Text("常去的窗口和固定点的菜记在这里，排餐想不起来时看一眼。").font(.system(size: 13)).foregroundStyle(PS.ink2)
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                 HStack(spacing: 12) {
                     Text("\(i + 1)").font(.system(size: 16, weight: .black, design: .rounded)).foregroundStyle(PS.onRed)
@@ -109,7 +108,6 @@ struct SelfCareView: View {
         let today = AppModel.today
         let done = rows.first?[0] == today
         VStack(alignment: .leading, spacing: 12) {
-            Text("你总在照顾别人。每天也写一句：今天我是怎么照顾自己的。").font(.system(size: 13)).foregroundStyle(PS.ink2)
             if !done {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("今天我照顾好了自己：").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
@@ -226,7 +224,6 @@ struct BirthdaysView: View {
             return (i, r[0], m, d)
         }.sorted { Self.daysLeft($0.2, $0.3) < Self.daysLeft($1.2, $1.3) }
         VStack(alignment: .leading, spacing: 10) {
-            Text("室友、朋友过生日那天提醒你：约一顿好的。").font(.system(size: 13)).foregroundStyle(PS.ink2)
             ForEach(rows, id: \.0) { r in
                 let left = Self.daysLeft(r.2, r.3)
                 HStack(spacing: 12) {
@@ -737,7 +734,7 @@ struct ExperimentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if name.isEmpty {
-                Text("给自己做个小实验：连续几天做一件事，看看有没有变化。比如「早餐加两个蛋，看下午还饿不饿」。").font(.system(size: 13)).foregroundStyle(PS.ink2)
+                Text("比如：早餐加两个蛋，看下午还饿不饿。").font(.system(size: 13)).foregroundStyle(PS.ink3)
                 TextField("实验做什么", text: $draft).font(.system(size: 15)).padding(12).glassCard(cornerRadius: 16)
                 Picker("", selection: $days) { Text("7 天").tag(7); Text("14 天").tag(14) }.pickerStyle(.segmented)
                 GoldButton(title: "从今天开始", icon: "flask.fill") {
@@ -792,7 +789,7 @@ struct MoodCalendarView: View {
     private let names = ["没记", "很差", "不太好", "一般", "不错", "很好"]
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("每天在「这周」里点的心情，会变成这里的一格颜色。").font(.system(size: 13)).foregroundStyle(PS.ink2)
+            Text("颜色来自每天在「这周」里点的心情。").font(.system(size: 13)).foregroundStyle(PS.ink3)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
                 ForEach(Array(days.enumerated()), id: \.element.id) { i, d in
                     let m = max(0, min(5, d.x?.m ?? 0))

@@ -127,6 +127,26 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.3.3 金标中文倒角改回来 + 交付前总检查
+          if [[ "$MSG" == *"[final1]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            F="-fpFlatAfter 30"
+            for p in cooker:ISTP windows:ISTJ birthdays:ESFJ; do shotl f-${p%%:*} $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*} $F; done
+            shotw() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep 19; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            for v in 1 2 3 4; do shotw f-home$v $H $N -fpHomeV $v $F; done
+            shotl f-week $H $N -fpTab 1 $F
+            shotl f-me $H $N -fpTab 3 $F
+            shotl f-intro3d $H $N -fpIntro -fpIntroHold $F
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec fv-intro 9 -fpNoSplash -fpIntro
+            rec fv-mindful 12 $H $N -fpMBTI INFJ -fpPerk mindful $F
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.3 专属功能第四批 + 第三轮检查修的
           if [[ "$MSG" == *"[perks4]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

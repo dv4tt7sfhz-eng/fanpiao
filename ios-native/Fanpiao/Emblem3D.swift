@@ -87,8 +87,8 @@ enum EmblemBuild {
         let t = SCNText(string: text, extrusionDepth: 16)
         t.font = font
         t.flatness = 0.25
-        // 6.3 中文字的倒角大一点：笔画端头更圆、看起来更粗，和数字、字母一样厚实
-        t.chamferRadius = cjk ? 5.5 : 3.5
+        // 6.3.3 倒角统一 3.5：中文笔画多的字（锅、窗）倒角一大，细笔画会被「吃掉」、整个字碎掉或不见
+        t.chamferRadius = 3.5
         t.materials = [front, front, side, bevel]
         let tn = SCNNode(geometry: t)
         let (mn, mx) = t.boundingBox
@@ -200,7 +200,7 @@ final class EmblemSnap: @unchecked Sendable {
     private var dir: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("emblem", isDirectory: true) }
     /// 标志的样子改了就把 v 加一，旧照片自动不用
     static func key(_ text: String, _ d: CGFloat) -> String {
-        text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: "_") + "-\(Int(d.rounded()))-v3"
+        text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: "_") + "-\(Int(d.rounded()))-v4"
     }
     func image(_ text: String, _ d: CGFloat) -> UIImage? {
         let k = Self.key(text, d)
