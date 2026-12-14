@@ -1184,8 +1184,10 @@ struct LetterView: View {
         VStack(spacing: 14) {
             ZStack {
                 // 信封打开：信纸从里面抽出来
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(hx(0xf3e3c3))
+                // 6.10.1 钛与光：信纸是玻璃卡 + 白字（以前是一整块亮色，把黑夜打断了）
+                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Look.ti ? Color.clear : hx(0xf3e3c3))
                     .frame(height: open ? 360 : 120)
+                    .modifier(LetterGlass())
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("亲爱的你：").font(.system(size: 17, weight: .heavy))
@@ -1195,14 +1197,14 @@ struct LetterView: View {
                             Spacer()
                             HStack { Spacer(); Text("—— 饭票").font(.system(size: 14, weight: .heavy)) }
                         }
-                        .font(.system(size: 15)).foregroundStyle(hx(0x3a2a20)).padding(18)
+                        .font(.system(size: 15)).foregroundStyle(Look.ti ? Color.white : hx(0x3a2a20)).padding(18)
                         .opacity(open ? 1 : 0)
                     }
                     .overlay {
                         if !open {
                             VStack(spacing: 6) {
-                                Image(systemName: "envelope.fill").font(.system(size: 44)).foregroundStyle(PS.red)
-                                Text("点一下拆开").font(.system(size: 13, weight: .bold)).foregroundStyle(hx(0x7a5a40))
+                                Image(systemName: "envelope.fill").font(.system(size: 44)).foregroundStyle(Look.ti ? Color.white.opacity(0.9) : PS.red)
+                                Text("点一下拆开").font(.system(size: 13, weight: .bold)).foregroundStyle(Look.ti ? Color.white.opacity(0.6) : hx(0x7a5a40))
                             }
                         }
                     }
@@ -1281,5 +1283,12 @@ struct SeasonGlow: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// 6.10.1 饭票的信：钛与光里信纸是玻璃卡
+private struct LetterGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if Look.ti { content.glassCard(cornerRadius: 18) } else { content }
     }
 }

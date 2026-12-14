@@ -151,7 +151,7 @@ struct LiveOrb: View {
     private var alert: Bool { h.budget > 0 && h.eaten.cost > h.budget + 0.05 }
 
     var body: some View {
-        let base: Color = alert ? PS.warn : (night ? Color(hex: 0xffd9ae) : Color(hex: 0xdfe8ff))
+        let base: Color = alert ? PS.warn : (night ? Color(hex: 0xfff0e2) : Color(hex: 0xdfe8ff))
         ZStack {
             // 全部完成：一圈三种颜色的光波往外散
             Circle()

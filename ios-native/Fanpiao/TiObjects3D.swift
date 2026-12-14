@@ -52,6 +52,7 @@ enum TiObj: String {
     /// 页面顶上的标志 → 物件（没有对应物件的还用原来的字标志）
     static func of(kind: EmblemKind, glyph: String?) -> TiObj? {
         switch kind {
+        case .launch: return .me
         case .week: return .week
         case .me: return .me
         case .diff: return .diff
@@ -155,13 +156,14 @@ enum TiObjBuild {
             }
         case .me:
             // 玻璃珠 + 里面一团光 + 斜着的一道钛环（就是首页右上角那颗光球）
-            root.addChildNode(node(sphere(0.6), glass(.white, alpha: 0.06)))
+            let bead = glass(.white, alpha: 0.13); bead.fresnelExponent = 1.6
+            root.addChildNode(node(sphere(0.62), bead))
             let core = light(cool, 1.8); glow = core
-            root.addChildNode(node(sphere(0.27), core))
-            let halo = node(sphere(0.4), glass(cool, alpha: 0.12))
+            root.addChildNode(node(sphere(0.22), core))
+            let halo = node(sphere(0.38), glass(cool, alpha: 0.16))
             root.addChildNode(halo)
-            let ring = node(torus(0.92, 0.045), ti(0.78, rough: 0.18))
-            ring.eulerAngles = SCNVector3(1.25, 0, -0.28)
+            let ring = node(torus(0.98, 0.05), ti(0.8, rough: 0.16))
+            ring.eulerAngles = SCNVector3(0.36, 0, -0.32)
             root.addChildNode(ring)
         case .perks:
             // 4×4 的钛块：自己的饭票人格那块浮起来、亮着

@@ -16,6 +16,8 @@ struct TiGlass: ViewModifier {
     @Environment(\.tiInFall) private var inFall
     @Environment(\.accessibilityReduceMotion) private var reduce
     @AppStorage(Depth.key) private var depthPref = true
+    /// 6.9.6 滑出屏幕的卡片不跟着陀螺仪重画（专属功能列表有 100 多行，以前每一行每秒都重画 30 次）
+    @State private var onScreen = true
 
     func body(content: Content) -> some View {
         let live = depthPref && !reduce && !Depth.flatArg
@@ -33,12 +35,13 @@ struct TiGlass: ViewModifier {
                     .compositingGroup()
                     // 按下去：影子收短、贴近桌面
                     .shadow(color: .black.opacity(pressed ? 0.4 : 0.55), radius: pressed ? 6 : 18, x: 0, y: pressed ? 3 : 12)
-                    TiGlassLight(r: r, live: live, pressed: pressed)
+                    TiGlassLight(r: r, live: live && onScreen, pressed: pressed)
                 }
                 // 光和影子比卡片的缩放快一拍（按钮的弹簧是 0.16 秒）：光先动
                 .animation(.spring(response: 0.1, dampingFraction: 0.95), value: pressed)
             }
             .contentShape(shape)
+            .onScrollVisibilityChange(threshold: 0.01) { v in if onScreen != v { onScreen = v } }
         if live && !inFall {
             card.modifier(TiFall()).environment(\.tiInFall, true)
         } else {
