@@ -31,13 +31,24 @@ struct LineBook {
 struct GoldButton: View {
     let title: String
     let icon: String
+    /// 6.9.2 还不能点的时候：钛与光里是一块淡玻璃 + 淡字（以前是半透明的灰底灰字，看起来像坏了）
+    var disabled = false
     let tap: () -> Void
     var body: some View {
         Button(action: tap) {
-            Label(title, systemImage: icon).font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed)
-                .frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
+            if disabled && Look.ti {
+                Label(title, systemImage: icon).font(.system(size: 16, weight: .heavy)).foregroundStyle(Color.white.opacity(0.32))
+                    .frame(maxWidth: .infinity).frame(height: 50)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            } else {
+                Label(title, systemImage: icon).font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed)
+                    .frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
+                    .opacity(disabled ? 0.5 : 1)
+            }
         }
         .buttonStyle(.press(0.96))
+        .disabled(disabled)
     }
 }
 

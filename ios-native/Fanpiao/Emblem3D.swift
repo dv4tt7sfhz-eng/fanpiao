@@ -508,6 +508,9 @@ struct EmblemHeader: View {
         // 6.8 钛与光第 4 步：有对应钛金属物件的功能，换成那个物件
         if Look.ti, let o = TiObj.of(kind: kind, glyph: glyph) {
             TiObjectHeader(obj: o, bars: bars ?? [], height: height)
+        } else if Look.ti, let s = TiObj.symbol(kind: kind, glyph: glyph) {
+            // 6.9.2 别的页面：钛金属徽章 + 发光的图标（不再用挤出来的立体字）
+            TiObjectHeader(obj: .token, symbol: s, height: height)
         } else {
             legacy
         }

@@ -1467,7 +1467,9 @@ struct HSTicketHome: View {
                             Text(PF.time(m.time)).font(.num(13, .bold)).foregroundStyle(.white.opacity(0.55))
                             Spacer()
                         }
-                        .foregroundStyle(.white.opacity(0.8))
+                        // 6.9.2 越远越暗越模糊：第二张字白 45%，第三张白 28%（钛与光）
+                        .foregroundStyle(.white.opacity(Look.ti ? (i == 0 ? 0.45 : 0.28) : 0.8))
+                        .blur(radius: Look.ti ? (i == 0 ? 0.6 : 1.4) : 0)
                         .padding(.horizontal, 22).padding(.top, 5)
                         .frame(height: 140, alignment: .top)
                         .frame(maxWidth: .infinity)
@@ -1598,13 +1600,13 @@ struct HSReceiptHome: View {
                         Text(m.name).fontWeight(.heavy)
                         Text(PF.time(m.time)).foregroundStyle(PS.ink3)
                         if open {
-                            Text(late ? "还没记，吃了吗？" : (PF.mode(m.meal.mode) ?? "")).foregroundStyle(late ? hx(0xffd27a) : PS.ink2)
+                            Text(late ? "还没记，吃了吗？" : (PF.mode(m.meal.mode) ?? "")).foregroundStyle(late ? (Look.ti ? PS.warn : hx(0xffd27a)) : PS.ink2)
                         }
                         Spacer()
                         Text("¥\(Fmt.yuan(m.done ? m.eaten.cost : m.meal.sum.cost))")
                     }
                     .font(.system(size: 14.5, weight: .semibold, design: .monospaced))
-                    Text((m.done ? m.meal.items.filter(\.done) : m.left).map { "\($0.n) \(PF.amount($0).0)" }.joined(separator: "、"))
+                    Text((m.done ? m.meal.items.filter(\.done) : m.left).map { "\($0.n)\u{00A0}\(PF.amount($0).0.replacingOccurrences(of: " ", with: "\u{00A0}"))" }.joined(separator: "、"))
                         .font(.system(size: 12.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(open ? Color.white.opacity(0.8) : PS.ink3)
                         .lineLimit(open ? 3 : 1)
@@ -1630,14 +1632,19 @@ struct HSReceiptHome: View {
         }
         .foregroundStyle(k == .later ? PS.ink2 : Color.white)
         .padding(.vertical, open ? 10 : 2)
-        .padding(.horizontal, open ? 8 : 0)
+        .padding(.horizontal, open && !Look.ti ? 8 : 0)
         .background {
             if open {
                 // 6.1.3 黑金：现在这顿用浅一档的灰底（金色透明叠在深灰上会发橄榄色），左边一道金
+                // 6.9.2 钛与光：底色往外扩 10pt（里面的字、价钱和别的行对齐），左边一根缩进去的银白小竖条
                 RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Look.gold ? Color(hex: 0x2c2c2e) : (late ? hx(0xffd27a) : PS.red).opacity(late ? 0.1 : 0.16))
                     .overlay(alignment: .leading) {
-                        if Look.gold { Capsule().fill(late ? hx(0xffd27a) : PS.red).frame(width: 3).padding(.vertical, 10) }
+                        if Look.gold {
+                            Capsule().fill(Look.ti ? (late ? PS.warn : PS.done) : (late ? hx(0xffd27a) : PS.red))
+                                .frame(width: 3).padding(.vertical, 12).padding(.leading, Look.ti ? 4 : 0)
+                        }
                     }
+                    .padding(.horizontal, Look.ti ? -10 : 0)
             }
         }
     }

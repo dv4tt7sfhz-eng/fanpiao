@@ -167,6 +167,19 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.9.3 评审后的第二轮：别的页面的钛金属徽章、对账单、小确幸、小票对齐、票夹、心情光点
+          if [[ "$MSG" == *"[ti5]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx k-warm 22 $H $N -fpHomeV 1
+            for v in 1 2 3 4; do shotx k-home$v 20 $H $N -fpHomeV $v; done
+            shotx k-week 16 $H $N -fpTab 1
+            for p in statement:ISTJ joyJar:INFP rank:ENTJ letter:INFP; do shotx k-${p%%:*} 18 $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*}; done
+            for r in school skin tea level persona; do shotx k-$r 18 $H $N -fpRoute $r; done
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.8 钛与光第 4 步：功能页顶上的钛金属 3D 小物件
           if [[ "$MSG" == *"[ti4]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

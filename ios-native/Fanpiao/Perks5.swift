@@ -117,7 +117,8 @@ struct StatementView: View {
         VStack(spacing: 0) {
             slot
             paper
-                .rotation3DEffect(.degrees(9), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6)
+                // 6.9.2 评审：静止时纸要横平竖直（以前一直斜 9°，每一列都是歪的）
+                .rotation3DEffect(.degrees(Look.ti ? 0 : 9), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6)
                 .padding(.horizontal, 10)
             Text(budget > 0 ? "每天预算 ¥\(Fmt.n(budget))，结余是一天天累计的" : "在「我的」里设了每天预算，这里会算结余")
                 .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(PS.ink3)
@@ -183,7 +184,8 @@ struct StatementView: View {
         HStack(spacing: 0) {
             Text("\(Days5.md(r.d)) \(Days5.wd(r.d))").frame(width: 66, alignment: .leading)
             Text(Fmt.n(r.e.kcal)).frame(width: 50, alignment: .trailing)
-            Text("\(Fmt.n(r.e.p))\(Days5.ok(r) ? "✓" : " ")").foregroundStyle(Days5.ok(r) ? PS.pro : .white).frame(width: 50, alignment: .trailing)
+            (Text(Fmt.n(r.e.p)).foregroundStyle(Days5.ok(r) ? PS.pro : .white) + Text(Days5.ok(r) ? "✓" : " ").foregroundStyle(PS.done))
+                .frame(width: 50, alignment: .trailing)
             Text("-\(Fmt.yuan(r.e.cost))").frame(width: 62, alignment: .trailing)
             Text(budget > 0 ? (bal >= 0 ? "+" : "") + Fmt.yuan(bal) : "—")
                 .foregroundStyle(budget > 0 ? (bal >= 0 ? PS.red : PS.warn) : PS.ink3)
@@ -207,7 +209,7 @@ struct StatementView: View {
                 HStack {
                     Text("本周结余")
                     Spacer()
-                    Text("¥\(bal >= 0 ? "+" : "")\(Fmt.yuan(bal))").foregroundStyle(bal >= 0 ? PS.red : PS.warn)
+                    Text("\(bal >= 0 ? "+" : "−")¥\(Fmt.yuan(abs(bal)))").foregroundStyle(bal >= 0 ? PS.red : PS.warn)
                 }
                 .font(.system(size: 15, weight: .heavy, design: .monospaced))
             }
@@ -1673,8 +1675,8 @@ struct JoyJarView: View {
                     .submitLabel(.done)
                     .onSubmit { add() }
             }
-            GoldButton(title: "放进罐子", icon: "star.fill") { add() }
-                .opacity(text.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
+            GoldButton(title: "放进罐子", icon: "star.fill", disabled: text.trimmingCharacters(in: .whitespaces).isEmpty) { add() }
+                .padding(.bottom, Look.ti ? 20 : 0)
         }
         .onAppear {
             if LaunchArgs.has("-fpPerk") && book.rows.isEmpty {
@@ -1698,12 +1700,12 @@ struct JoyJarView: View {
 
     private func note(_ p: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(p.first.map { Days5.md($0) } ?? "").font(.system(size: 12, weight: .heavy, design: .monospaced)).foregroundStyle(PS.onRed.opacity(0.6))
-            Text(p.count > 1 ? p[1] : "").font(.system(size: 17, weight: .heavy)).foregroundStyle(PS.onRed).fixedSize(horizontal: false, vertical: true)
+            Text(p.first.map { Days5.md($0) } ?? "").font(.system(size: 12, weight: .heavy, design: .monospaced)).foregroundStyle(Look.ti ? Color.white.opacity(0.55) : PS.onRed.opacity(0.6))
+            Text(p.count > 1 ? p[1] : "").font(.system(size: 17, weight: .heavy)).foregroundStyle(Look.ti ? Color.white : PS.onRed).fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .modifier(JoyNoteBG())
         .modifier(FlipRotate(angle: flip, axis: (x: 1, y: 0, z: 0)))
     }
 
@@ -2010,5 +2012,13 @@ private struct PinTip: Shape {
             p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
             p.closeSubpath()
         }
+    }
+}
+
+/// 6.9.2 小确幸抽到的那张：钛与光里是玻璃卡 + 白字（以前是一整块亮色，把黑夜打断了）
+private struct JoyNoteBG: ViewModifier {
+    func body(content: Content) -> some View {
+        if Look.ti { content.glassCard(cornerRadius: 16) }
+        else { content.background(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 16, style: .continuous)) }
     }
 }

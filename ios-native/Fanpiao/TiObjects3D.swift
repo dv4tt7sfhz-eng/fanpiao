@@ -13,6 +13,41 @@ import UIKit
 
 enum TiObj: String {
     case week, me, perks, diff, style, push, water, stock, value, settings
+    /// 6.9.2 别的页面：一枚钛金属徽章，正面一个发光的图标（评审：挤出来的立体字像 PPT 艺术字）
+    case token
+
+    /// 没有专门物件的页面用哪个图标（专属功能页按功能自己的图标）
+    static func symbol(kind: EmblemKind, glyph: String?) -> String? {
+        switch kind {
+        case .music: return "music.note"
+        case .persona: return "theatermasks.fill"
+        case .launch: return nil
+        default: break
+        }
+        guard let g = glyph else { return nil }
+        let pages: [String: String] = [
+            "茶": "cup.and.saucer.fill", "kg": "scalemass.fill", "Lv": "chart.line.uptrend.xyaxis", "学": "book.fill",
+            "铃": "bell.fill", "色": "paintpalette.fill", "章": "rosette", "备": "externaldrive.fill", "CSV": "tablecells.fill",
+            "卡": "rectangle.stack.fill", "件": "square.grid.2x2.fill", "拍": "camera.fill", "AI": "sparkles", "肤": "drop.fill",
+            "享": "square.and.arrow.up.fill", "她": "moon.stars.fill", "健": "heart.fill",
+        ]
+        if let s = pages[g] { return s }
+        return Perk.allCases.first(where: { $0.glyph == g })?.icon
+    }
+
+    /// 图标画成一张白色透明底的图（贴在徽章正面发光）
+    static func symbolImage(_ name: String) -> UIImage? {
+        let cfg = UIImage.SymbolConfiguration(pointSize: 220, weight: .semibold)
+        guard let sym = UIImage(systemName: name, withConfiguration: cfg)?.withTintColor(.white, renderingMode: .alwaysOriginal) else { return nil }
+        let side: CGFloat = 512
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: f).image { _ in
+            let s = sym.size
+            let k = min(300 / max(1, s.width), 300 / max(1, s.height))
+            let w = s.width * k, h = s.height * k
+            sym.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+        }
+    }
 
     /// 页面顶上的标志 → 物件（没有对应物件的还用原来的字标志）
     static func of(kind: EmblemKind, glyph: String?) -> TiObj? {
@@ -99,7 +134,7 @@ enum TiObjBuild {
     }
 
     /// 搭一个物件。返回（整个物件，点一下要亮一下的那个材质）
-    static func make(_ o: TiObj, bars: [Double], mine: Int?) -> (SCNNode, SCNMaterial?) {
+    static func make(_ o: TiObj, bars: [Double], mine: Int?, symbol: String? = nil) -> (SCNNode, SCNMaterial?) {
         let root = SCNNode()
         var glow: SCNMaterial?
         let red = Ti.proUI, cyan = UIColor(red: 0.39, green: 0.82, blue: 1, alpha: 1), cool = UIColor(red: 0.88, green: 0.92, blue: 1, alpha: 1)
@@ -216,6 +251,34 @@ enum TiObjBuild {
             let top = node(torus(0.4, 0.03), lm, SCNVector3(0, -0.5 + 4 * 0.13 + 0.06, 0))
             root.addChildNode(top)
             root.eulerAngles = SCNVector3(0.5, 0, 0)
+        case .token:
+            // 钛金属徽章：一圈倒角的钛边、正面一块深色玻璃，上面一个发光的白色图标，外面一圈细细的光
+            let disc = node(cyl(0.84, 0.14), ti(0.62)); disc.eulerAngles.x = .pi / 2
+            root.addChildNode(disc)
+            for z: Float in [0.07, -0.07] {
+                let rim = node(torus(0.84, 0.05), ti(0.84, rough: 0.14), SCNVector3(0, 0, z)); rim.eulerAngles.x = .pi / 2
+                root.addChildNode(rim)
+            }
+            let face = node(cyl(0.7, 0.02), dark(), SCNVector3(0, 0, 0.072)); face.eulerAngles.x = .pi / 2
+            root.addChildNode(face)
+            let ring = node(torus(0.74, 0.011), light(UIColor(red: 0.88, green: 0.92, blue: 1, alpha: 1), 1.6), SCNVector3(0, 0, 0.085)); ring.eulerAngles.x = .pi / 2
+            root.addChildNode(ring)
+            if let name = symbol, let img = TiObj.symbolImage(name) {
+                let m = SCNMaterial()
+                m.lightingModel = .constant
+                m.diffuse.contents = img
+                m.emission.contents = img
+                m.emission.intensity = 1.3
+                m.transparent.contents = img
+                m.transparencyMode = .aOne
+                m.writesToDepthBuffer = false
+                glow = m
+                let plane = SCNPlane(width: 1.02, height: 1.02)
+                plane.materials = [m]
+                root.addChildNode(SCNNode(geometry: plane))
+                root.childNodes.last?.position = SCNVector3(0, 0, 0.09)
+            }
+            root.eulerAngles = SCNVector3(-0.08, 0.22, 0)
         case .settings:
             // 钛齿轮：一圈轮缘、10 个齿、中间的轴，轴心一点光
             let gear = SCNNode()
@@ -265,6 +328,7 @@ struct TiObject3DView: UIViewRepresentable {
     let obj: TiObj
     var bars: [Double] = []
     var mine: Int? = nil
+    var symbol: String? = nil
     var live = true
     var onReady: () -> Void = {}
 
@@ -290,7 +354,7 @@ struct TiObject3DView: UIViewRepresentable {
         c.cam.position = SCNVector3(0, 0, 4.4)
         s.rootNode.addChildNode(c.cam)
         v.pointOfView = c.cam
-        let (o, glow) = TiObjBuild.make(obj, bars: bars, mine: mine)
+        let (o, glow) = TiObjBuild.make(obj, bars: bars, mine: mine, symbol: symbol)
         c.glow = glow
         c.baseGlow = glow?.emission.intensity ?? 1
         c.spinner = o.childNode(withName: "spin", recursively: true)
@@ -421,6 +485,7 @@ struct TiObject3DView: UIViewRepresentable {
 struct TiObjectHeader: View {
     let obj: TiObj
     var bars: [Double] = []
+    var symbol: String? = nil
     var height: CGFloat = 170
     @State private var ready = false
     @AppStorage(Depth.key) private var depthPref = true
@@ -436,7 +501,7 @@ struct TiObjectHeader: View {
                 .opacity(ready ? 0.5 : 1)
             // 这周的柱子要等这周的记录读出来再搭（不然先搭一个假的、又换一次）
             if !(obj == .week && bars.isEmpty) {
-                TiObject3DView(obj: obj, bars: bars, mine: mine, live: depthPref && !reduce && !Depth.flatArg) {
+                TiObject3DView(obj: obj, bars: bars, mine: mine, symbol: symbol, live: depthPref && !reduce && !Depth.flatArg) {
                     ready = true
                 }
                 .frame(width: height * 1.6, height: height)
