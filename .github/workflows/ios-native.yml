@@ -134,7 +134,7 @@ jobs:
             shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
             shotx v-ti19 19 $H $N -fpHomeV 1 $F
             shotx v-gold19 19 $H $N -fpHomeV 1 -fpLook gold $F
-            shotx v-tint19 19 $H $N -fpHomeV 1 -fpTintTest $F
+            shotx v-week 13 $H $N -fpTab 1 $F
             shotx v-ti28 28 $H $N -fpHomeV 1 $F
             shotx v-ti12 12 $H $N -fpHomeV 1 $F
             xcrun simctl spawn "$DEV" log show --last 6m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true

@@ -94,8 +94,9 @@ struct RootView: View {
             }
         }
         .modifier(RecordBar(tap: { ui.record = SlotPick(slot: currentSlot) }, snap: { model.route = .snap }))
-        // 6.5.4 试验：钛与光里底栏有时变成浅色，看是不是银白的 tint 引起的（-fpTintTest 时换成灰）
-        .tint(LaunchArgs.has("-fpTintTest") ? Color(hex: 0x8e8e93) : PS.red)
+        // 6.5.5 钛与光：整个界面的系统强调色用钛灰。用接近白色的银白时，底栏（记一笔 + 标签栏）
+        // 刷新的那一下会被系统染成浅色玻璃，而且会停在浅色（6.5.4 用截图对比试出来的）
+        .tint(Look.ti ? Color(hex: 0x8e8e93) : PS.red)
         .environment(\.designK, width / 390)
         .environment(\.zoomNS, zoom)
         .onGeometryChange(for: CGFloat.self) { proxy in
