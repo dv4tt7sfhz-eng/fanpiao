@@ -1117,7 +1117,7 @@ struct HSIssues: View {
     let D: HSData
     var body: some View {
         if let s0 = D.h.issues.first {
-            let soft = D.gentle && s0.contains("预算")
+            let soft = D.gentle && (s0.contains("预算") || s0.contains("今天能花"))
             // 6.9.2 一行的提示不带句号
             let s = soft ? "比预算多一点，明天帮你调回来" : (s0.hasSuffix("。") ? String(s0.dropLast()) : s0)
             HStack(alignment: .firstTextBaseline, spacing: 8) {

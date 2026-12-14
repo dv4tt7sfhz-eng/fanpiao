@@ -190,8 +190,9 @@ struct OverOkView: View {
         let week = h.T.kcal * 7
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                Cap(t: over > 0 ? "今天多吃了" : "今天还没有多吃")
-                LightNum(text: over > 0 ? Fmt.n(over) : "0", unit: "千卡", glow: PS.kcal)
+                Cap(t: over > 0 ? "今天多吃了" : "今天还在目标里")
+                if over > 0 { LightNum(text: Fmt.n(over), unit: "千卡", glow: PS.kcal) }
+                else { LightNum(text: "刚刚好", glow: PS.kcal, size: 40) }
                 if over > 0 {
                     Text("只占这一周的 \(Fmt.one(over / max(1, week) * 100))%。身体是按一周、一个月算账的，不按一顿。")
                         .font(.system(size: 14)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true)
@@ -751,7 +752,7 @@ struct BudgetTipView: View {
         let best = vals.filter { $0.p >= 5 }.sorted { $0.gpy > $1.gpy }
         var out: [Tip] = []
         var seen = Set<String>()
-        for m in h.meals { for it in m.items where it.cost > 0.5 && it.p >= 3 && !seen.contains(it.id) {
+        for m in h.meals { for it in m.items where it.cost > 0.5 && it.p >= 10 && !seen.contains(it.id) {
             seen.insert(it.id)
             let gpy = it.p / it.cost
             guard let alt = best.first(where: { $0.id != it.id && $0.gpy > gpy * 1.4 }) else { continue }
@@ -989,7 +990,7 @@ struct SecretBadgesView: View {
                         }
                         .frame(width: 54, height: 54)
                         .shadow(color: b.ok ? .white.opacity(0.45) : .clear, radius: 10)
-                        .rotation3DEffect(.degrees(shown && b.ok ? 0 : 90), axis: (x: 0, y: 1, z: 0))
+                        .rotation3DEffect(.degrees(shown ? 0 : 90), axis: (x: 0, y: 1, z: 0))
                         .animation(.spring(response: 0.6, dampingFraction: 0.7).delay(Double(i) * 0.06), value: shown)
                         Text(b.ok ? b.name : "？？？").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(b.ok ? .white : PS.ink3)
                         Text(b.ok ? b.how : "还没发现").font(.system(size: 11.5)).foregroundStyle(PS.ink3).multilineTextAlignment(.center).lineLimit(2)

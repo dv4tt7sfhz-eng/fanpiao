@@ -840,7 +840,7 @@ struct PickTierCard: View {
                             Text("¥\(Fmt.yuan(x.cash))").font(Look.ti ? .system(size: 22, weight: .light, design: .rounded) : .system(size: 20, weight: .black)).foregroundStyle(.white).monospacedDigit()
                             Text("蛋白 \(Fmt.n(x.p))g").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.pro)
                             if let p = x.pct, (t.month ?? 0) > 0 {
-                                Text(rec ? "推荐 · \(Int(p))%" : "\(Int(p))%").font(.system(size: 11, weight: rec ? .semibold : .regular))
+                                Text((rec ? "推荐 · " : "") + "\(Int(p))% · 按 ¥\(Fmt.n(x.budget))").font(.system(size: 11, weight: rec ? .semibold : .regular))
                                     .foregroundStyle(rec ? (Look.ti ? PS.money : PS.red) : PS.ink3)
                             }
                         }

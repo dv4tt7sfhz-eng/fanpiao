@@ -223,7 +223,7 @@ struct HSDiffButton: View {
                 Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.red)
                 Text("今天不一样").font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
                 Text(on.isEmpty ? "赶早八、饭局、不舒服…选了马上重排" : on.joined(separator: " · "))
-                    .font(.system(size: 12)).foregroundStyle(on.isEmpty ? PS.ink3 : hx(0xffb0a8)).lineLimit(1)
+                    .font(.system(size: 12)).foregroundStyle(on.isEmpty ? PS.ink3 : (Look.ti ? PS.ink2 : hx(0xffb0a8))).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.ink3)
             }

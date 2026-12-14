@@ -130,6 +130,7 @@ struct MoneySheet: View {
     @State private var actual: Meal?
     @State private var editMonth = false
     @State private var peek: TomorrowPeekVM?
+    @State private var heroShown = false
 
     var body: some View {
         SheetFrame(title: "饭钱") {
@@ -182,12 +183,14 @@ struct MoneySheet: View {
             Text("今天能花").font(.system(size: 14, weight: .semibold)).foregroundStyle(PS.ink2)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text("¥").font(.system(size: 30, weight: .ultraLight, design: .rounded)).foregroundStyle(MoneyWords.blue)
-                Text(Fmt.yuan(m.can)).font(.system(size: 72, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit()
+                Text(Fmt.yuan(heroShown ? m.can : 0)).font(.system(size: 72, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit()
+                    .contentTransition(.numericText(value: heroShown ? m.can : 0))
             }
-            .shadow(color: MoneyWords.blue.opacity(0.6), radius: 22)
+            .shadow(color: MoneyWords.blue.opacity(heroShown ? 0.6 : 0), radius: 22)
+            .task { try? await Task.sleep(for: .milliseconds(450)); withAnimation(.spring(response: 1.1, dampingFraction: 0.9)) { heroShown = true } }
             .background {
                 // 数字后面一团很淡的蓝光（光，不是色块）
-                Ellipse().fill(RadialGradient(colors: [MoneyWords.blue.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 140))
+                Ellipse().fill(RadialGradient(colors: [MoneyWords.blue.opacity(heroShown ? 0.22 : 0), .clear], center: .center, startRadius: 0, endRadius: 140))
                     .frame(width: 280, height: 140).blur(radius: 8)
             }
             Text(h.eaten.cost > 0 ? "已经花了 ¥\(Fmt.yuan(h.eaten.cost)) · 还能花 ¥\(Fmt.yuan(max(0, m.can - h.eaten.cost)))" : "今天还没花钱")
@@ -389,7 +392,7 @@ struct MoneySheet: View {
                 }
             }
         }
-        .tint(MoneyWords.blue)
+        .tint(Color(hex: 0xaeaeb2))
         .padding(16)
         .glassCard(cornerRadius: 22)
     }
@@ -474,7 +477,7 @@ struct MoneyBars: View {
         }
         .padding(16)
         .glassCard(cornerRadius: 22)
-        .onAppear { grow = true }
+        .task { try? await Task.sleep(for: .milliseconds(650)); grow = true }
     }
 }
 
@@ -512,7 +515,7 @@ struct ActualCostSheet: View {
                         .buttonStyle(.press(0.92))
                     }
                 }
-                Text("以后排饭会按你常付的价钱算，记得越多越准").font(.system(size: 12)).foregroundStyle(PS.ink3)
+                Text("点上面的数字直接输入 · 以后排饭按你常付的价钱算").font(.system(size: 12)).foregroundStyle(PS.ink3)
                 Spacer(minLength: 0)
                 Button {
                     let v = value > 0 || text == "0" ? value : plan
@@ -525,10 +528,10 @@ struct ActualCostSheet: View {
                 .padding(.horizontal, 20).padding(.bottom, 12)
             }
             .frame(maxWidth: .infinity)
-            .background(Color.black.ignoresSafeArea())
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("取消") { dismiss() } } }
         }
         .presentationDetents([.medium])
+        .presentationBackground(.ultraThinMaterial)
         .tint(PS.red)
         .onAppear { if !LaunchArgs.has("-fpActual") { focus = true } else { text = Fmt.yuan(plan + 1.5) } }
     }

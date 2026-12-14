@@ -89,14 +89,14 @@ function rebalance(S, d, slot) {
   for (const [k, s] of SLOTS.entries()) if (k > idx) day.plan.meals[s] = plan.meals[s];
   day.src = "rebalance"; day.pv = (day.pv || 0) + 1;
 }
-function issues(tp, T, budget) {
+function issues(tp, T, budget, monthly) {
   const out = [], dk = tp.kcal - T.kcal, tight = budget > 0 && tp.cost >= budget * 0.93, r0 = Math.round;
   if (dk < -150) out.push(tight ? `按 ¥${budget} 的预算，今天的安排比目标少 ${r0(-dk)} 千卡。可以把预算调高一点，或者多勾几样便宜的主食。` : `今天的安排比目标少 ${r0(-dk)} 千卡，可以加点主食。`);
   if (dk > 150) out.push(`今天的安排比目标多 ${r0(dk)} 千卡，主食或坚果可以少一点。`);
   if (tp.p < T.protein - 5) out.push(`蛋白还可以再加 ${r0(T.protein - tp.p)} g。`);
   if (tp.f > T.fatMax + 5) out.push(`脂肪稍多（${r0(tp.f)} g）。`);
   if (tp.f < T.fatMin - 5) out.push(`脂肪稍少（${r0(tp.f)} g），可以加点坚果。`);
-  if (budget > 0 && tp.cost > budget + 0.05) out.push(`比预算多 ¥${(Math.round((tp.cost - budget) * 10) / 10).toFixed(1)}。`);
+  if (budget > 0 && tp.cost > budget + 0.05) out.push(monthly ? `按计划今天要花 ¥${tp.cost.toFixed(1)}，比今天能花的多 ¥${(Math.round((tp.cost - budget) * 10) / 10).toFixed(1)}。` : `比预算多 ¥${(Math.round((tp.cost - budget) * 10) / 10).toFixed(1)}。`);
   return out;
 }
 function streakOf(S, today) {
@@ -161,7 +161,7 @@ function home(S, d) {
   const p = S.profile;
   // 6.9 设了每月饭钱：「预算」就是今天能花的（首页的「比预算多」和「今天能花」说同一个数）
   const mo = moneyOf(S, d, byId), bud = mo.month > 0 ? mo.can : S.prefs.budget;
-  return { date: d, T: tgt(T), planned: tot(tp), eaten: tot(te), meals, issues: issues(tp, T, bud), label: dayLabel(S, d), kindName: T.kind ? KIND[T.kind].n : "",
+  return { date: d, T: tgt(T), planned: tot(tp), eaten: tot(te), meals, issues: issues(tp, T, bud, mo.month > 0), label: dayLabel(S, d), kindName: T.kind ? KIND[T.kind].n : "",
     planName: info.plan.n, planTag: info.plan.tag, week: weekOf(S, dateStr()), goalName: GOALS[T.goal].n, streak: streakOf(S, d), level: levelOf(S),
     profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: bud, accent: S.prefs.accent || "",
     prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind, skin: !!S.prefs.skin },
@@ -219,7 +219,7 @@ const api = {
     let prot = 0; const items = [];
     for (const [id, left] of Object.entries(S.stock)) { const f = byId[id]; if (!f) continue; const per = n ? (use[id] || 0) / n : 0; const daily = per > 0 ? per : f.st || 1;
       prot += left * (f.p || 0); const ex = expIn(S, id, today);
-      items.push({ id, n: f.n, u: f.u, left: r1(left), price: f.$ || 0, p: f.p || 0, k: f.k || 0, days: Math.floor(left / daily), daily: r1(daily), low: left <= 3, exp: ex, expD: (S.exp || {})[id] || "" }); }
+      items.push({ id, n: f.n, u: f.u, left: r1(left), price: f.$ || 0, p: f.p || 0, k: f.k || 0, days: Math.floor(left / daily), daily: r1(daily), low: left <= 3 || Math.floor(left / daily) <= (+S.prefs.ship || 3) + 1, exp: ex, expD: (S.exp || {})[id] || "" }); }
     // 快过期的排最前，再是快吃完的
     const rank = (x) => (x.exp != null && x.exp <= 3 ? 0 : x.low ? 1 : 2);
     items.sort((a, b) => (rank(a) === rank(b) ? a.days - b.days : rank(a) - rank(b)));
