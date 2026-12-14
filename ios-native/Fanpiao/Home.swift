@@ -806,10 +806,27 @@ struct PickTierCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("今天吃哪一档？").font(.system(size: 20, weight: .heavy)).foregroundStyle(PS.ink)
-            Text("选好就按这个排一天，之后吃了别的也会跟着改").font(.system(size: 13)).foregroundStyle(PS.ink2)
+            // 6.9 三档都按「今天能花」排：75% / 100% / 130%
+            if (t.month ?? 0) > 0 {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("今天能花").font(.system(size: 13)).foregroundStyle(PS.ink2)
+                    Text("¥\(Fmt.yuan(t.can))").font(.system(size: 15, weight: .regular, design: .rounded)).foregroundStyle(Look.ti ? PS.money : PS.ink)
+                    Text("· 三档按它的 75% / 100% / 130% 排").font(.system(size: 13)).foregroundStyle(PS.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                if let s = t.state, s == "fast" || s == "tight" {
+                    HStack(spacing: 5) {
+                        Circle().fill(Color(hex: 0xff9f0a)).frame(width: 5, height: 5)
+                        Text(s == "tight" ? "月底钱紧，推荐省钱版" : "这个月花得有点快，推荐省钱版")
+                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color(hex: 0xff9f0a))
+                    }
+                }
+            } else {
+                Text("选好就按这个排一天，之后吃了别的也会跟着改").font(.system(size: 13)).foregroundStyle(PS.ink2)
+            }
             HStack(spacing: 8) {
                 ForEach(t.tiers.prefix(3)) { x in
                     let on = picked == x.key
+                    let rec = (t.rec ?? "even") == x.key && (t.month ?? 0) > 0
                     Button { pick(x.key) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 4) {
@@ -820,13 +837,17 @@ struct PickTierCard: View {
                                         .transition(.scale(scale: 0.3).combined(with: .opacity))
                                 }
                             }
-                            Text("¥\(Fmt.yuan(x.cash))").font(.system(size: 20, weight: .black)).foregroundStyle(.white)
+                            Text("¥\(Fmt.yuan(x.cash))").font(Look.ti ? .system(size: 22, weight: .light, design: .rounded) : .system(size: 20, weight: .black)).foregroundStyle(.white).monospacedDigit()
                             Text("蛋白 \(Fmt.n(x.p))g").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.pro)
+                            if let p = x.pct, (t.month ?? 0) > 0 {
+                                Text(rec ? "推荐 · \(Int(p))%" : "\(Int(p))%").font(.system(size: 11, weight: rec ? .semibold : .regular))
+                                    .foregroundStyle(rec ? (Look.ti ? PS.money : PS.red) : PS.ink3)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
-                        .background(on ? hx(0x3a1a1e) : PS.card2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? PS.red : Color.white.opacity(0.08), lineWidth: on ? 1.5 : 1))
+                        .background(Look.ti ? (on ? Color.white.opacity(0.12) : Color.white.opacity(0.05)) : (on ? hx(0x3a1a1e) : PS.card2), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? PS.red : (rec && Look.ti ? PS.money.opacity(0.55) : Color.white.opacity(0.08)), lineWidth: on ? 1.5 : 1))
                         .opacity(picked == nil || on ? 1 : 0.45)
                     }
                     .buttonStyle(.press(0.95))
@@ -844,7 +865,7 @@ struct PickTierCard: View {
         }
         .padding(16)
         // 5.5 液态玻璃（带一点饭票红）
-        .glassCard(cornerRadius: 24, tint: PS.red.opacity(0.22))
+        .glassCard(cornerRadius: 24, tint: Look.ti ? nil : PS.red.opacity(0.22))
     }
 
     private func pick(_ key: String) {

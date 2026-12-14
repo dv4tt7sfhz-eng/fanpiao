@@ -287,6 +287,8 @@ struct HomeStyled: View {
             // 5.7 场景回来了：此刻是什么场景、今天不一样
             HSSceneCard()
             HSDiffButton()
+            // 6.9 钱的场景：今天能花多少
+            HSMoneyStrip()
             // 5.8 饭点音乐 + 每型专属功能
             HSPerks(h: h, d: d)
         Group {

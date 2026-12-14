@@ -59,6 +59,8 @@ struct MealItem: Codable, Hashable, Identifiable, Sendable {
     var done: Bool
     /// 4.6 皮肤：2 = 容易长痘，-1 = 抗炎、对皮肤友好
     var sk: Int?
+    /// 6.9 这一样记过实际花了多少（钱按实际的算）
+    var actual: Bool?
     var rowID: String { "\(id)#\(i)" }
 }
 
@@ -120,6 +122,10 @@ struct HomeVM: Codable, Hashable, Sendable {
     var learn: LearnVM?
     // 5.4 喝水、咖啡因、补剂、心情、习惯、手表活动
     var x: DailyVM?
+    // 6.9 钱的场景：今天能花多少；auto = save（花得快自动省钱版）/ cheap（月底只排最便宜的）；周末早午饭合一顿
+    var money: MoneyVM?
+    var auto: String?
+    var brunch: Bool?
 }
 
 struct LearnVM: Codable, Hashable, Sendable {
@@ -297,6 +303,10 @@ struct StockItem: Codable, Hashable, Identifiable, Sendable {
     var k: Double
     var days: Double
     var low: Bool
+    /// 6.9 还有几天过期、过期日期（没记是 nil / ""）
+    var exp: Double?
+    var expD: String?
+    var soon: Bool { (exp ?? 99) <= 3 }
 }
 
 struct StockVM: Codable, Hashable, Sendable {

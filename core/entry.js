@@ -13,6 +13,7 @@ import { IRON, herTargets, herView, herApi } from "./her.js";
 import { sceneApi, mealTimes } from "./scene.js";
 import { skinOf, skinTag, skinDay, skinSwap, acneScore, SKIN_FACTORS } from "./skin.js";
 import { dailyView, dayMini, dailyApi, dailyDemo } from "./daily.js";
+import { moneyOf, planBudget, costFix, unitOf, expIn } from "./money.js";
 
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
@@ -30,6 +31,8 @@ function ctx(S, d, planning) {
   const foods = allFoods(S).map((f) => (IRON[f.id] != null && f.fe == null ? { ...f, fe: IRON[f.id] } : f));
   const byId = Object.fromEntries(foods.map((f) => [f.id, f]));
   let T = herTargets(S, d, targetsFor(S, d, day)), info = dayInfo(S, d);
+  // 6.9 周末睡懒觉：早午饭合成一顿（早饭已经吃了就不合）
+  if (brunchOn(day)) info = { ...info, skip: [...new Set([...info.skip, "b"])] };
   // 今天要练：多给一点（练力量多一点蛋白，跑步多一点碳水）
   const tr = day.flags && TRAIN_ADD[day.flags.train];
   if (tr) T = { ...T, kcal: T.kcal + tr.k, carb: T.carb + tr.cb, protein: T.protein + tr.p };
@@ -40,9 +43,19 @@ function ctx(S, d, planning) {
   if (planning && day.skipped && day.skipped.length) info = { ...info, skip: [...new Set([...info.skip, ...day.skipped])] };
   return { day, foods, byId, T, info, enabled: foods.filter((f) => f.on) };
 }
+const brunchOn = (day) => !!(day.flags && day.flags.brunch) && !(day.plan && day.plan.meals.b.some((x) => x.done));
+// 周六、周日第一次排今天的饭：默认早午饭合一顿（设置里能关，今天不一样里能取消）
+function autoBrunch(S, d, day) {
+  if (day.plan || S.prefs.brunch === false || (day.flags && day.flags.brunch !== undefined)) return;
+  const wd = new Date(d + "T12:00:00").getDay();
+  if (wd === 0 || wd === 6) day.flags = { ...(day.flags || {}), brunch: true };
+}
 const TRAIN_ADD = { lift: { k: 150, cb: 30, p: 10 }, run: { k: 250, cb: 55, p: 0 } };
 function replan(S, d, variety) {
+  autoBrunch(S, d, dayOf(S, d));
   const { day, T, info, enabled, byId } = ctx(S, d, true);
+  // 6.9 设了每月饭钱：按「今天能花」排；花得快自动省钱版、月底钱紧只排最便宜的
+  const pb = planBudget(S, d, byId);
   const locked = {}, avoid = {};
   const prev = day.plan || (S.days[addDays(d, -1)] || {}).plan;
   for (const s of SLOTS) {
@@ -52,8 +65,8 @@ function replan(S, d, variety) {
   const stock = S.stock || {};
   const pool = enabled.map((f) => ((stock[f.id] || 0) > 0 ? { ...f, $: 0 } : f));
   const extra = SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean);
-  const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: day.modes, budget: S.prefs.budget, snack: S.prefs.snack, locked, avoid, seed: Date.now(), skip: info.skip, plate: info.plate, extra });
-  day.plan = { meals: plan.meals }; day.tip = ""; day.src = "local"; day.T = { kcal: T.kcal, protein: T.protein }; day.pv = (day.pv || 0) + 1;
+  const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: day.modes, budget: pb.budget, snack: S.prefs.snack, locked, avoid, seed: Date.now(), skip: info.skip, plate: info.plate, extra });
+  day.plan = { meals: plan.meals }; day.auto = pb.auto || ""; day.tip = ""; day.src = "local"; day.T = { kcal: T.kcal, protein: T.protein }; day.pv = (day.pv || 0) + 1;
 }
 // 记好一餐以后：这一餐和之前的只留真吃了的（打勾的），后面几餐按今天还差多少重新排
 function rebalance(S, d, slot) {
@@ -72,7 +85,7 @@ function rebalance(S, d, slot) {
   const later = SLOTS.filter((s, k) => k > idx && !(info.skip || []).includes(s)), sumB = later.reduce((a, s) => a + (base[s] || 0), 0) || 1;
   const left = Math.max(0, (T.kcal - eatenK) / T.kcal), shareFix = {};
   for (const s of SLOTS) shareFix[s] = later.includes(s) ? ((base[s] || 0) / sumB) * left : 0;
-  const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: day.modes, budget: S.prefs.budget, snack: S.prefs.snack, locked, avoid: {}, seed: Date.now(), skip, plate: info.plate, shareFix, extra: SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean) });
+  const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: day.modes, budget: planBudget(S, d, byId).budget, snack: S.prefs.snack, locked, avoid: {}, seed: Date.now(), skip, plate: info.plate, shareFix, extra: SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean) });
   for (const [k, s] of SLOTS.entries()) if (k > idx) day.plan.meals[s] = plan.meals[s];
   day.src = "rebalance"; day.pv = (day.pv || 0) + 1;
 }
@@ -136,10 +149,14 @@ function home(S, d) {
   const { day, byId, T, info } = ctx(S, d);
   const get = (id) => byId[id];
   const tp = sumItems(planItems(day.plan), get), te = sumItems(planItems(day.plan, true), get);
+  // 6.9 记过实际花了多少的，钱按实际的算
+  tp.cost += costFix(planItems(day.plan), byId); te.cost += costFix(planItems(day.plan, true), byId);
+  const brunch = brunchOn(day);
   const meals = SLOTS.filter((s) => S.prefs.snack || s !== "s" || day.plan.meals.s.length).map((s) => {
     const items = day.plan.meals[s].map((it, i) => { const f = get(it.id) || {}; return { i, id: it.id, n: f.n || "（已删除的食物）", u: f.u || "", qty: it.qty, qtyText: qtyText(it.qty),
-      kcal: Math.round((f.k || 0) * it.qty), p: r1((f.p || 0) * it.qty), cost: r1((f.$ || 0) * it.qty), done: !!it.done, left: S.stock && S.stock[it.id] != null ? r1(S.stock[it.id]) : null, sk: skinTag(skinOf(f), it.qty, f.k) }; });
-    return { slot: s, name: SLOT_NAME[s], mode: s === "s" ? "" : MODE_S[day.modes[s]] || "", skip: info.skip.includes(s), items, sum: tot(sumItems(day.plan.meals[s], get)) };
+      kcal: Math.round((f.k || 0) * it.qty), p: r1((f.p || 0) * it.qty), cost: r1(unitOf(it, f) * it.qty), done: !!it.done, actual: it.$a != null, left: S.stock && S.stock[it.id] != null ? r1(S.stock[it.id]) : null, sk: skinTag(skinOf(f), it.qty, f.k) }; });
+    const ms = tot(sumItems(day.plan.meals[s], get)); ms.cost = r1(ms.cost + costFix(day.plan.meals[s], byId));
+    return { slot: s, name: s === "l" && brunch ? "早午饭" : SLOT_NAME[s], mode: s === "s" ? "" : MODE_S[day.modes[s]] || "", skip: info.skip.includes(s), items, sum: ms };
   });
   const p = S.profile;
   return { date: d, T: tgt(T), planned: tot(tp), eaten: tot(te), meals, issues: issues(tp, T, S.prefs.budget), label: dayLabel(S, d), kindName: T.kind ? KIND[T.kind].n : "",
@@ -148,7 +165,9 @@ function home(S, d) {
     prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind, skin: !!S.prefs.skin },
     salt: r1(saltOf(tp.na)), learn: S.learn || {}, skin: skinView(SLOTS.flatMap((sl) => day.plan.meals[sl].map((it) => ({ ...it, slot: sl }))), get), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [],
     // 5.4 喝水、咖啡因、补剂、心情、习惯、手表活动
-    x: dailyView(S, d, T, byId) };
+    x: dailyView(S, d, T, byId),
+    // 6.9 钱的场景：今天能花多少、自动省钱、早午饭合一顿
+    money: (({ days, ...m }) => m)(moneyOf(S, d, byId)), auto: day.auto || "", brunch };
 }
 
 const api = {
@@ -197,8 +216,11 @@ const api = {
     for (let i = 0; i < 7; i++) { const x = S.days[addDays(today, -i)]; if (!x || !x.plan) continue; n++; for (const it of planItems(x.plan)) use[it.id] = (use[it.id] || 0) + it.qty; }
     let prot = 0; const items = [];
     for (const [id, left] of Object.entries(S.stock)) { const f = byId[id]; if (!f) continue; const per = n ? (use[id] || 0) / n : 0; const daily = per > 0 ? per : f.st || 1;
-      prot += left * (f.p || 0); items.push({ id, n: f.n, u: f.u, left: r1(left), price: f.$ || 0, p: f.p || 0, k: f.k || 0, days: Math.floor(left / daily), daily: r1(daily), low: left <= 3 }); }
-    items.sort((a, b) => (a.low === b.low ? a.days - b.days : a.low ? -1 : 1));
+      prot += left * (f.p || 0); const ex = expIn(S, id, today);
+      items.push({ id, n: f.n, u: f.u, left: r1(left), price: f.$ || 0, p: f.p || 0, k: f.k || 0, days: Math.floor(left / daily), daily: r1(daily), low: left <= 3, exp: ex, expD: (S.exp || {})[id] || "" }); }
+    // 快过期的排最前，再是快吃完的
+    const rank = (x) => (x.exp != null && x.exp <= 3 ? 0 : x.low ? 1 : 2);
+    items.sort((a, b) => (rank(a) === rank(b) ? a.days - b.days : rank(a) - rank(b)));
     return { items, proteinDays: T.protein ? r1(prot / T.protein) : 0 }; },
   // 进货：数量 + 这一批一共多少钱（自动算单价）
   stockIn: (S, id, n, total) => { S = norm(S); S.stock[id] = r1((S.stock[id] || 0) + n);

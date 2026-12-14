@@ -201,8 +201,9 @@ struct HSDiffButton: View {
     var compact = false
     var body: some View {
         let n = model.now
-        let on = [n?.flags.early == true ? "赶早八" : nil, n?.feast.map { $0.slot == "l" ? "午饭饭局" : "晚饭饭局" },
-                  n?.sick == true ? "不舒服" : nil, n?.busy == true ? "很忙" : nil, n?.away == true ? "不在学校" : nil].compactMap { $0 }
+        let on0: [String?] = [n?.flags.early == true ? "赶早八" : nil, n?.feast.map { $0.slot == "l" ? "午饭饭局" : "晚饭饭局" },
+                  n?.sick == true ? "不舒服" : nil, n?.busy == true ? "很忙" : nil, n?.away == true ? "不在学校" : nil]
+        let on = (on0 + [model.home?.brunch == true ? "早午饭合一顿" : nil]).compactMap { $0 }
         if compact {
             if on.isEmpty {
                 Button { PerkBus.shared.diff = true } label: {
@@ -240,6 +241,7 @@ struct DiffSheet: View {
 
     private struct Opt { let id: String; let icon: String; let name: String; let sub: String; let tint: Color }
     private let opts: [Opt] = [
+        Opt(id: "brunch", icon: "sun.haze.fill", name: "早午饭合一顿", sub: "睡个懒觉：早饭不排，午饭多一点", tint: hx(0xe8e8ed)),
         Opt(id: "early", icon: "figure.run", name: "赶早八", sub: "早饭换成拿了就走的", tint: hx(0xff9a3c)),
         Opt(id: "feastL", icon: "fork.knife", name: "中午有饭局", sub: "午饭先不排，量留出来", tint: hx(0xff6a8a)),
         Opt(id: "feastD", icon: "wineglass.fill", name: "晚上有饭局", sub: "晚饭先不排，量留出来", tint: hx(0xff6a8a)),
@@ -289,6 +291,7 @@ struct DiffSheet: View {
     private func isOn(_ id: String) -> Bool {
         let n = model.now
         switch id {
+        case "brunch": return model.home?.brunch == true
         case "early": return n?.flags.early == true
         case "feastL": return n?.feast?.slot == "l" && n?.feast?.done == false
         case "feastD": return n?.feast?.slot == "d" && n?.feast?.done == false
@@ -300,6 +303,7 @@ struct DiffSheet: View {
 
     private func toggle(_ id: String, _ on: Bool) async {
         switch id {
+        case "brunch": await model.setFlag("brunch", .bool(!on))
         case "early": await model.setFlag("early", .bool(!on))
         case "feastL": await model.setFlag("feast", on ? .bool(false) : .str("l"))
         case "feastD": await model.setFlag("feast", on ? .bool(false) : .str("d"))

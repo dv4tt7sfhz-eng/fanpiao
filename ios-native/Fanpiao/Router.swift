@@ -14,6 +14,8 @@ enum Route: Identifiable, Hashable {
     case homeStyle
     // 5.6 饭票人格、提醒预览
     case persona, pushPreview
+    // 6.9 钱的场景
+    case money
 
     var id: String {
         switch self {
@@ -32,7 +34,7 @@ enum Route: Identifiable, Hashable {
             "themes": .themes, "settings": .settings, "weight": .weight, "notice": .notice, "article": .article(0),
             "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup, "new": .whatsNew,
             "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "widgets": .widgets, "homeStyle": .homeStyle,
-            "persona": .persona, "pushPreview": .pushPreview
+            "persona": .persona, "pushPreview": .pushPreview, "money": .money
         ]
         return all[s]
     }
@@ -100,6 +102,7 @@ struct RouteView: View {
         case .homeStyle: HomeStyleSheet()
         case .persona: PersonaSheet()
         case .pushPreview: PushPreview()
+        case .money: MoneySheet()
         }
     }
 }

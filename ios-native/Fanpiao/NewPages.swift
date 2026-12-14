@@ -22,7 +22,7 @@ struct StockSheet: View {
     @Namespace private var ns
 
     var body: some View {
-        let items = (vm?.items ?? []).filter { filter == 0 || $0.low }
+        let items = (vm?.items ?? []).filter { filter == 0 || $0.low || $0.soon }
         SheetFrame(title: L.stockTitle) {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "囤", height: 150)
@@ -87,14 +87,18 @@ private struct StockRow: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 4) {
                 Text("\(Fmt.one(it.left)) \(unitWord(it.u))").font(.headline.weight(.heavy)).monospacedDigit()
-                Text(it.low ? L.stockLow : L.stockLasts(it.days))
-                    .font(.caption.weight(it.low ? .bold : .regular))
-                    .foregroundStyle(it.low ? red : Palette.ink2)
+                // 6.9 快过期排最前（先吃掉它），再是快吃完的；提醒只用橙色
+                Text(it.soon ? StockWords.exp(it.exp ?? 0) : it.low ? L.stockLow : L.stockLasts(it.days))
+                    .font(.caption.weight(it.low || it.soon ? .bold : .regular))
+                    .foregroundStyle(it.low || it.soon ? (Look.ti ? Color(hex: 0xff9f0a) : red) : Palette.ink2)
+                if let d = it.expD, !d.isEmpty, !it.soon {
+                    Text("\(StockWords.md(d)) 过期").font(.caption2).foregroundStyle(Palette.ink3)
+                }
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(it.low ? Color(hex: 0x2a1214) : Color.white.opacity(0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(it.low ? Color(hex: 0x7a2228) : Color.white.opacity(0.08), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Look.ti ? Color.white.opacity(0.05) : (it.low ? Color(hex: 0x2a1214) : Color.white.opacity(0.05))))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Look.ti ? (it.low || it.soon ? Color(hex: 0xff9f0a).opacity(0.45) : Color.white.opacity(0.1)) : (it.low ? Color(hex: 0x7a2228) : Color.white.opacity(0.08)), lineWidth: Look.ti ? 0.75 : 1))
         .contentShape(Rectangle())
     }
 }
@@ -184,14 +188,26 @@ private struct StockEditSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var n: Double = 0
+    @State private var hasExp = false
+    @State private var exp = Date().addingTimeInterval(5 * 86400)
 
     var body: some View {
         SheetFrame(title: it.n) {
             VStack(spacing: 14) {
                 Text("\(Fmt.one(n)) \(unitWord(it.u))").font(.system(size: 40, weight: .black)).monospacedDigit()
                 Stepper(L.stockEdit, value: $n, in: 0...999, step: 1)
+                // 6.9 保质期：快过期前 3 天，首页「钱」卡片和这里会提醒先吃掉
+                Toggle("记一下保质期", isOn: $hasExp.animation(.spring(response: 0.4, dampingFraction: 0.86)))
+                if hasExp {
+                    DatePicker("哪天过期", selection: $exp, in: Date().addingTimeInterval(-86400)..., displayedComponents: .date)
+                        .environment(\.locale, Locale(identifier: "zh_CN"))
+                }
                 Button {
-                    Task { await model.setStock(it.id, n); dismiss() }
+                    Task {
+                        await model.setStock(it.id, n)
+                        await model.setExp(it.id, hasExp ? StockWords.iso(exp) : "")
+                        dismiss()
+                    }
                 } label: {
                     Text(L.done).font(.subheadline.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
@@ -205,7 +221,28 @@ private struct StockEditSheet: View {
             .padding(16)
             .glassCard(cornerRadius: 22)
         }
-        .onAppear { n = it.left }
+        .onAppear {
+            n = it.left
+            if let d = it.expD, !d.isEmpty, let x = StockWords.date(d) { hasExp = true; exp = x }
+        }
+    }
+}
+
+/// 6.9 保质期的几句话和日期格式
+enum StockWords {
+    static func exp(_ d: Double) -> String { d < 0 ? "已经过期了" : d < 1 ? "今天过期 · 先吃掉" : d < 2 ? "明天过期 · 先吃掉" : "\(Int(d)) 天后过期 · 先吃掉" }
+    static func iso(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year ?? 2026, c.month ?? 1, c.day ?? 1)
+    }
+    static func date(_ s: String) -> Date? {
+        let p = s.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12))
+    }
+    static func md(_ s: String) -> String {
+        let p = s.split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? "\(p[1]) 月 \(p[2]) 日" : s
     }
 }
 

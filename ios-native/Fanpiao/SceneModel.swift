@@ -152,6 +152,25 @@ extension AppModel {
         guard hasProfile else { return nil }
         return try? await engine.call("monthPlan", [.raw(state), .str(Self.today)], as: MonthPlanVM.self)
     }
+    // ---------- 6.9 钱的场景 ----------
+    /// 这一顿实际花了多少：记上，并让默认价钱慢慢靠近实际的
+    func actualCost(_ slot: String, _ amount: Double) async {
+        await homeCall("actualCost", [.raw(state), .str(Self.today), .str(slot), .num(amount)])
+        say("记好了 ¥\(Fmt.yuan(amount)) · 以后排饭按你常付的价钱算")
+    }
+    func moneyPage() async -> MoneyPageVM? {
+        guard hasProfile else { return nil }
+        return try? await engine.call("moneyPage", [.raw(state), .str(Self.today)], as: MoneyPageVM.self)
+    }
+    func tomorrowPeek() async -> TomorrowPeekVM? {
+        guard hasProfile, let r = try? await engine.call("tomorrowPeek", [.raw(state), .str(Self.today)], as: StateWith<TomorrowPeekVM>.self) else { return nil }
+        adoptFast(r.S)
+        return r.v
+    }
+    func setExp(_ id: String, _ date: String) async {
+        if let r = try? await engine.call("setExp", [.raw(state), .str(id), .str(date)], as: StateOnly.self) { adoptFast(r.S) }
+    }
+
     func setMonth(_ month: Double, payday: Int) async {
         await setPrefs(["month": month, "payday": payday])
     }

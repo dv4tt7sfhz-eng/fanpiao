@@ -4,9 +4,8 @@ import { skinOf } from "./skin.js";
 import { dateStr, addDays, dayOf } from "../www/js/store.js";
 import { sumItems, planItems, SLOTS, SLOT_NAME } from "../www/js/nutrition.js";
 import { makePlan } from "../www/js/planner.js";
+import { moneyOf, cashOf, cashDay, unitOf, expIn, between, pad } from "./money.js";
 
-const pad = (n) => String(n).padStart(2, "0");
-const between = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
 const clone = (meals) => Object.fromEntries(SLOTS.map((s) => [s, (meals[s] || []).map((it) => ({ ...it }))]));
 const emptyMeals = () => ({ b: [], l: [], d: [], s: [] });
 
@@ -29,45 +28,8 @@ const FEAST_EAT = [[700, 30], [1000, 40], [1400, 50]];
 export function sceneApi(h) {
   const { ctx, replan, rebalance, home, norm, r1, qtyText, MODE_S, stockView, weekOf } = h;
 
-  // ---------- 钱 ----------
-  // 这一顿 / 这一天现花了多少（柜子里拿的不算，买的时候已经算过了）
-  function cashOf(items, byId, S, planned) {
-    let c = 0;
-    for (const it of items) {
-      const f = byId[it.id]; if (!f) continue;
-      if (planned ? (S.stock[it.id] || 0) > 0 : it.stk) continue;
-      c += (f.$ || 0) * it.qty;
-    }
-    return c;
-  }
-  const cashDay = (S, day, byId) => (day && day.plan ? cashOf(planItems(day.plan, true), byId, S, false) : 0);
-
-  function cycleOf(d, payday) {
-    const [y, m, dd] = d.split("-").map(Number);
-    const pd = Math.min(28, Math.max(1, payday | 0 || 1));
-    let sy = y, sm = m;
-    if (dd < pd) { sm -= 1; if (sm < 1) { sm = 12; sy -= 1; } }
-    let ey = sy, em = sm + 1; if (em > 12) { em = 1; ey += 1; }
-    return { start: `${sy}-${pad(sm)}-${pad(pd)}`, end: `${ey}-${pad(em)}-${pad(pd)}` };
-  }
-
-  // 每月饭钱 → 今天能花多少。花多了后面每天少一点，省了后面多一点
-  function money(S, d) {
-    const { byId } = ctx(S, d);
-    const month = +S.prefs.month || 0, payday = +S.prefs.payday || 1, daily = +S.prefs.budget || 30;
-    const { start, end } = cycleOf(d, payday);
-    const total = between(start, end), left = Math.max(1, between(d, end)), elapsed = between(start, d);
-    let spent = 0;
-    for (let x = start; x < d; x = addDays(x, 1)) spent += cashDay(S, S.days[x], byId);
-    for (const b of S.buys || []) if (b.d >= start && b.d <= d) spent += b.amt;
-    const todayCash = cashDay(S, S.days[d], byId);
-    const avg = month ? month / total : daily;
-    const can = month ? Math.max(0, (month - spent) / left) : daily;
-    const pace = month && elapsed >= 3 ? spent / (avg * elapsed) : 1;
-    const state = !month ? "daily" : can < avg * 0.7 ? "tight" : pace > 1.15 && elapsed >= 5 ? "fast" : left <= 5 && can > avg * 1.2 ? "spare" : "ok";
-    return { month, payday, start, end, total, left, elapsed, spent: r1(spent), can: r1(can), avg: r1(avg),
-      leftMoney: r1(month ? month - spent - todayCash : 0), todayCash: r1(todayCash), state, isPayday: !!month && d === start };
-  }
+  // ---------- 钱（6.9 算法搬到 money.js，排饭和首页共用） ----------
+  const money = (S, d) => moneyOf(S, d, ctx(S, d).byId);
 
   // ---------- 排一份（整天，或者只排其中一顿） ----------
   function planVariant(S, d, o) {
@@ -98,7 +60,7 @@ export function sceneApi(h) {
   function mealView(S, s, items, byId) {
     const lines = items.map((it) => { const f = byId[it.id] || {}; const stk = !it.done && (S.stock[it.id] || 0) > 0;
       return { n: f.n || "（已删除）", qtyText: qtyText(it.qty), u: f.u || "", kcal: Math.round((f.k || 0) * it.qty), p: r1((f.p || 0) * it.qty),
-        cash: it.done ? (it.stk ? 0 : r1((f.$ || 0) * it.qty)) : stk ? 0 : r1((f.$ || 0) * it.qty), stk: stk || !!it.stk, done: !!it.done }; });
+        cash: it.done ? (it.stk ? 0 : r1(unitOf(it, f) * it.qty)) : stk ? 0 : r1(unitOf(it, f) * it.qty), stk: stk || !!it.stk, done: !!it.done }; });
     return { slot: s, name: SLOT_NAME[s], items: lines, kcal: lines.reduce((a, x) => a + x.kcal, 0), p: r1(lines.reduce((a, x) => a + x.p, 0)), cash: r1(lines.reduce((a, x) => a + x.cash, 0)) };
   }
   function dayView(S, meals, byId) {
@@ -149,7 +111,7 @@ export function sceneApi(h) {
       for (let i = 0; i < 7; i++) { const x = addDays(d, -i); weekCash += cashDay(S, S.days[x], byIdW); }
       for (const b of S.buys || []) if (b.d > addDays(d, -7) && b.d <= d) weekCash += b.amt;
       const ship = +S.prefs.ship || 3;
-      const low = stockView(S).items.filter((x) => x.days <= ship + 1).slice(0, 4).map((x) => ({ id: x.id, n: x.n, left: x.left, days: x.days, u: x.u }));
+      const low = stockView(S).items.filter((x) => x.days <= ship + 1 || (x.exp != null && x.exp <= 3)).slice(0, 4).map((x) => ({ id: x.id, n: x.n, left: x.left, days: x.days, u: x.u, exp: x.exp }));
       const prev = (S.days[addDays(d, -1)] || {}).plan;
       return { key, slot, upcoming, startH, missing, money: m, flags: day.flags || {}, feast: day.feast || null, ok: !!day.ok, busy, away: !!life.away,
         gap, sunday: wd === 0, weekCash: r1(weekCash), weekDays: weekOf(S, d), stockLow: low, sameOk: !!(prev && planItems(prev).length), picked: day.picked || {},
@@ -163,21 +125,26 @@ export function sceneApi(h) {
       S = norm(S);
       const { T, byId } = ctx(S, d);
       const m = money(S, d), seed = Date.now();
-      // 「刚好」按今天能花的排；省钱版压到它的七成；吃好点多给钱、蛋白多一成
-      const base = Math.max(10, Math.min(m.can, m.avg * 1.4));
+      // 6.9 三档都按「今天能花」排：省钱版 75%、刚好 100%、吃好点 130%
+      const base = Math.max(8, m.can);
       S.tierCache = { d, plans: {} };
-      const mk = (key, n, budget, extra) => {
+      const mk = (key, n, budget, pct, extra) => {
         const meals = planVariant(S, d, { budget: r1(budget), seed: seed + key.length * 7919, ...(extra || {}) });
         S.tierCache.plans[key] = meals;
         const v = dayView(S, meals, byId);
-        return { key, n, budget: r1(budget), ...v, ok: v.p >= T.protein * 0.95 };
+        return { key, n, budget: r1(budget), pct, ...v, ok: v.p >= T.protein * 0.95 };
       };
-      const even = mk("even", "刚好", base);
-      let save = mk("save", "省钱版", Math.max(5, even.cash * 0.7));
-      if (save.cash >= even.cash - 0.5) save = mk("save", "省钱版", Math.max(3, even.cash * 0.45));
+      const even = mk("even", "刚好", base, 100);
+      let save = mk("save", "省钱版", base * 0.75, 75);
+      // 排出来比要的贵（蛋白要够，便宜的不好凑）：把预算再往下压两次，挑最便宜的那份
+      for (let k = 0; k < 2 && (save.cash > base * 0.75 * 1.05 || save.cash >= even.cash - 0.5); k++) {
+        const s2 = mk("save" + "_".repeat(k + 1), "省钱版", Math.max(3, base * (0.55 - k * 0.15)), 75);
+        if (s2.cash < save.cash) { save = { ...s2, key: "save", budget: r1(base * 0.75) }; S.tierCache.plans.save = S.tierCache.plans[s2.key]; }
+        delete S.tierCache.plans[s2.key];
+      }
       // 吃好点：午饭、晚饭点外卖（黄焖鸡、牛肉面这类），不排最便宜的食堂菜
       const day0 = dayOf(S, d);
-      const treat = mk("treat", "吃好点", Math.max(base * 1.3, even.cash * 1.6), { modes: { ...day0.modes, l: "out", d: "out" },
+      const treat = mk("treat", "吃好点", base * 1.3, 130, { modes: { ...day0.modes, l: "out", d: "out" },
         exclude: new Set(["c_rice", "c_meat", "c_veg", "c_weigh"]), include: ["o_beefnoodle", "o_hmj", "o_salad", "o_mlt", "o_gaifan", "o_jianbing"] });
       const tiers = [save, even, treat];
       let same = null;
@@ -186,9 +153,9 @@ export function sceneApi(h) {
         const meals = Object.fromEntries(SLOTS.map((s) => [s, prev.meals[s].map((x) => ({ id: x.id, qty: x.qty, done: false }))]));
         S.tierCache.plans.same = meals;
         const v = dayView(S, meals, byId);
-        same = { key: "same", n: "和昨天一样", budget: v.cash, ...v, ok: v.p >= T.protein * 0.95 };
+        same = { key: "same", n: "和昨天一样", budget: v.cash, pct: base > 0 ? Math.round((v.cash / base) * 100) : 100, ...v, ok: v.p >= T.protein * 0.95 };
       }
-      return { S, v: { tiers, same, protein: T.protein, kcal: T.kcal, can: m.can } };
+      return { S, v: { tiers, same, protein: T.protein, kcal: T.kcal, can: m.can, rec: m.rec, state: m.state, month: m.month, left: m.left } };
     },
     pickTier: (S, d, key) => {
       S = norm(S); const day = dayOf(S, d);
@@ -323,6 +290,9 @@ export function sceneApi(h) {
       } else if (key === "early") {
         day.flags.early = !!val;
         if (val) { day.modes.b = "cold"; if (!day.plan) replan(S, d, false); if (!day.plan.meals.b.some((x) => x.done)) day.plan.meals.b = planVariant(S, d, { slot: "b", modes: { ...day.modes, b: "cold" }, runs: 3 }).b; }
+      } else if (key === "brunch") {
+        // 6.9 早午饭合一顿：false 也要存下来（存了 false 周末就不再自动合）
+        day.flags.brunch = !!val; replan(S, d, false);
       } else day.flags[key] = val;
       return { S, v: home(S, d) };
     },
@@ -372,11 +342,79 @@ export function sceneApi(h) {
     // 截图用：今天还什么都没吃、还没定方案
     demoMorning: (S) => { S = norm(S); const d = dateStr(); const day = dayOf(S, d); day.plan = null; day.ok = false; delete day.flags; delete day.feast;
       S.prefs.month = S.prefs.month || 900; S.prefs.payday = S.prefs.payday || 1; replan(S, d, false); return { S }; },
+    // ---------- 6.9 钱的场景 ----------
+    // 这一顿实际花了多少：记在这一顿上（以后算钱用实际的），再把这几样的默认价往实际价挪一点（越用越准）
+    actualCost: (S, d, slot, amount) => {
+      S = norm(S); const day = dayOf(S, d); if (!day.plan) replan(S, d, false);
+      const { byId } = ctx(S, d);
+      const items = day.plan.meals[slot].filter((it) => it.done && !it.stk && byId[it.id]);
+      const plan = items.reduce((a, it) => a + (byId[it.id].$ || 0) * it.qty, 0);
+      const amt = Math.max(0, +amount || 0);
+      if (!items.length) return { S, v: home(S, d), n: 0 };
+      S.learn = { ...(S.learn || {}) }; const P = { ...(S.learn.price || {}) };
+      let n = 0;
+      for (const it of items) {
+        const f = byId[it.id];
+        // 每样按原来价钱的比例分；原来都是 0 元就平分
+        const share = plan > 0 ? ((f.$ || 0) * it.qty) / plan : 1 / items.length;
+        const unit = Math.round(((amt * share) / (it.qty || 1)) * 100) / 100;
+        it.$a = unit;
+        if (f.r === "manual") { const c = S.custom.find((x) => x.id === f.id); if (c) c.$ = unit; continue; }
+        // 一次差太多（比如请客、打折）只挪一点；同一样记得越多，默认价越靠近你常付的
+        const old = f.$ || 0, rec = P[f.id] || { n: 0, was: old };
+        const w = Math.min(0.5, 1 / (rec.n + 2)), lo = old * 0.4, hi = old > 0 ? old * 2.5 : unit;
+        const next = Math.round((old + (Math.min(hi, Math.max(lo, unit)) - old) * (old > 0 ? w : 1)) * 10) / 10;
+        if (Math.abs(next - old) >= 0.1) {
+          const c = S.custom.find((x) => x.id === f.id);
+          if (c) c.$ = next; else S.pantry[f.id] = { ...(S.pantry[f.id] || {}), $: next };
+          n++;
+        }
+        P[f.id] = { n: rec.n + 1, was: rec.was, last: unit, d };
+      }
+      S.learn.price = P;
+      return { S, v: home(S, d), n };
+    },
+    // 钱的那一页：今天能花、这个月每天花了多少、越用越准的价钱、柜子提醒、明天
+    moneyPage: (S, d) => {
+      S = norm(S); const { byId } = ctx(S, d); const m = money(S, d);
+      const P = (S.learn && S.learn.price) || {};
+      const learned = Object.entries(P).filter(([id]) => byId[id] && byId[id].r !== "manual")
+        .map(([id, x]) => ({ id, n: byId[id].n, u: byId[id].u, was: r1(x.was || 0), now: r1(byId[id].$ || 0), times: x.n || 1, last: r1(x.last || 0), d: x.d || "" }))
+        .sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 12);
+      const st = stockView(S).items;
+      const low = st.filter((x) => x.days <= (+S.prefs.ship || 3) + 1 || (x.exp != null && x.exp <= 3)).map((x) => ({ id: x.id, n: x.n, left: x.left, days: x.days, u: x.u, exp: x.exp }));
+      const t = addDays(d, 1), td = S.days[t];
+      const tm = td && td.plan ? dayView(S, td.plan.meals, ctx(S, t).byId) : null;
+      return { money: m, learned, low, tomorrow: tm ? { d: t, cash: tm.cash, p: tm.p, kcal: tm.kcal, n: tm.meals.length, brunch: !!(td.flags && td.flags.brunch) } : null,
+        autoSave: S.prefs.autoSave !== false, brunch: S.prefs.brunch !== false, today: { cash: m.todayCash, plan: r1(cashOf(planItems((dayOf(S, d).plan) || { meals: emptyMeals() }), byId, S, true)) } };
+    },
+    // 晚上：明天的饭先排好（已经排了就不动），首页上显示一行
+    tomorrowPeek: (S, d) => {
+      S = norm(S); const t = addDays(d, 1), day = dayOf(S, t);
+      if (!day.plan) replan(S, t, false);
+      const { byId } = ctx(S, t); const v = dayView(S, day.plan.meals, byId);
+      return { S, v: { d: t, cash: v.cash, p: v.p, kcal: v.kcal, meals: v.meals.map((x) => ({ slot: x.slot, name: x.name, cash: x.cash, p: x.p, items: x.items.map((y) => y.n).slice(0, 3) })), brunch: !!(day.flags && day.flags.brunch) } };
+    },
+    // 柜子：这一样哪天过期（"" = 不记）
+    setExp: (S, id, date) => { S = norm(S); S.exp = { ...(S.exp || {}) }; if (date) S.exp[id] = date; else delete S.exp[id]; return { S }; },
     demoMoney: (S) => { S = norm(S); S.prefs.month = 900; S.prefs.payday = 1; S.prefs.ship = 3; const d = dateStr();
       S.buys = [{ d: addDays(d, -3), amt: 36 }];
       // 让这个月花的钱看起来像真的：大约按每天 ¥29 花到昨天
       const m = money(S, d), want = 29 * m.elapsed - m.spent;
       if (want > 0) S.buys.unshift({ d: m.start, amt: r1(want) });
+      // 6.9 截图用：两样价钱已经按记的改过（越用越准）、牛奶后天过期
+      S.learn = { ...(S.learn || {}), price: { c_meat: { n: 4, was: 6, last: 7.5, d: addDays(d, -1) }, c_veg: { n: 2, was: 3, last: 3.5, d: addDays(d, -2) } } };
+      S.pantry.c_meat = { ...(S.pantry.c_meat || {}), $: 7.1 }; S.pantry.c_veg = { ...(S.pantry.c_veg || {}), $: 3.3 };
+      S.exp = { milk: addDays(d, 2) };
+      // -fpSpend fast / tight：这个月花得快 / 月底钱紧
+      return { S }; },
+    demoSpend: (S, kind) => { S = norm(S); const d = dateStr();
+      // fast：月中、花了平时的 1.2 倍；tight：月底只剩每天 ¥18 左右
+      if (kind === "fast") S.prefs.payday = +d.slice(8, 10) > 14 ? +d.slice(8, 10) - 13 : Math.min(28, +d.slice(8, 10) + 15);
+      S.buys = (S.buys || []).filter((b) => b.amt < 100);
+      const m = money(S, d), target = kind === "tight" ? m.month - 18 * m.left : m.avg * m.elapsed * 1.2, want = target - m.spent;
+      if (want > 0) S.buys = [...S.buys, { d: m.start, amt: r1(want) }];
+      const day = dayOf(S, d); if (day.plan && !planItems(day.plan, true).length) day.plan = null;
       return { S }; },
   };
   return api;
