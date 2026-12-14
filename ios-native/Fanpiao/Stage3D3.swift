@@ -334,14 +334,16 @@ struct JoyJar3D: UIViewRepresentable {
         for i in 0..<18 {
             let a = Float(i) / 18 * .pi * 2
             let w = SCNNode()
-            w.position = SCNVector3(cos(a) * 0.99, 0, sin(a) * 0.99)
+            // 6.5.1 墙做厚（往外长 0.4），星星掉得快也穿不过去
+            w.position = SCNVector3(cos(a) * 1.17, 0.2, sin(a) * 1.17)
             w.eulerAngles = SCNVector3(0, -a + .pi / 2, 0)
-            w.physicsBody = SCNPhysicsBody(type: .static, shape: SCNPhysicsShape(geometry: SCNBox(width: 0.38, height: 2.4, length: 0.06, chamferRadius: 0), options: nil))
+            w.physicsBody = SCNPhysicsBody(type: .static, shape: SCNPhysicsShape(geometry: SCNBox(width: 0.5, height: 2.8, length: 0.4, chamferRadius: 0), options: nil))
             s.rootNode.addChildNode(w)
         }
         let floor = SCNNode()
-        floor.position = SCNVector3(0, -1.06, 0)
-        floor.physicsBody = SCNPhysicsBody(type: .static, shape: SCNPhysicsShape(geometry: SCNBox(width: 2.2, height: 0.08, length: 2.2, chamferRadius: 0), options: nil))
+        // 6.5.1 底做成 1 个单位厚（顶面还在 -1.02），以前 0.08 太薄，星星直接穿过去掉没了
+        floor.position = SCNVector3(0, -1.52, 0)
+        floor.physicsBody = SCNPhysicsBody(type: .static, shape: SCNPhysicsShape(geometry: SCNBox(width: 2.6, height: 1.0, length: 2.6, chamferRadius: 0), options: nil))
         s.rootNode.addChildNode(floor)
         c.jar = jar
         let rig = SCNNode()
@@ -389,13 +391,14 @@ struct JoyJar3D: UIViewRepresentable {
             guard let s = scene else { return }
             if stars.count >= 80, let old = stars.first { old.removeFromParentNode(); stars.removeFirst() }
             let n = SCNNode(geometry: star)
-            n.position = SCNVector3(Float.random(in: -0.45...0.45), 1.9, Float.random(in: -0.45...0.45))
+            n.position = SCNVector3(Float.random(in: -0.45...0.45), 1.5, Float.random(in: -0.45...0.45))
             n.eulerAngles = SCNVector3(Float.random(in: 0...6), Float.random(in: 0...6), Float.random(in: 0...6))
             let b = SCNPhysicsBody(type: .dynamic, shape: SCNPhysicsShape(geometry: SCNBox(width: 0.3, height: 0.3, length: 0.08, chamferRadius: 0.02), options: nil))
             b.mass = 0.05
             b.friction = 0.8
             b.restitution = 0.15
             b.angularDamping = 0.35
+            b.continuousCollisionDetectionThreshold = 0.05
             n.physicsBody = b
             s.rootNode.addChildNode(n)
             stars.append(n)

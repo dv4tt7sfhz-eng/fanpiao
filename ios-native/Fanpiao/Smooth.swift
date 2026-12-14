@@ -75,7 +75,8 @@ extension View {
                 // 6.2 底栏后面是全黑（玻璃底栏后面不再透出数字），上面一小段渐变接住
                 LinearGradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.88), location: 0.3), .init(color: .black, location: 0.62), .init(color: .black, location: 1)],
                                startPoint: .top, endPoint: .bottom)
-                    .frame(height: 36)
+                    // 6.5.1 钛与光：垫得更高一点（玻璃底栏后面要是亮的，系统会把底栏变成浅色）
+                    .frame(height: Look.ti ? 64 : 36)
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
             }

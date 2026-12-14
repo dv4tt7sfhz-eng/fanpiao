@@ -156,7 +156,8 @@ struct StatementView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(hx(0x1c1c1e), in: UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14, style: .continuous))
-        .overlay(alignment: .bottomTrailing) { stampView.padding(.trailing, 14).padding(.bottom, 40) }
+        // 6.5.1 章盖在右上角（以前盖在底下的合计上，把「支出」挡住了）
+        .overlay(alignment: .topTrailing) { stampView.padding(.trailing, 14).padding(.top, 12) }
     }
 
     private var head: some View {
@@ -321,7 +322,7 @@ struct Ring3D: View, Animatable {
         ZStack {
             if track { Circle().stroke(dark ? hx(0x1c1c1e) : hx(0x2c2c2e), lineWidth: 22) }
             Circle()
-                .trim(from: 0, to: max(0.001, progress))
+                .trim(from: 0, to: progress < 0.004 ? 0 : progress)
                 .stroke(dark ? AnyShapeStyle(Look.ti ? hx(0x7a1428) : hx(0x7a5400))
                              : AnyShapeStyle(AngularGradient(colors: Look.ti ? [hx(0xb81f40), PS.pro, hx(0xff6a86)] : [hx(0xb98200), hx(0xfec500), hx(0xffd34d)], center: .center, startAngle: .degrees(0), endAngle: .degrees(360))),
                         style: StrokeStyle(lineWidth: 22, lineCap: .round))
