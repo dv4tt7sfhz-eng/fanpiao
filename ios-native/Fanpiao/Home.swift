@@ -16,13 +16,49 @@ struct SlotPick: Identifiable, Hashable {
     var id: String { slot }
 }
 
-/// 6.0 配色：默认「黑金」（照着 Msats 调的，苹果系统那种纯黑底 + 系统灰卡片 + 一个金黄强调色）；设置里能换回「饭票红」
+/// 配色。6.5 默认「钛与光」：纯黑底、玻璃卡片、钛金属银，彩色只给数据（蛋白红、热量绿、钱蓝）。
+/// 设置里还能换「黑金」（6.0，照着 Msats）和「饭票红」（最早的）。
 enum Look {
     static let key = "fp.look"
-    static var gold: Bool {
-        if let v = LaunchArgs.value("-fpLook") { return v != "red" }
-        return UserDefaults.standard.string(forKey: key) != "red"
+    /// "ti" 钛与光、"gold" 黑金、"red" 饭票红
+    static var mode: String {
+        if let v = LaunchArgs.value("-fpLook") { return v }
+        _ = migrated
+        return UserDefaults.standard.string(forKey: key) ?? "ti"
     }
+    /// 6.5 升级时把以前默认的黑金一起换成钛金属（只换这一次，之后设置里选什么就是什么）
+    private static let migrated: Bool = {
+        let d = UserDefaults.standard
+        if !d.bool(forKey: "fp.look65") {
+            if d.string(forKey: key) != "red" { d.set("ti", forKey: key) }
+            d.set(true, forKey: "fp.look65")
+        }
+        return true
+    }()
+    /// 黑底苹果风这一套（钛金属和黑金都算）
+    static var gold: Bool { mode != "red" }
+    static var ti: Bool { mode == "ti" }
+    /// hx() 每画一次颜色都要问，存一份；设置里换配色时更新
+    static var tiNow: Bool = Look.ti
+}
+
+/// 6.5 钛与光：以前写死的金色，在钛金属配色里一律换成对应深浅的钛银（hx() 里换，不用一处处改）
+enum Ti {
+    static let map: [UInt32: UInt32] = [
+        0xfff1b0: 0xf5f5f7, 0xffe9a8: 0xf2f2f5, 0xffe680: 0xf2f2f5, 0xfbeed8: 0xf2f2f5, 0xf3e3c3: 0xebebef,
+        0xffd34d: 0xf2f2f5, 0xffd27a: 0xebebef, 0xffc65c: 0xe5e5ea, 0xe8cf8f: 0xe0e0e5,
+        0xfec500: 0xd9dade, 0xffb83c: 0xd9dade, 0xe0a800: 0xc7c8cc, 0xd9c38a: 0xc7c8cc, 0xe0c39a: 0xc7c8cc,
+        0xd9a400: 0xb4b5ba, 0xc99400: 0xb4b5ba, 0xc88e00: 0xaeafb4, 0xb98200: 0x9c9da2,
+        0x9a6a00: 0x7e7f84, 0x8a5e00: 0x6c6d72, 0x7a5400: 0x5c5d62, 0x6e4c00: 0x4c4d52, 0xbd7a3a: 0x636366,
+    ]
+    /// 钛金属（3D 用）：正面、侧面、倒角
+    static let front = UIColor(red: 0.80, green: 0.81, blue: 0.83, alpha: 1)
+    static let side = UIColor(red: 0.40, green: 0.41, blue: 0.44, alpha: 1)
+    static let bevel = UIColor(red: 0.97, green: 0.97, blue: 0.98, alpha: 1)
+    /// 三种数据的光
+    static let proUI = UIColor(red: 1, green: 0.216, blue: 0.373, alpha: 1)
+    static let kcalUI = UIColor(red: 0.188, green: 0.82, blue: 0.345, alpha: 1)
+    static let moneyUI = UIColor(red: 0.039, green: 0.518, blue: 1, alpha: 1)
 }
 
 enum PS {
@@ -31,8 +67,8 @@ enum PS {
     static var card: Color { Look.gold ? hx(0x1c1c1e) : hx(0x161112) }
     static var card2: Color { Look.gold ? hx(0x2c2c2e) : hx(0x1e1618) }
     static let line = Color.white.opacity(0.08)
-    /// 强调色：黑金是 Msats 的金黄，饭票红是原来的红
-    static var red: Color { Look.gold ? hx(0xfec500) : hx(0xe8434c) }
+    /// 强调色：钛与光是银白（主按钮银白底黑字），黑金是 Msats 的金黄，饭票红是原来的红
+    static var red: Color { Look.ti ? hx(0xe8e8ed) : (Look.gold ? hx(0xfec500) : hx(0xe8434c)) }
     /// 放在强调色上面的字：金黄底用黑字才看得清
     static var onRed: Color { Look.gold ? .black : .white }
     /// 主卡片的玻璃底色：黑金是深灰（像 Msats 的卡片），饭票红是红
@@ -44,10 +80,14 @@ enum PS {
     static let ink2 = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.6)
     /// 6.1.2 三级字调亮到黑底上对比度 4.5:1 以上（原来 0.3 只有 2.5:1，看不清）
     static let ink3 = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.5)
-    /// 蛋白：黑金里也是金黄（Msats 只有金和灰，不再用绿色）
-    static var pro: Color { Look.gold ? hx(0xfec500) : hx(0xa9d38f) }
-    /// 热量：黑金里用白（和金色的蛋白分开），饭票红里还是红
-    static var kcal: Color { Look.gold ? Color.white.opacity(0.92) : hx(0xe8434c) }
+    /// 蛋白：钛与光是红（像健身圆环），黑金里是金黄，饭票红里是绿
+    static var pro: Color { Look.ti ? hx(0xff375f) : (Look.gold ? hx(0xfec500) : hx(0xa9d38f)) }
+    /// 热量：钛与光是绿，黑金里用白，饭票红里还是红
+    static var kcal: Color { Look.ti ? hx(0x30d158) : (Look.gold ? Color.white.opacity(0.92) : hx(0xe8434c)) }
+    /// 钱：钛与光是蓝，其他配色跟强调色一样
+    static var money: Color { Look.ti ? hx(0x0a84ff) : red }
+    /// 「做完了 / 记好了 / 打勾」：钛与光里用银白（红色的勾会让人以为出错了），其他配色跟蛋白色一样
+    static var done: Color { Look.ti ? hx(0xe8e8ed) : pro }
     /// 提醒（比预算多等）：黑金里用苹果的橙色，不用红
     static var warn: Color { Look.gold ? hx(0xff9f0a) : hx(0xff6b72) }
 }
@@ -517,20 +557,8 @@ struct CatSeat: ViewModifier {
     let on: Bool
     var ns: Namespace.ID? = nil
     func body(content: Content) -> some View {
-        content.overlay(alignment: .topTrailing) {
-            if on {
-                Group {
-                    if let ns {
-                        CatOnCard(height: 124).matchedGeometryEffect(id: "cat", in: ns)
-                    } else {
-                        CatOnCard(height: 124)
-                    }
-                }
-                .offset(x: -12, y: -124 * CatOnCard.ledge)
-                // 不淡入淡出：旧位置的猫马上消失、新位置的猫从旧位置滑过去，看起来就是同一只猫跳过去（不会有两只半透明的叠在一起）
-                .transition(.identity)
-            }
-        }
+        // 6.5 不要管饭猫了：卡片上沿不再坐猫（光球在右上角）
+        content
     }
 }
 
@@ -577,7 +605,7 @@ struct CatOnCard: View {
                         .allowsHitTesting(false)
                 }
                 .offset(x: height * 0.12, y: -(H - height) + height * 0.0)
-                .accessibilityLabel("管饭猫，点一下会跳，拖着能转")
+                .accessibilityLabel("饭票，点一下会跳，拖着能转")
         } else {
             flat
         }
@@ -595,7 +623,7 @@ struct CatOnCard: View {
                 }
             }
             .sensoryFeedback(.impact(weight: .light), trigger: hop)
-            .accessibilityLabel("管饭猫")
+            .accessibilityLabel("饭票")
     }
 }
 
@@ -647,7 +675,7 @@ struct NextMealCard: View {
                 .font(.system(size: 20, weight: .heavy))
                 .foregroundStyle(checked ? hx(0x10260a) : hx(0x1a0608))
                 .frame(maxWidth: .infinity).frame(height: 58)
-                .background(checked ? PS.pro : Color.white, in: Capsule())
+                .background(checked ? PS.done : Color.white, in: Capsule())
                 .scaleEffect(checked ? 1.03 : 1)
                 .animation(.spring(response: 0.34, dampingFraction: 0.58), value: checked)
             }
@@ -732,15 +760,16 @@ struct MealSums: View {
     let s: Totals
     var body: some View {
         HStack(spacing: 14) {
-            sum("¥", Fmt.yuan(s.cost), "")
-            sum("", Fmt.n(s.kcal), " 千卡")
-            sum("蛋白 ", Fmt.n(s.p), "g")
+            // 6.5 钛与光：钱蓝、热量绿、蛋白红
+            sum("¥", Fmt.yuan(s.cost), "", Look.ti ? PS.money : .white)
+            sum("", Fmt.n(s.kcal), " 千卡", Look.ti ? PS.kcal : .white)
+            sum("蛋白 ", Fmt.n(s.p), "g", Look.ti ? PS.pro : .white)
             Spacer(minLength: 0)
         }
     }
-    private func sum(_ a: String, _ v: String, _ b: String) -> Text {
+    private func sum(_ a: String, _ v: String, _ b: String, _ c: Color) -> Text {
         Text(a).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.7))
-            + Text(v).font(.system(size: 17, weight: .heavy)).foregroundColor(.white)
+            + Text(v).font(.system(size: 17, weight: .heavy)).foregroundColor(c)
             + Text(b).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.7))
     }
 }
@@ -751,7 +780,7 @@ struct AteBanner: View {
     let left: Double
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(PS.pro)
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(PS.done)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(m.name)记好了 · 蛋白 +\(Fmt.n(m.eaten.p))g").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink)
                 Text(left > 0 ? "今天还差 \(Fmt.n(left))g 蛋白，下面这顿接着补" : "今天的蛋白已经够了")
@@ -760,7 +789,7 @@ struct AteBanner: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
-        .glassCard(cornerRadius: 18, tint: PS.pro.opacity(0.14))
+        .glassCard(cornerRadius: 18, tint: PS.done.opacity(0.14))
     }
 }
 
@@ -785,7 +814,7 @@ struct PickTierCard: View {
                                 Text(x.n).font(.system(size: 15, weight: .heavy)).foregroundStyle(PS.ink).lineLimit(1).minimumScaleFactor(0.8)
                                 if on {
                                     Spacer(minLength: 0)
-                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.pro)
+                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.done)
                                         .transition(.scale(scale: 0.3).combined(with: .opacity))
                                 }
                             }
@@ -848,7 +877,7 @@ struct MissedCard: View {
                     }
                     .font(.system(size: 14.5, weight: .heavy)).foregroundStyle(done ? hx(0x10260a) : hx(0x1a0608))
                     .frame(maxWidth: .infinity).frame(height: 42)
-                    .background(done ? PS.pro : Color.white, in: Capsule())
+                    .background(done ? PS.done : Color.white, in: Capsule())
                 }
                 .buttonStyle(.press(0.95))
                 .sensoryFeedback(.success, trigger: done)
@@ -933,7 +962,7 @@ struct DoneRow: View {
     let m: DayPlan.M
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(PS.pro)
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(PS.done)
             VStack(alignment: .leading, spacing: 3) {
                 Text(m.name).font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink2)
                 Text(PF.list(m.meal.items.filter(\.done))).font(.system(size: 13)).foregroundStyle(PS.ink3).lineLimit(1)
@@ -1322,26 +1351,10 @@ extension Mascot {
     struct Art: View {
         let home: HomeVM?
         var body: some View {
-            let still = LaunchArgs.has("-fpStill")
-            let anchor = UnitPoint(x: Mascot.center, y: Mascot.ledge)
-            // 动作一分钟才可能换一次，所以只每分钟看一眼钟点；
-            // 呼吸交给动画系统去跑（5.2 是每秒重画 30 次，滑动时会抢时间，而且在 120Hz 的屏上一顿一顿的）
-            TimelineView(.everyMinute) { tl in
-                let name = "catS_" + Mascot.pose(home, date: tl.date)
-                ZStack {
-                    if let img = UIImage(named: name) {
-                        Image(uiImage: img)
-                            .resizable()
-                            .id(name)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(.spring(response: 0.5, dampingFraction: 0.7), value: name)
-                .phaseAnimator(still ? [0.0] : [-1.0, 1.0]) { c, b in
-                    c.scaleEffect(x: 1 - 0.008 * b, y: 1 + 0.014 * b, anchor: anchor)
-                } animation: { _ in
-                    .easeInOut(duration: 1.8)
-                }
+            // 6.5 不要管饭猫了：换成钛金属光球
+            GeometryReader { g in
+                OrbView(size: min(g.size.width, g.size.height) * 0.42)
+                    .position(x: g.size.width * Mascot.center, y: g.size.height * Mascot.ledge - min(g.size.width, g.size.height) * 0.3)
             }
         }
     }

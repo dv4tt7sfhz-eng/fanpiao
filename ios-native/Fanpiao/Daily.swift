@@ -185,7 +185,7 @@ struct CatLine: View {
         .sensoryFeedback(.selection, trigger: i)
         .frame(maxWidth: 248, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("管饭猫说：\(l.text)")
+        .accessibilityLabel("饭票说：\(l.text)")
         .accessibilityHint(lines.count > 1 ? "点一下换一句" : "")
     }
 }
@@ -198,7 +198,8 @@ struct DrinksRow: View {
     let addWhey: () -> Void
     let open: (Int) -> Void
 
-    static let blue = hx(0x6cb4ff)
+    /// 喝水：钛与光里用青色（和钱的蓝分开）
+    static var blue: Color { Look.ti ? hx(0x64d2ff) : hx(0x6cb4ff) }
     static let brown = hx(0xe0a46a)
 
     var body: some View {
@@ -916,7 +917,7 @@ struct DrinkTip: Tip {
 }
 
 struct CatTip: Tip {
-    var title: Text { Text("管饭猫会提醒你") }
+    var title: Text { Text("饭票会提醒你") }
     var message: Text? { Text("它说的话点一下，换下一句。") }
     var image: Image? { Image(systemName: "pawprint.fill") }
 }

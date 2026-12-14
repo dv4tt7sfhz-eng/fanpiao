@@ -191,7 +191,10 @@ struct Podium3D: UIViewRepresentable {
         // 左 2、中 1、右 3
         let order = [1, 0, 2]
         let heights: [CGFloat] = [1.45, 1.0, 0.72]
-        let mats = [Kit3D.metal(EmblemBuild.gold, rough: 0.2), Kit3D.metal(Kit3D.silver, rough: 0.24, metal: 0.9), Kit3D.metal(Kit3D.bronze, rough: 0.3, metal: 0.85)]
+        // 钛与光：第一名亮白金属、第二名钛灰、第三名石墨（不用金、铜）
+        let mats = Look.tiNow
+            ? [Kit3D.metal(UIColor(white: 0.95, alpha: 1), rough: 0.12, metal: 0.92), Kit3D.metal(UIColor(white: 0.6, alpha: 1), rough: 0.26, metal: 0.9), Kit3D.metal(UIColor(white: 0.3, alpha: 1), rough: 0.32, metal: 0.85)]
+            : [Kit3D.metal(EmblemBuild.gold, rough: 0.2), Kit3D.metal(Kit3D.silver, rough: 0.24, metal: 0.9), Kit3D.metal(Kit3D.bronze, rough: 0.3, metal: 0.85)]
         for (slot, place) in order.enumerated() {
             let h = heights[place]
             let base = SCNNode()
@@ -264,7 +267,7 @@ struct Podium3D: UIViewRepresentable {
             for i in 0..<5 {
                 let a = Float(i) / 5 * .pi * 2
                 let s = SCNSphere(radius: 0.065)
-                s.materials = [Kit3D.metal(UIColor(red: 1, green: 0.88, blue: 0.5, alpha: 1), rough: 0.14)]
+                s.materials = [Kit3D.metal(EmblemBuild.bright, rough: 0.14)]
                 let sn = SCNNode(geometry: s)
                 sn.position = SCNVector3(cos(a) * 0.26, 0.16, sin(a) * 0.26)
                 cn.addChildNode(sn)
@@ -369,7 +372,8 @@ struct JoyJar3D: UIViewRepresentable {
         lazy var star: SCNGeometry = {
             let g = SCNShape(path: Kit3D.starPath(0.17, 0.075), extrusionDepth: 0.07)
             g.chamferRadius = 0.015
-            g.materials = [Kit3D.metal(EmblemBuild.gold, rough: 0.2)]
+            // 钛与光：星星是会发一点光的白金属
+            g.materials = [Look.tiNow ? EmblemBuild.material(UIColor(white: 0.96, alpha: 1), emission: 0.12, rough: 0.16, metal: 0.85) : Kit3D.metal(EmblemBuild.gold, rough: 0.2)]
             return g
         }()
 
@@ -403,7 +407,7 @@ struct JoyJar3D: UIViewRepresentable {
             ps.loops = false
             ps.particleLifeSpan = 0.7
             ps.particleSize = 0.035
-            ps.particleColor = UIColor(red: 1, green: 0.85, blue: 0.35, alpha: 1)
+            ps.particleColor = Look.tiNow ? UIColor(white: 1, alpha: 1) : UIColor(red: 1, green: 0.85, blue: 0.35, alpha: 1)
             ps.particleVelocity = 1.4
             ps.spreadingAngle = 180
             ps.blendMode = .additive

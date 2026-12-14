@@ -29,7 +29,11 @@ enum EmblemKind {
 
 /// 搭标志和相机（不在主线程上的东西：里面的动作回调在 3D 渲染线程跑）
 enum EmblemBuild {
-    static let gold = UIColor(red: 254 / 255, green: 197 / 255, blue: 0, alpha: 1)
+    /// 主金属色：钛与光里是钛银，黑金里是金
+    static var gold: UIColor { Look.tiNow ? Ti.front : goldUI }
+    static let goldUI = UIColor(red: 254 / 255, green: 197 / 255, blue: 0, alpha: 1)
+    /// 金属上最亮的那条边（倒角、光环）
+    static var bright: UIColor { Look.tiNow ? Ti.bevel : UIColor(red: 1, green: 0.86, blue: 0.45, alpha: 1) }
 
     static func material(_ c: UIColor, emission: CGFloat, rough: CGFloat = 0.32, metal: CGFloat = 0.15) -> SCNMaterial {
         let m = SCNMaterial()
@@ -42,8 +46,19 @@ enum EmblemBuild {
         return m
     }
 
-    /// 中性的环境光（上白下黑），金色才有干净的高光
-    static let env: UIImage = {
+    /// 环境光：钛金属用冷白的那条带（反出来是干净的银），金用暖白
+    static var env: UIImage { Look.tiNow ? envTi : envGold }
+    static let envTi: UIImage = {
+        UIGraphicsImageRenderer(size: CGSize(width: 256, height: 128)).image { ctx in
+            let cs = CGColorSpaceCreateDeviceRGB()
+            let w = UIColor.white.cgColor, k = UIColor(white: 0.1, alpha: 1).cgColor, d = UIColor(white: 0.05, alpha: 1).cgColor
+            let cool = UIColor(red: 0.84, green: 0.86, blue: 0.9, alpha: 1).cgColor, floor = UIColor(white: 0.22, alpha: 1).cgColor
+            let g = CGGradient(colorsSpace: cs, colors: [w, w, k, k, cool, cool, d, d, floor, floor] as CFArray,
+                               locations: [0, 0.16, 0.24, 0.35, 0.42, 0.58, 0.65, 0.8, 0.9, 1])!
+            ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 128), options: [])
+        }
+    }()
+    static let envGold: UIImage = {
         UIGraphicsImageRenderer(size: CGSize(width: 256, height: 128)).image { ctx in
             // 6.2 像摄影棚：顶上一条亮光、中间一条暖白（正面反射它，所以正面是亮金）、中间夹着暗带（边上出现金属的明暗线）
             let cs = CGColorSpaceCreateDeviceRGB()
@@ -60,8 +75,8 @@ enum EmblemBuild {
         let root = SCNNode()
         // 6.1.2 像金属的金（以前自发光太强，看起来是柠檬黄塑料）：正面 #FEC500、金属感更强；侧面更深；倒角最亮
         let front = material(gold, emission: 0.03, rough: 0.22, metal: 0.8)
-        let side = material(UIColor(red: 0.7, green: 0.48, blue: 0, alpha: 1), emission: 0.02, rough: 0.3, metal: 0.8)
-        let bevel = material(UIColor(red: 1, green: 0.86, blue: 0.45, alpha: 1), emission: 0.05, rough: 0.12, metal: 0.92)
+        let side = material(Look.tiNow ? Ti.side : UIColor(red: 0.7, green: 0.48, blue: 0, alpha: 1), emission: 0.02, rough: Look.tiNow ? 0.34 : 0.3, metal: 0.8)
+        let bevel = material(bright, emission: 0.05, rough: 0.12, metal: 0.92)
 
         // C 形圆环：缺口朝右（三点钟方向，稍微偏下），长的字（fanpiao、ENFP）尾巴从缺口穿出去，不会被圆环挡住
         let gapMid: CGFloat = -0.06, gap: CGFloat = 1.2
@@ -149,7 +164,7 @@ enum EmblemBuild {
         let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 180
         s.rootNode.addChildNode(amb)
         let rim = SCNNode(); rim.light = SCNLight(); rim.light!.type = .directional; rim.light!.intensity = 500
-        rim.light!.color = UIColor(red: 1, green: 0.9, blue: 0.6, alpha: 1)
+        rim.light!.color = Look.tiNow ? UIColor(red: 0.9, green: 0.94, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.9, blue: 0.6, alpha: 1)
         rim.eulerAngles = SCNVector3(-0.2, .pi * 0.8, 0); s.rootNode.addChildNode(rim)
         return s
     }
@@ -200,7 +215,7 @@ final class EmblemSnap: @unchecked Sendable {
     private var dir: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("emblem", isDirectory: true) }
     /// 标志的样子改了就把 v 加一，旧照片自动不用
     static func key(_ text: String, _ d: CGFloat) -> String {
-        text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: "_") + "-\(Int(d.rounded()))-v4"
+        text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: "_") + "-\(Int(d.rounded()))-v4\(Look.tiNow ? "ti" : "")"
     }
     func image(_ text: String, _ d: CGFloat) -> UIImage? {
         let k = Self.key(text, d)
@@ -553,7 +568,7 @@ struct LaunchIntro: View {
         ZStack {
             Color.black.ignoresSafeArea()
             // 背后一团很淡的金光，标志停下时亮一下
-            RadialGradient(colors: [Color(hex: 0xfec500).opacity(tag ? 0.22 : 0.06), .clear], center: .center, startRadius: 0, endRadius: 320)
+            RadialGradient(colors: [hx(0xfec500).opacity(tag ? 0.22 : 0.06), .clear], center: .center, startRadius: 0, endRadius: 320)
                 .ignoresSafeArea()
                 .animation(.easeOut(duration: 0.6), value: tag)
             GeometryReader { g in
@@ -623,19 +638,21 @@ struct LaunchIntro: View {
 
 /// 设置里：配色 + 打开动画
 struct LookPicker: View {
-    @AppStorage(Look.key) private var look = "gold"
+    @AppStorage(Look.key) private var look = "ti"
     @AppStorage("fp.intro") private var intro = true
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("配色").font(.system(size: 15, weight: .bold))
-            HStack(spacing: 10) {
-                swatch("gold", "黑金", "照着 Msats：纯黑、深灰卡片、金黄", [hx(0x000000), hx(0x1c1c1e), hx(0xfec500)])
-                swatch("red", "饭票红", "原来的红色卡片", [hx(0x0c0a0b), hx(0xe8434c), hx(0xa9d38f)])
+            HStack(spacing: 8) {
+                // 用 Color(hex:)，不经过 hx()：在钛金属配色里，黑金那格也要显示真的金色
+                swatch("ti", "钛与光", "黑底、玻璃、钛银", [Color(hex: 0x000000), Color(hex: 0xd9dade), Color(hex: 0xff375f)])
+                swatch("gold", "黑金", "纯黑、金黄", [Color(hex: 0x000000), Color(hex: 0x1c1c1e), Color(hex: 0xfec500)])
+                swatch("red", "饭票红", "原来的红色", [Color(hex: 0x0c0a0b), Color(hex: 0xe8434c), Color(hex: 0xa9d38f)])
             }
             Toggle(isOn: $intro) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("打开时的标志动画").font(.system(size: 15, weight: .bold))
-                    Text("金黄的 fanpiao 从屏幕里拉出来，点一下就跳过").font(.system(size: 12)).foregroundStyle(PS.ink2)
+                    Text("立体的 fanpiao 从屏幕里拉出来，点一下就跳过").font(.system(size: 12)).foregroundStyle(PS.ink2)
                 }
             }
             // 6.1.2 桌面图标：黑金 / 原来的绿色（换的时候系统会弹一下提示，这是苹果规定的）
@@ -675,6 +692,7 @@ struct LookPicker: View {
     private func swatch(_ id: String, _ name: String, _ sub: String, _ cs: [Color]) -> some View {
         let on = look == id
         return Button {
+            Look.tiNow = id == "ti"
             withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { look = id }
         } label: {
             VStack(alignment: .leading, spacing: 8) {

@@ -4,7 +4,7 @@ import Charts
 // MARK: - 6.4 每型专属功能 · 第五批（每型再加 1 个；都只在手机上算，从「MBTI 方案」每型 30 项里挑的）
 //
 // ISTJ 对账单式周报     ISFJ 温柔的周日小结   ESTJ 年度目标        ESFJ 按桌估热量
-// ISTP 原始数据表       ISFP 小店收藏         ESTP 突击补蛋白      ESFP 管饭猫跳舞
+// ISTP 原始数据表       ISFP 小店收藏         ESTP 突击补蛋白      ESFP 猜热量（6.5）
 // INTJ 蛋白成本趋势     INFJ 我在乎什么       ENTJ 自己的历史排名  ENFJ 带饭清单
 // INTP 为什么是这个数   INFP 小确幸罐子       ENTP 随机挑战生成器  ENFP 冒险地图
 
@@ -182,7 +182,7 @@ struct StatementView: View {
         HStack(spacing: 0) {
             Text("\(Days5.md(r.d)) \(Days5.wd(r.d))").frame(width: 66, alignment: .leading)
             Text(Fmt.n(r.e.kcal)).frame(width: 50, alignment: .trailing)
-            Text("\(Fmt.n(r.e.p))\(Days5.ok(r) ? "✓" : " ")").foregroundStyle(Days5.ok(r) ? PS.red : .white).frame(width: 50, alignment: .trailing)
+            Text("\(Fmt.n(r.e.p))\(Days5.ok(r) ? "✓" : " ")").foregroundStyle(Days5.ok(r) ? PS.pro : .white).frame(width: 50, alignment: .trailing)
             Text("-\(Fmt.yuan(r.e.cost))").frame(width: 62, alignment: .trailing)
             Text(budget > 0 ? (bal >= 0 ? "+" : "") + Fmt.yuan(bal) : "—")
                 .foregroundStyle(budget > 0 ? (bal >= 0 ? PS.red : PS.warn) : PS.ink3)
@@ -322,7 +322,8 @@ struct Ring3D: View, Animatable {
             if track { Circle().stroke(dark ? hx(0x1c1c1e) : hx(0x2c2c2e), lineWidth: 22) }
             Circle()
                 .trim(from: 0, to: max(0.001, progress))
-                .stroke(dark ? AnyShapeStyle(hx(0x7a5400)) : AnyShapeStyle(AngularGradient(colors: [hx(0xb98200), hx(0xfec500), hx(0xffd34d)], center: .center, startAngle: .degrees(0), endAngle: .degrees(360))),
+                .stroke(dark ? AnyShapeStyle(Look.ti ? hx(0x7a1428) : hx(0x7a5400))
+                             : AnyShapeStyle(AngularGradient(colors: Look.ti ? [hx(0xb81f40), PS.pro, hx(0xff6a86)] : [hx(0xb98200), hx(0xfec500), hx(0xffd34d)], center: .center, startAngle: .degrees(0), endAngle: .degrees(360))),
                         style: StrokeStyle(lineWidth: 22, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
@@ -586,7 +587,7 @@ struct RawTableView: View {
         HStack(spacing: 0) {
             Text("\(Days5.md(r.d)) \(Days5.wd(r.d))").frame(width: 84, alignment: .leading).foregroundStyle(PS.ink2)
             Text(Fmt.n(r.e.kcal)).frame(width: 64, alignment: .trailing)
-            Text("\(Fmt.n(r.e.p))g").frame(width: 64, alignment: .trailing).foregroundStyle(Days5.ok(r) ? PS.red : .white)
+            Text("\(Fmt.n(r.e.p))g").frame(width: 64, alignment: .trailing).foregroundStyle(Days5.ok(r) ? PS.pro : .white)
             Text(Fmt.yuan(r.e.cost)).frame(maxWidth: .infinity, alignment: .trailing)
         }
         .font(.system(size: 13, weight: .semibold, design: .monospaced))
@@ -796,7 +797,9 @@ struct ProteinRushView: View {
             ForEach(0..<10, id: \.self) { i in
                 let on = i < lit
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(on ? AnyShapeStyle(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500), hx(0xb98200)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.white.opacity(0.07)))
+                    .fill(on ? AnyShapeStyle(Look.ti ? LinearGradient(colors: [hx(0xff6a86), PS.pro, hx(0xb81f40)], startPoint: .top, endPoint: .bottom)
+                                                     : LinearGradient(colors: [hx(0xffd34d), hx(0xfec500), hx(0xb98200)], startPoint: .top, endPoint: .bottom))
+                               : AnyShapeStyle(Color.white.opacity(0.07)))
                     .frame(height: 58)
                     .rotation3DEffect(.degrees(on ? 0 : 72), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)
                     .animation(.spring(response: 0.34, dampingFraction: 0.6), value: on)
@@ -853,58 +856,188 @@ struct ProteinRushView: View {
     }
 }
 
-// MARK: ESFP 管饭猫跳舞
+// MARK: ESFP 猜热量（6.5 代替「管饭猫跳舞」）
 
-struct CatDanceView: View {
-    @State private var n = 0
-    @State private var move = 0
-    @State private var party = false
-    static let moves = ["招牌舞", "左右摇", "后空翻", "太空步"]
+struct GuessKcalView: View {
+    static let foods: [(String, Double, String)] = [
+        ("一碗米饭", 230, "fork.knife"), ("一个卤鸡腿", 260, "flame.fill"), ("一杯全糖奶茶（中杯）", 350, "cup.and.saucer.fill"),
+        ("一个肉包", 220, "circle.grid.2x2.fill"), ("一碗牛肉面", 550, "takeoutbag.and.cup.and.straw.fill"), ("6 块炸鸡块", 290, "flame.fill"),
+        ("一根香蕉", 105, "leaf.fill"), ("一个煎饼果子", 450, "square.stack.fill"), ("一份中份麻辣烫", 600, "flame.fill"),
+        ("一个苹果", 95, "leaf.circle.fill"), ("一罐可乐", 140, "drop.fill"), ("一个水煮蛋", 75, "oval.fill"),
+        ("一份中薯条", 340, "rectangle.split.3x1.fill"), ("一碗小米粥", 90, "drop.fill"), ("一个汉堡", 500, "square.stack.3d.up.fill"),
+    ]
+    @State private var order: [Int] = Array(0..<15).shuffled()
+    @State private var at = 0
+    @State private var guess = 300.0
+    @State private var shown = false
+    @State private var score = 0
+    @State private var streak = 0
+    @State private var last = 0
+
+    private var food: (String, Double, String) { Self.foods[order[at % order.count]] }
 
     var body: some View {
-        VStack(spacing: 14) {
-            ZStack(alignment: .bottom) {
-                Ellipse().fill(hx(0x1c1c1e)).frame(width: 230, height: 48)
-                    .overlay(Ellipse().strokeBorder(PS.red.opacity(0.7), lineWidth: 1.5))
-                    .offset(y: -8)
-                Cat3DView(catFrac: 0.6, baseFrac: 0.9, dance: n, move: move, interactive: true)
+        VStack(spacing: 16) {
+            HStack {
+                stat("\(score)", "总分")
+                stat("\(streak)", "连着猜准")
+                stat("\(at % order.count + 1)/\(order.count)", "第几题")
             }
-            .frame(height: 300)
-            EdgeChips(items: Self.moves, pick: $move)
-            GoldButton(title: "跳一段", icon: "music.note") {
-                n += 1
-                if Perk.sound.on { Ding.play() }
+            card
+            VStack(spacing: 6) {
+                Text("我猜 \(Int(guess)) 千卡").font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                    .contentTransition(.numericText(value: guess))
+                Slider(value: $guess, in: 20...1000, step: 10).tint(PS.kcal).disabled(shown)
             }
-            Toggle(isOn: $party) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("派对模式").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
-                    Text("每 4 秒自动跳一段，舞步轮着换").font(.system(size: 12.5)).foregroundStyle(PS.ink3)
+            GoldButton(title: shown ? "下一题" : "揭晓", icon: shown ? "arrow.right" : "eye.fill") { shown ? next() : reveal() }
+            Text("热量按常见的一份估的，不同店会差一些。").font(.system(size: 12)).foregroundStyle(PS.ink3)
+        }
+        .sensoryFeedback(.success, trigger: score)
+    }
+
+    private func stat(_ v: String, _ k: String) -> some View {
+        VStack(spacing: 2) {
+            Text(v).font(.system(size: 22, weight: .black, design: .rounded)).foregroundStyle(.white).contentTransition(.numericText())
+            Text(k).font(.system(size: 11.5, weight: .bold)).foregroundStyle(PS.ink3)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var card: some View {
+        ZStack {
+            VStack(spacing: 14) {
+                Image(systemName: food.2).font(.system(size: 46, weight: .bold)).foregroundStyle(.white.opacity(0.9))
+                Text(food.0).font(.system(size: 24, weight: .heavy)).foregroundStyle(.white).multilineTextAlignment(.center)
+                Text("它有多少千卡？").font(.system(size: 14, weight: .semibold)).foregroundStyle(PS.ink2)
+            }
+            .frame(maxWidth: .infinity).frame(height: 220)
+            .glassCard(cornerRadius: 24)
+            .modifier(FlipFace(back: false))
+            VStack(spacing: 8) {
+                Text(food.0).font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink2)
+                Text("\(Int(food.1))").font(.system(size: 64, weight: .black, design: .rounded)).foregroundStyle(PS.kcal)
+                Text("千卡 · 你猜 \(Int(guess))").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                Text(last >= 90 ? "神准！+\(last)" : (last >= 60 ? "挺接近 +\(last)" : "差得有点远 +\(last)"))
+                    .font(.system(size: 16, weight: .heavy)).foregroundStyle(.white)
+            }
+            .frame(maxWidth: .infinity).frame(height: 220)
+            .glassCard(cornerRadius: 24)
+            .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+            .modifier(FlipFace(back: true))
+        }
+        .modifier(FlipRotate(angle: shown ? 180 : 0))
+        .animation(.spring(response: 0.6, dampingFraction: 0.78), value: shown)
+    }
+
+    private func reveal() {
+        let real = food.1
+        last = max(0, Int((100 - abs(guess - real) / real * 100).rounded()))
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
+            score += last
+            streak = last >= 70 ? streak + 1 : 0
+            shown = true
+        }
+    }
+
+    private func next() {
+        shown = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            at += 1
+            if at % order.count == 0 { order.shuffle() }
+            guess = 300
+        }
+    }
+}
+
+// MARK: INFP 写给自己的话（6.5 代替「管饭猫抱抱」）
+
+struct NoteSelfView: View {
+    private let book = LineBook(key: "fp.notes")
+    @State private var rows: [[String]] = []
+    @State private var text = ""
+    @State private var top = 0
+    @State private var flying = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            deck.frame(height: 230)
+            Text(rows.isEmpty ? "还没有写过" : "一共 \(rows.count) 张 · 点最上面那张换下一张")
+                .font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
+            TextField("写给难过时的自己，比如：你已经很努力了", text: $text, axis: .vertical)
+                .lineLimit(2...4)
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .padding(14)
+                .background(hx(0x1c1c1e), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            GoldButton(title: "收好这张", icon: "tray.and.arrow.down.fill") { add() }
+                .opacity(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+        }
+        .onAppear {
+            if LaunchArgs.has("-fpPerk") && book.rows.isEmpty {
+                book.add([AppModel.today, "你已经很努力了，今天先好好吃一顿饭。"])
+                book.add([AppModel.today, "慢一点没关系，你不用跟任何人比。"])
+                book.add([AppModel.today, "累了就休息，明天会好一点。"])
+            }
+            rows = book.rows
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: top)
+    }
+
+    /// 一叠立体的卡片：最上面一张完整，后面的往后退、变小、变暗
+    private var deck: some View {
+        ZStack {
+            if rows.isEmpty {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.16), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                    .overlay(Text("写下第一张").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink3))
+            } else {
+                ForEach((0..<min(4, rows.count)).reversed(), id: \.self) { k in
+                    let r = rows[(top + k) % rows.count]
+                    note(r)
+                        .scaleEffect(1 - CGFloat(k) * 0.06)
+                        .offset(y: CGFloat(k) * -16)
+                        .brightness(Double(k) * -0.08)
+                        .rotation3DEffect(.degrees(k == 0 && flying ? -70 : 0), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)
+                        .opacity(k == 0 && flying ? 0 : 1)
+                        .zIndex(Double(10 - k))
+                        .onTapGesture { if k == 0 { flip() } }
                 }
             }
-            .tint(PS.red)
-            .padding(14)
-            .glassCard(cornerRadius: 16)
-            Text("也可以点一下管饭猫，或者拖着它转。").font(.system(size: 12)).foregroundStyle(PS.ink3)
         }
-        .task {
-            guard LaunchArgs.has("-fpPerk") else { return }
-            try? await Task.sleep(for: .seconds(2))
-            move = 2
-            n += 1
-            try? await Task.sleep(for: .seconds(3))
-            move = 1
-            n += 1
+        .animation(.spring(response: 0.5, dampingFraction: 0.82), value: top)
+    }
+
+    private func note(_ r: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(r.first.map { Days5.md($0) } ?? "").font(.system(size: 12, weight: .heavy, design: .monospaced)).foregroundStyle(PS.ink3)
+            Text(r.count > 1 ? r[1] : "").font(.system(size: 20, weight: .heavy)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            HStack { Spacer(); Text("—— 写给自己").font(.system(size: 12.5, weight: .bold)).foregroundStyle(PS.ink2) }
         }
-        .task(id: party) {
-            guard party else { return }
-            while !Task.isCancelled {
-                n += 1
-                try? await Task.sleep(for: .seconds(4))
-                guard party, !Task.isCancelled else { break }
-                move = (move + 1) % Self.moves.count
-            }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .glassCard(cornerRadius: 24)
+    }
+
+    private func flip() {
+        guard rows.count > 1, !flying else { return }
+        withAnimation(.easeIn(duration: 0.22)) { flying = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(230))
+            top = (top + 1) % rows.count
+            flying = false
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: n)
+    }
+
+    private func add() {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        book.add([AppModel.today, t])
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
+            rows = book.rows
+            top = rows.count - 1
+        }
+        text = ""
     }
 }
 
@@ -974,7 +1107,7 @@ struct CostTrendView: View {
                     .foregroundStyle(LinearGradient(colors: [Color.white.opacity(0.12), Color.white.opacity(0)], startPoint: .top, endPoint: .bottom))
                 LineMark(x: .value("日期", p.date), y: .value("元", p.v))
                     .interpolationMethod(.catmullRom)
-                    .foregroundStyle(hx(0xfec500))
+                    .foregroundStyle(Look.ti ? PS.money : hx(0xfec500))
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
             RuleMark(y: .value("平均", avg))

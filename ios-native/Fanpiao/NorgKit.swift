@@ -43,7 +43,7 @@ extension View {
 
 // MARK: - 颜色
 
-func hx(_ v: UInt32, _ a: Double = 1) -> Color { Color(hex: v, alpha: a) }
+func hx(_ v: UInt32, _ a: Double = 1) -> Color { Color(hex: Look.tiNow ? (Ti.map[v] ?? v) : v, alpha: a) }
 
 func rgba(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> Color {
     Color(.sRGB, red: r / 255, green: g / 255, blue: b / 255, opacity: a)

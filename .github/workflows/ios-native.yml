@@ -127,6 +127,29 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.5 钛与光（第 1 步）：配色、玻璃卡片、光球代替管饭猫
+          if [[ "$MSG" == *"[ti1]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            F="-fpFlatAfter 30"
+            shotw() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep 19; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            for v in 1 2 3 4; do shotw t-home$v $H $N -fpHomeV $v $F; done
+            shotl t-week $H $N -fpTab 1 $F
+            shotl t-me $H $N -fpTab 3 $F
+            shotl t-intro3d $H $N -fpIntro -fpIntroHold $F
+            shotl t-perks $H $N -fpMBTI ENFP -fpPerks $F
+            for p in thanks:ENFJ dailySign:ISFP milestones:ENTJ proteinRush:ESTP yearGoal:ESTJ catDance:ESFP hug:INFP joyJar:INFP statement:ISTJ costTrend:INTJ rank:ENTJ letter:INFP; do
+              shotl t-${p%%:*} $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*} $F
+            done
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec tv-intro 9 -fpNoSplash -fpIntro
+            rec tv-eat 18 $H $N -fpHomeV 1 -fpEatDemo $F
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.4 第五批 16 个功能（每型 1 个）+ 3 个新 3D 场景
           if [[ "$MSG" == *"[batch5]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

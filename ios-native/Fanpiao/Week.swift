@@ -96,7 +96,7 @@ struct WeekPage: View {
                             Label("\(Fmt.one(x.w / 1000))L", systemImage: "drop.fill")
                                 .foregroundStyle(x.w >= x.wg ? DrinksRow.blue : PS.ink3)
                         }
-                        if x.hn > 0 { Text("打卡 \(x.h)/\(x.hn)").foregroundStyle(x.h >= x.hn ? PS.pro : PS.ink3) }
+                        if x.hn > 0 { Text("打卡 \(x.h)/\(x.hn)").foregroundStyle(x.h >= x.hn ? PS.done : PS.ink3) }
                         if x.m > 0 { Text(TodayCheckCard.faces[min(4, max(0, x.m - 1))]) }
                     }
                     .font(.system(size: 11.5, weight: .semibold))
@@ -110,7 +110,7 @@ struct WeekPage: View {
                     .animation(.spring(response: 0.8, dampingFraction: 0.84).delay(Double(i) * 0.05), value: grown)
                 Text("蛋白 \(Fmt.n(d.e.p)) / \(Fmt.n(d.T.protein))g").font(.system(size: 12, weight: .semibold)).foregroundStyle(ok ? PS.pro : PS.ink2)
             }
-            Image(systemName: ok ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(ok ? PS.pro : PS.ink3)
+            Image(systemName: ok ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(ok ? PS.done : PS.ink3)
                 .scaleEffect(grown || !ok ? 1 : 0.4)
                 .opacity(grown || !ok ? 1 : 0)
                 .animation(.spring(response: 0.42, dampingFraction: 0.55).delay(0.25 + Double(i) * 0.05), value: grown)
@@ -196,11 +196,8 @@ struct MyPage: View {
 
     private var head: some View {
         HStack(spacing: 14) {
-            Image("catAvatar").resizable().scaledToFill()
+            OrbView(size: 46)
                 .frame(width: 64, height: 64)
-                .background(Look.gold ? hx(0x2c2c2e) : hx(0x3a1218))
-                .clipShape(Circle())
-                .overlay(Circle().strokeBorder(Look.gold ? PS.red.opacity(0.6) : .clear, lineWidth: 1.5))
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.home?.goalName ?? "我").font(.system(size: 20, weight: .heavy)).foregroundStyle(PS.ink)
                 if let h = model.home {

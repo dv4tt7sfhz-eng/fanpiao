@@ -14,11 +14,11 @@ enum Fun {
     static let surprises = [
         "今天的你，比昨天多吃了一口好好吃饭的决心",
         "据说按时吃饭的人，连自拍都更好看",
-        "管饭猫今天也在偷偷给你的蛋白加油",
+        "饭票今天也在偷偷给你的蛋白加油",
         "今天适合：吃一顿让自己开心的饭",
         "冷知识：鸡蛋是宿舍里性价比最高的快乐",
         "今天的饭票运势：大吉，宜加蛋",
-        "你认真吃饭的样子，管饭猫都看见了",
+        "你认真吃饭的样子，饭票都看见了",
         "今天也是被米饭爱着的一天",
         "奶茶说它想你了，三分糖就好",
         "今日份可爱已送达，请按时吃饭签收",
@@ -33,7 +33,7 @@ enum Fun {
         "米饭说：别光顾着思考，碳水也是燃料",
         "你在写的 bug 可以等，饭不行",
         "热量守恒定律：没吃的饭不会消失，只会变成晚上的饿",
-        "管饭猫的算法很简单：if 饿 { 吃 }",
+        "饭票的算法很简单：if 饿 { 吃 }",
     ]
     /// 今日灵感（ENFP）
     static let ideas = [
@@ -148,7 +148,7 @@ struct HPBar: View {
         let lit = Int((frac * Double(cells)).rounded(.down))
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("蛋白 HP").font(.system(size: 13, weight: .black, design: .rounded)).foregroundStyle(PS.red)
+                Text("蛋白 HP").font(.system(size: 13, weight: .black, design: .rounded)).foregroundStyle(Look.ti ? PS.pro : PS.red)
                 Spacer()
                 Text("\(Fmt.n(h.eaten.p)) / \(Fmt.n(h.T.protein))").font(.system(size: 13, weight: .heavy, design: .monospaced)).foregroundStyle(.white)
                     .contentTransition(.numericText())
@@ -157,10 +157,10 @@ struct HPBar: View {
                 ForEach(0..<cells, id: \.self) { i in
                     let on = i < lit && shown
                     RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .fill(on ? (frac >= 1 ? PS.pro : PS.red) : Color.white.opacity(0.08))
+                        .fill(on ? (Look.ti ? PS.pro : (frac >= 1 ? PS.pro : PS.red)) : Color.white.opacity(0.08))
                         .frame(height: 14)
                         .rotation3DEffect(.degrees(on ? 0 : 70), axis: (1, 0, 0), perspective: 0.5)
-                        .shadow(color: on ? PS.red.opacity(0.5) : .clear, radius: 4)
+                        .shadow(color: on ? (Look.ti ? PS.pro : PS.red).opacity(0.5) : .clear, radius: 4)
                         .animation(.spring(response: 0.4, dampingFraction: 0.6).delay(Double(i) * 0.03), value: on)
                 }
             }
@@ -260,7 +260,7 @@ struct MessageCardView: View {
             HStack {
                 Text("饭票 · fanpiao").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white.opacity(0.4))
                 Spacer()
-                Image("catS_wave").resizable().scaledToFit().frame(width: 64)
+                OrbView(size: 44).frame(width: 64)
             }
         }
         .padding(20)

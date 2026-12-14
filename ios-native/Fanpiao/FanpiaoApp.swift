@@ -7,7 +7,7 @@ struct FanpiaoApp: App {
     @State private var ui = UIState()
     @State private var motion = TodayMotion()
     @AppStorage(UIMode.key) private var legacy = false
-    @AppStorage(Look.key) private var look = "gold"
+    @AppStorage(Look.key) private var look = "ti"
     /// 打开动画：每次冷启动放一次；截图（-fpDemo）时不放，除非 -fpIntro
     @State private var intro: Bool = FanpiaoApp.wantsIntro()
 

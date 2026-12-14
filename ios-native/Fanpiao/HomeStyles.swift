@@ -522,11 +522,9 @@ struct HSTop: View {
                     .padding(.horizontal, 12).frame(height: 40)
                     .glassCapsule(interactive: false)
             }
-            Image("catAvatar").resizable().scaledToFill()
-                .frame(width: 34, height: 34).clipShape(Circle())
-                .padding(3)
-                .overlay(Circle().strokeBorder(AngularGradient(colors: Look.gold ? [PS.red, .white, hx(0xb98200), PS.red] : [PS.red, hx(0xffb27a), hx(0x8fb8e8), PS.red], center: .center), lineWidth: 2))
-                .glassIn(Circle())
+            // 6.5 原来的猫头像换成钛金属光球
+            OrbView(size: 30)
+                .frame(width: 44, height: 44)
         }
     }
     private func seg(_ t: String, _ on: Bool, _ tap: @escaping () -> Void) -> some View {
@@ -798,7 +796,7 @@ struct HSNote: View {
                     }
                     .buttonStyle(.press(0.92))
                 } else {
-                    Text("—— 管饭猫").font(.system(size: 11.5, weight: .heavy)).foregroundStyle(hx(0xe0c39a))
+                    Text("—— 饭票").font(.system(size: 11.5, weight: .heavy)).foregroundStyle(hx(0xe0c39a))
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(hx(0xe0c39a))
@@ -838,12 +836,12 @@ struct HSEatButton: View {
                 // 6.1.3 立体：按下「吃了」，按钮像一张票翻过去，背面是金色的「记好了」，翻过来的时候亮一下
                 ZStack {
                     face(title, Color.white, hx(0x1a0608)).modifier(FlipFace(back: false))
-                    face("记好了", PS.pro, Look.gold ? Color.black : hx(0x10260a))
+                    face("记好了", PS.done, Look.gold ? Color.black : hx(0x10260a))
                         .rotation3DEffect(.degrees(180), axis: (x: 1, y: 0, z: 0))
                         .modifier(FlipFace(back: true))
                 }
                 .modifier(FlipRotate(angle: on ? 180 : 0, axis: (1, 0, 0), perspective: 0.55))
-                .shadow(color: on ? PS.pro.opacity(0.55) : .clear, radius: on ? 16 : 0)
+                .shadow(color: on ? PS.done.opacity(0.45) : .clear, radius: on ? 16 : 0)
                 .animation(.spring(response: 0.42, dampingFraction: 0.72), value: on)
             } else {
                 Label(on ? "记好了" : title, systemImage: "checkmark")
@@ -852,7 +850,7 @@ struct HSEatButton: View {
                     .lineLimit(1)
                     .contentTransition(.interpolate)
                     .frame(maxWidth: .infinity).frame(height: height)
-                    .background(on ? PS.pro : Color.white, in: Capsule())
+                    .background(on ? PS.done : Color.white, in: Capsule())
             }
         }
         .buttonStyle(.press(0.95))
@@ -1015,7 +1013,7 @@ struct HSDone: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 30, tint: PS.pro.opacity(0.28))
+        .glassCard(cornerRadius: 30, tint: PS.done.opacity(0.2))
     }
 }
 
@@ -1085,7 +1083,7 @@ struct HSMarkGlyph: View {
     let k: HSData.Mark
     var body: some View {
         switch k {
-        case .done: Text("✓").foregroundStyle(PS.pro)
+        case .done: Text("✓").foregroundStyle(PS.done)
         case .cur: Text("▸").foregroundStyle(PS.red)
         case .missed: Text("?").foregroundStyle(hx(0xffd27a))
         case .later: Text("·").foregroundStyle(PS.ink3)
@@ -1123,9 +1121,9 @@ struct HSReceiptMini: View {
                 .buttonStyle(.press(0.98))
             }
             Dashes()
-            line("已花", "¥\(Fmt.yuan(D.spent))", .white)
+            line("已花", "¥\(Fmt.yuan(D.spent))", Look.ti ? PS.money : .white)
             line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))",
-                 D.overWarn ? PS.warn : PS.pro)
+                 D.overWarn ? PS.warn : PS.money)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 24)
@@ -1480,7 +1478,7 @@ struct HSReceiptHome: View {
             line("蛋白", "\(Fmt.n(D.h.eaten.p)) / \(Fmt.n(D.h.T.protein)) g")
             line("热量", "\(Fmt.k(D.h.eaten.kcal)) / \(Fmt.k(D.h.T.kcal))")
             line("已花", "¥\(Fmt.yuan(D.spent))")
-            line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))", D.overWarn ? PS.warn : PS.pro)
+            line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))", D.overWarn ? PS.warn : PS.money)
             Dashes()
             if let x = D.x {
                 Text("喝水 \(Fmt.n(x.water.ml)) 毫升 · 咖啡因 \(Fmt.n(x.caf.mg)) 毫克 · 蛋白粉 \(Fmt.one(x.supp.whey)) 勺")
@@ -1493,7 +1491,7 @@ struct HSReceiptHome: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 4)
-            Text("谢谢惠顾 · 管饭猫").font(.system(size: 11.5, weight: .bold, design: .monospaced)).foregroundStyle(PS.ink3)
+            Text("谢谢惠顾 · 饭票").font(.system(size: 11.5, weight: .bold, design: .monospaced)).foregroundStyle(PS.ink3)
                 .frame(maxWidth: .infinity)
         }
         .foregroundStyle(.white)
@@ -1614,7 +1612,7 @@ struct HSTimeline: View {
 
     private func dot(_ k: HSData.Mark) -> Color {
         switch k {
-        case .done: return PS.pro
+        case .done: return PS.done
         case .cur: return PS.red
         case .missed: return hx(0xffd27a)
         case .later: return Color.white.opacity(0.14)
@@ -1830,7 +1828,7 @@ struct HSWelcome: View {
     let close: () -> Void
     var body: some View {
         HStack(spacing: 12) {
-            Image("catS_wave").resizable().scaledToFit().frame(width: 52)
+            OrbView(size: 36).frame(width: 52)
             VStack(alignment: .leading, spacing: 3) {
                 Text("欢迎回来").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
                 Text("从现在这一顿开始就好，之前的不用补。").font(.system(size: 13)).foregroundStyle(PS.ink2)

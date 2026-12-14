@@ -121,7 +121,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .lever: return "最大提升点"
         case .cheer: return "鼓励一句"
         case .focus: return "专注定时"
-        case .letter: return "管饭猫的信"
+        case .letter: return "饭票的信"
         case .blindbox: return "首页盲盒"
         case .restart: return "重新开始"
         case .fixedTier: return "固定档位"
@@ -137,8 +137,8 @@ enum Perk: String, CaseIterable, Identifiable {
         case .futureLetter: return "给一个月后的自己"
         case .countdown: return "目标倒计时"
         case .cheerCard: return "带一句话的分享卡"
-        case .jokes: return "冷笑话管饭猫"
-        case .hug: return "管饭猫抱抱"
+        case .jokes: return "冷笑话"
+        case .hug: return "写给自己的话"
         case .talkCards: return "饭桌话题卡"
         case .idea: return "今日灵感"
         case .backupRemind: return "备份提醒"
@@ -180,7 +180,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .rawTable: return "原始数据表"
         case .shops: return "小店收藏"
         case .proteinRush: return "突击补蛋白"
-        case .catDance: return "管饭猫跳舞"
+        case .catDance: return "猜热量"
         case .costTrend: return "蛋白成本趋势"
         case .values: return "我在乎什么"
         case .rank: return "自己的历史排名"
@@ -207,7 +207,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .lever: return "改哪一个地方效果最大"
         case .cheer: return "几句不给压力的鼓励，一点就发"
         case .focus: return "写代码、看书时开着，到点叫你吃饭"
-        case .letter: return "每周日管饭猫写给你一封信"
+        case .letter: return "每周日饭票写给你一封信"
         case .blindbox: return "每天第一次打开，翻牌揭晓今天的首页"
         case .restart: return "以前的不算失败，从今天算第一天"
         case .fixedTier: return "早上不用选档，一直用同一档"
@@ -223,8 +223,8 @@ enum Perk: String, CaseIterable, Identifiable {
         case .futureLetter: return "写一封信，一个月后饭票拿给你看"
         case .countdown: return "首页显示离目标还有几天"
         case .cheerCard: return "分享卡上写一句给朋友的话"
-        case .jokes: return "管饭猫会讲冷笑话"
-        case .hug: return "点管饭猫，它会抱抱你"
+        case .jokes: return "饭票会讲冷笑话"
+        case .hug: return "写几句给自己的话，难过时翻出来看"
         case .talkCards: return "和朋友吃饭时聊的冷知识，点一下翻面"
         case .idea: return "每天一个有意思的吃法"
         case .backupRemind: return "每月提醒备份一次，换手机也不丢"
@@ -266,7 +266,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .rawTable: return "全部记录一张表，点表头排序，能复制"
         case .shops: return "喜欢的小店和招牌，存成一张张卡片"
         case .proteinRush: return "还差多少蛋白，最便宜的补法一下算好"
-        case .catDance: return "挑个舞步，让管饭猫跳一段"
+        case .catDance: return "看菜猜热量，猜得越准分越高"
         case .costTrend: return "这 30 天每 10 克蛋白花多少钱"
         case .values: return "挑 3 个你最在乎的，放在这里提醒自己"
         case .rank: return "这周在你自己最近 12 周里排第几"
@@ -310,7 +310,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .countdown: return "flag.checkered"
         case .cheerCard: return "heart.text.square.fill"
         case .jokes: return "face.smiling.inverse"
-        case .hug: return "heart.circle.fill"
+        case .hug: return "text.book.closed.fill"
         case .talkCards: return "rectangle.on.rectangle.angled"
         case .idea: return "lightbulb.fill"
         case .backupRemind: return "externaldrive.fill.badge.checkmark"
@@ -352,7 +352,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .rawTable: return "tablecells.fill"
         case .shops: return "cup.and.saucer.fill"
         case .proteinRush: return "bolt.fill"
-        case .catDance: return "music.note"
+        case .catDance: return "gamecontroller.fill"
         case .costTrend: return "chart.line.downtrend.xyaxis"
         case .values: return "hand.raised.fill"
         case .rank: return "trophy.fill"
@@ -403,7 +403,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .countdown: return "GO"
         case .cheerCard: return "心"
         case .jokes: return "哈"
-        case .hug: return "抱"
+        case .hug: return "己"
         case .talkCards: return "聊"
         case .idea: return "灵"
         case .backupRemind: return "备"
@@ -445,7 +445,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .rawTable: return "表"
         case .shops: return "店"
         case .proteinRush: return "冲"
-        case .catDance: return "舞"
+        case .catDance: return "卡"
         case .costTrend: return "价"
         case .values: return "念"
         case .rank: return "冠"
@@ -457,7 +457,7 @@ enum Perk: String, CaseIterable, Identifiable {
         }
     }
     /// 只是开关，不用打开一页
-    var isToggle: Bool { [.quiet, .minimal, .season, .combo, .blindbox, .warmNight, .hpBar, .sound, .surprise, .jokes, .hug, .idea].contains(self) }
+    var isToggle: Bool { [.quiet, .minimal, .season, .combo, .blindbox, .warmNight, .hpBar, .sound, .surprise, .jokes, .idea].contains(self) }
     var key: String { "fp.perk.\(rawValue)" }
     /// 开关的默认：是这一型的就开
     var on: Bool {
@@ -615,7 +615,7 @@ struct HSPerks: View {
             GoodnightCard()
         }
         if code == "INFP", Calendar.current.component(.weekday, from: Date()) == 1 || LaunchArgs.has("-fpLetter") {
-            line("envelope.open.fill", hx(0x7fd6c2), "管饭猫给你写了一封信", "这周的你，它都看到了", action: ("拆开", { bus.open = .letter }))
+            line("envelope.open.fill", hx(0x7fd6c2), "饭票给你写了一封信", "这周的你，它都看到了", action: ("拆开", { bus.open = .letter }))
                 .shimmer()
         }
         if code == "ENTJ", let l = Lever.best(h) {
@@ -672,7 +672,7 @@ struct GoodnightCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image("catS_night").resizable().scaledToFit().frame(width: 48)
+                OrbView(size: 33).frame(width: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("今天辛苦了").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
                     Text("照顾别人的时候，也照顾了自己吗？").font(.system(size: 12.5)).foregroundStyle(PS.ink2)
@@ -824,7 +824,8 @@ struct PerkSheet: View {
             case .rawTable: RawTableView()
             case .shops: ShopsView()
             case .proteinRush: ProteinRushView(h: h)
-            case .catDance: CatDanceView()
+            case .catDance: GuessKcalView()
+            case .hug: NoteSelfView()
             case .costTrend: CostTrendView()
             case .values: ValuesView()
             case .rank: RankView()
@@ -1010,7 +1011,7 @@ struct IntentView: View {
             PerkChips(items: picks) { text = $0 }
             Button("就这个") { PerkStore.intent = text; dismiss() }
                 .font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.onRed).frame(maxWidth: .infinity).frame(height: 50).background(PS.red, in: Capsule())
-            Text("一周只写一句。周日晚上管饭猫会问你：这周做到了吗？做到一半也算。").font(.system(size: 12)).foregroundStyle(PS.ink3)
+            Text("一周只写一句。周日晚上饭票会问你：这周做到了吗？做到一半也算。").font(.system(size: 12)).foregroundStyle(PS.ink3)
         }
     }
 }
@@ -1151,7 +1152,7 @@ struct LetterView: View {
                             Text("我看到你在忙的时候也记得吃一口，在不开心的时候也没有放弃自己。")
                             Text("下周不用更努力，照现在这样就很好。想吃什么，我们一起慢慢排。")
                             Spacer()
-                            HStack { Spacer(); Text("—— 管饭猫").font(.system(size: 14, weight: .heavy)) }
+                            HStack { Spacer(); Text("—— 饭票").font(.system(size: 14, weight: .heavy)) }
                         }
                         .font(.system(size: 15)).foregroundStyle(hx(0x3a2a20)).padding(18)
                         .opacity(open ? 1 : 0)
@@ -1165,7 +1166,7 @@ struct LetterView: View {
                         }
                     }
                     .onTapGesture { withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) { open = true } }
-                Image("catS_wave").resizable().scaledToFit().frame(width: 72)
+                OrbView(size: 50).frame(width: 72)
                     .offset(x: -120, y: open ? 150 : 50).opacity(open ? 1 : 0)
             }
         }

@@ -22,7 +22,7 @@ enum Tone: String, CaseIterable, Identifiable {
     var sample: String {
         switch self {
         case .data: return "午餐 12:00：米饭 2 份 + 青菜，¥10.5，蛋白 33g"
-        case .warm: return "午饭时间到啦，管饭猫帮你挑好了，吃饱饱再去上课"
+        case .warm: return "午饭时间到啦，饭票帮你挑好了，吃饱饱再去上课"
         case .hot: return "冲呀！午饭吃完，今天的蛋白就搞定一大半～"
         case .punchy: return "还差 33g，午饭拿下！"
         case .playful: return "蛋白说它在午饭里等你，别让它等太久"
@@ -248,7 +248,7 @@ enum PushPlan {
         }
         // 欢迎回来：3 天没打开才会推（每次打开都往后挪）
         if t.pushes.contains(.back), let b = cal.date(byAdding: .day, value: 3, to: cal.startOfDay(for: now)) {
-            out.append(Item(kind: .back, at: b.addingTimeInterval(12 * 3600), title: "欢迎回来", body: "从今天的午饭开始就好，管饭猫已经帮你挑好了。"))
+            out.append(Item(kind: .back, at: b.addingTimeInterval(12 * 3600), title: "欢迎回来", body: "从今天的午饭开始就好，饭票已经帮你挑好了。"))
         }
         return out
     }
@@ -324,7 +324,7 @@ enum PushText {
         if t.code == "ESFJ" || t.code == "ENFJ" { return ("\(n)时间快到了", "约室友一起去？\(what.isEmpty ? "" : "今天吃\(what)。")") }
         switch tone {
         case .data: return ("\(n) \(hm(time))", what.isEmpty ? "打开看今天吃什么。" : "\(what)，\(detail)")
-        case .warm: return ("\(n)时间快到啦", what.isEmpty ? "管饭猫帮你挑好了，吃饱饱～" : "管饭猫帮你挑好了：\(what)。")
+        case .warm: return ("\(n)时间快到啦", what.isEmpty ? "饭票帮你挑好了，吃饱饱～" : "饭票帮你挑好了：\(what)。")
         case .hot: return ("\(n)走起！", what.isEmpty ? "吃完今天就搞定一大半～" : "\(what)，吃完今天就搞定一大半～")
         case .punchy: return ("\(n)", what.isEmpty ? "15 分钟后开吃。" : "\(what)。拿下。")
         case .playful: return ("\(n)在等你", what.isEmpty ? "它说它快凉了。" : "\(what)说它们快凉了。")
@@ -427,7 +427,7 @@ struct PersonaSheet: View {
     private var pick: some View {
         VStack(alignment: .leading, spacing: 14) {
             EmblemHeader(kind: .persona, height: 190)
-            Text("选你的 MBTI，首页、管饭猫说话的方式和提醒会换成适合你的样子。不准随时能改。")
+            Text("选你的 MBTI，首页、饭票说话的方式和提醒会换成适合你的样子。不准随时能改。")
                 .font(.system(size: 14)).foregroundStyle(PS.ink2)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                 ForEach(Persona.types) { t in
@@ -538,7 +538,7 @@ struct PersonaCard: View {
                 }
                 .font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.75))
                 Spacer()
-                Image("catS_wave").resizable().scaledToFit().frame(width: 96)
+                OrbView(size: 67).frame(width: 96)
             }
             Text("饭票 · 下一顿，吃这个").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white.opacity(0.5))
         }
@@ -580,8 +580,8 @@ struct PersonaSettings: View {
             }
             .buttonStyle(.press(0.97))
             VStack(alignment: .leading, spacing: 6) {
-                Text("管饭猫说多少").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
-                Picker("管饭猫", selection: $cat) {
+                Text("饭票说多少").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
+                Picker("饭票", selection: $cat) {
                     Text("按类型").tag(-1)
                     ForEach(CatLevel.allCases) { Text($0.name).tag($0.rawValue) }
                 }

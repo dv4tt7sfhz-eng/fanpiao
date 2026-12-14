@@ -682,7 +682,9 @@ struct Fireworks3D: UIViewRepresentable {
 }
 
 enum FireBuild {
-    static let palette: [UIColor] = [UIColor(red: 1, green: 0.82, blue: 0.48, alpha: 1), UIColor(red: 1, green: 0.5, blue: 0.55, alpha: 1),
+    /// 钛与光：白 + 三种数据的颜色
+    static var palette: [UIColor] { Look.tiNow ? [.white, Ti.proUI, Ti.kcalUI, Ti.moneyUI, UIColor(white: 0.8, alpha: 1)] : classic }
+    static let classic: [UIColor] = [UIColor(red: 1, green: 0.82, blue: 0.48, alpha: 1), UIColor(red: 1, green: 0.5, blue: 0.55, alpha: 1),
                                      UIColor(red: 0.66, green: 0.9, blue: 0.56, alpha: 1), UIColor(red: 0.6, green: 0.82, blue: 1, alpha: 1),
                                      UIColor(red: 0.85, green: 0.6, blue: 1, alpha: 1)]
 
@@ -763,7 +765,7 @@ struct DepthToggle: View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("立体效果").font(.system(size: 15, weight: .bold))
-                Text("3D 管饭猫、3D 的「吃了」和烟花、手机一歪卡片跟着转。觉得晕或想省电就关掉").font(.system(size: 12)).foregroundStyle(PS.ink2)
+                Text("3D 光球、3D 的「吃了」和烟花、手机一歪卡片跟着转。觉得晕或想省电就关掉").font(.system(size: 12)).foregroundStyle(PS.ink2)
             }
         }
         .padding(14)
@@ -855,7 +857,10 @@ enum EatBuild {
             sp.birthRate = 0
         }, .wait(duration: 0.5), .run { $0.removeAllParticleSystems() }]))
         // 彩纸：从碗里炸出来（真 3D 小纸片，有物理、会转）
-        let colors: [UIColor] = Look.gold
+        // 钛与光：彩纸是银、白，加上三种数据的颜色（蛋白红、热量绿、钱蓝）
+        let colors: [UIColor] = Look.tiNow
+            ? [UIColor(white: 0.85, alpha: 1), .white, Ti.proUI, Ti.kcalUI, Ti.moneyUI, UIColor(white: 0.6, alpha: 1)]
+            : Look.gold
             ? [UIColor(red: 0.996, green: 0.773, blue: 0, alpha: 1), .white, UIColor(red: 1, green: 0.88, blue: 0.5, alpha: 1), UIColor(red: 0.72, green: 0.5, blue: 0, alpha: 1), .white]
             : [UIColor(red: 1, green: 0.82, blue: 0.48, alpha: 1), UIColor(red: 0.66, green: 0.83, blue: 0.56, alpha: 1),
                UIColor(red: 1, green: 0.54, blue: 0.56, alpha: 1), .white, UIColor(red: 0.6, green: 0.8, blue: 1, alpha: 1)]
@@ -885,9 +890,9 @@ enum EatBuild {
                     guard n.name == "ticket", let g = n.geometry?.copy() as? SCNGeometry else { return }
                     let m = SCNMaterial()
                     m.lightingModel = .physicallyBased
-                    m.diffuse.contents = UIColor(red: 0.996, green: 0.773, blue: 0, alpha: 1)
-                    m.metalness.contents = 0.6
-                    m.roughness.contents = 0.28
+                    m.diffuse.contents = Look.tiNow ? Ti.front : UIColor(red: 0.996, green: 0.773, blue: 0, alpha: 1)
+                    m.metalness.contents = Look.tiNow ? 0.85 : 0.6
+                    m.roughness.contents = Look.tiNow ? 0.24 : 0.28
                     g.materials = [m]
                     n.geometry = g
                 }

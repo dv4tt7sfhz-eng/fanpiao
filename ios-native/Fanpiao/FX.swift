@@ -171,7 +171,7 @@ struct Fireworks: View {
 struct CatDance: View {
     var trigger: Int
     var body: some View {
-        Image("catS_cheer").resizable().scaledToFit().frame(width: 150)
+        OrbView(size: 96).frame(width: 150)
             .keyframeAnimator(initialValue: DanceFrame(), trigger: trigger) { v, f in
                 v.scaleEffect(f.scale).rotationEffect(.degrees(f.rot)).offset(y: f.y).opacity(f.op)
             } keyframes: { _ in

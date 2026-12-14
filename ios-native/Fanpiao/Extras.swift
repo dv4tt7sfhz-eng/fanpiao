@@ -454,7 +454,7 @@ struct WelcomeView: View {
         ZStack {
             // 6.1.1 黑金：纯黑底 + 很淡的金光，顶上是金色立体的 fanpiao 标志（饭票红还是原来的样子）
             Color(hex: Look.gold ? 0x000000 : 0x0c0a0b).ignoresSafeArea()
-            RadialGradient(colors: [Look.gold ? Color(hex: 0xfec500).opacity(0.14) : Color(hex: 0x5a1a20).opacity(0.9), .clear],
+            RadialGradient(colors: [Look.gold ? hx(0xfec500).opacity(0.14) : Color(hex: 0x5a1a20).opacity(0.9), .clear],
                            center: UnitPoint(x: 0.5, y: 0.25), startRadius: 0, endRadius: 360)
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 18) {
@@ -491,7 +491,7 @@ struct WelcomeView: View {
             }
             .padding(24)
         }
-        .tint(Look.gold ? Color(hex: 0xfec500) : Color(hex: 0xf04d58))
+        .tint(Look.gold ? hx(0xfec500) : Color(hex: 0xf04d58))
         .sheet(isPresented: $form) { ProfileForm(isFirst: true).presentationDetents([.large]) }
         .sheet(isPresented: $importing) { ImportSheet().presentationDetents([.large]) }
     }

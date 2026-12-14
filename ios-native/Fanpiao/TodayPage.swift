@@ -1574,20 +1574,10 @@ struct Mascot: View {
     }
 
     var body: some View {
-        let still = LaunchArgs.has("-fpStill")
-        let anchor = UnitPoint(x: Self.center, y: Self.ledge)
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            let b = still ? 0 : sin(t * 2 * .pi / 3.6)
-            let name = "catS_" + Self.pose(model.home, date: tl.date)
-            if let img = UIImage(named: name) {
-                Image(uiImage: img)
-                    .resizable()
-                    .scaleEffect(x: 1 - 0.008 * b, y: 1 + 0.014 * b, anchor: anchor)
-                    .id(name)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: anchor)))
-                    .animation(.spring(response: 0.5, dampingFraction: 0.7), value: name)
-            }
+        // 6.5 不要管饭猫了：原来猫的位置放钛金属光球
+        GeometryReader { g in
+            OrbView(size: min(g.size.width, g.size.height) * 0.42)
+                .position(x: g.size.width * Self.center, y: g.size.height * Self.ledge - min(g.size.width, g.size.height) * 0.3)
         }
     }
 }

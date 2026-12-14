@@ -25,7 +25,7 @@ struct GoldOrb3D: UIViewRepresentable {
         ball.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 14)))
         s.rootNode.addChildNode(ball)
         let torus = SCNTorus(ringRadius: 1.42, pipeRadius: 0.028)
-        torus.materials = [EmblemBuild.material(UIColor(red: 1, green: 0.86, blue: 0.45, alpha: 1), emission: 0.2, rough: 0.18, metal: 0.9)]
+        torus.materials = [EmblemBuild.material(EmblemBuild.bright, emission: 0.2, rough: 0.18, metal: 0.9)]
         let tilt = SCNNode()
         tilt.eulerAngles = SCNVector3(1.15, 0, 0.28)
         let ring = SCNNode(geometry: torus)

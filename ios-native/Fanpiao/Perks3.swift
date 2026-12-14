@@ -338,7 +338,7 @@ struct DailySignView: View {
             HStack {
                 Text("饭票 · 今日一签").font(.system(size: 12, weight: .heavy)).foregroundStyle(.black.opacity(0.5))
                 Spacer()
-                Image("catS_wave").resizable().scaledToFit().frame(width: 58)
+                OrbView(size: 40).frame(width: 58)
             }
         }
         .padding(22)

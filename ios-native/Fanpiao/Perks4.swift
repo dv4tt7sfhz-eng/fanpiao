@@ -709,7 +709,7 @@ struct ThanksCardView: View {
             HStack {
                 Text("下次我请你 ♡").font(.system(size: 13, weight: .heavy)).foregroundStyle(.black.opacity(0.6))
                 Spacer()
-                Image("catS_wave").resizable().scaledToFit().frame(width: 60)
+                OrbView(size: 42).frame(width: 60)
             }
         }
         .padding(20)

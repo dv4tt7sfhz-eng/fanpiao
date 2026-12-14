@@ -50,7 +50,16 @@ extension Color {
 struct Backdrop: View {
     let accent: Accent
     var body: some View {
-        if Look.gold && accent.id.isEmpty {
+        if Look.ti && accent.id.isEmpty {
+            // 6.5 钛与光：纯黑里飘着几团很淡的冷白光雾（玻璃卡片要有东西可以透、可以折射，不然发灰）
+            ZStack {
+                Color.black
+                RadialGradient(colors: [Color(hex: 0x8e9bb0).opacity(0.22), .clear], center: UnitPoint(x: 0.1, y: -0.02), startRadius: 0, endRadius: 380)
+                RadialGradient(colors: [Color(hex: 0x6f7480).opacity(0.18), .clear], center: UnitPoint(x: 1.05, y: 0.42), startRadius: 0, endRadius: 360)
+                RadialGradient(colors: [Color(hex: 0x4a4f5a).opacity(0.22), .clear], center: UnitPoint(x: 0.0, y: 0.95), startRadius: 0, endRadius: 340)
+            }
+            .ignoresSafeArea()
+        } else if Look.gold && accent.id.isEmpty {
             ZStack {
                 Color.black
                 // 6.2 不再铺金色的光（黑底上一层淡金会发橄榄色），只留一点中性灰的光
@@ -76,7 +85,23 @@ extension View {
     /// 一块玻璃卡片。tint 不为空时是带颜色的玻璃。
     @ViewBuilder
     func glassCard(cornerRadius: CGFloat = 26, tint: Color? = nil, interactive: Bool = false) -> some View {
-        if Look.gold {
+        if Look.ti {
+            // 6.5 钛与光：磨砂玻璃。半透明 + 顶上一层亮 + 一圈左上亮、右下暗的切面反光 + 下面的影子（浮在背景上）
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            self.background {
+                ZStack {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(Color(hex: 0x1c1c1e).opacity(0.5))
+                    if let tint { shape.fill(tint.opacity(0.22)) }
+                    shape.fill(LinearGradient(colors: [.white.opacity(0.08), .white.opacity(0)], startPoint: .top, endPoint: .center))
+                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.07), .white.opacity(0.03), .white.opacity(0.14)],
+                                                      startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                }
+                .compositingGroup()
+                .shadow(color: .black.opacity(0.55), radius: 18, x: 0, y: 12)
+            }
+            .contentShape(shape)
+        } else if Look.gold {
             // 6.1.2 黑金：卡片是实心的深灰（#1C1C1E，和 Msats、苹果「健身」一样），纯黑底上玻璃没东西可折射，看起来发灰发脏
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             self.background {
