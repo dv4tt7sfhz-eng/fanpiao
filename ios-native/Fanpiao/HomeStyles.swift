@@ -781,6 +781,48 @@ struct HSNote: View {
     var body: some View {
         let ls = D.quiet ? [CatTalk.Line(text: D.quietLine)] : D.lines
         let l: CatTalk.Line? = ls.isEmpty ? nil : ls[i % ls.count]
+        if Look.ti { tiNote(l) } else { paperNote(l) }
+    }
+
+    /// 6.5.4 钛与光：一张玻璃便签（白字，左上一点光球），不再是牛皮纸
+    private func tiNote(_ l: CatTalk.Line?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                OrbView(size: 14, halo: false).frame(width: 20, height: 20)
+                Text("饭票说").font(.system(size: 12, weight: .heavy)).foregroundStyle(PS.ink3)
+            }
+            Text(l?.text ?? "").font(.system(size: 15.5, weight: .semibold)).foregroundStyle(.white)
+                .lineLimit(5).fixedSize(horizontal: false, vertical: true)
+                .id(l?.text ?? "")
+                .transition(.opacity.combined(with: .offset(y: 6)))
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                if let l, let g = l.go, !l.goText.isEmpty {
+                    Button { act.cat(g) } label: {
+                        Text(l.goText).font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
+                            .padding(.horizontal, 10).frame(height: 26)
+                            .background(hx(0x3a3a3c), in: Capsule())
+                    }
+                    .buttonStyle(.press(0.92))
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(PS.ink3)
+            }
+        }
+        .padding(16)
+        .frame(height: height)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(cornerRadius: 26)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            CatTip().invalidate(reason: .actionPerformed)
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { i += 1 }
+        }
+        .sensoryFeedback(.selection, trigger: i)
+        .popoverTip(D.catTip)
+    }
+
+    private func paperNote(_ l: CatTalk.Line?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(l?.text ?? "").font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(hx(0xfbeed8))
                 .lineLimit(5).fixedSize(horizontal: false, vertical: true)
