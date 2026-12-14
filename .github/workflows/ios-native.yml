@@ -127,6 +127,25 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.4 第五批 16 个功能（每型 1 个）+ 3 个新 3D 场景
+          if [[ "$MSG" == *"[batch5]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            F="-fpFlatAfter 30"
+            for p in statement:ISTJ gentleWeek:ISFJ yearGoal:ESTJ tableEst:ESFJ rawTable:ISTP shops:ISFP proteinRush:ESTP catDance:ESFP costTrend:INTJ values:INFJ rank:ENTJ carry:ENFJ whyNumber:INTP joyJar:INFP challenge:ENTP adventure:ENFP; do
+              shotl b-${p%%:*} $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*} $F
+            done
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec bv-jar 16 $H $N -fpMBTI INFP -fpPerk joyJar $F
+            rec bv-dance 16 $H $N -fpMBTI ESFP -fpPerk catDance $F
+            rec bv-table 14 $H $N -fpMBTI ESFJ -fpPerk tableEst $F
+            rec bv-slot 13 $H $N -fpMBTI ENTP -fpPerk challenge $F
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.3.4 第四轮检查修的：翻面 90° 换面、金币、3D 电锅、心情日历、黑底弹页
           if [[ "$MSG" == *"[fix4]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

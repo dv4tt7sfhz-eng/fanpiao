@@ -1038,7 +1038,8 @@ struct HSAte: View {
                 .transition(.asymmetric(
                     insertion: AnyTransition.offset(y: -20).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .top))
                         .animation(.spring(response: 0.45, dampingFraction: 0.8).delay(0.3)),
-                    removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))))
+                    // 6.3.4 收起来时很快淡掉（0.16 秒），下面的卡往上补位时不会和它叠在一起
+                    removal: AnyTransition.opacity.combined(with: .scale(scale: 0.9, anchor: .top)).animation(.easeOut(duration: 0.16))))
         }
     }
 }

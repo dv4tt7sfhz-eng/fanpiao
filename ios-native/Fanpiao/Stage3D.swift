@@ -314,6 +314,8 @@ struct Cat3DView: UIViewRepresentable {
     var baseFrac: Float = 0.85
     var hop = 0
     var dance = 0
+    /// 6.4 跳哪一段：0 招牌舞、1 左右摇、2 后空翻、3 太空步
+    var move = 0
     var interactive = true
 
     func makeCoordinator() -> Coord { Coord() }
@@ -333,7 +335,7 @@ struct Cat3DView: UIViewRepresentable {
     func updateUIView(_ v: SCNView, context: Context) {
         let c = context.coordinator
         if hop != c.lastHop { c.lastHop = hop; c.jump(small: true) }
-        if dance != c.lastDance { c.lastDance = dance; c.dance() }
+        if dance != c.lastDance { c.lastDance = dance; c.dance(move) }
     }
 
     final class Coord: NSObject, SCNSceneRendererDelegate {
@@ -465,8 +467,12 @@ struct Cat3DView: UIViewRepresentable {
             hearts(count: 70)
         }
 
-        func dance() {
+        func dance(_ m: Int = 0) {
             jumper.removeAllActions()
+            jumper.transform = SCNMatrix4Identity
+            if m == 1 { sway(); return }
+            if m == 2 { flip(); return }
+            if m == 3 { moonwalk(); return }
             var steps: [SCNAction] = []
             for i in 0..<4 {
                 let up = SCNAction.moveBy(x: 0, y: 0.3, z: 0, duration: 0.2); up.timingMode = .easeOut
@@ -481,6 +487,64 @@ struct Cat3DView: UIViewRepresentable {
             steps.append(.rotateTo(x: 0, y: 0, z: 0, duration: 0.3, usesShortestUnitArc: true))
             jumper.runAction(.sequence(steps), forKey: "jump")
             hearts(count: 60)
+        }
+
+        /// 6.4 左右摇：身子往一边歪、再往另一边，最后蹦一下
+        func sway() {
+            var steps: [SCNAction] = []
+            // 位置：右 → 左 → 右 → 左 → 右 → 中间（每一步都是平滑地滑过去）
+            let deltas: [CGFloat] = [0.2, -0.4, 0.4, -0.4, 0.4, -0.2]
+            for (i, d) in deltas.enumerated() {
+                let dir: CGFloat = i == deltas.count - 1 ? 0 : (d > 0 ? 1 : -1)
+                let side = SCNAction.moveBy(x: d, y: 0, z: 0, duration: 0.26); side.timingMode = .easeInEaseOut
+                let lean = SCNAction.rotateTo(x: 0, y: 0.25 * dir, z: -0.32 * dir, duration: 0.26, usesShortestUnitArc: true); lean.timingMode = .easeInEaseOut
+                steps.append(.group([side, lean]))
+            }
+            let up = SCNAction.moveBy(x: 0, y: 0.35, z: 0, duration: 0.22); up.timingMode = .easeOut
+            let dn = SCNAction.moveBy(x: 0, y: -0.35, z: 0, duration: 0.22); dn.timingMode = .easeIn
+            steps.append(.group([.sequence([up, dn]), .rotateTo(x: 0, y: 0, z: 0, duration: 0.44, usesShortestUnitArc: true)]))
+            jumper.runAction(.sequence(steps), forKey: "jump")
+            hearts(count: 40)
+        }
+
+        /// 6.4 后空翻：蹲一下、跳起来绕身体中间翻一整圈、落地压扁再弹回
+        func flip() {
+            let crouch = SCNAction.customAction(duration: 0.16) { n, e in
+                let k = Float(e / 0.16)
+                n.scale = SCNVector3(1 + 0.1 * k, 1 - 0.16 * k, 1 + 0.1 * k)
+            }
+            let air = SCNAction.customAction(duration: 0.78) { n, e in
+                let k = Float(e / 0.78)
+                let s = k * k * (3 - 2 * k)
+                let hgt = 4 * 0.75 * k * (1 - k)
+                let c: Float = 0.5
+                // 绕身体中间（高 0.5）转：先往下挪到中心、转、再挪回去并抬高
+                let a = SCNMatrix4Mult(SCNMatrix4MakeTranslation(0, -c, 0), SCNMatrix4MakeRotation(-2 * .pi * s, 1, 0, 0))
+                n.transform = SCNMatrix4Mult(a, SCNMatrix4MakeTranslation(0, c + hgt, 0))
+            }
+            let land = SCNAction.customAction(duration: 0.2) { n, e in
+                let k = Float(e / 0.2)
+                let q = sin(k * .pi)
+                n.transform = SCNMatrix4MakeScale(1 + 0.14 * q, 1 - 0.2 * q, 1 + 0.14 * q)
+            }
+            jumper.runAction(.sequence([crouch, air, land, .run { $0.transform = SCNMatrix4Identity }]), forKey: "jump")
+            hearts(count: 70)
+        }
+
+        /// 6.4 太空步：往后滑、身子往前探，滑两次再回到中间
+        func moonwalk() {
+            var steps: [SCNAction] = []
+            for _ in 0..<2 {
+                let glide = SCNAction.moveBy(x: -0.32, y: 0, z: 0, duration: 0.85); glide.timingMode = .easeOut
+                let lean = SCNAction.rotateTo(x: 0.1, y: -0.5, z: 0.12, duration: 0.3, usesShortestUnitArc: true)
+                let bob = SCNAction.sequence([.moveBy(x: 0, y: 0.05, z: 0, duration: 0.2), .moveBy(x: 0, y: -0.05, z: 0, duration: 0.2)])
+                steps.append(.group([glide, lean, .repeat(bob, count: 2)]))
+                let back = SCNAction.moveBy(x: 0.32, y: 0, z: 0, duration: 0.3); back.timingMode = .easeInEaseOut
+                steps.append(.group([back, .rotateTo(x: 0, y: 0.4, z: -0.08, duration: 0.3, usesShortestUnitArc: true)]))
+            }
+            steps.append(.rotateTo(x: 0, y: 0, z: 0, duration: 0.3, usesShortestUnitArc: true))
+            jumper.runAction(.sequence(steps), forKey: "jump")
+            hearts(count: 30)
         }
 
         func hearts(count: CGFloat = 24) {

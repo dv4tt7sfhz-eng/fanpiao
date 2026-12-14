@@ -7,6 +7,7 @@ import UserNotifications
 // ISTP 极简首页                 ISFP 季节主题                         ESTP 连击          ESFP 开心日 · 管饭猫跳舞
 // INTJ 方案对比器               INFJ 每周意图                         ENTJ 最大提升点    ENFJ 鼓励语模板
 // INTP 专注时吃饭定时器         INFP 管饭猫每周一封信                 ENTP 首页盲盒揭晓  ENFP 重启按钮
+// 6.4 第五批在 Perks5.swift。
 // 自己的类型的放在首页；「全部专属功能」里 16 型的都能用（MBTI 只是默认）。
 
 enum Perk: String, CaseIterable, Identifiable {
@@ -17,6 +18,8 @@ enum Perk: String, CaseIterable, Identifiable {
     case backupRemind, calmList, gauges, roommates, suppCalc, dailySign, week3s, lot, goalTree, mindful, battlePlan, invite, foodCompare, dreams, guessPrice, tinySteps
     // 6.3 第四批
     case windows, selfCare, dailyTasks, birthdays, cooker, swipeDish, pick30, teaCal, stockOpt, weekQ, milestones, thanks, experiment, moodCal, rareProtein, tried
+    // 6.4 第五批
+    case statement, gentleWeek, yearGoal, tableEst, rawTable, shops, proteinRush, catDance, costTrend, values, rank, carry, whyNumber, joyJar, challenge, adventure
     var id: String { rawValue }
     var owner: String {
         switch self {
@@ -84,6 +87,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .moodCal: return "INFP"
         case .rareProtein: return "ENTP"
         case .tried: return "ENFP"
+        case .statement: return "ISTJ"
+        case .gentleWeek: return "ISFJ"
+        case .yearGoal: return "ESTJ"
+        case .tableEst: return "ESFJ"
+        case .rawTable: return "ISTP"
+        case .shops: return "ISFP"
+        case .proteinRush: return "ESTP"
+        case .catDance: return "ESFP"
+        case .costTrend: return "INTJ"
+        case .values: return "INFJ"
+        case .rank: return "ENTJ"
+        case .carry: return "ENFJ"
+        case .whyNumber: return "INTP"
+        case .joyJar: return "INFP"
+        case .challenge: return "ENTP"
+        case .adventure: return "ENFP"
         }
     }
     var name: String {
@@ -154,6 +173,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .moodCal: return "心情颜色日历"
         case .rareProtein: return "冷门高蛋白"
         case .tried: return "尝鲜记录"
+        case .statement: return "对账单式周报"
+        case .gentleWeek: return "温柔的周日小结"
+        case .yearGoal: return "年度目标"
+        case .tableEst: return "按桌估热量"
+        case .rawTable: return "原始数据表"
+        case .shops: return "小店收藏"
+        case .proteinRush: return "突击补蛋白"
+        case .catDance: return "管饭猫跳舞"
+        case .costTrend: return "蛋白成本趋势"
+        case .values: return "我在乎什么"
+        case .rank: return "自己的历史排名"
+        case .carry: return "带饭清单"
+        case .whyNumber: return "为什么是这个数"
+        case .joyJar: return "小确幸罐子"
+        case .challenge: return "随机挑战"
+        case .adventure: return "冒险地图"
         }
     }
     var sub: String {
@@ -224,6 +259,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .moodCal: return "最近一个月每天的心情，变成一格格颜色"
         case .rareProtein: return "不常见但很好用的高蛋白，翻开看"
         case .tried: return "尝过的新东西都记下来，打个表情"
+        case .statement: return "这 7 天像银行对账单一样一行行列出来"
+        case .gentleWeek: return "这周做得好的地方，只说好的"
+        case .yearGoal: return "一年想吃够蛋白多少天，看完成了多少"
+        case .tableEst: return "聚餐时按整桌菜和人数，估自己吃了多少"
+        case .rawTable: return "全部记录一张表，点表头排序，能复制"
+        case .shops: return "喜欢的小店和招牌，存成一张张卡片"
+        case .proteinRush: return "还差多少蛋白，最便宜的补法一下算好"
+        case .catDance: return "挑个舞步，让管饭猫跳一段"
+        case .costTrend: return "这 30 天每 10 克蛋白花多少钱"
+        case .values: return "挑 3 个你最在乎的，放在这里提醒自己"
+        case .rank: return "这周在你自己最近 12 周里排第几"
+        case .carry: return "帮大家带饭：谁要什么、多少钱、收没收"
+        case .whyNumber: return "你的蛋白和热量目标是怎么算出来的"
+        case .joyJar: return "开心的小事放进罐子，想看时抽一张"
+        case .challenge: return "拉一下，三个转轮拼出今天的挑战"
+        case .adventure: return "每记一天走一步，一关一关往前走"
         }
     }
     var icon: String {
@@ -294,6 +345,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .moodCal: return "calendar"
         case .rareProtein: return "leaf.fill"
         case .tried: return "fork.knife.circle.fill"
+        case .statement: return "list.bullet.rectangle.portrait.fill"
+        case .gentleWeek: return "sun.max.fill"
+        case .yearGoal: return "target"
+        case .tableEst: return "takeoutbag.and.cup.and.straw.fill"
+        case .rawTable: return "tablecells.fill"
+        case .shops: return "cup.and.saucer.fill"
+        case .proteinRush: return "bolt.fill"
+        case .catDance: return "music.note"
+        case .costTrend: return "chart.line.downtrend.xyaxis"
+        case .values: return "hand.raised.fill"
+        case .rank: return "trophy.fill"
+        case .carry: return "bag.fill"
+        case .whyNumber: return "function"
+        case .joyJar: return "sparkle"
+        case .challenge: return "dice.fill"
+        case .adventure: return "flag.2.crossed.fill"
         }
     }
     /// 6.2 黑金里所有功能的图标都是金色（以前按类型分黄、粉、紫、青，混在黑金里显得乱）
@@ -371,6 +438,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .moodCal: return "彩"
         case .rareProtein: return "冷"
         case .tried: return "鲜"
+        case .statement: return "账"
+        case .gentleWeek: return "柔"
+        case .yearGoal: return "年"
+        case .tableEst: return "桌"
+        case .rawTable: return "表"
+        case .shops: return "店"
+        case .proteinRush: return "冲"
+        case .catDance: return "舞"
+        case .costTrend: return "价"
+        case .values: return "念"
+        case .rank: return "冠"
+        case .carry: return "带"
+        case .whyNumber: return "数"
+        case .joyJar: return "幸"
+        case .challenge: return "玩"
+        case .adventure: return "冒"
         }
     }
     /// 只是开关，不用打开一页
@@ -734,6 +817,22 @@ struct PerkSheet: View {
             case .moodCal: MoodCalendarView()
             case .rareProtein: RareProteinView()
             case .tried: TriedLogView()
+            case .statement: StatementView(h: h)
+            case .gentleWeek: GentleWeekView(h: h)
+            case .yearGoal: YearGoalView()
+            case .tableEst: TableEstimateView()
+            case .rawTable: RawTableView()
+            case .shops: ShopsView()
+            case .proteinRush: ProteinRushView(h: h)
+            case .catDance: CatDanceView()
+            case .costTrend: CostTrendView()
+            case .values: ValuesView()
+            case .rank: RankView()
+            case .carry: CarryListView()
+            case .whyNumber: WhyNumberView(h: h)
+            case .joyJar: JoyJarView()
+            case .challenge: ChallengeSlotView()
+            case .adventure: AdventureMapView()
             default: if perk.isToggle { PerkToggleView(perk: perk) } else { EmptyView() }
             }
         }
