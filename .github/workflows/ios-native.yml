@@ -126,6 +126,29 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 6.10 女生专项：首页「这几天」、这几天页、嘴馋暂停、30 秒科普、月度回顾卡
+          if [[ "$MSG" == *"[her]"* ]]; then
+            G="-fpNoSplash -fpHer -fpFlatAfter 30"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx h-home 19 $G -fpHour 12.7 -fpHomeV 1
+            shotx h-page 15 $G -fpRoute herDays
+            shotx h-page2 15 $G -fpRoute herDays -fpHerPart 2
+            shotx h-crave 16 $G -fpRoute herDays -fpCrave
+            shotx h-crave-end 40 $G -fpRoute herDays -fpCrave
+            shotx h-explain0 15 $G -fpRoute herDays -fpExplain 0
+            shotx h-explain1 21 $G -fpRoute herDays -fpExplain 1
+            shotx h-explain4 28 $G -fpRoute herDays -fpExplain 4
+            shotx h-review 16 $G -fpRoute herDays -fpReview
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec hv-explain 22 $G -fpRoute herDays -fpExplain 0
+            rec hv-crave 16 $G -fpRoute herDays -fpCrave
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            [[ "$MSG" == *"[perks6]"* || "$MSG" == *"[money]"* ]] || exit 0
+          fi
           # 6.9 第六批专属功能（每型 1 个）
           if [[ "$MSG" == *"[perks6]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

@@ -289,6 +289,8 @@ struct HomeStyled: View {
             HSDiffButton()
             // 6.9 钱的场景：今天能花多少
             HSMoneyStrip()
+            // 6.10 女生模式：这几天（周期第几天、体重和上个周期同一天比）
+            HSHerStrip()
             // 5.8 饭点音乐 + 每型专属功能
             HSPerks(h: h, d: d)
         Group {

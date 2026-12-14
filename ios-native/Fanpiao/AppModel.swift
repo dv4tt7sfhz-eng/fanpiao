@@ -175,6 +175,8 @@ final class AppModel {
         say(L.rebalanced(slotName(slot)))
     }
     // ---------- 女生模式 ----------
+    /// 6.10 嘴馋暂停：最后吃没吃（只记在手机上）
+    func craveLog(_ ate: Bool) async { await homeCall("craveLog", [.raw(state), .str(Self.today), .bool(ate)]) }
     func herSet(_ p: [String: Any]) async {
         let json = String(data: (try? JSONSerialization.data(withJSONObject: p)) ?? Data("{}".utf8), encoding: .utf8) ?? "{}"
         await homeCall("herSet", [.raw(state), .str(day), .raw(json)])
@@ -382,7 +384,7 @@ final class AppModel {
         let json = #"{"sex":"f","age":19,"height":162,"weight":52,"goal":"cut","activity":1.375}"#
         if let r = try? engine.callSync("setProfile", [.raw(state), .raw(json)], as: StateOnly.self) { adopt(r.S) }
         if let r = try? engine.callSync("demo", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
-        if let r = try? engine.callSync("herDemo", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
+        if let r = try? engine.callSync("herDemo", [.raw(state), .str(Self.today)], as: StateOnly.self) { adopt(r.S) }
         if nonum, let r = try? engine.callSync("herSet", [.raw(state), .str(Self.today), .raw(#"{"nonum":true}"#)], as: StateOnly.self) { adopt(r.S) }
         home = nil
     }

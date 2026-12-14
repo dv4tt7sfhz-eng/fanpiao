@@ -1236,6 +1236,9 @@ struct ItemLine: View {
         .contextMenu {
             Button(L.itemMore, systemImage: "plus") { Task { await model.setQty(slot, item.i, item.qty + 0.5) } }
             Button(L.itemLess, systemImage: "minus") { Task { await model.setQty(slot, item.i, max(0.5, item.qty - 0.5)) } }
+            // 6.10 包装吃不完：只吃了 1/3、一半
+            Button("只吃了 1/3 份", systemImage: "circle.lefthalf.striped.horizontal") { Task { await model.setQty(slot, item.i, 0.33) } }
+            Button("只吃了半份", systemImage: "circle.lefthalf.filled") { Task { await model.setQty(slot, item.i, 0.5) } }
             Button(L.itemDelete, systemImage: "trash", role: .destructive) { Task { await model.remove(slot, item.i) } }
         }
     }

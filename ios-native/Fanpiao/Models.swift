@@ -42,6 +42,14 @@ struct HerVM: Codable, Hashable, Sendable {
     var cycles: [Cycle]
     var sym: Sym?
     var ironT: Double
+    // 6.10 钙（毫克）、和上个周期同一天比的体重、嘴馋暂停用了几次
+    struct WCmp: Codable, Hashable, Sendable { var now: Double; var then: Double; var diff: Double; var thenD: String; var day: Double }
+    var ca: Double?
+    var caPlan: Double?
+    var caT: Double?
+    var wcmp: WCmp?
+    var crave: Double?
+    var craveAll: Double?
 }
 
 struct MealItem: Codable, Hashable, Identifiable, Sendable {

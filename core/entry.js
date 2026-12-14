@@ -18,7 +18,10 @@ import { moneyOf, planBudget, costFix, unitOf, expIn } from "./money.js";
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
 const r1 = (n) => Math.round(n * 10) / 10;
-const qtyText = (q) => (Number.isInteger(q) ? String(q) : String(Math.round(q * 100) / 100));
+// 6.10 小份：1/3、半份、2/3 写成分数
+const qtyText = (q) => { if (Number.isInteger(q)) return String(q); const w = Math.floor(q), f = q - w;
+  const fr = Math.abs(f - 1 / 3) < 0.02 ? "1/3" : Math.abs(f - 2 / 3) < 0.02 ? "2/3" : Math.abs(f - 0.5) < 0.01 && w === 0 ? "1/2" : "";
+  return fr ? (w ? `${w} 又 ${fr}` : fr) : String(Math.round(q * 100) / 100); };
 
 function norm(raw) {
   const b = blank();
@@ -287,8 +290,9 @@ const api = {
   periodEnd: (S, d) => { S = norm(S); herApi.periodEnd(S, d); return { S, v: home(S, d) }; },
   periodDelete: (S, d, s) => { S = norm(S); herApi.periodDelete(S, s); return { S, v: home(S, d) }; },
   setSym: (S, d, k, v) => { S = norm(S); herApi.setSym(S, d, k, v); return { S, v: home(S, d) }; },
+  craveLog: (S, d, ate) => { S = norm(S); herApi.craveLog(S, d, ate); return { S, v: home(S, d) }; },
   herClear: (S, d) => { S = norm(S); herApi.herClear(S); return { S, v: home(S, d) }; },
-  herDemo: (S) => { S = norm(S); herApi.herDemo(S, dateStr()); return { S }; },
+  herDemo: (S, d0) => { S = norm(S); herApi.herDemo(S, d0 || dateStr()); return { S }; },
   goals: () => ({ goals: Object.entries(GOALS).map(([id, g]) => ({ id, n: g.n, d: g.d })), activity: ACTIVITY }),
 };
 Object.assign(api, dailyApi({ home, replan, norm }));
