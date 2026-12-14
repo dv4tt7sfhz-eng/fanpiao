@@ -127,6 +127,29 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.7 钛与光第 3 步：立体三环、会动的光球、用光表现的暖心动画
+          if [[ "$MSG" == *"[ti3]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            F="-fpFlatAfter 30"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx r-rings 26 $H $N -fpHomeV 4 $F
+            shotx r-rings-eve 26 $H -fpHour 17.6 -fpEaten b,l,s -fpHomeV 4 $F
+            shotx r-rings-flat 19 $H $N -fpHomeV 4 -fpFlat
+            shotx r-done 22 $H -fpHour 21.5 -fpEaten b,l,s,d -fpHomeV 1 $F
+            shotx r-alert 20 $H $N -fpBudget 8 -fpHomeV 1 $F
+            shotx r-home1 19 $H $N -fpHomeV 1 $F
+            for k in comfort welcome cheer water; do shotx m-$k 12 -fpNoSplash -fpTab 0 -fpMoment $k; done
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec rv-rings 30 $H $N -fpHomeV 4 -fpTilt $F
+            rec rv-orb 32 $H $N -fpHomeV 1 -fpOrbDemo 18 $F
+            rec rv-moment 10 -fpNoSplash -fpTab 0 -fpMoment welcome
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.6 钛与光第 2 步：光跟着手机走（-fpTilt 假装歪手机）、滑到边往后倒（-fpHomeScroll）、这周 / 我的换成玻璃
           if [[ "$MSG" == *"[ti2]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

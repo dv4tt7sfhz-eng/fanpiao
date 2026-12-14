@@ -16,6 +16,17 @@ private let warmCore = Color(hex: 0xffe2c4)
 private let warm = Color(hex: 0xffb08a)
 private let warmDeep = Color(hex: 0xe5636e)
 
+// 6.7 钛与光：四种暖心动画都用光来表现——中间是光球（安慰是柔和的暖白、欢迎回来是一点点亮起来的冷白、
+// 鼓励是蛋白红、理解体重是水的青色），一圈光沿着玻璃卡片的边慢慢绕一圈（轻轻包住），光点往上飘。不用表情、不用大块颜色。
+private func tiLight(_ k: MomentKind) -> Color {
+    switch k {
+    case .comfort: return Color(hex: 0xffe9d6)
+    case .welcome: return Color(hex: 0xe6eeff)
+    case .water: return Color(hex: 0x64d2ff)
+    case .cheer: return Color(hex: 0xff375f)
+    }
+}
+
 struct MomentView: View {
     let m: Moment
     var onDone: () -> Void
@@ -24,6 +35,8 @@ struct MomentView: View {
     @State private var ring: CGFloat = 0
     @State private var start = Date()
     @State private var closing = false
+    /// 6.7 光球亮起来
+    @State private var wake = false
 
     var body: some View {
         let txt = L.moment(m.kind)
@@ -37,6 +50,7 @@ struct MomentView: View {
             .opacity(shown ? 1 : 0)
             .allowsHitTesting(false)
 
+            if Look.ti { tiCard(txt) } else {
             VStack(spacing: 16) {
                 ZStack {
                     if m.kind == .cheer {
@@ -64,6 +78,7 @@ struct MomentView: View {
             .scaleEffect(shown ? 1 : 0.9)
             .opacity(shown ? 1 : 0)
             .blur(radius: shown || reduce ? 0 : 8)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture { close() }
@@ -72,6 +87,7 @@ struct MomentView: View {
             start = Date()
             withAnimation(reduce ? .easeOut(duration: 0.25) : .spring(response: 0.6, dampingFraction: 0.9)) { shown = true }
             withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 1.2).delay(0.3)) { ring = 1 }
+            withAnimation(.easeOut(duration: m.kind == .welcome ? 2.2 : 0.8).delay(0.15)) { wake = true }
             let key = "fp.moment." + m.kind.rawValue
             let seen = UserDefaults.standard.integer(forKey: key)
             UserDefaults.standard.set(seen + 1, forKey: key)
@@ -81,6 +97,57 @@ struct MomentView: View {
                 close()
             }
         }
+    }
+
+    /// 6.7 钛与光：一块玻璃卡片，中间是光球，一圈光沿着卡片的边绕一圈
+    private func tiCard(_ txt: (String, String)) -> some View {
+        let c = tiLight(m.kind)
+        return VStack(spacing: 16) {
+            ZStack {
+                if m.kind == .cheer {
+                    Circle().stroke(Color.white.opacity(0.1), lineWidth: 3)
+                    Circle().trim(from: 0, to: ring)
+                        .stroke(c, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .shadow(color: c.opacity(0.8), radius: 6)
+                }
+                // 欢迎回来：光球从暗慢慢亮起来（像天亮）
+                OrbView(size: 54, light: c)
+                    .opacity(wake ? 1 : 0.25)
+                    .scaleEffect(wake ? 1 : 0.86)
+            }
+            .frame(width: 96, height: 96)
+            Text(txt.0)
+                .font(.system(size: 24, weight: .heavy))
+                .foregroundStyle(.white)
+            Text(txt.1)
+                .font(.system(size: 15))
+                .foregroundStyle(Color.white.opacity(0.74))
+                .multilineTextAlignment(.center)
+                .lineSpacing(4)
+        }
+        .padding(.horizontal, 26).padding(.vertical, 28)
+        .frame(maxWidth: 330)
+        .glassCard(cornerRadius: 30)
+        .overlay {
+            // 一圈光沿着边慢慢绕过去（轻轻包住这张卡），绕完留一圈淡淡的
+            TimelineView(.animation(paused: reduce)) { tl in
+                let t = tl.date.timeIntervalSince(start)
+                let k = reduce ? 1 : min(1, max(0, (t - 0.25) / 2.6))
+                let e = k < 0.5 ? 2 * k * k : 1 - pow(-2 * k + 2, 2) / 2
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .strokeBorder(AngularGradient(colors: [.clear, c.opacity(0.95), .white.opacity(0.9), c.opacity(0.6), .clear, .clear, .clear],
+                                                  center: .center, angle: .degrees(e * 360 - 90)), lineWidth: 1.6)
+                    .blur(radius: 0.6)
+                    .opacity(k < 1 ? 1 : 0.3)
+            }
+            .allowsHitTesting(false)
+        }
+        .shadow(color: c.opacity(0.18), radius: 30)
+        .padding(.horizontal, 30)
+        .scaleEffect(shown ? 1 : 0.92)
+        .opacity(shown ? 1 : 0)
+        .blur(radius: shown || reduce ? 0 : 8)
     }
 
     private var icon: String {
@@ -106,7 +173,11 @@ struct MomentView: View {
     private func draw(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double) {
         let c = CGPoint(x: size.width / 2, y: size.height * 0.43)
         let breathe = reduce ? 1 : 1 + 0.05 * sin(t * 2 * .pi / 3.2)
-        for (r, a, col) in [(260.0, 0.22, warmDeep), (170.0, 0.38, warm), (90.0, 0.55, warmCore)] {
+        let ti = Look.ti
+        let lc = tiLight(m.kind)
+        let glows: [(Double, Double, Color)] = ti ? [(280.0, 0.1, lc), (170.0, 0.16, lc), (80.0, 0.22, .white)]
+                                                  : [(260.0, 0.22, warmDeep), (170.0, 0.38, warm), (90.0, 0.55, warmCore)]
+        for (r, a, col) in glows {
             let rr = r * breathe
             let rect = CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2)
             ctx.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(colors: [col.opacity(a), col.opacity(0)]), center: c, startRadius: 0, endRadius: rr))
@@ -127,9 +198,9 @@ struct MomentView: View {
             let on = m.kind == .welcome ? min(1, max(0, (t - Double(i) * 0.09) / 0.4)) : 1
             let rad = 1.4 + 2.2 * fs
             let p = Path(ellipseIn: CGRect(x: x - rad, y: y - rad, width: rad * 2, height: rad * 2))
-            ctx.fill(p, with: .color(warmCore.opacity(0.85 * life * on)))
+            ctx.fill(p, with: .color((ti ? Color.white : warmCore).opacity(0.85 * life * on)))
             let halo = Path(ellipseIn: CGRect(x: x - rad * 4, y: y - rad * 4, width: rad * 8, height: rad * 8))
-            ctx.fill(halo, with: .radialGradient(Gradient(colors: [warm.opacity(0.25 * life * on), .clear]), center: CGPoint(x: x, y: y), startRadius: 0, endRadius: rad * 4))
+            ctx.fill(halo, with: .radialGradient(Gradient(colors: [(ti ? lc : warm).opacity(0.25 * life * on), .clear]), center: CGPoint(x: x, y: y), startRadius: 0, endRadius: rad * 4))
         }
     }
 }

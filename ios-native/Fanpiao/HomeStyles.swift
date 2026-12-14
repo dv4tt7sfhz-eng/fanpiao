@@ -97,6 +97,8 @@ struct HSData {
     var tierOn: Bool { !(tier?.tiers.isEmpty ?? true) }
     /// 钱：已经花了、全天按计划一共、预算（0 = 不限）
     var spent: Double { h.eaten.cost }
+    /// 6.7 今天的饭钱用了多少（0…1，三环最里面那道）
+    var moneyFrac: Double { h.budget > 0 ? min(1, spent / h.budget) : 0 }
     var planCost: Double { h.planned.cost }
     var over: Bool { h.budget > 0 && planCost > h.budget + 0.05 }
     var moneyLine: String {
@@ -342,6 +344,8 @@ struct HomeStyled: View {
     private func eat(_ slot: String) {
         guard eating == nil else { return }
         EatTip().invalidate(reason: .actionPerformed)
+        // 6.7 光球先变成这顿最多的那种颜色（光先动），卡片、三环后动
+        if let h = model.home, let m = h.meals.first(where: { $0.slot == slot }) { OrbBus.shared.ate(m.sum, h.T, budget: h.budget) }
         withAnimation(.spring(response: 0.3, dampingFraction: 0.66)) { eating = slot }
         // 6.3 按下就在这张卡上庆祝（以前等引擎算完、卡已经换成下一顿了才放）
         if !Perk.quiet.on {
@@ -524,10 +528,11 @@ struct HSTop: View {
                     .padding(.horizontal, 12).frame(height: 40)
                     .glassCapsule(interactive: false)
             }
-            // 6.5 原来的猫头像换成钛金属光球
-            OrbView(size: 30)
-                .frame(width: 44, height: 44)
+            // 6.5 原来的猫头像换成钛金属光球；6.7 它会呼吸、吃了变色弹一下、完成放光波、提醒闪、晚上变暖、点它说一句
+            LiveOrb(h: h, size: 30)
         }
+        // 点光球冒出来的那句话要盖在下面的卡片上面
+        .zIndex(5)
     }
     private func seg(_ t: String, _ on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
@@ -1681,22 +1686,33 @@ struct HSRingsHome: View {
             HSTop(h: D.h, act: act)
             HSTier(D: D)
             ZStack {
-                Color.clear.frame(width: 280, height: 280).glassIn(Circle())
-                HSRing(frac: D.d.proteinFrac, color: PS.pro, line: 16).frame(width: 244, height: 244)
-                HSRing(frac: D.kcalFrac, color: PS.kcal, line: 16).frame(width: 202, height: 202)
-                HSRing(frac: D.waterFrac, color: DrinksRow.blue, line: 16).frame(width: 160, height: 160)
+                if Look.ti {
+                    // 6.7 钛与光：一块圆的玻璃上浮着三道钛金属环，里面亮着蛋白红、热量绿、钱蓝三条光
+                    Color.clear.frame(width: 280, height: 280).glassCard(cornerRadius: 140)
+                    Rings3D(pro: D.d.proteinFrac, kcal: D.kcalFrac, money: D.moneyFrac, over: D.spent > D.h.budget + 0.05 && D.h.budget > 0, size: 280)
+                } else {
+                    Color.clear.frame(width: 280, height: 280).glassIn(Circle())
+                    HSRing(frac: D.d.proteinFrac, color: PS.pro, line: 16).frame(width: 244, height: 244)
+                    HSRing(frac: D.kcalFrac, color: PS.kcal, line: 16).frame(width: 202, height: 202)
+                    HSRing(frac: D.waterFrac, color: DrinksRow.blue, line: 16).frame(width: 160, height: 160)
+                }
                 VStack(spacing: -2) {
                     Text("还差").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
-                    Text(D.d.proteinLeft > 0 ? "\(Fmt.n(D.d.proteinLeft))g" : "够了").font(.num(40, .black)).foregroundStyle(.white)
+                    Text(D.d.proteinLeft > 0 ? "\(Fmt.n(D.d.proteinLeft))g" : "够了").font(.num(Look.ti ? 34 : 40, .black)).foregroundStyle(.white)
                         .contentTransition(.numericText(value: D.d.proteinLeft))
                     Text("蛋白").font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.pro)
                 }
+                .allowsHitTesting(false)
             }
             .padding(.top, 6)
             HStack(spacing: 8) {
                 legend("蛋白", "\(Fmt.n(D.h.eaten.p))/\(Fmt.n(D.h.T.protein))g", PS.pro)
                 legend("热量", "\(Fmt.k(D.h.eaten.kcal))/\(Fmt.k(D.h.T.kcal))", PS.kcal)
-                legend("喝水", "\(Fmt.n(D.x?.water.ml ?? 0))/\(Fmt.n(D.x?.water.goal ?? 0))", DrinksRow.blue)
+                if Look.ti {
+                    legend("饭钱", "¥\(Fmt.n(D.spent))/\(Fmt.n(D.h.budget))", PS.money)
+                } else {
+                    legend("喝水", "\(Fmt.n(D.x?.water.ml ?? 0))/\(Fmt.n(D.x?.water.goal ?? 0))", DrinksRow.blue)
+                }
             }
             HSTimeline(D: D, act: act)
             HSHero(D: D, act: act, compact: true)
