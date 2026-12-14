@@ -210,7 +210,7 @@ struct HomeStyled: View {
         }
         .onChange(of: doneCount) { old, new in
             // 刚打开时数据加载进来也会让「吃了几顿」变多，那不是用户按的，不放动画（6.1.1：只认用户刚按过的）
-            guard new > old, !Perk.quiet.on, fx.armed else { return }
+            guard new > old, !Perk.quiet.on, fx.armed, Date().timeIntervalSince(fx.burstAt) > 4 else { return }
             fx.burst += 1
             // 6.1 ESTP 记录音效：叮
             if Perk.sound.on { Ding.play() }
@@ -343,6 +343,13 @@ struct HomeStyled: View {
         guard eating == nil else { return }
         EatTip().invalidate(reason: .actionPerformed)
         withAnimation(.spring(response: 0.3, dampingFraction: 0.66)) { eating = slot }
+        // 6.3 按下就在这张卡上庆祝（以前等引擎算完、卡已经换成下一顿了才放）
+        if !Perk.quiet.on {
+            fx.arm()
+            fx.burstAt = Date()
+            fx.burst += 1
+            if Perk.sound.on { Ding.play() }
+        }
         Task {
             try? await Task.sleep(for: .milliseconds(460))
             await model.eatSlot(slot)

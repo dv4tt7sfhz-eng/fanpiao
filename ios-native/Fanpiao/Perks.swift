@@ -15,6 +15,8 @@ enum Perk: String, CaseIterable, Identifiable {
     case fixedTier, safeCard, board, shareMenu, toolbox, warmNight, hpBar, sound, surprise, whatIf, futureLetter, countdown, cheerCard, jokes, hug, talkCards, idea
     // 6.2 第三批
     case backupRemind, calmList, gauges, roommates, suppCalc, dailySign, week3s, lot, goalTree, mindful, battlePlan, invite, foodCompare, dreams, guessPrice, tinySteps
+    // 6.3 第四批
+    case windows, selfCare, dailyTasks, birthdays, cooker, swipeDish, pick30, teaCal, stockOpt, weekQ, milestones, thanks, experiment, moodCal, rareProtein, tried
     var id: String { rawValue }
     var owner: String {
         switch self {
@@ -66,6 +68,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .dreams: return "INFP"
         case .guessPrice: return "ENTP"
         case .tinySteps: return "ENFP"
+        case .windows: return "ISTJ"
+        case .selfCare: return "ISFJ"
+        case .dailyTasks: return "ESTJ"
+        case .birthdays: return "ESFJ"
+        case .cooker: return "ISTP"
+        case .swipeDish: return "ISFP"
+        case .pick30: return "ESTP"
+        case .teaCal: return "ESFP"
+        case .stockOpt: return "INTJ"
+        case .weekQ: return "INFJ"
+        case .milestones: return "ENTJ"
+        case .thanks: return "ENFJ"
+        case .experiment: return "INTP"
+        case .moodCal: return "INFP"
+        case .rareProtein: return "ENTP"
+        case .tried: return "ENFP"
         }
     }
     var name: String {
@@ -120,6 +138,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .dreams: return "梦想菜单"
         case .guessPrice: return "猜价格"
         case .tinySteps: return "小目标拆分"
+        case .windows: return "常去窗口"
+        case .selfCare: return "照顾好自己"
+        case .dailyTasks: return "今日任务"
+        case .birthdays: return "室友生日"
+        case .cooker: return "电锅计时"
+        case .swipeDish: return "滑卡选菜"
+        case .pick30: return "30 秒选饭"
+        case .teaCal: return "奶茶日历"
+        case .stockOpt: return "最优囤货"
+        case .weekQ: return "一周一问"
+        case .milestones: return "里程碑"
+        case .thanks: return "感谢卡"
+        case .experiment: return "饮食小实验"
+        case .moodCal: return "心情颜色日历"
+        case .rareProtein: return "冷门高蛋白"
+        case .tried: return "尝鲜记录"
         }
     }
     var sub: String {
@@ -174,6 +208,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .dreams: return "想吃的先存着，奖励自己时挑一个"
         case .guessPrice: return "猜一份饭多少钱，翻开看答案"
         case .tinySteps: return "大目标拆成每天做得到的小步"
+        case .windows: return "常去的食堂窗口和常点的菜，记在一起"
+        case .selfCare: return "每天写一句：今天我是怎么照顾自己的"
+        case .dailyTasks: return "今天要做的几件事，吃了、记了会自己打勾"
+        case .birthdays: return "室友生日那天提醒你约一顿好的"
+        case .cooker: return "按电锅功率算煮几分钟，到点提醒"
+        case .swipeDish: return "喜欢右滑、不想吃左滑，挑出想吃的"
+        case .pick30: return "30 秒倒计时，三选一，不纠结"
+        case .teaCal: return "这个月喝了哪几杯奶茶，日历上点一下"
+        case .stockOpt: return "预算内怎么囤货蛋白最多"
+        case .weekQ: return "每周一个问题，写给自己"
+        case .milestones: return "连着记、吃够蛋白的金牌，会转"
+        case .thanks: return "谢谢帮你带饭的人，做一张卡发过去"
+        case .experiment: return "连续几天做一件事，看看有没有变化"
+        case .moodCal: return "最近一个月每天的心情，变成一格格颜色"
+        case .rareProtein: return "不常见但很好用的高蛋白，翻开看"
+        case .tried: return "尝过的新东西都记下来，打个表情"
         }
     }
     var icon: String {
@@ -228,6 +278,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .dreams: return "star.fill"
         case .guessPrice: return "yensign.circle.fill"
         case .tinySteps: return "stairs"
+        case .windows: return "storefront.fill"
+        case .selfCare: return "heart.fill"
+        case .dailyTasks: return "checklist"
+        case .birthdays: return "gift.fill"
+        case .cooker: return "timer"
+        case .swipeDish: return "rectangle.stack.fill"
+        case .pick30: return "bolt.circle.fill"
+        case .teaCal: return "cup.and.saucer.fill"
+        case .stockOpt: return "cart.fill"
+        case .weekQ: return "questionmark.bubble.fill"
+        case .milestones: return "medal.fill"
+        case .thanks: return "hands.clap.fill"
+        case .experiment: return "flask.fill"
+        case .moodCal: return "calendar"
+        case .rareProtein: return "leaf.fill"
+        case .tried: return "fork.knife.circle.fill"
         }
     }
     /// 6.2 黑金里所有功能的图标都是金色（以前按类型分黄、粉、紫、青，混在黑金里显得乱）
@@ -289,6 +355,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .dreams: return "梦"
         case .guessPrice: return "¥?"
         case .tinySteps: return "步"
+        case .windows: return "窗"
+        case .selfCare: return "爱"
+        case .dailyTasks: return "务"
+        case .birthdays: return "寿"
+        case .cooker: return "锅"
+        case .swipeDish: return "滑"
+        case .pick30: return "30"
+        case .teaCal: return "茶"
+        case .stockOpt: return "优"
+        case .weekQ: return "问"
+        case .milestones: return "碑"
+        case .thanks: return "谢"
+        case .experiment: return "验"
+        case .moodCal: return "彩"
+        case .rareProtein: return "冷"
+        case .tried: return "鲜"
         }
     }
     /// 只是开关，不用打开一页
@@ -626,6 +708,22 @@ struct PerkSheet: View {
             case .dreams: DreamMenuView()
             case .guessPrice: GuessPriceView()
             case .tinySteps: TinyStepsView()
+            case .windows: FavWindowsView()
+            case .selfCare: SelfCareView()
+            case .dailyTasks: DailyTasksView(h: h)
+            case .birthdays: BirthdaysView()
+            case .cooker: CookerView()
+            case .swipeDish: SwipeDishView()
+            case .pick30: Pick30View()
+            case .teaCal: TeaCalendarView()
+            case .stockOpt: StockOptView()
+            case .weekQ: WeekQuestionView()
+            case .milestones: MilestonesView(h: h)
+            case .thanks: ThanksCardView()
+            case .experiment: ExperimentView()
+            case .moodCal: MoodCalendarView()
+            case .rareProtein: RareProteinView()
+            case .tried: TriedLogView()
             default: if perk.isToggle { PerkToggleView(perk: perk) } else { EmptyView() }
             }
         }

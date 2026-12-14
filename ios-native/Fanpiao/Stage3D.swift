@@ -521,6 +521,9 @@ struct EatStage3D: UIViewRepresentable {
         v.isHidden = true
         context.coordinator.view = v
         context.coordinator.last = trigger
+        // 6.3 先在后台把第一场搭好
+        let c = context.coordinator
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { c.prebuild() }
         return v
     }
     func updateUIView(_ v: SCNView, context: Context) {
@@ -533,11 +536,30 @@ struct EatStage3D: UIViewRepresentable {
         var last = 0
         var gen = 0
 
+        /// 6.3 下一次要用的场景提前在后台搭好、交给显卡准备好：按「吃了」时不卡
+        var next: (SCNScene, SCNNode)?
+        var building = false
+        @MainActor func prebuild() {
+            guard next == nil, !building else { return }
+            building = true
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let built = EatBuild.make()
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.building = false
+                    self.next = built
+                    self.view?.prepare([built.0], completionHandler: nil)
+                }
+            }
+        }
+
         @MainActor func play() {
             guard let v = view else { return }
             gen += 1
             let my = gen
-            let (s, cam) = EatBuild.make()
+            let (s, cam) = next ?? EatBuild.make()
+            next = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.prebuild() }
             v.scene = s; v.pointOfView = cam
             v.isHidden = false
             v.alpha = 1

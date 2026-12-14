@@ -22,6 +22,8 @@ final class FXBus {
     /// 6.1.1 用户刚刚按了「记一笔 / 吃了」这类按钮的时间：只有这之后几秒内「吃了几顿」变多才放庆祝动画
     /// （打开软件时数据加载进来、或者引擎刷新，都不会再误放）
     var armedAt = Date.distantPast
+    /// 6.3 按「吃了」那一下就放庆祝（在吃的那张卡上），之后数据变了就不再放第二次
+    var burstAt = Date.distantPast
     /// 截图时程序自己打勾那几秒：不算用户按的
     var mute = false
     func arm() { armedAt = Date() }

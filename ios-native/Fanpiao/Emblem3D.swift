@@ -48,7 +48,7 @@ enum EmblemBuild {
             // 6.2 像摄影棚：顶上一条亮光、中间一条暖白（正面反射它，所以正面是亮金）、中间夹着暗带（边上出现金属的明暗线）
             let cs = CGColorSpaceCreateDeviceRGB()
             let w = UIColor.white.cgColor, k = UIColor(white: 0.1, alpha: 1).cgColor, d = UIColor(white: 0.05, alpha: 1).cgColor
-            let warm = UIColor(red: 1, green: 0.95, blue: 0.85, alpha: 1).cgColor, floor = UIColor(white: 0.22, alpha: 1).cgColor
+            let warm = UIColor(red: 0.92, green: 0.82, blue: 0.62, alpha: 1).cgColor, floor = UIColor(white: 0.22, alpha: 1).cgColor
             let g = CGGradient(colorsSpace: cs, colors: [w, w, k, k, warm, warm, d, d, floor, floor] as CFArray,
                                locations: [0, 0.16, 0.24, 0.35, 0.42, 0.58, 0.65, 0.8, 0.9, 1])!
             ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 128), options: [])
@@ -87,7 +87,8 @@ enum EmblemBuild {
         let t = SCNText(string: text, extrusionDepth: 16)
         t.font = font
         t.flatness = 0.25
-        t.chamferRadius = 3.5
+        // 6.3 中文字的倒角大一点：笔画端头更圆、看起来更粗，和数字、字母一样厚实
+        t.chamferRadius = cjk ? 5.5 : 3.5
         t.materials = [front, front, side, bevel]
         let tn = SCNNode(geometry: t)
         let (mn, mx) = t.boundingBox
@@ -112,7 +113,7 @@ enum EmblemBuild {
     /// 相机：从贴着圆环左上角（整屏黄色）沿弧线拉远、转正，停在 end。
     /// near = false（页面顶上的标志）：从圆环外面一点开始，只扫过一段黄色的环，不会铺满一整块
     static func pose(_ t: Float, end: Pose, near: Bool = true) -> Pose {
-        let start = near ? Pose(p: simd_float3(-0.82, 0.62, 0.36), roll: -0.7) : Pose(p: simd_float3(-0.6, 0.5, 1.3), roll: -0.55)
+        let start = near ? Pose(p: simd_float3(-0.82, 0.62, 0.36), roll: -0.7) : Pose(p: simd_float3(-0.45, 0.35, 2.6), roll: -0.45)
         let k = min(max(t, 0), 1)
         // 拉远用对数插值（每一帧放大的比例一样，像 Msats 那样「刷」地一下拉开），平移快一点先到位
         let ez = 1 - pow(1 - k, 3.2)
@@ -388,6 +389,7 @@ struct Emblem3D: UIViewRepresentable {
             cam.runAction(EmblemBuild.fly(end: end, near: near, duration: duration) { [weak self] in
                 DispatchQueue.main.async {
                     UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.7)
+                    self?.cam.camera?.motionBlurIntensity = 0
                     self?.settled = true
                     // 停稳以后只是跟着手机轻轻转，30 帧就够，省电
                     self?.view?.preferredFramesPerSecond = 30
@@ -501,6 +503,14 @@ struct EmblemHeader: View {
                          },
                          skipFly: flat)
                     .frame(height: H + lift)
+                    // 6.3 飞进来那一下只在标志这一块里（下面渐渐淡掉），不再横过下面的文字和卡片
+                    .mask(alignment: .top) {
+                        VStack(spacing: 0) {
+                            Color.black.frame(height: lift + height + 10)
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 60)
+                            Spacer(minLength: 0)
+                        }
+                    }
                     .padding(.horizontal, -16)
                     .offset(y: -lift)
                     .allowsHitTesting(false)

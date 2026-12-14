@@ -24,6 +24,8 @@ struct SheetFrame<Content: View>: View {
         }
         // 6.1.2 「完成」等按钮跟着配色走（黑金是金黄），不再有的页红、有的页金
         .tint(PS.red)
+        // 6.3 黑金：弹页第一帧就是黑底（以前先滑上来一块灰的，再变黑）
+        .modifier(BlackSheet())
     }
 }
 

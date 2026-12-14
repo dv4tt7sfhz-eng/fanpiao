@@ -267,7 +267,7 @@ struct SuppCalcView: View {
             }
             Slider(value: $kg, in: 40...120, step: 1).tint(PS.red)
             row("pills.fill", "肌酸", "每天 \(kg >= 80 ? 5 : 3)–5 克", "一平勺约 5 克，什么时候吃都行，重要的是天天吃")
-            row("drop.fill", "蛋白粉", scoops < 0.25 ? "今天不用" : "今天还可以 \(String(format: "%.1f", min(scoops, 3))) 勺",
+            row("scalemass.fill", "蛋白粉", scoops < 0.25 ? "今天不用" : "今天还可以 \(String(format: "%.1f", min(scoops, 3))) 勺",
                 "按今天还差 \(Fmt.n(gap))g 蛋白算，一勺约 24g；能吃饭补的先吃饭")
             row("drop.halffull", "喝水", "每天约 \(Int(kg * 30 / 100) * 100) 毫升", "体重 × 30 毫升，练了再多喝一杯")
             Text("这些是一般建议，不是医嘱；有肾脏问题或在吃药，先问医生。").font(.system(size: 12)).foregroundStyle(PS.ink3)
@@ -343,7 +343,7 @@ struct DailySignView: View {
         }
         .padding(22)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(LinearGradient(colors: [hx(0xffe680), hx(0xfec500), hx(0xe0a800)], startPoint: .topLeading, endPoint: .bottomTrailing),
+        .background(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500), hx(0xe0a800)], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 }
@@ -362,13 +362,15 @@ struct ThreeSecondWeekView: View {
         .onAppear { shown = true }
     }
     private func big(_ v: String, _ u: String, _ n: String, _ i: Int) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(v).font(.system(size: 64, weight: .black, design: .rounded)).foregroundStyle(i == 0 ? PS.red : .white).minimumScaleFactor(0.5).lineLimit(1)
-            Text(u).font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(PS.ink2)
-            Spacer()
+        VStack(alignment: .leading, spacing: 0) {
             Text(n).font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(v).font(.system(size: 60, weight: .black, design: .rounded)).foregroundStyle(i == 0 ? PS.red : .white).minimumScaleFactor(0.5).lineLimit(1)
+                Text(u).font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(PS.ink2)
+                Spacer()
+            }
         }
-        .padding(.horizontal, 18).padding(.vertical, 6)
+        .padding(.horizontal, 18).padding(.vertical, 12)
         .glassCard(cornerRadius: 22)
         .rotation3DEffect(.degrees(shown ? 0 : 80), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)
         .opacity(shown ? 1 : 0)
@@ -381,6 +383,7 @@ struct ThreeSecondWeekView: View {
 struct LotView: View {
     @State private var pick: Int?
     @State private var shake = 0
+    @State private var popN = 0
     var body: some View {
         VStack(spacing: 16) {
             ZStack(alignment: .bottom) {
@@ -394,32 +397,19 @@ struct LotView: View {
                     .frame(width: 200)
                     .background(LinearGradient(colors: [hx(0xffe680), hx(0xfec500)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .shadow(color: hx(0xfec500).opacity(0.35), radius: 14)
-                    .offset(y: -196)
+                    .offset(y: -214)
                     .id(i)
                     .transition(.asymmetric(insertion: .modifier(active: Tilt3D(x: 70, dy: 120, s: 0.6, o: 0), identity: Tilt3D()), removal: .opacity))
                 }
-                // 签筒
-                ZStack {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(LinearGradient(colors: [hx(0x3a3a3c), hx(0x1c1c1e)], startPoint: .top, endPoint: .bottom))
-                        .frame(width: 130, height: 170)
-                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(hx(0xfec500).opacity(0.5), lineWidth: 1.5))
-                    Text("签").font(.system(size: 44, weight: .black)).foregroundStyle(PS.red)
-                }
-                .keyframeAnimator(initialValue: 0.0, trigger: shake) { v, a in
-                    v.rotation3DEffect(.degrees(a), axis: (x: 0.2, y: 0, z: 1), perspective: 0.5)
-                } keyframes: { _ in
-                    KeyframeTrack {
-                        SpringKeyframe(-14, duration: 0.1); SpringKeyframe(14, duration: 0.12); SpringKeyframe(-10, duration: 0.12)
-                        SpringKeyframe(8, duration: 0.12); SpringKeyframe(0, duration: 0.2)
-                    }
-                }
+                // 签筒：6.3 真 3D（黑漆筒 + 金边 + 一把签，摇的时候会晃，签会跳出来一根）
+                LotTube3D(shake: shake, pop: popN).frame(width: 260, height: 250)
             }
             .frame(height: 360, alignment: .bottom)
             Button {
                 shake += 1
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
-                    withAnimation(.spring(response: 0.55, dampingFraction: 0.7)) {
+                    popN += 1
+                    withAnimation(.spring(response: 0.55, dampingFraction: 0.7).delay(0.2)) {
                         var n = Int.random(in: 0..<Fun3.lots.count)
                         if n == pick { n = (n + 1) % Fun3.lots.count }
                         pick = n
@@ -432,7 +422,7 @@ struct LotView: View {
             .buttonStyle(.press(0.96))
             .sensoryFeedback(.impact(weight: .medium), trigger: shake)
         }
-        .task { if LaunchArgs.has("-fpPerk") { try? await Task.sleep(for: .milliseconds(900)); shake += 1; try? await Task.sleep(for: .milliseconds(550)); withAnimation(.spring(response: 0.55, dampingFraction: 0.7)) { pick = Fun.dayIndex(Fun3.lots.count) } } }
+        .task { if LaunchArgs.has("-fpPerk") { try? await Task.sleep(for: .milliseconds(900)); shake += 1; try? await Task.sleep(for: .milliseconds(550)); popN += 1; withAnimation(.spring(response: 0.55, dampingFraction: 0.7)) { pick = Fun.dayIndex(Fun3.lots.count) } } }
     }
 }
 
@@ -451,7 +441,7 @@ struct GoalTreeView: View {
             node("每天", "蛋白 \(Fmt.n(h.T.protein)) g · 饭钱 ¥\(Fmt.n(h.budget))", 2)
             link(3)
             HStack(spacing: 8) {
-                ForEach(h.meals.filter { !$0.items.isEmpty && !$0.skip }) { m in
+                ForEach(h.meals.filter { !$0.items.isEmpty && !$0.skip }.sorted { (["b": 0, "l": 1, "s": 2, "d": 3][$0.slot] ?? 9) < (["b": 0, "l": 1, "s": 2, "d": 3][$1.slot] ?? 9) }) { m in
                     VStack(spacing: 4) {
                         Text(m.name).font(.system(size: 12, weight: .heavy)).foregroundStyle(PS.ink2)
                         Text("\(Fmt.n(m.sum.p))g").font(.system(size: 17, weight: .black, design: .rounded)).foregroundStyle(PS.red)
@@ -462,7 +452,9 @@ struct GoalTreeView: View {
             .opacity(shown ? 1 : 0).offset(y: shown ? 0 : 20)
             .rotation3DEffect(.degrees(shown ? 0 : -60), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.5)
             .animation(.spring(response: 0.55, dampingFraction: 0.8).delay(0.45), value: shown)
-            Text("一共 \(meals) 顿。每一顿吃到，就是在往最上面那个目标走。").font(.system(size: 12.5)).foregroundStyle(PS.ink3).padding(.top, 12)
+            Text("一共 \(meals) 顿，计划里一共 \(Fmt.n(h.planned.p))g 蛋白（目标 \(Fmt.n(h.T.protein))g，多一点没关系）。每一顿吃到，就是在往最上面那个目标走。")
+                .font(.system(size: 12.5)).foregroundStyle(PS.ink3).padding(.top, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { shown = true }
     }
@@ -498,16 +490,11 @@ struct MindfulMinuteView: View {
                 let eased = 0.5 - 0.5 * cos(breath * .pi)
                 VStack(spacing: 16) {
                     ZStack {
-                        Circle().fill(RadialGradient(colors: [hx(0xffe680), hx(0xfec500), hx(0xb98200).opacity(0.0)], center: .center, startRadius: 4, endRadius: 120))
-                            .frame(width: 240, height: 240)
-                            .scaleEffect(0.55 + 0.45 * eased)
-                            .blur(radius: 6)
-                        Circle().strokeBorder(hx(0xfec500).opacity(0.5), lineWidth: 1.5).frame(width: 240, height: 240)
-                            .scaleEffect(0.55 + 0.45 * eased)
-                            .rotation3DEffect(.degrees(60 * eased), axis: (x: 1, y: 0.3, z: 0), perspective: 0.5)
-                        Text(running ? (left <= 0 ? "好了" : (phase < 4 ? "吸气" : "呼气")) : "准备好了吗").font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundStyle(.black.opacity(running ? 0.75 : 0.6))
+                        // 6.3 真 3D 的金属金球（以前是一团模糊的平面光）
+                        GoldOrb3D(scale: 0.55 + 0.45 * eased).frame(width: 300, height: 300)
+                        Text(running ? (left <= 0 ? "好了" : (phase < 4 ? "吸气" : "呼气")) : "准备好了吗").font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundStyle(.black.opacity(0.78))
                     }
-                    .frame(height: 260)
+                    .frame(height: 300)
                     Text(running ? (left <= 0 ? "现在慢慢吃第一口，尝尝它的味道" : String(format: "%d 秒", Int(ceil(left)))) : "看着金色的球，跟着它慢慢呼吸 1 分钟，再开始吃饭。")
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(PS.ink2).multilineTextAlignment(.center)
                         .contentTransition(.numericText())
@@ -557,8 +544,7 @@ struct BattlePlanView: View {
                 .animation(.spring(response: 0.5, dampingFraction: 0.78).delay(Double(i) * 0.06), value: shown)
             }
             if planStart == 0 {
-                Button("从今天开始算第 1 周") { withAnimation { planStart = now } }
-                    .font(.system(size: 15, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).glassCapsule()
+                GoldButton(title: "从今天开始算第 1 周", icon: "flag.fill") { withAnimation { planStart = now } }
             }
         }
         .onAppear { shown = true }
@@ -569,7 +555,14 @@ struct BattlePlanView: View {
 
 struct InviteCardView: View {
     @State private var what = "食堂二楼"
-    @State private var when = Date().addingTimeInterval(3600 * 3)
+    @State private var when: Date = {
+        let cal = Calendar.current
+        let h = cal.component(.hour, from: Date())
+        let at = h < 11 ? 12 : h < 17 ? 18 : 12
+        var d = cal.date(bySettingHour: at, minute: 0, second: 0, of: Date()) ?? Date()
+        if h >= 17 { d = cal.date(byAdding: .day, value: 1, to: d) ?? d }
+        return d
+    }()
     @State private var who = 4
     @State private var image: Image?
     var body: some View {
@@ -605,7 +598,7 @@ struct InviteCardView: View {
             HStack { Spacer(); Text("饭票 · fanpiao").font(.system(size: 11, weight: .heavy)).foregroundStyle(.black.opacity(0.45)) }
         }
         .padding(20)
-        .background(LinearGradient(colors: [hx(0xffe680), hx(0xfec500), hx(0xe0a800)], startPoint: .topLeading, endPoint: .bottomTrailing),
+        .background(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500), hx(0xe0a800)], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
@@ -637,29 +630,34 @@ struct FoodCompareView: View {
                 .foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 44).glassCapsule()
         }
     }
+    /// 6.3 横着的条，长短按数值比例（以前两根一样长，看不出差多少）
     private func bars(_ n: String, _ x: Double, _ y: Double, _ top: Double, _ c: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let mx = max(x, y, 0.001)
+        return VStack(alignment: .leading, spacing: 10) {
             Text(n).font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
-            HStack(alignment: .bottom, spacing: 14) {
-                bar(x, top, c, x >= y)
-                bar(y, top, c, y > x)
-            }
-            .frame(height: 110)
+            bar(Fun3.foods[a].n, x, mx, c, x >= y)
+            bar(Fun3.foods[b].n, y, mx, c, y > x)
         }
         .padding(14).glassCard(cornerRadius: 18)
     }
-    private func bar(_ v: Double, _ top: Double, _ c: Color, _ win: Bool) -> some View {
-        VStack(spacing: 6) {
+    private func bar(_ name: String, _ v: Double, _ mx: Double, _ c: Color, _ win: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text(name).font(.system(size: 12.5, weight: .heavy)).foregroundStyle(win ? .white : PS.ink2).frame(width: 74, alignment: .leading).lineLimit(1)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.06))
+                    Capsule()
+                        .fill(LinearGradient(colors: [win ? c : Color.white.opacity(0.4), (win ? c : Color.white.opacity(0.4)).opacity(0.65)], startPoint: .top, endPoint: .bottom))
+                        .overlay(alignment: .top) { Capsule().fill(.white.opacity(0.35)).frame(height: 3).padding(.horizontal, 6).padding(.top, 2) }
+                        .frame(width: max(14, g.size.width * v / mx))
+                        .shadow(color: (win ? c : .clear).opacity(0.45), radius: 6, y: 3)
+                }
+            }
+            .frame(height: 16)
+            .rotation3DEffect(.degrees(-14), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
             Text(v >= 10 ? Fmt.n(v) : String(format: "%.1f", v)).font(.system(size: 15, weight: .black, design: .rounded)).foregroundStyle(win ? c : PS.ink2)
-                .contentTransition(.numericText())
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(LinearGradient(colors: [win ? c : Color.white.opacity(0.35), (win ? c : Color.white.opacity(0.35)).opacity(0.5)], startPoint: .top, endPoint: .bottom))
-                .frame(height: max(6, 70 * min(1, v / top)))
-                .overlay(alignment: .top) { RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.35)).frame(height: 4).padding(.horizontal, 6).padding(.top, 2) }
-                .rotation3DEffect(.degrees(-12), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.6)
-                .shadow(color: (win ? c : .clear).opacity(0.4), radius: 8, y: 4)
+                .frame(width: 44, alignment: .trailing).contentTransition(.numericText())
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -770,7 +768,6 @@ struct TinyStepsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if goal.isEmpty {
-                Text("大目标是什么？饭票帮你拆成每天都做得到的小步。").font(.system(size: 13)).foregroundStyle(PS.ink2)
                 HStack {
                     TextField("比如：一个月瘦 2 斤", text: $draft).font(.system(size: 15))
                     Button("拆") { withAnimation(.spring(response: 0.5, dampingFraction: 0.78)) { goal = draft.isEmpty ? "吃得更健康" : draft } }

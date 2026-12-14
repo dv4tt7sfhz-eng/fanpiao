@@ -244,6 +244,13 @@ struct Tilt3D: ViewModifier {
 }
 
 /// 6.0 立体：一页（弹出的页面）打开时从下面翻起来、带一点景深
+/// 6.3 黑金里弹页的底是纯黑
+struct BlackSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if Look.gold { content.presentationBackground(.black) } else { content }
+    }
+}
+
 struct DepthAppear: ViewModifier {
     @State private var on = false
     func body(content: Content) -> some View {
