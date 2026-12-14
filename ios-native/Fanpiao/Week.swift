@@ -52,8 +52,8 @@ struct WeekPage: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 40)
-            // 6.6 整页跟着手机轻轻转（像拿着一块有厚度的玻璃）
-            .depthTilt(1.6)
+            // 6.9.2 钛与光里整页不转（会动的只有光）
+
         }
         .scrollIndicators(.hidden)
         .softEdges()
@@ -179,7 +179,7 @@ struct MyPage: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 40)
-            .depthTilt(1.6)
+
         }
         .scrollPosition($pos)
         .scrollIndicators(.hidden)

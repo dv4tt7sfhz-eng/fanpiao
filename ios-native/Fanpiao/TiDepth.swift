@@ -47,7 +47,9 @@ struct TiGlass: ViewModifier {
     }
 }
 
-/// 玻璃上的光：朝光的那一半薄薄一层亮、一圈切面亮线、上沿一道反光；按下去时上沿压一道暗影
+/// 玻璃上的光：朝光的那一半薄薄一层亮、一圈切面亮线（沿着边亮度渐变）、上沿一团柔光；按下去时上沿压一道暗影
+/// 6.9.2 评审说光太弱、反光是硬边色带：亮线改成沿一圈的角度渐变（最亮白 70%，往两边 90° 内淡到 8%），
+/// 上沿反光改成四周慢慢淡到 0 的椭圆光斑，手机歪 ±30° 时光绕着转 ±75°、反光左右滑卡片宽度的 ±45%
 private struct TiGlassLight: View {
     let r: CGFloat
     let live: Bool
@@ -56,30 +58,34 @@ private struct TiGlassLight: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
-        // 光从哪边来：平时在左上；手机左右歪，光绕着转（最多 ±60°）；前后歪，光往上下挪
         let roll = live ? m.roll : 0, pitch = live ? m.pitch : 0
-        let a = (-124.0 + roll * 60) * Double.pi / 180
-        let rx = cos(a), ry = sin(a) + pitch * 0.45
-        let len = max(0.001, (rx * rx + ry * ry).squareRoot())
-        let dx = rx / len, dy = ry / len
-        let lit = UnitPoint(x: 0.5 + 0.5 * dx, y: 0.5 + 0.5 * dy)
-        let dark = UnitPoint(x: 0.5 - 0.5 * dx, y: 0.5 - 0.5 * dy)
+        // 光从哪边来（从卡片中心指向光，0° 是右边、顺时针）：平时在左上；左右歪绕着转，前后歪往上下偏一点
+        let az = -124.0 + roll * 75 + pitch * 22
+        let a = az * Double.pi / 180
+        let dx = cos(a), dy = sin(a)
         let k = pressed ? 0.5 : 1.0
         ZStack {
             // 朝光的那一半亮一点
-            shape.fill(LinearGradient(colors: [.white.opacity(0.085 * k), .white.opacity(0)], startPoint: lit, endPoint: .center))
-            // 切面亮线：朝光的边最亮，背光的边几乎看不见，对面的边再亮一点点（玻璃里折回来的光）
-            shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.38 * k), .white.opacity(0.08 * k), .white.opacity(0.03), .white.opacity(0.14 * k)],
-                                              startPoint: lit, endPoint: dark), lineWidth: 1)
-            // 上沿的一道反光，跟着光左右滑（小胶囊、矮卡片上不放）
+            shape.fill(LinearGradient(colors: [.white.opacity(0.07 * k), .white.opacity(0)],
+                                      startPoint: UnitPoint(x: 0.5 + 0.5 * dx, y: 0.5 + 0.5 * dy), endPoint: .center))
+            // 切面亮线：朝光的地方最亮，往两边淡下去，对面再亮一点点（玻璃里折回来的光）
+            shape.strokeBorder(AngularGradient(gradient: Gradient(stops: [
+                .init(color: .white.opacity(0.7 * k), location: 0),
+                .init(color: .white.opacity(0.08 * k), location: 0.25),
+                .init(color: .white.opacity(0.035), location: 0.4),
+                .init(color: .white.opacity(0.17 * k), location: 0.5),
+                .init(color: .white.opacity(0.035), location: 0.6),
+                .init(color: .white.opacity(0.08 * k), location: 0.75),
+                .init(color: .white.opacity(0.7 * k), location: 1),
+            ]), center: .center, angle: .degrees(az)), lineWidth: 1)
+            // 上沿一团柔光，跟着光左右滑（小胶囊、矮卡片上不放）
             if live && r >= 14 {
                 GeometryReader { g in
                     let w = g.size.width
                     if g.size.height > 70 {
-                        Capsule()
-                            .fill(RadialGradient(colors: [.white.opacity(0.17 * k), .white.opacity(0)], center: .center, startRadius: 0, endRadius: w * 0.3))
-                            .frame(width: w * 0.62, height: 18)
-                            .position(x: w * CGFloat(0.5 + 0.42 * dx), y: 0.5)
+                        EllipticalGradient(colors: [.white.opacity(0.16 * k), .white.opacity(0)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+                            .frame(width: w * 0.72, height: 36)
+                            .position(x: w * CGFloat(0.5 + 0.45 * dx), y: 1)
                             .blendMode(.plusLighter)
                     }
                 }
@@ -94,31 +100,54 @@ private struct TiGlassLight: View {
 }
 
 /// 滑到屏幕边的卡片往后倒、变小、变暗
+/// 6.9.2 评审：顶上没倒、底下太暗。改成：上沿滑过状态栏才开始倒（刚打开时最上面的卡片不会歪），倒得更明显；
+/// 底下很轻（反正有底栏挡着，露在外面的部分不能暗过 70%）；比屏幕 40% 还高的大卡片不倒，只靠顶上、底下的渐变淡出
 private struct TiFall: ViewModifier {
     func body(content: Content) -> some View {
-        content.visualEffect { c, p in
+        let dbg = Depth.fallDebug
+        return content.visualEffect { c, p in
             let f = tiFallAmount(p)
             let down = f.bot > f.top
             let t = max(f.top, f.bot)
             return c
-                // 从上边滑出去：上沿往后倒（以下沿为轴）；从下边滑出去：下沿往后倒（以上沿为轴）
-                .rotation3DEffect(.degrees(down ? -15 * t : 22 * t), axis: (x: 1, y: 0, z: 0), anchor: down ? .top : .bottom, perspective: 0.5)
-                .scaleEffect(1 - 0.06 * t, anchor: down ? .top : .bottom)
-                .opacity(1 - 0.5 * t)
+                // 从上边出去：上沿往后倒（以下沿为轴）；从下边出去：下沿往后倒（以上沿为轴）
+                .rotation3DEffect(.degrees(down ? -10 * t : 20 * t), axis: (x: 1, y: 0, z: 0), anchor: down ? .top : .bottom, perspective: 0.5)
+                .scaleEffect(1 - (down ? 0.03 : 0.08) * t, anchor: down ? .top : .bottom)
+                .opacity(1 - (down ? 0.3 : 0.65) * t)
+                // 截图检查用：-fpFallDebug 时倒了的卡片往右挪，一眼看得出来
+                .offset(x: dbg ? 140 * t : 0)
         }
     }
 }
 
-/// 卡片已经滑出可见区多少（0 还在里面，1 滑出去了）：top 从上边滑出去，bot 从下边。
-/// 按「滑出去的那一截」算：长卡片要滑出去一大截才倒，刚打开时没被挡住的卡片不会歪
+/// 卡片已经滑出去多少（0 还在里面，1 滑出去了）：top 从上边，bot 从下边
 private func tiFallAmount(_ p: GeometryProxy) -> (top: Double, bot: Double) {
-    // 最近的上下滚动的列表的可见区，换算到这张卡片自己的坐标里（左上角是 0,0）
+    // 最近的上下滚动的列表的可见区，换算到这张卡片自己的坐标里（卡片左上角是 0,0）
     guard let vis = p.bounds(of: .scrollView(axis: .vertical)) else { return (0, 0) }
     let h = max(1, p.size.height)
-    let d = min(max(h, 120), 300)
-    let top = max(0, min(1, vis.minY / d))
-    let bot = max(0, min(1, (h - vis.maxY) / d))
+    let H = max(1, vis.height)
+    if h > H * 0.4 { return (0, 0) }
+    let y0 = -vis.minY          // 卡片上沿离可见区顶多远
+    let y1 = y0 + h             // 卡片下沿离可见区顶多远
+    // 上沿过了离顶 50pt（状态栏那里）开始倒，下沿到了离顶 30pt 时倒完
+    let top = max(0, min(1, (50 - y0) / (h + 20)))
+    // 下沿过了屏幕底才开始，滑出去九成时倒完
+    let bot = max(0, min(1, (y1 - H) / (h * 0.9)))
     return (Double(top), Double(bot))
+}
+
+/// 6.9.2 背景光雾：最远的一层，手机一歪往反方向挪 40–50pt，慢慢跟过去（0.8 秒，不回弹）
+struct MistParallax: ViewModifier {
+    @State private var m = Tilt.shared
+    func body(content: Content) -> some View {
+        if Depth.on {
+            content
+                .offset(x: -m.roll * 46, y: -m.pitch * 34)
+                .animation(.smooth(duration: 0.8), value: m.roll)
+                .animation(.smooth(duration: 0.8), value: m.pitch)
+                .onAppear { m.start() }
+        } else { content }
+    }
 }
 
 extension View {

@@ -679,6 +679,20 @@ struct TodayCheckCard: View {
                         Button {
                             Task { await model.moodSet(on ? 0 : v, tags: on ? [] : (x.mood?.tags ?? [])) }
                         } label: {
+                            if Look.ti {
+                                // 6.9.2 光点刻度：越往右越亮一点；选中的是满亮的白点 + 柔光，放大一下
+                                VStack(spacing: 10) {
+                                    Circle()
+                                        .fill(Color.white.opacity(on ? 1 : 0.18 + 0.05 * Double(v)))
+                                        .frame(width: on ? 15 : 11, height: on ? 15 : 11)
+                                        .shadow(color: .white.opacity(on ? 0.85 : 0), radius: on ? 8 : 0)
+                                        .frame(height: 22)
+                                    Text(Self.names[v - 1]).font(.system(size: 11, weight: on ? .bold : .medium))
+                                        .foregroundStyle(Color.white.opacity(on ? 1 : 0.6))
+                                }
+                                .frame(maxWidth: .infinity).frame(height: 58)
+                                .contentShape(Rectangle())
+                            } else {
                             VStack(spacing: 3) {
                                 Text(Self.faces[v - 1]).font(.system(size: on ? 30 : 25))
                                 Text(Self.names[v - 1]).font(.system(size: 10.5, weight: .semibold))
@@ -688,10 +702,15 @@ struct TodayCheckCard: View {
                             .background(on ? Color.white.opacity(0.15) : Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(on ? Color.white.opacity(0.3) : .clear, lineWidth: 1))
                             .opacity(x.mood == nil || on ? 1 : 0.55)
+                            }
                         }
                         .buttonStyle(.press(0.9))
                         .accessibilityLabel("心情\(Self.names[v - 1])")
                     }
+                }
+                // 光点刻度底下那条细线
+                .background(alignment: .top) {
+                    if Look.ti { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1).padding(.horizontal, 34).offset(y: 11) }
                 }
                 .sensoryFeedback(.selection, trigger: x.mood?.v)
                 .animation(.spring(response: 0.38, dampingFraction: 0.7), value: x.mood?.v)
@@ -739,18 +758,13 @@ struct TodayCheckCard: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: hb.done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 23)).foregroundStyle(hb.done ? PS.pro : PS.ink3)
+                    .font(.system(size: 23)).foregroundStyle(hb.done ? PS.done : PS.ink3)
                     .contentTransition(.symbolEffect(.replace))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(hb.n).font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink)
                     Text(sub(hb, h: h, x: x)).font(.system(size: 12)).foregroundStyle(PS.ink2)
                 }
                 Spacer(minLength: 8)
-                if hb.streak > 0 {
-                    Label("连续 \(Fmt.n(hb.streak)) 天", systemImage: "flame.fill")
-                        .font(.system(size: 12.5, weight: .bold)).foregroundStyle(PS.red)
-                        .contentTransition(.numericText(value: hb.streak))
-                }
             }
             .contentShape(Rectangle())
         }

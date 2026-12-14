@@ -172,6 +172,8 @@ jobs:
             N="-fpHour 12.7 -fpEaten b"
             shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
             shotx o-warm 22 $H $N -fpHomeV 1
+            shotx f-scroll1 28 $H $N -fpHomeV 1 -fpHomeScroll 520 -fpFallDebug
+            shotx f-week 18 $H $N -fpTab 1 -fpFallDebug
             shotx o-week 18 $H $N -fpTab 1
             shotx o-me 18 $H $N -fpTab 3
             shotx o-perks 18 $H $N -fpMBTI ENFP -fpPerks

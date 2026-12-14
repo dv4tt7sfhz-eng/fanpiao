@@ -27,7 +27,10 @@ struct FanpiaoApp: App {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { EmblemCache.shared.prewarm(later) }
         // 6.1.2 3D 管饭猫和 3D 食物模型也在后台先读进来；打开动画放完之前首页不建 3D 视图（不和动画抢主线程）
         if !Self.wantsIntro() { Boot.shared.introDone = true }
-        DispatchQueue.global(qos: .utility).async { _ = Assets3D.cat; _ = Assets3D.food }
+        // 6.9.2 管饭猫不用了，不再读 4.6 MB 的猫模型
+        DispatchQueue.global(qos: .utility).async { _ = Assets3D.food }
+        // 6.9.2 钛与光：选中的标签是白的，没选中的是半透明白（以前选中的反而是灰的，看起来像点不了）
+        if Look.ti { UITabBar.appearance().unselectedItemTintColor = UIColor(white: 1, alpha: 0.5) }
     }
 
     var body: some Scene {
@@ -101,7 +104,7 @@ struct RootView: View {
         .modifier(RecordBar(tap: { ui.record = SlotPick(slot: currentSlot) }, snap: { model.route = .snap }))
         // 6.5.5 钛与光：整个界面的系统强调色用钛灰。用接近白色的银白时，底栏（记一笔 + 标签栏）
         // 刷新的那一下会被系统染成浅色玻璃，而且会停在浅色（6.5.4 用截图对比试出来的）
-        .tint(Look.ti ? Color(hex: 0x8e8e93) : PS.red)
+        .tint(Look.ti ? Color.white : PS.red)
         .environment(\.designK, width / 390)
         .environment(\.zoomNS, zoom)
         .onGeometryChange(for: CGFloat.self) { proxy in

@@ -300,8 +300,9 @@ struct HomeStyled: View {
             case .bento: HSBentoHome(D: D, act: act)
             }
         }
-        .depthTilt(2.2)
-        .opacity(Perk.minimal.on ? 0 : 1).frame(height: Perk.minimal.on ? 0 : nil).clipped()
+        // 6.9.2 钛与光里整页不转（会动的只有光；卡片上边静止时也是平的）；只有极简首页打开时才裁掉（以前一直裁，光球的光晕、卡片的影子被切成方边）
+        .modifier(PageTiltUnlessTi())
+        .opacity(Perk.minimal.on ? 0 : 1).frame(height: Perk.minimal.on ? 0 : nil).modifier(ClipIf(on: Perk.minimal.on))
         if Perk.minimal.on { HSMinimal(D: D, act: act) }
         }
         .background(alignment: .top) { if Perk.season.on { SeasonGlow().offset(y: 120) } }
@@ -498,6 +499,9 @@ struct HSBG: View {
             case .bento, .scene: return [hx(0xe8434c), hx(0xff9a3c), hx(0x5a3cff)]
             }
         }()
+        if Look.ti {
+            Backdrop(accent: Accent.of(""))
+        } else {
         ZStack {
             Color.black
             Circle().fill(c[0].opacity(0.42)).frame(width: 440, height: 440).blur(radius: 110).offset(x: -130, y: -330)
@@ -506,6 +510,7 @@ struct HSBG: View {
         }
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.5), value: style)
+        }
     }
 }
 
@@ -515,12 +520,18 @@ struct HSTop: View {
     let act: HSAct
     var body: some View {
         HStack(spacing: 8) {
+            if Look.ti {
+                // 6.9.2 「这周」底栏里有了，这里只写今天是几号
+                Text(PF.date(h.date)).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.white.opacity(0.7))
+                    .padding(.leading, 2)
+            } else {
             HStack(spacing: 2) {
                 seg("今天", true) {}
                 seg("这周", false) { act.week() }
             }
             .padding(4)
             .glassCapsule(interactive: false)
+            }
             Spacer(minLength: 0)
             // 6.6 文档说不做「断了就清零」的火焰连续打卡：只说这周记了几天（周一重新数，不会因为漏一天清零）
             if let w = h.week, w > 0 {
@@ -554,7 +565,7 @@ struct HSRing: View {
     var body: some View {
         let f = max(0.015, min(1, frac))
         ZStack {
-            Circle().stroke(color.opacity(0.16), lineWidth: line)
+            Circle().stroke(Look.ti ? Color.white.opacity(0.07) : color.opacity(0.16), lineWidth: line)
             Circle().trim(from: 0, to: f)
                 .stroke(AngularGradient(colors: [color.opacity(0.6), color], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * f)),
                         style: StrokeStyle(lineWidth: line, lineCap: .round))
@@ -708,8 +719,16 @@ struct HSTile<C: View>: View {
         .overlay(alignment: .topTrailing) {
             if let plus {
                 Button(action: plus) {
-                    Image(systemName: "plus").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color.black)
-                        .frame(width: 30, height: 30).background(color, in: Circle())
+                    if Look.ti {
+                        // 6.9.2 钛与光：玻璃圆 + 白色加号（颜色只留给数字和进度弧）
+                        Image(systemName: "plus").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color.white.opacity(0.92))
+                            .frame(width: 32, height: 32)
+                            .background(Color.white.opacity(0.1), in: Circle())
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                    } else {
+                        Image(systemName: "plus").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color.black)
+                            .frame(width: 30, height: 30).background(color, in: Circle())
+                    }
                 }
                 .buttonStyle(.press(0.85))
                 .padding(10)
@@ -1099,7 +1118,8 @@ struct HSIssues: View {
     var body: some View {
         if let s0 = D.h.issues.first {
             let soft = D.gentle && s0.contains("预算")
-            let s = soft ? "比预算多一点，明天帮你调回来" : s0
+            // 6.9.2 一行的提示不带句号
+            let s = soft ? "比预算多一点，明天帮你调回来" : (s0.hasSuffix("。") ? String(s0.dropLast()) : s0)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: soft ? "heart.fill" : "exclamationmark.circle.fill")
                 Text(s).lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -1199,8 +1219,9 @@ struct HSJar: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.white.opacity(0.06)
-            LinearGradient(colors: [PS.pro.opacity(0.95), PS.pro.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: Look.ti ? [Color.white.opacity(0.42), Color.white.opacity(0.14)] : [PS.pro.opacity(0.95), PS.pro.opacity(0.45)], startPoint: .top, endPoint: .bottom)
                 .frame(height: 60 * max(0.08, min(1, fill)))
+                .overlay(alignment: .top) { if Look.ti { Rectangle().fill(PS.pro).frame(height: 2).shadow(color: PS.pro.opacity(0.8), radius: 3) } }
         }
         .frame(width: 50, height: 60)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -1220,6 +1241,17 @@ struct HSCalendar: View {
         let p = h.date.split(separator: "-").compactMap { Int($0) }
         let month = p.count == 3 ? p[1] : 1
         let day = p.count == 3 ? p[2] : 1
+        if Look.ti {
+            // 6.9.2 钛与光：一块普通的玻璃卡，上面一行小字、中间一个大数字（不要金头和卡通的日历夹子）
+            VStack(spacing: 2) {
+                Text("\(month)月 · \(String(PF.date(h.date).suffix(2)))").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Color.white.opacity(0.55))
+                Text("\(day)").font(.system(size: 60, weight: .thin, design: .rounded)).foregroundStyle(.white)
+                    .monospacedDigit()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(height: height)
+            .glassCard(cornerRadius: 24)
+        } else {
         VStack(spacing: 0) {
             ZStack {
                 LinearGradient(colors: Look.gold ? [hx(0xfec500), hx(0xd9a600)] : [hx(0xf0505a), hx(0xc92f3b)], startPoint: .top, endPoint: .bottom)
@@ -1243,6 +1275,7 @@ struct HSCalendar: View {
                 Capsule().fill(Color.white.opacity(0.85)).frame(width: 8, height: 20)
             }
             .offset(y: -7)
+        }
         }
     }
 }
@@ -1708,10 +1741,10 @@ struct HSRingsHome: View {
             }
             .padding(.top, 6)
             HStack(spacing: 8) {
-                legend("蛋白", "\(Fmt.n(D.h.eaten.p))/\(Fmt.n(D.h.T.protein))g", PS.pro)
-                legend("热量", "\(Fmt.k(D.h.eaten.kcal))/\(Fmt.k(D.h.T.kcal))", PS.kcal)
+                legend("蛋白", Look.ti ? "\(Fmt.n(D.h.eaten.p)) / \(Fmt.n(D.h.T.protein)) g" : "\(Fmt.n(D.h.eaten.p))/\(Fmt.n(D.h.T.protein))g", PS.pro)
+                legend("热量", Look.ti ? "\(Fmt.k(D.h.eaten.kcal)) / \(Fmt.k(D.h.T.kcal))" : "\(Fmt.k(D.h.eaten.kcal))/\(Fmt.k(D.h.T.kcal))", PS.kcal)
                 if Look.ti {
-                    legend("饭钱", "¥\(Fmt.n(D.spent))/\(Fmt.n(D.h.budget))", PS.money)
+                    legend("饭钱", "¥\(Fmt.n(D.spent)) / \(Fmt.n(D.h.budget))", PS.money)
                 } else {
                     legend("喝水", "\(Fmt.n(D.x?.water.ml ?? 0))/\(Fmt.n(D.x?.water.goal ?? 0))", DrinksRow.blue)
                 }
@@ -1922,5 +1955,20 @@ struct HSRotateBar: View {
         .buttonStyle(.press(0.94))
         .padding(.horizontal, 14).padding(.vertical, 8)
         .glassCard(cornerRadius: 20)
+    }
+}
+
+/// 6.9.2 钛与光里整页不跟着手机转（会动的只有光）；别的配色照旧轻轻转
+struct PageTiltUnlessTi: ViewModifier {
+    func body(content: Content) -> some View {
+        if Look.ti { content } else { content.depthTilt(2.2) }
+    }
+}
+
+/// 只在 on 的时候裁掉超出去的部分
+struct ClipIf: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.clipped() } else { content }
     }
 }

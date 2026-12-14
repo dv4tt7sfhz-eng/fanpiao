@@ -17,6 +17,8 @@ enum Depth {
     static let key = "fp.depth3d"
     /// 截图时强制平面（只读一次）
     static let flatArg = LaunchArgs.has("-fpFlat")
+    /// 6.9.2 截图检查「滑到边往后倒」：倒了的卡片往右挪
+    static let fallDebug = LaunchArgs.has("-fpFallDebug")
     static var on: Bool {
         if flatArg { return false }
         return (UserDefaults.standard.object(forKey: key) as? Bool ?? true) && !UIAccessibility.isReduceMotionEnabled

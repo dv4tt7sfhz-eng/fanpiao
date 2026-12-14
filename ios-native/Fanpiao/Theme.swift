@@ -60,7 +60,7 @@ struct Backdrop: View {
                     RadialGradient(colors: [Color(hex: 0x6f7480).opacity(0.18), .clear], center: UnitPoint(x: 1.05, y: 0.42), startRadius: 0, endRadius: 360)
                     RadialGradient(colors: [Color(hex: 0x4a4f5a).opacity(0.22), .clear], center: UnitPoint(x: 0.0, y: 0.95), startRadius: 0, endRadius: 340)
                 }
-                .depthParallax(12)
+                .modifier(MistParallax())
             }
             .ignoresSafeArea()
         } else if Look.gold && accent.id.isEmpty {
