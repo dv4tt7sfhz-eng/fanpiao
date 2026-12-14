@@ -395,6 +395,20 @@ export function sceneApi(h) {
       const { byId } = ctx(S, t); const v = dayView(S, day.plan.meals, byId);
       return { S, v: { d: t, cash: v.cash, p: v.p, kcal: v.kcal, meals: v.meals.map((x) => ({ slot: x.slot, name: x.name, cash: x.cash, p: x.p, items: x.items.map((y) => y.n).slice(0, 3) })), brunch: !!(day.flags && day.flags.brunch) } };
     },
+    // 6.9 INTJ 约束下最便宜：蛋白够的前提下，今天还没吃的几顿排出最便宜的一份（只看，不改计划）
+    cheapest: (S, d) => {
+      S = norm(S); const day = dayOf(S, d); if (!day.plan) replan(S, d, false);
+      const { T, byId } = ctx(S, d);
+      let best = null;
+      for (let k = 0; k < 3; k++) {
+        const meals = planVariant(S, d, { budget: 3 + k * 2, seed: Date.now() + k * 104729, runs: 6 });
+        const v = dayView(S, meals, byId);
+        if (v.p >= T.protein * 0.95 && (!best || v.cash < best.cash)) best = v;
+        if (!best && k === 2) best = v;
+      }
+      const cur = dayView(S, day.plan.meals, byId);
+      return { S, v: { best, cur: { cash: cur.cash, p: cur.p, kcal: cur.kcal }, protein: T.protein } };
+    },
     // 柜子：这一样哪天过期（"" = 不记）
     setExp: (S, id, date) => { S = norm(S); S.exp = { ...(S.exp || {}) }; if (date) S.exp[id] = date; else delete S.exp[id]; return { S }; },
     demoMoney: (S) => { S = norm(S); S.prefs.month = 900; S.prefs.payday = 1; S.prefs.ship = 3; const d = dateStr();

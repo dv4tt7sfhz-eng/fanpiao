@@ -20,6 +20,8 @@ enum Perk: String, CaseIterable, Identifiable {
     case windows, selfCare, dailyTasks, birthdays, cooker, swipeDish, pick30, teaCal, stockOpt, weekQ, milestones, thanks, experiment, moodCal, rareProtein, tried
     // 6.4 第五批
     case statement, gentleWeek, yearGoal, tableEst, rawTable, shops, proteinRush, catDance, costTrend, values, rank, carry, whyNumber, joyJar, challenge, adventure
+    // 6.9 第六批（名字、图标这些写在 Perks6.swift 的 meta6 里）
+    case reconcile, overOk, overspend, groupOrder, priceCheck, oneTaste, saveWeek, teaFund, cheapest, monthHabit, budgetTip, gentleWords, sandbox, tinyMeal, brainstorm, secretBadges
     var id: String { rawValue }
     var owner: String {
         switch self {
@@ -103,6 +105,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .joyJar: return "INFP"
         case .challenge: return "ENTP"
         case .adventure: return "ENFP"
+        default: return m6?.owner ?? ""
         }
     }
     var name: String {
@@ -189,6 +192,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .joyJar: return "小确幸罐子"
         case .challenge: return "随机挑战"
         case .adventure: return "冒险地图"
+        default: return m6?.name ?? ""
         }
     }
     var sub: String {
@@ -275,6 +279,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .joyJar: return "开心的小事放进罐子，想看时抽一张"
         case .challenge: return "拉一下，三个转轮拼出今天的挑战"
         case .adventure: return "每记一天走一步，一关一关往前走"
+        default: return m6?.sub ?? ""
         }
     }
     var icon: String {
@@ -361,6 +366,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .joyJar: return "sparkle"
         case .challenge: return "dice.fill"
         case .adventure: return "flag.2.crossed.fill"
+        default: return m6?.icon ?? ""
         }
     }
     /// 6.2 黑金里所有功能的图标都是金色（以前按类型分黄、粉、紫、青，混在黑金里显得乱）
@@ -454,6 +460,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .joyJar: return "幸"
         case .challenge: return "玩"
         case .adventure: return "冒"
+        default: return m6?.glyph ?? ""
         }
     }
     /// 只是开关，不用打开一页
@@ -868,7 +875,7 @@ struct PerkSheet: View {
             case .joyJar: JoyJarView()
             case .challenge: ChallengeSlotView()
             case .adventure: AdventureMapView()
-            default: if perk.isToggle { PerkToggleView(perk: perk) } else { EmptyView() }
+            default: if perk.isToggle { PerkToggleView(perk: perk) } else { Perk6View(perk: perk, h: h) }
             }
         }
     }

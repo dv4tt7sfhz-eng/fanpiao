@@ -126,6 +126,19 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 6.9 第六批专属功能（每型 1 个）
+          if [[ "$MSG" == *"[perks6]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            F="-fpFlatAfter 30"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            for p in reconcile:ISTJ overOk:ISFJ overspend:ESTJ groupOrder:ESFJ priceCheck:ISTP oneTaste:ISFP saveWeek:ESTP teaFund:ESFP cheapest:INTJ monthHabit:INFJ budgetTip:ENTJ gentleWords:ENFJ sandbox:INTP tinyMeal:INFP brainstorm:ENTP secretBadges:ENFP; do
+              shotx k-${p%%:*} 17 $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*} $F
+            done
+            shotx k-perks 15 $H $N -fpMBTI ESFP -fpPerks $F
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            [[ "$MSG" == *"[money]"* ]] || exit 0
+          fi
           # 6.9 钱的场景：今天能花、三档 75/100/130%、花得快 / 月底钱紧、实际花了多少、柜子过期、早午饭、明天
           if [[ "$MSG" == *"[money]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"
