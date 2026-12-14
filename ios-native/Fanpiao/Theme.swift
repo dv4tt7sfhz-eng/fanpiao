@@ -53,7 +53,8 @@ struct Backdrop: View {
         if Look.gold && accent.id.isEmpty {
             ZStack {
                 Color.black
-                RadialGradient(colors: [Color(hex: 0xfec500).opacity(0.08), .clear], center: UnitPoint(x: 0, y: -0.05), startRadius: 0, endRadius: 420)
+                // 6.2 不再铺金色的光（黑底上一层淡金会发橄榄色），只留一点中性灰的光
+                RadialGradient(colors: [Color(hex: 0x2c2c2e).opacity(0.5), .clear], center: UnitPoint(x: 0, y: -0.05), startRadius: 0, endRadius: 420)
                 RadialGradient(colors: [Color(hex: 0x3a3a3c).opacity(0.35), .clear], center: UnitPoint(x: 1.1, y: 0.3), startRadius: 0, endRadius: 400)
             }
             .ignoresSafeArea()

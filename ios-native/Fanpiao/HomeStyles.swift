@@ -476,7 +476,7 @@ struct HSBG: View {
     var body: some View {
         let c: [Color] = {
             // 黑金：几乎纯黑，只留很淡的金和灰（Msats 那种干净的黑底）
-            if Look.gold { return [hx(0xfec500).opacity(0.12), .clear, hx(0x3a3a3c).opacity(0.6)] }
+            if Look.gold { return [hx(0x3a3a3c).opacity(0.55), .clear, hx(0x2c2c2e).opacity(0.5)] }
             switch style {
             case .ticket: return [hx(0xe8434c), hx(0xffb04a), hx(0x7a2cff)]
             case .receipt: return [hx(0xd9a066), hx(0x3a6bff), hx(0xe8434c)]
@@ -826,15 +826,37 @@ struct HSEatButton: View {
     let tap: () -> Void
     var body: some View {
         Button(action: tap) {
-            Label(on ? "记好了" : title, systemImage: "checkmark")
-                .font(.system(size: size, weight: .heavy))
-                .foregroundStyle(on ? hx(0x10260a) : hx(0x1a0608))
-                .lineLimit(1)
-                .contentTransition(.interpolate)
-                .frame(maxWidth: .infinity).frame(height: height)
-                .background(on ? PS.pro : Color.white, in: Capsule())
+            if Depth.on {
+                // 6.1.3 立体：按下「吃了」，按钮像一张票翻过去，背面是金色的「记好了」，翻过来的时候亮一下
+                ZStack {
+                    face(title, Color.white, hx(0x1a0608)).opacity(on ? 0 : 1)
+                    face("记好了", PS.pro, Look.gold ? Color.black : hx(0x10260a))
+                        .opacity(on ? 1 : 0)
+                        .rotation3DEffect(.degrees(180), axis: (x: 1, y: 0, z: 0))
+                }
+                .rotation3DEffect(.degrees(on ? 180 : 0), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
+                .shadow(color: on ? PS.pro.opacity(0.55) : .clear, radius: on ? 16 : 0)
+                .animation(.spring(response: 0.42, dampingFraction: 0.72), value: on)
+            } else {
+                Label(on ? "记好了" : title, systemImage: "checkmark")
+                    .font(.system(size: size, weight: .heavy))
+                    .foregroundStyle(on ? (Look.gold ? Color.black : hx(0x10260a)) : hx(0x1a0608))
+                    .lineLimit(1)
+                    .contentTransition(.interpolate)
+                    .frame(maxWidth: .infinity).frame(height: height)
+                    .background(on ? PS.pro : Color.white, in: Capsule())
+            }
         }
         .buttonStyle(.press(0.95))
+    }
+
+    private func face(_ t: String, _ bg: Color, _ fg: Color) -> some View {
+        Label(t, systemImage: "checkmark")
+            .font(.system(size: size, weight: .heavy))
+            .foregroundStyle(fg)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity).frame(height: height)
+            .background(bg, in: Capsule())
     }
 }
 
@@ -1666,7 +1688,7 @@ struct HomeStyleThumb: View {
             .frame(width: 66)
         case .ticket:
             ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(hx(0x4a161c))
+                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Look.gold ? hx(0x2c2c2e) : hx(0x4a161c))
                     .frame(width: 66, height: 60)
                     .scaleEffect(0.9, anchor: .top)
                     .offset(y: -8)
@@ -1691,7 +1713,7 @@ struct HomeStyleThumb: View {
         case .rings:
             ZStack {
                 HSRing(frac: 0.62, color: PS.pro, line: 6).frame(width: 72, height: 72)
-                HSRing(frac: 0.4, color: PS.red, line: 6).frame(width: 54, height: 54)
+                HSRing(frac: 0.4, color: PS.kcal, line: 6).frame(width: 54, height: 54)
                 HSRing(frac: 0.75, color: DrinksRow.blue, line: 6).frame(width: 36, height: 36)
             }
         case .scene:

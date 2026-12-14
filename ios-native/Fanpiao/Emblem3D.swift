@@ -45,9 +45,12 @@ enum EmblemBuild {
     /// 中性的环境光（上白下黑），金色才有干净的高光
     static let env: UIImage = {
         UIGraphicsImageRenderer(size: CGSize(width: 256, height: 128)).image { ctx in
+            // 6.2 像摄影棚：顶上一条亮光、中间一条暖白（正面反射它，所以正面是亮金）、中间夹着暗带（边上出现金属的明暗线）
             let cs = CGColorSpaceCreateDeviceRGB()
-            let g = CGGradient(colorsSpace: cs, colors: [UIColor.white.cgColor, UIColor(white: 0.55, alpha: 1).cgColor, UIColor(white: 0.05, alpha: 1).cgColor] as CFArray,
-                               locations: [0, 0.45, 1])!
+            let w = UIColor.white.cgColor, k = UIColor(white: 0.1, alpha: 1).cgColor, d = UIColor(white: 0.05, alpha: 1).cgColor
+            let warm = UIColor(red: 1, green: 0.95, blue: 0.85, alpha: 1).cgColor, floor = UIColor(white: 0.22, alpha: 1).cgColor
+            let g = CGGradient(colorsSpace: cs, colors: [w, w, k, k, warm, warm, d, d, floor, floor] as CFArray,
+                               locations: [0, 0.16, 0.24, 0.35, 0.42, 0.58, 0.65, 0.8, 0.9, 1])!
             ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 128), options: [])
         }
     }()
@@ -56,9 +59,9 @@ enum EmblemBuild {
     static func emblem(_ text: String) -> SCNNode {
         let root = SCNNode()
         // 6.1.2 像金属的金（以前自发光太强，看起来是柠檬黄塑料）：正面 #FEC500、金属感更强；侧面更深；倒角最亮
-        let front = material(gold, emission: 0.05, rough: 0.26, metal: 0.55)
-        let side = material(UIColor(red: 0.66, green: 0.45, blue: 0, alpha: 1), emission: 0.02, rough: 0.34, metal: 0.6)
-        let bevel = material(UIColor(red: 1, green: 0.88, blue: 0.5, alpha: 1), emission: 0.1, rough: 0.14, metal: 0.75)
+        let front = material(gold, emission: 0.03, rough: 0.22, metal: 0.8)
+        let side = material(UIColor(red: 0.7, green: 0.48, blue: 0, alpha: 1), emission: 0.02, rough: 0.3, metal: 0.8)
+        let bevel = material(UIColor(red: 1, green: 0.86, blue: 0.45, alpha: 1), emission: 0.05, rough: 0.12, metal: 0.92)
 
         // C 形圆环：缺口朝右（三点钟方向，稍微偏下），长的字（fanpiao、ENFP）尾巴从缺口穿出去，不会被圆环挡住
         let gapMid: CGFloat = -0.06, gap: CGFloat = 1.2
@@ -90,7 +93,7 @@ enum EmblemBuild {
         let (mn, mx) = t.boundingBox
         let w = CGFloat(mx.x - mn.x), h = CGFloat(mx.y - mn.y)
         // 字越多越扁：长的（fanpiao）宽 1.9、尾巴从缺口穿出去；四个字母（ENFP）宽 1.62 待在圈里；短的（我、7）高 1.05
-        let target: CGFloat = text.count >= 5 ? 1.9 / max(w, 1) : text.count == 4 ? 1.62 / max(w, 1) : min(1.05 / max(h, 1), 1.45 / max(w, 1))
+        let target: CGFloat = text.count >= 5 ? 1.9 / max(w, 1) : text.count == 4 ? 1.5 / max(w, 1) : min(1.05 / max(h, 1), 1.45 / max(w, 1))
         tn.pivot = SCNMatrix4MakeTranslation((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, (mn.z + mx.z) / 2)
         tn.scale = SCNVector3(target, target, target)
         // 往右斜一点，像手写的那样有速度感
@@ -99,7 +102,7 @@ enum EmblemBuild {
         m.columns.1 = simd_float4(text.count >= 4 ? 0.2 : 0.12, 1, 0, 0)
         shear.simdTransform = m
         shear.addChildNode(tn)
-        shear.position = SCNVector3(text.count >= 5 ? 0.05 : -0.03, text.count >= 4 ? -0.02 : 0, 0.07)
+        shear.position = SCNVector3(text.count >= 5 ? 0.16 : text.count == 4 ? 0.04 : 0, text.count >= 4 ? -0.02 : 0, 0.07)
         root.addChildNode(shear)
         return root
     }
@@ -139,7 +142,7 @@ enum EmblemBuild {
     static func scene() -> SCNScene {
         let s = SCNScene()
         s.lightingEnvironment.contents = env
-        s.lightingEnvironment.intensity = 1.45
+        s.lightingEnvironment.intensity = 1.3
         let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 900
         key.eulerAngles = SCNVector3(-0.55, -0.6, 0); s.rootNode.addChildNode(key)
         let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 180

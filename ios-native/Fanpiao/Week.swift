@@ -198,8 +198,9 @@ struct MyPage: View {
         HStack(spacing: 14) {
             Image("catAvatar").resizable().scaledToFill()
                 .frame(width: 64, height: 64)
-                .background(hx(0x3a1218))
+                .background(Look.gold ? hx(0x2c2c2e) : hx(0x3a1218))
                 .clipShape(Circle())
+                .overlay(Circle().strokeBorder(Look.gold ? PS.red.opacity(0.6) : .clear, lineWidth: 1.5))
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.home?.goalName ?? "我").font(.system(size: 20, weight: .heavy)).foregroundStyle(PS.ink)
                 if let h = model.home {

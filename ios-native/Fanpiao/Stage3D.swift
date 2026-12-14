@@ -802,14 +802,15 @@ enum EatBuild {
                     n.geometry = g
                 }
             }
-            tk.position = SCNVector3(0, 0.8, 0)
+            // 从碗前面升起（以前从碗里面穿出来）
+            tk.position = SCNVector3(0, 1.0, 1.7)
             // 饭票在 Blender 里是平放的；道具现在保留了「Y 朝上」，要立起来正对镜头
             tk.eulerAngles = SCNVector3(Float.pi / 2, 0, 0)
             tk.opacity = 0
             let base = tk.scale
             tk.scale = SCNVector3(base.x * 0.3, base.y * 0.3, base.z * 0.3)
             stage.addChildNode(tk)
-            let rise = SCNAction.move(to: SCNVector3(0, 2.4, 1.2), duration: 0.7); rise.timingMode = .easeOut
+            let rise = SCNAction.move(to: SCNVector3(0, 2.4, 2.2), duration: 0.7); rise.timingMode = .easeOut
             let grow = SCNAction.customAction(duration: 0.7) { n, e in
                 let k = Float(e / 0.7)
                 n.scale = SCNVector3(base.x * (0.3 + 0.9 * k), base.y * (0.3 + 0.9 * k), base.z * (0.3 + 0.9 * k))
@@ -825,7 +826,7 @@ enum EatBuild {
             let drop = SCNAction.move(by: SCNVector3(0, -1.6, -2.4), duration: 0.42); drop.timingMode = .easeIn
             let shrink = SCNAction.scale(to: 0.25, duration: 0.42); shrink.timingMode = .easeIn
             let tip = SCNAction.rotateBy(x: 0.5, y: 0.6, z: 0, duration: 0.42)
-            return SCNAction.group([drop, shrink, tip, .fadeOut(duration: 0.42)])
+            return SCNAction.group([drop, shrink, tip])
         }()]))
         return (s, cam)
     }

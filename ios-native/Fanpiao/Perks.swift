@@ -13,6 +13,8 @@ enum Perk: String, CaseIterable, Identifiable {
     case rules, quiet, goodnight, tasks, aa, minimal, season, combo, happy, compare, intent, lever, cheer, focus, letter, blindbox, restart
     // 6.1 第二批
     case fixedTier, safeCard, board, shareMenu, toolbox, warmNight, hpBar, sound, surprise, whatIf, futureLetter, countdown, cheerCard, jokes, hug, talkCards, idea
+    // 6.2 第三批
+    case backupRemind, calmList, gauges, roommates, suppCalc, dailySign, week3s, lot, goalTree, mindful, battlePlan, invite, foodCompare, dreams, guessPrice, tinySteps
     var id: String { rawValue }
     var owner: String {
         switch self {
@@ -48,6 +50,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .hug: return "INFP"
         case .talkCards: return "ENTP"
         case .idea: return "ENFP"
+        case .backupRemind: return "ISTJ"
+        case .calmList: return "ISFJ"
+        case .gauges: return "ESTJ"
+        case .roommates: return "ESFJ"
+        case .suppCalc: return "ISTP"
+        case .dailySign: return "ISFP"
+        case .week3s: return "ESTP"
+        case .lot: return "ESFP"
+        case .goalTree: return "INTJ"
+        case .mindful: return "INFJ"
+        case .battlePlan: return "ENTJ"
+        case .invite: return "ENFJ"
+        case .foodCompare: return "INTP"
+        case .dreams: return "INFP"
+        case .guessPrice: return "ENTP"
+        case .tinySteps: return "ENFP"
         }
     }
     var name: String {
@@ -86,6 +104,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .hug: return "管饭猫抱抱"
         case .talkCards: return "饭桌话题卡"
         case .idea: return "今日灵感"
+        case .backupRemind: return "备份提醒"
+        case .calmList: return "心安清单"
+        case .gauges: return "三项指标"
+        case .roommates: return "室友口味备忘"
+        case .suppCalc: return "补剂计算"
+        case .dailySign: return "心情日签"
+        case .week3s: return "3 秒周报"
+        case .lot: return "抽签吃什么"
+        case .goalTree: return "目标拆解树"
+        case .mindful: return "1 分钟正念吃饭"
+        case .battlePlan: return "作战计划"
+        case .invite: return "约饭卡"
+        case .foodCompare: return "食物对比"
+        case .dreams: return "梦想菜单"
+        case .guessPrice: return "猜价格"
+        case .tinySteps: return "小目标拆分"
         }
     }
     var sub: String {
@@ -124,6 +158,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .hug: return "点管饭猫，它会抱抱你"
         case .talkCards: return "和朋友吃饭时聊的冷知识，点一下翻面"
         case .idea: return "每天一个有意思的吃法"
+        case .backupRemind: return "每月提醒备份一次，换手机也不丢"
+        case .calmList: return "柜子里的东西还够吃几天，一眼看到"
+        case .gauges: return "蛋白、预算、本周吃够，三个表放一起"
+        case .roommates: return "记下室友不吃什么，一起点外卖时看"
+        case .suppCalc: return "肌酸、蛋白粉、喝水，按体重算"
+        case .dailySign: return "每天一张温柔的小卡片，可以存下来"
+        case .week3s: return "三个大数字，3 秒看完这周"
+        case .lot: return "不知道吃啥就摇一签"
+        case .goalTree: return "大目标拆到每周、每天、每一顿"
+        case .mindful: return "跟着金色的球呼吸 1 分钟再吃饭"
+        case .battlePlan: return "8 周作战计划，每周一个重点"
+        case .invite: return "做一张约饭邀请卡发到群里"
+        case .foodCompare: return "两样食物比蛋白、热量、每元蛋白"
+        case .dreams: return "想吃的先存着，奖励自己时挑一个"
+        case .guessPrice: return "猜一份饭多少钱，翻开看答案"
+        case .tinySteps: return "大目标拆成每天做得到的小步"
         }
     }
     var icon: String {
@@ -162,9 +212,27 @@ enum Perk: String, CaseIterable, Identifiable {
         case .hug: return "heart.circle.fill"
         case .talkCards: return "rectangle.on.rectangle.angled"
         case .idea: return "lightbulb.fill"
+        case .backupRemind: return "externaldrive.fill.badge.checkmark"
+        case .calmList: return "cabinet.fill"
+        case .gauges: return "gauge.with.dots.needle.67percent"
+        case .roommates: return "person.2.fill"
+        case .suppCalc: return "pills.fill"
+        case .dailySign: return "sparkles.rectangle.stack.fill"
+        case .week3s: return "3.circle.fill"
+        case .lot: return "hand.wave.fill"
+        case .goalTree: return "point.3.connected.trianglepath.dotted"
+        case .mindful: return "wind"
+        case .battlePlan: return "map.fill"
+        case .invite: return "envelope.open.fill"
+        case .foodCompare: return "chart.bar.fill"
+        case .dreams: return "star.fill"
+        case .guessPrice: return "yensign.circle.fill"
+        case .tinySteps: return "stairs"
         }
     }
+    /// 6.2 黑金里所有功能的图标都是金色（以前按类型分黄、粉、紫、青，混在黑金里显得乱）
     var color: UInt32 {
+        if Look.gold { return 0xfec500 }
         let s = owner.contains("S"), j = owner.hasSuffix("J")
         return s ? (j ? 0xffd27a : 0xff8a90) : (j ? 0x9a8cff : 0x7fd6c2)
     }
@@ -205,6 +273,22 @@ enum Perk: String, CaseIterable, Identifiable {
         case .hug: return "抱"
         case .talkCards: return "聊"
         case .idea: return "灵"
+        case .backupRemind: return "备"
+        case .calmList: return "安"
+        case .gauges: return "3"
+        case .roommates: return "友"
+        case .suppCalc: return "剂"
+        case .dailySign: return "签"
+        case .week3s: return "3s"
+        case .lot: return "抽"
+        case .goalTree: return "树"
+        case .mindful: return "息"
+        case .battlePlan: return "8"
+        case .invite: return "约"
+        case .foodCompare: return "VS"
+        case .dreams: return "梦"
+        case .guessPrice: return "¥?"
+        case .tinySteps: return "步"
         }
     }
     /// 只是开关，不用打开一页
@@ -518,6 +602,22 @@ struct PerkSheet: View {
             case .countdown: CountdownView()
             case .talkCards: TalkCardsView()
             case .idea: IdeaView()
+            case .backupRemind: BackupRemindView()
+            case .calmList: CalmListView()
+            case .gauges: ThreeGaugesView(h: h)
+            case .roommates: RoommateNotesView()
+            case .suppCalc: SuppCalcView(h: h)
+            case .dailySign: DailySignView()
+            case .week3s: ThreeSecondWeekView(h: h)
+            case .lot: LotView()
+            case .goalTree: GoalTreeView(h: h)
+            case .mindful: MindfulMinuteView()
+            case .battlePlan: BattlePlanView()
+            case .invite: InviteCardView()
+            case .foodCompare: FoodCompareView()
+            case .dreams: DreamMenuView()
+            case .guessPrice: GuessPriceView()
+            case .tinySteps: TinyStepsView()
             default: if perk.isToggle { PerkToggleView(perk: perk) } else { EmptyView() }
             }
         }
