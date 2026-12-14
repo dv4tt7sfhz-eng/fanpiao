@@ -9,6 +9,12 @@ struct WeekPage: View {
     @State private var grown = false
 
     private var days: [DayRecord] { (rec?.days ?? []).filter { $0.e.kcal > 0 } }
+    /// 6.8 顶上 7 根钛柱：最近 7 天每天蛋白吃了目标的多少（还没读出来是 nil）
+    private var weekBars: [Double]? {
+        guard let rec else { return nil }
+        let v = rec.days.suffix(7).map { $0.T.protein > 0 ? $0.e.p / $0.T.protein : 0 }
+        return Array(repeating: 0, count: max(0, 7 - v.count)) + v
+    }
     private var okDays: Int { days.filter { $0.T.protein > 0 && $0.e.p >= $0.T.protein * 0.9 }.count }
     private var spent: Double { days.reduce(0) { $0 + $1.e.cost } }
     private var avgP: Double { days.isEmpty ? 0 : days.reduce(0) { $0 + $1.e.p } / Double(days.count) }
@@ -18,7 +24,7 @@ struct WeekPage: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("这周").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
                 // 6.0 金黄立体标志（照着 Msats 教练页：从整屏黄色拉出来）
-                EmblemHeader(kind: .week, height: 170)
+                EmblemHeader(kind: .week, height: 170, bars: weekBars)
                 summary
                 // 5.4 今天的心情、打卡
                 TodayCheckCard()

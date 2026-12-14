@@ -495,6 +495,8 @@ struct EmblemHeader: View {
     let kind: EmblemKind
     var glyph: String? = nil
     var height: CGFloat = 210
+    /// 6.8 这周：最近 7 天每天蛋白吃了多少（钛柱的高低）
+    var bars: [Double]? = nil
     @State private var tilt = Tilt.shared
     @State private var started = false
     /// 3D 没能马上开始：先用平面的翻进来，3D 好了再无缝换成 3D（停好的，不再飞一次）
@@ -503,6 +505,16 @@ struct EmblemHeader: View {
     @State private var handed = false
 
     var body: some View {
+        // 6.8 钛与光第 4 步：有对应钛金属物件的功能，换成那个物件
+        if Look.ti, let o = TiObj.of(kind: kind, glyph: glyph) {
+            TiObjectHeader(obj: o, bars: bars ?? [], height: height)
+        } else {
+            legacy
+        }
+    }
+
+    @ViewBuilder
+    private var legacy: some View {
         let H = max(UIScreen.main.bounds.height, 700)
         let text = glyph ?? kind.glyph()
         // 3D 层往上多铺一截（盖到页面标题那里），飞进来时不会被一条直边切掉

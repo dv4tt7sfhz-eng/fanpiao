@@ -127,6 +127,25 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.8 钛与光第 4 步：功能页顶上的钛金属 3D 小物件
+          if [[ "$MSG" == *"[ti4]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx o-week 18 $H $N -fpTab 1
+            shotx o-me 18 $H $N -fpTab 3
+            shotx o-perks 18 $H $N -fpMBTI ENFP -fpPerks
+            shotx o-diff 18 $H $N -fpDiff
+            for r in homeStyle pushPreview drinks stock value settings; do shotx o-$r 18 $H $N -fpRoute $r; done
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec ov-week 24 $H $N -fpTab 1 -fpTilt
+            rec ov-gear 22 $H $N -fpRoute settings -fpTilt
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.7 钛与光第 3 步：立体三环、会动的光球、用光表现的暖心动画
           if [[ "$MSG" == *"[ti3]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"
