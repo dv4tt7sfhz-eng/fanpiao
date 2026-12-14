@@ -226,7 +226,7 @@ struct MoneySheet: View {
         .frame(maxWidth: .infinity)
     }
     private func op(_ s: String) -> some View {
-        Text(s).font(.system(size: 15, weight: .ultraLight)).foregroundStyle(PS.ink3).padding(.bottom, 14)
+        Text(s).font(.system(size: 16, weight: .light)).foregroundStyle(PS.ink2).padding(.bottom, 14)
     }
 
     // 花得快不快、钱能撑到哪天、自动省钱

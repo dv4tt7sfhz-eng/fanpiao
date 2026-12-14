@@ -25,11 +25,21 @@ const SIZE_N = ["吃得少", "正常一份", "吃得多"];
 const WEIGH = { meat: { k: 210, p: 19, f: 14, cb: 3, n: "肉菜" }, mix: { k: 150, p: 10, f: 9, cb: 8, n: "荤素" }, veg: { k: 90, p: 3, f: 6, cb: 7, n: "素菜" } };
 const FEAST_EAT = [[700, 30], [1000, 40], [1400, 50]];
 
+// 截图用：从这个生活费周期第一天到昨天，每天记一笔「示例花费」（不是真人的数据），平均每天 ≈ 月饭钱 / 天数 × k
+function spreadBuys(S, d, k, money) {
+  S.buys = (S.buys || []).filter((b) => !b.demo);
+  const m = money(S, d), avg = m.avg * k, wave = [0.92, 1.18, 0.81, 1.05, 1.27, 0.88, 0.95, 1.1, 0.76, 1.02];
+  let x = m.start, i = 0;
+  // 示例里的「已经吃了的」也算钱：先扣掉它们
+  for (; x < d; x = addDays(x, 1), i++) { const already = m.days[i] ? m.days[i].cash : 0; const amt = Math.round(Math.max(0, avg * wave[i % wave.length] - already) * 10) / 10; if (amt > 0) S.buys.push({ d: x, amt, demo: 1 }); }
+}
+
 export function sceneApi(h) {
   const { ctx, replan, rebalance, home, norm, r1, qtyText, MODE_S, stockView, weekOf } = h;
 
   // ---------- 钱（6.9 算法搬到 money.js，排饭和首页共用） ----------
   const money = (S, d) => moneyOf(S, d, ctx(S, d).byId);
+  const spread = (S, d, k) => spreadBuys(S, d, k, money);
 
   // ---------- 排一份（整天，或者只排其中一顿） ----------
   function planVariant(S, d, o) {
@@ -411,23 +421,21 @@ export function sceneApi(h) {
     },
     // 柜子：这一样哪天过期（"" = 不记）
     setExp: (S, id, date) => { S = norm(S); S.exp = { ...(S.exp || {}) }; if (date) S.exp[id] = date; else delete S.exp[id]; return { S }; },
-    demoMoney: (S) => { S = norm(S); S.prefs.month = 900; S.prefs.payday = 1; S.prefs.ship = 3; const d = dateStr();
-      S.buys = [{ d: addDays(d, -3), amt: 36 }];
-      // 让这个月花的钱看起来像真的：大约按每天 ¥29 花到昨天
-      const m = money(S, d), want = 29 * m.elapsed - m.spent;
-      if (want > 0) S.buys.unshift({ d: m.start, amt: r1(want) });
+    // 截图用：这个月每天大约花 ¥22–36（按 Swift 那边的「今天」d 算，-fpSeed 时引擎自己的日期是假的）
+    demoMoney: (S, d0) => { S = norm(S); S.prefs.month = 900; S.prefs.payday = 1; S.prefs.ship = 3; const d = d0 || dateStr();
+      spread(S, d, 1);
       // 6.9 截图用：两样价钱已经按记的改过（越用越准）、牛奶后天过期
       S.learn = { ...(S.learn || {}), price: { c_meat: { n: 4, was: 6, last: 7.5, d: addDays(d, -1) }, c_veg: { n: 2, was: 3, last: 3.5, d: addDays(d, -2) } } };
       S.pantry.c_meat = { ...(S.pantry.c_meat || {}), $: 7.1 }; S.pantry.c_veg = { ...(S.pantry.c_veg || {}), $: 3.3 };
       S.exp = { milk: addDays(d, 2) };
-      // -fpSpend fast / tight：这个月花得快 / 月底钱紧
       return { S }; },
-    demoSpend: (S, kind) => { S = norm(S); const d = dateStr();
-      // fast：月中、花了平时的 1.2 倍；tight：月底只剩每天 ¥18 左右
-      if (kind === "fast") S.prefs.payday = +d.slice(8, 10) > 14 ? +d.slice(8, 10) - 13 : Math.min(28, +d.slice(8, 10) + 15);
-      S.buys = (S.buys || []).filter((b) => b.amt < 100);
-      const m = money(S, d), target = kind === "tight" ? m.month - 18 * m.left : m.avg * m.elapsed * 1.2, want = target - m.spent;
-      if (want > 0) S.buys = [...S.buys, { d: m.start, amt: r1(want) }];
+    // -fpSpend fast（月中、花了平时的 1.25 倍）/ tight（月底钱紧，每天只剩 ¥18 左右）
+    demoSpend: (S, kind, d0) => { S = norm(S); const d = d0 || dateStr(); const dd = +d.slice(8, 10);
+      if (kind === "fast") S.prefs.payday = dd > 14 ? dd - 13 : Math.min(28, dd + 15);
+      if (kind === "tight") S.prefs.payday = Math.min(28, dd + 4 > 28 ? 1 : dd + 4);
+      const m0 = money(S, d);
+      const k = kind === "fast" ? 1.25 : kind === "tight" ? (m0.month - 18 * m0.left) / Math.max(1, m0.avg * m0.elapsed) : 1;
+      spread(S, d, k);
       const day = dayOf(S, d); if (day.plan && !planItems(day.plan, true).length) day.plan = null;
       return { S }; },
   };

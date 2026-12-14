@@ -159,15 +159,17 @@ function home(S, d) {
     return { slot: s, name: s === "l" && brunch ? "早午饭" : SLOT_NAME[s], mode: s === "s" ? "" : MODE_S[day.modes[s]] || "", skip: info.skip.includes(s), items, sum: ms };
   });
   const p = S.profile;
-  return { date: d, T: tgt(T), planned: tot(tp), eaten: tot(te), meals, issues: issues(tp, T, S.prefs.budget), label: dayLabel(S, d), kindName: T.kind ? KIND[T.kind].n : "",
+  // 6.9 设了每月饭钱：「预算」就是今天能花的（首页的「比预算多」和「今天能花」说同一个数）
+  const mo = moneyOf(S, d, byId), bud = mo.month > 0 ? mo.can : S.prefs.budget;
+  return { date: d, T: tgt(T), planned: tot(tp), eaten: tot(te), meals, issues: issues(tp, T, bud), label: dayLabel(S, d), kindName: T.kind ? KIND[T.kind].n : "",
     planName: info.plan.n, planTag: info.plan.tag, week: weekOf(S, dateStr()), goalName: GOALS[T.goal].n, streak: streakOf(S, d), level: levelOf(S),
-    profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: S.prefs.budget, accent: S.prefs.accent || "",
+    profile: p ? { sex: p.sex, age: p.age, height: p.height, weight: p.weight, goal: p.goal } : null, budget: bud, accent: S.prefs.accent || "",
     prefs: { month: +S.prefs.month || 0, payday: +S.prefs.payday || 1, per50: +S.prefs.per50 || 2.86, rice: S.prefs.rice == null ? 1 : +S.prefs.rice, times: mealTimes(S), remind: !!S.prefs.remind, skin: !!S.prefs.skin },
     salt: r1(saltOf(tp.na)), learn: S.learn || {}, skin: skinView(SLOTS.flatMap((sl) => day.plan.meals[sl].map((it) => ({ ...it, slot: sl }))), get), her: herView(S, d), flags: day.flags || {}, ok: !!day.ok, feast: day.feast || null, skipped: day.skipped || [],
     // 5.4 喝水、咖啡因、补剂、心情、习惯、手表活动
     x: dailyView(S, d, T, byId),
     // 6.9 钱的场景：今天能花多少、自动省钱、早午饭合一顿
-    money: (({ days, ...m }) => m)(moneyOf(S, d, byId)), auto: day.auto || "", brunch };
+    money: (({ days, ...m }) => m)(mo), auto: day.auto || "", brunch };
 }
 
 const api = {

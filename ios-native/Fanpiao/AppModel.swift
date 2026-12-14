@@ -45,8 +45,8 @@ final class AppModel {
         if args.contains("-fpDemo") && !hasProfile { applyDemo() }
         if args.contains("-fpHer") { applyHerDemo(nonum: args.contains("-fpNonum")) }
         if args.contains("-fpDemo") {
-            if let r = try? engine.callSync("demoMoney", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
-            if let k = LaunchArgs.value("-fpSpend"), let r = try? engine.callSync("demoSpend", [.raw(state), .str(k)], as: StateOnly.self) { adopt(r.S) }
+            if let r = try? engine.callSync("demoMoney", [.raw(state), .str(Self.today)], as: StateOnly.self) { adopt(r.S) }
+            if let k = LaunchArgs.value("-fpSpend"), let r = try? engine.callSync("demoSpend", [.raw(state), .str(k), .str(Self.today)], as: StateOnly.self) { adopt(r.S) }
             if args.contains("-fpMorning"), let r = try? engine.callSync("demoMorning", [.raw(state)], as: StateOnly.self) { adopt(r.S); home = nil }
         }
         // 上次打开是哪天（欢迎回来用），然后记下今天
@@ -359,8 +359,8 @@ final class AppModel {
         engine.resetClock()
         if let r = try? engine.callSync("blank", [], as: StateOnly.self) { adopt(r.S) }
         applyDemo()
-        if let r = try? engine.callSync("demoMoney", [.raw(state)], as: StateOnly.self) { adopt(r.S) }
-        if let k = LaunchArgs.value("-fpSpend"), let r = try? engine.callSync("demoSpend", [.raw(state), .str(k)], as: StateOnly.self) { adopt(r.S) }
+        if let r = try? engine.callSync("demoMoney", [.raw(state), .str(Self.today)], as: StateOnly.self) { adopt(r.S) }
+        if let k = LaunchArgs.value("-fpSpend"), let r = try? engine.callSync("demoSpend", [.raw(state), .str(k), .str(Self.today)], as: StateOnly.self) { adopt(r.S) }
         // 宣传片截图用：-fpBudget 40 把每天预算调高，画面里不出现「比预算多」
         if let b = LaunchArgs.value("-fpBudget"), Double(b) != nil,
            let r = try? engine.callSync("setPrefs", [.raw(state), .raw("{\"budget\":\(b)}")], as: StateOnly.self) { adopt(r.S) }
