@@ -78,18 +78,23 @@ struct RootView: View {
                         if LaunchArgs.value("-fpHomeV") == "0" { HomePage() } else { HomeStyled() }
                     }
                     .barFade()
+                    .topFade()
                     .toolbar(.hidden, for: .navigationBar)
+                    // 6.8 底栏一直用深色（钛与光里，系统有时会把玻璃底栏换成浅色）
+                    .toolbarColorScheme(Look.ti ? .dark : nil, for: .tabBar)
                     .modifier(PerkSheets())
                 }
             }
             Tab("这周", systemImage: "chart.bar.fill", value: 1) {
                 NavigationStack {
-                    WeekPage().barFade().toolbar(.hidden, for: .navigationBar)
+                    WeekPage().barFade().topFade().toolbar(.hidden, for: .navigationBar)
+                        .toolbarColorScheme(Look.ti ? .dark : nil, for: .tabBar)
                 }
             }
             Tab("我的", systemImage: "person.fill", value: 3) {
                 NavigationStack {
-                    MyPage().barFade().toolbar(.hidden, for: .navigationBar)
+                    MyPage().barFade().topFade().toolbar(.hidden, for: .navigationBar)
+                        .toolbarColorScheme(Look.ti ? .dark : nil, for: .tabBar)
                 }
             }
         }

@@ -131,6 +131,7 @@ jobs:
           if [[ "$MSG" == *"[ti4]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"
             shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx o-warm 22 $H $N -fpHomeV 1
             shotx o-week 18 $H $N -fpTab 1
             shotx o-me 18 $H $N -fpTab 3
             shotx o-perks 18 $H $N -fpMBTI ENFP -fpPerks
@@ -144,7 +145,7 @@ jobs:
             rec ov-gear 22 $H $N -fpRoute settings -fpTilt
             xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
             ls -la ../shots
-            exit 0
+            [[ "$MSG" == *"[ti3]"* ]] || exit 0
           fi
           # 6.7 钛与光第 3 步：立体三环、会动的光球、用光表现的暖心动画
           if [[ "$MSG" == *"[ti3]"* ]]; then
