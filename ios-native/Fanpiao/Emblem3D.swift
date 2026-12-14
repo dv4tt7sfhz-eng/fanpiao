@@ -190,6 +190,36 @@ final class EmblemCache: @unchecked Sendable {
     func prewarm(_ texts: [String]) { for t in texts { get(t, prewarm: true) { _ in } } }
 }
 
+/// 6.2 3D 标志停稳以后拍一张存起来（只在黑金里：底是纯黑）。下次 3D 来不及时先用这张——
+/// 它就是 3D 停好时的样子，之后换成真的 3D 也看不出来；第一次用（还没拍过）才用画出来的平面金标。
+final class EmblemSnap: @unchecked Sendable {
+    static let shared = EmblemSnap()
+    private let lock = NSLock()
+    private var mem: [String: UIImage] = [:]
+    private var dir: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("emblem", isDirectory: true) }
+    /// 标志的样子改了就把 v 加一，旧照片自动不用
+    static func key(_ text: String, _ d: CGFloat) -> String {
+        text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: "_") + "-\(Int(d.rounded()))-v3"
+    }
+    func image(_ text: String, _ d: CGFloat) -> UIImage? {
+        let k = Self.key(text, d)
+        lock.lock(); defer { lock.unlock() }
+        if let i = mem[k] { return i }
+        if let i = UIImage(contentsOfFile: dir.appendingPathComponent(k + ".png").path) { mem[k] = i; return i }
+        return nil
+    }
+    func has(_ text: String, _ d: CGFloat) -> Bool { image(text, d) != nil }
+    func save(_ img: UIImage, _ text: String, _ d: CGFloat) {
+        let k = Self.key(text, d)
+        lock.lock(); mem[k] = img; lock.unlock()
+        let dir = self.dir
+        DispatchQueue.global(qos: .utility).async {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? img.pngData()?.write(to: dir.appendingPathComponent(k + ".png"))
+        }
+    }
+}
+
 /// 视图有了大小才开始（要按宽高算标志最后停在哪）
 final class EmblemSCNView: SCNView {
     var onLayout: ((CGSize) -> Void)?
@@ -231,6 +261,7 @@ struct Emblem3D: UIViewRepresentable {
         c.onSettle = onSettle
         c.onStart = onStart
         c.near = near
+        c.text = text
         c.view = v
         let s = EmblemBuild.scene()
         v.scene = s
@@ -275,6 +306,7 @@ struct Emblem3D: UIViewRepresentable {
         var onSettle: (() -> Void)?
         var onStart: (() -> Void)?
         var near = false
+        var text = ""
         var cfg: (CGFloat, CGFloat, Double) = (0, 0, 1.3)
         var size: CGSize?
         var prepared = false
@@ -332,6 +364,7 @@ struct Emblem3D: UIViewRepresentable {
             if still {
                 onStart?()
                 DispatchQueue.main.async { [weak self] in self?.onSettle?() }
+                snapLater()
                 return
             }
             let duration = cfg.2
@@ -344,12 +377,30 @@ struct Emblem3D: UIViewRepresentable {
                     // 停稳以后只是跟着手机轻轻转，30 帧就够，省电
                     self?.view?.preferredFramesPerSecond = 30
                     self?.onSettle?()
+                    self?.snapLater()
                 }
             })
             // 停下前标志轻轻「顶」一下（落稳的弹性）
             let pop = SCNAction.sequence([.wait(duration: duration * 0.82), .scale(to: 1.045, duration: 0.12), .scale(to: 1, duration: 0.22)])
             holder.runAction(pop)
             t0 = CACurrentMediaTime()
+        }
+
+        /// 停稳半秒后拍一张（拍过就不拍）
+        @MainActor func snapLater() {
+            guard Look.gold, !EmblemSnap.shared.has(text, cfg.1) else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self, let v = self.view, let size = self.size, v.window != nil else { return }
+                let full = v.snapshot()
+                guard let cg = full.cgImage else { return }
+                let side = self.cfg.1 * 1.3
+                let r = CGRect(x: size.width / 2 - side / 2, y: self.cfg.0 - side / 2, width: side, height: side)
+                let sc = full.scale
+                let px = CGRect(x: r.minX * sc, y: r.minY * sc, width: r.width * sc, height: r.height * sc).integral
+                    .intersection(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+                guard px.width > 10, px.height > 10, let crop = cg.cropping(to: px) else { return }
+                EmblemSnap.shared.save(UIImage(cgImage: crop, scale: sc, orientation: .up), self.text, self.cfg.1)
+            }
         }
 
         func renderer(_ r: SCNSceneRenderer, updateAtTime time: TimeInterval) {
@@ -373,6 +424,18 @@ struct FlatEmblem: View {
     let text: String
     let size: CGFloat
     var body: some View {
+        if Look.gold, let img = EmblemSnap.shared.image(text, size) {
+            // 拍过 3D 停好的样子：直接用它
+            Image(uiImage: img).resizable().scaledToFit()
+                .frame(width: size * 1.3, height: size * 1.3)
+                .frame(width: size, height: size)
+        } else {
+            drawn
+        }
+    }
+
+    @ViewBuilder
+    private var drawn: some View {
         let gold = LinearGradient(colors: [hx(0xffe680), hx(0xfec500), hx(0xc88e00)], startPoint: .topLeading, endPoint: .bottomTrailing)
         ZStack {
             Circle()

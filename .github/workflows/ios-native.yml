@@ -127,6 +127,21 @@ jobs:
             exit 0
           fi
           # 5.6 饭票人格：提交说明里有 [mbti] 时只拍这些
+          # 6.2.1 顶上两行（今天不一样并进按钮那一排）+ 3D 标志拍照兜底
+          if [[ "$MSG" == *"[gold5]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            F="-fpFlatAfter 30"
+            for v in 1 2 3 4; do shotl k-home$v $H $N -fpHomeV $v $F; done
+            shotl k-diff $H $N -fpDiff $F
+            shotl k-flag $H $N -fpFlag early $F
+            shotl k-intro3d $H $N -fpIntro -fpIntroHold $F
+            shotl k-introsnap $H $N -fpIntro -fpIntroHold -fpFlatAfter 0.01
+            shotl k-me $H $N -fpTab 3 $F
+            shotl k-mesnap $H $N -fpTab 3 -fpFlatAfter 0.01
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.2 专属功能第三批 + 黑金细节
           if [[ "$MSG" == *"[perks3]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

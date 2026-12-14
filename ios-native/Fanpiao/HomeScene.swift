@@ -194,14 +194,30 @@ struct SceneSheet: View {
 
 // MARK: - 今天不一样
 
+/// 6.2 「今天不一样」：没选的时候是顶上那一排里的一个小按钮（不再单独占一整行）；选了以后才变成一整条，写着今天哪里不一样。
+/// 弹页挂在「今天」页最外层（PerkBus.diff），按钮出现、消失不会把打开着的页关掉。
 struct HSDiffButton: View {
     @Environment(AppModel.self) private var model
-    @State private var open = LaunchArgs.has("-fpDiff")
+    var compact = false
     var body: some View {
         let n = model.now
         let on = [n?.flags.early == true ? "赶早八" : nil, n?.feast.map { $0.slot == "l" ? "午饭饭局" : "晚饭饭局" },
                   n?.sick == true ? "不舒服" : nil, n?.busy == true ? "很忙" : nil, n?.away == true ? "不在学校" : nil].compactMap { $0 }
-        Button { open = true } label: {
+        if compact {
+            if on.isEmpty {
+                Button { PerkBus.shared.diff = true } label: {
+                    Label("今天不一样", systemImage: "wand.and.stars").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                        .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
+                }
+                .buttonStyle(.press(0.95))
+            }
+        } else if !on.isEmpty {
+            bar(on)
+        }
+    }
+
+    private func bar(_ on: [String]) -> some View {
+        Button { PerkBus.shared.diff = true } label: {
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.red)
                 Text("今天不一样").font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
@@ -214,7 +230,6 @@ struct HSDiffButton: View {
             .glassCard(cornerRadius: 22, interactive: true)
         }
         .buttonStyle(.press(0.97))
-        .sheet(isPresented: $open) { DiffSheet().environment(model).presentationDetents([.medium, .large]) }
     }
 }
 

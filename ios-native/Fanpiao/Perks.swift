@@ -334,7 +334,12 @@ final class PerkBus {
     static let shared = PerkBus()
     var open: Perk?
     var all = false
+    /// 6.2 「今天不一样」的弹页
+    var diff = false
     private init() {
+        if LaunchArgs.has("-fpDiff") {
+            Task { @MainActor in try? await Task.sleep(for: .milliseconds(1500)); self.diff = true }
+        }
         if LaunchArgs.has("-fpPerks") {
             Task { @MainActor in try? await Task.sleep(for: .milliseconds(1500)); self.all = true }
         }
@@ -361,6 +366,7 @@ struct PerkSheets: ViewModifier {
             .sheet(isPresented: $bus.all) {
                 if let h = model.home { AllPerks(h: h, d: DayPlan(h, hour: model.hour, skip: [])).environment(model) }
             }
+            .sheet(isPresented: $bus.diff) { DiffSheet().environment(model).presentationDetents([.medium, .large]) }
     }
 }
 
@@ -385,6 +391,8 @@ struct HSPerks: View {
                             .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
                     }
                     .buttonStyle(.press(0.95))
+                    // 6.2 「今天不一样」也放进这一排（没选的时候）
+                    HSDiffButton(compact: true)
                 }
                 .padding(.horizontal, 1)
             }
