@@ -339,9 +339,10 @@ struct JoyJar3D: UIViewRepresentable {
             let a = Float(i) / 18 * .pi * 2
             let w = SCNNode()
             // 6.5.1 墙做厚（往外长 0.4），星星掉得快也穿不过去
-            w.position = SCNVector3(cos(a) * 1.17, 0.2, sin(a) * 1.17)
+            // 6.5.3 看不见的墙往上多高一截（摇罐子时星星跳得再高也会落回罐子里，不会飞出去）
+            w.position = SCNVector3(cos(a) * 1.17, 1.4, sin(a) * 1.17)
             w.eulerAngles = SCNVector3(0, -a + .pi / 2, 0)
-            w.physicsBody = SCNPhysicsBody(type: .static, shape: SCNPhysicsShape(geometry: SCNBox(width: 0.5, height: 2.8, length: 0.4, chamferRadius: 0), options: nil))
+            w.physicsBody = SCNPhysicsBody(type: .static, shape: SCNPhysicsShape(geometry: SCNBox(width: 0.5, height: 5.2, length: 0.4, chamferRadius: 0), options: nil))
             s.rootNode.addChildNode(w)
         }
         let floor = SCNNode()
@@ -434,7 +435,7 @@ struct JoyJar3D: UIViewRepresentable {
                 .rotateTo(x: 0, y: 0, z: 0.05, duration: 0.1), .rotateTo(x: 0, y: 0, z: 0, duration: 0.08),
             ]))
             for n in stars {
-                n.physicsBody?.applyForce(SCNVector3(Float.random(in: -0.25...0.25), Float.random(in: 0.35...0.7), Float.random(in: -0.25...0.25)), asImpulse: true)
+                n.physicsBody?.applyForce(SCNVector3(Float.random(in: -0.06...0.06), Float.random(in: 0.12...0.28), Float.random(in: -0.06...0.06)), asImpulse: true)
             }
         }
     }

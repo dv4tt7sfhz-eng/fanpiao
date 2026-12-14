@@ -90,8 +90,9 @@ extension View {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             self.background {
                 ZStack {
-                    shape.fill(.ultraThinMaterial)
-                    shape.fill(Color(hex: 0x1c1c1e).opacity(0.5))
+                    // 6.5.3 不用系统的磨砂材质（卡片在玻璃底栏下面时，系统会把底栏变成浅色），用半透明的深灰 + 一层很淡的白
+                    shape.fill(Color(hex: 0x1c1c1e).opacity(0.82))
+                    shape.fill(Color.white.opacity(0.025))
                     if let tint { shape.fill(tint.opacity(0.22)) }
                     shape.fill(LinearGradient(colors: [.white.opacity(0.08), .white.opacity(0)], startPoint: .top, endPoint: .center))
                     shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.07), .white.opacity(0.03), .white.opacity(0.14)],

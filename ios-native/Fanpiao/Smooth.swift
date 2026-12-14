@@ -73,12 +73,9 @@ extension View {
         if Look.gold {
             self.overlay(alignment: .bottom) {
                 // 6.2 底栏后面是全黑（玻璃底栏后面不再透出数字），上面一小段渐变接住
-                LinearGradient(stops: Look.ti
-                               ? [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.9), location: 0.16), .init(color: .black, location: 0.28), .init(color: .black, location: 1)]
-                               : [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.88), location: 0.3), .init(color: .black, location: 0.62), .init(color: .black, location: 1)],
+                LinearGradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.88), location: 0.3), .init(color: .black, location: 0.62), .init(color: .black, location: 1)],
                                startPoint: .top, endPoint: .bottom)
-                    // 6.5.2 钛与光：垫到「记一笔」那条的后面（玻璃底栏后面有亮的东西时，系统会把底栏变成浅色）
-                    .frame(height: Look.ti ? 150 : 36)
+                    .frame(height: 36)
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
             }
