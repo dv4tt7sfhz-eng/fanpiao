@@ -209,6 +209,21 @@ final class EmblemSnap: @unchecked Sendable {
         return nil
     }
     func has(_ text: String, _ d: CGFloat) -> Bool { image(text, d) != nil }
+    /// 拍出来是空的（有的机器 / 模拟器拍 Metal 画面会拍成全透明）就不存，兜底还用画出来的平面金标
+    static func blank(_ cg: CGImage) -> Bool {
+        let w = 24, h = 24
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let ok: Bool = px.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard ok else { return true }
+        var lit = 0
+        for i in stride(from: 0, to: px.count, by: 4) where px[i + 3] > 128 && px[i] > 120 && px[i + 1] > 70 { lit += 1 }
+        return lit < 14
+    }
     func save(_ img: UIImage, _ text: String, _ d: CGFloat) {
         let k = Self.key(text, d)
         lock.lock(); mem[k] = img; lock.unlock()
@@ -398,7 +413,7 @@ struct Emblem3D: UIViewRepresentable {
                 let sc = full.scale
                 let px = CGRect(x: r.minX * sc, y: r.minY * sc, width: r.width * sc, height: r.height * sc).integral
                     .intersection(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-                guard px.width > 10, px.height > 10, let crop = cg.cropping(to: px) else { return }
+                guard px.width > 10, px.height > 10, let crop = cg.cropping(to: px), !EmblemSnap.blank(crop) else { return }
                 EmblemSnap.shared.save(UIImage(cgImage: crop, scale: sc, orientation: .up), self.text, self.cfg.1)
             }
         }

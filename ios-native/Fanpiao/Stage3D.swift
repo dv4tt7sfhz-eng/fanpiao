@@ -541,14 +541,15 @@ struct EatStage3D: UIViewRepresentable {
             v.scene = s; v.pointOfView = cam
             v.isHidden = false
             v.alpha = 1
-            // 收尾：整体淡掉
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(2900))
-                guard my == self.gen else { return }
-                UIView.animate(withDuration: 0.35, animations: { v.alpha = 0 }) { _ in
-                    if my == self.gen { v.isHidden = true; v.scene = nil }
+            // 收尾：等碗和菜立体地退场（场景里的时间，第一帧慢的时候也对得上）以后，整体再淡掉
+            s.rootNode.runAction(.sequence([.wait(duration: 2.95), .run { _ in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, my == self.gen else { return }
+                    UIView.animate(withDuration: 0.3, animations: { v.alpha = 0 }) { _ in
+                        if my == self.gen { v.isHidden = true; v.scene = nil }
+                    }
                 }
-            }
+            }]))
         }
     }
 }

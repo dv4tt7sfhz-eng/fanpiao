@@ -393,7 +393,8 @@ struct LotView: View {
                     .padding(.horizontal, 16).padding(.vertical, 14)
                     .frame(width: 200)
                     .background(LinearGradient(colors: [hx(0xffe680), hx(0xfec500)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .offset(y: -150)
+                    .shadow(color: hx(0xfec500).opacity(0.35), radius: 14)
+                    .offset(y: -196)
                     .id(i)
                     .transition(.asymmetric(insertion: .modifier(active: Tilt3D(x: 70, dy: 120, s: 0.6, o: 0), identity: Tilt3D()), removal: .opacity))
                 }
@@ -414,7 +415,7 @@ struct LotView: View {
                     }
                 }
             }
-            .frame(height: 340, alignment: .bottom)
+            .frame(height: 360, alignment: .bottom)
             Button {
                 shake += 1
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
