@@ -307,11 +307,15 @@ struct JoyJar3D: UIViewRepresentable {
         c.scene = s
         let jar = SCNNode()
         s.rootNode.addChildNode(jar)
+        // 6.5.2 真的透明的玻璃：正面几乎看穿，只有边上（斜着看的地方）反光，像真的玻璃罐
+        // （6.5.0 用的 PBR 玻璃整面反射环境光，看起来是一个灰色的不透明桶，里面的星星都被挡住了）
         let glass = SCNMaterial()
-        glass.lightingModel = .physicallyBased
-        glass.diffuse.contents = UIColor(white: 1, alpha: 0.07)
-        glass.metalness.contents = 0
-        glass.roughness.contents = 0.04
+        glass.lightingModel = .blinn
+        glass.diffuse.contents = UIColor(white: 1, alpha: 0.03)
+        glass.specular.contents = UIColor(white: 1, alpha: 0.9)
+        glass.shininess = 0.92
+        glass.reflective.contents = EmblemBuild.env
+        glass.fresnelExponent = 2.6
         glass.transparencyMode = .dualLayer
         glass.isDoubleSided = true
         glass.writesToDepthBuffer = false
@@ -356,13 +360,17 @@ struct JoyJar3D: UIViewRepresentable {
         v.scene = s
         c.lastDrop = drop
         c.lastShake = shake
-        c.fill(min(count, 60))
+        c.known = min(count, 60)
+        c.fill(c.known)
         return v
     }
 
     func updateUIView(_ v: SCNView, context: Context) {
         let c = context.coordinator
-        if drop != c.lastDrop { c.lastDrop = drop; c.spawn(sparkle: true) }
+        if drop != c.lastDrop { c.lastDrop = drop; c.known += 1; c.spawn(sparkle: true) }
+        // 6.5.2 页面打开时记录还没读出来（count 先是 0），读出来以后把差的星星补上
+        let want = min(count, 60)
+        if want > c.known { c.fill(want - c.known); c.known = want }
         if shake != c.lastShake { c.lastShake = shake; c.shakeAll() }
     }
 
@@ -371,6 +379,8 @@ struct JoyJar3D: UIViewRepresentable {
         var jar: SCNNode?
         var stars: [SCNNode] = []
         var lastDrop = 0, lastShake = 0
+        /// 已经放进去（或排着队要放）的星星数
+        var known = 0
         lazy var star: SCNGeometry = {
             let g = SCNShape(path: Kit3D.starPath(0.17, 0.075), extrusionDepth: 0.07)
             g.chamferRadius = 0.015
