@@ -151,7 +151,7 @@ struct DailyTasksView: View {
             a.append((m.name + "照计划吃", m.items.allSatisfy { $0.done }))
         }
         a.append(("蛋白吃够 " + Fmt.n(h.T.protein) + "g", h.eaten.p >= h.T.protein - 2))
-        a.append(("饭钱不超 ¥" + Fmt.n(h.budget), h.eaten.cost <= h.budget + 0.01))
+        a.append(("今天的饭钱不超 ¥" + Fmt.n(h.budget), max(h.eaten.cost, h.planned.cost) <= h.budget + 0.01))
         return a
     }
     private var mine: [String] { extra.split(separator: "\n").map(String.init) }
@@ -297,26 +297,11 @@ struct CookerView: View {
         let bob: CGFloat = cooking ? CGFloat(abs(sin(t * 6))) * 5 : 0
         var label = "\(Int(mins.rounded())) 分钟"
         if let l = left { label = l > 0 ? String(format: "%d:%02d", Int(l) / 60, Int(l) % 60) : "好了！" }
-        return VStack(spacing: 12) {
-            ZStack {
-                Ellipse().fill(hx(0x2c2c2e)).frame(width: 150, height: 34).offset(y: 52)
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(LinearGradient(colors: [hx(0x3a3a3c), hx(0x1c1c1e)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 150, height: 96)
-                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(hx(0xfec500).opacity(0.45), lineWidth: 1.2))
-                Capsule().fill(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 164, height: 18).offset(y: -50 - bob)
-                if cooking {
-                    ForEach(0..<3, id: \.self) { k in
-                        let rise: Double = (t * 30 + Double(k) * 17).truncatingRemainder(dividingBy: 40)
-                        Circle().fill(.white.opacity(0.18)).frame(width: 18, height: 18).blur(radius: 5)
-                            .offset(x: CGFloat(k - 1) * 30, y: -80 - CGFloat(rise))
-                    }
-                }
-                Text(label).font(.system(size: 26, weight: .black, design: .rounded)).foregroundStyle(.white).contentTransition(.numericText())
-            }
-            .frame(height: 190)
-            .rotation3DEffect(.degrees(12), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+        _ = bob
+        return VStack(spacing: 8) {
+            // 6.3.4 真 3D 的电锅（以前是平面的圆角方块）
+            CookPot3D(cooking: cooking).frame(height: 190)
+            Text(label).font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(cooking ? PS.red : .white).contentTransition(.numericText())
             Text(foods[food].2).font(.system(size: 13.5)).foregroundStyle(PS.ink2)
         }
         .frame(maxWidth: .infinity)
@@ -342,7 +327,9 @@ struct CookerView: View {
                         }
                     }
                 }
+                .padding(.horizontal, 16)
             }
+            .padding(.horizontal, -16)
             TimelineView(.periodic(from: .now, by: 0.5)) { tl in
                 pot(left: end.map { max(0, $0.timeIntervalSince(tl.date)) }, t: tl.date.timeIntervalSince1970, mins: mins)
             }
@@ -399,6 +386,7 @@ struct SwipeDishView: View {
                 round("xmark", PS.ink2) { end(-300) }
                 round("heart.fill", PS.red) { end(300) }
             }
+            .padding(.top, 14)
             if !liked.isEmpty {
                 Text("想吃的：" + liked.split(separator: "\n").suffix(6).joined(separator: "、")).font(.system(size: 13)).foregroundStyle(PS.ink2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -423,7 +411,14 @@ struct SwipeDishView: View {
     }
     private func card(_ n: String, _ s: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "fork.knife").font(.system(size: 26, weight: .bold)).foregroundStyle(PS.red)
+            HStack {
+                Spacer()
+                Image(systemName: "fork.knife.circle.fill").font(.system(size: 96, weight: .bold))
+                    .foregroundStyle(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500), hx(0xb98200)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .shadow(color: hx(0xfec500).opacity(0.35), radius: 16)
+                Spacer()
+            }
+            .padding(.top, 18)
             Spacer()
             Text(n).font(.system(size: 30, weight: .black, design: .rounded)).foregroundStyle(.white)
             Text(s).font(.system(size: 15, weight: .semibold)).foregroundStyle(PS.ink2)
@@ -620,7 +615,7 @@ struct WeekQuestionView: View {
                 Text(q).font(.system(size: 21, weight: .heavy, design: .rounded)).foregroundStyle(.black).fixedSize(horizontal: false, vertical: true)
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-            .background(LinearGradient(colors: [hx(0xffe680), hx(0xfec500)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .depthTilt(8, shine: true, radius: 24)
             if !answered {
                 TextField("慢慢想，写几句就好", text: $text, axis: .vertical).lineLimit(3...6).font(.system(size: 15)).padding(14).glassCard(cornerRadius: 18)
@@ -658,16 +653,17 @@ struct MilestonesView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 14) {
                 ForEach(Array(ms.enumerated()), id: \.offset) { i, m in
                     VStack(spacing: 8) {
-                        ZStack {
-                            Circle().fill(m.2 ? AnyShapeStyle(LinearGradient(colors: [hx(0xffe680), hx(0xfec500), hx(0xb98200)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                              : AnyShapeStyle(hx(0x2c2c2e)))
-                            Circle().strokeBorder(m.2 ? hx(0xfff1b0) : .white.opacity(0.08), lineWidth: 3).padding(5)
-                            Text(m.0).font(.system(size: m.0.count > 2 ? 22 : 28, weight: .black, design: .rounded)).foregroundStyle(m.2 ? .black : PS.ink3)
+                        // 6.3.4 立体金币：转起来看得到厚度
+                        Coin3D(angle: spin && m.2 ? 360 : 0, size: 84, thickness: 11, lit: m.2) {
+                            ZStack {
+                                Circle().fill(m.2 ? AnyShapeStyle(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500), hx(0xb98200)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                                  : AnyShapeStyle(hx(0x2c2c2e)))
+                                Circle().strokeBorder(m.2 ? hx(0xfff1b0) : .white.opacity(0.08), lineWidth: 3).padding(5)
+                                Text(m.0).font(.system(size: m.0.count > 2 ? 22 : 28, weight: .black, design: .rounded)).foregroundStyle(m.2 ? .black : PS.ink3)
+                            }
                         }
-                        .frame(width: 84, height: 84)
                         .shadow(color: m.2 ? hx(0xfec500).opacity(0.45) : .clear, radius: 12)
-                        .rotation3DEffect(.degrees(spin && m.2 ? 360 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-                        .animation(.spring(response: 1.1, dampingFraction: 0.7).delay(Double(i) * 0.1), value: spin)
+                        .animation(.spring(response: 1.4, dampingFraction: 0.75).delay(Double(i) * 0.1), value: spin)
                         Text(m.1).font(.system(size: 11.5, weight: .bold)).foregroundStyle(m.2 ? .white : PS.ink3).multilineTextAlignment(.center)
                     }
                 }
@@ -717,7 +713,7 @@ struct ThanksCardView: View {
             }
         }
         .padding(20)
-        .background(LinearGradient(colors: [hx(0xffe680), hx(0xfec500), hx(0xe0a800)], startPoint: .topLeading, endPoint: .bottomTrailing),
+        .background(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500), hx(0xe0a800)], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
@@ -784,19 +780,25 @@ struct ExperimentView: View {
 struct MoodCalendarView: View {
     @Environment(AppModel.self) private var model
     @State private var days: [DayRecord] = []
+    @State private var lead = 0
     @State private var shown = false
-    private let colors: [UInt32] = [0x3a3a3c, 0x5e5ce6, 0x64d2ff, 0x8e8e93, 0xffd60a, 0xfec500]
+    /// 6.3.4 只用灰到金：越开心越金（以前用了紫和青，黑金里很跳；「不错」和「很好」也分不清）
+    private let colors: [UInt32] = [0x2c2c2e, 0x48484a, 0x6e6e73, 0xa1a1a6, 0xb98200, 0xfec500]
     private let names = ["没记", "很差", "不太好", "一般", "不错", "很好"]
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("颜色来自每天在「这周」里点的心情。").font(.system(size: 13)).foregroundStyle(PS.ink3)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
+                // 6.3.4 上面一排星期，第一天对齐到它是星期几，最后一格是今天（白框）
+                ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { Text($0).font(.system(size: 11, weight: .heavy)).foregroundStyle(PS.ink3) }
+                ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 38) }
                 ForEach(Array(days.enumerated()), id: \.element.id) { i, d in
                     let m = max(0, min(5, d.x?.m ?? 0))
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(hx(colors[m]).opacity(m == 0 ? 0.35 : 1))
                         .frame(height: 38)
-                        .overlay(Text(String(d.d.suffix(2))).font(.system(size: 10.5, weight: .heavy, design: .rounded)).foregroundStyle(m >= 4 ? .black.opacity(0.6) : .white.opacity(0.7)))
+                        .overlay(Text(String(d.d.suffix(2))).font(.system(size: 10.5, weight: .heavy, design: .rounded)).foregroundStyle(m >= 4 ? .black.opacity(0.65) : .white.opacity(0.75)))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(d.d == AppModel.today ? .white.opacity(0.9) : .clear, lineWidth: 1.5))
                         .rotation3DEffect(.degrees(shown ? 0 : 90), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
                         .animation(.spring(response: 0.5, dampingFraction: 0.75).delay(Double(i) * 0.015), value: shown)
                 }
@@ -813,7 +815,10 @@ struct MoodCalendarView: View {
             Text("心情不好的日子，也是认真过了的一天。").font(.system(size: 12.5)).foregroundStyle(PS.ink3)
         }
         .task {
-            days = (await model.records(35))?.days.sorted { $0.d < $1.d }.suffix(35).map { $0 } ?? []
+            let all = (await model.records(40))?.days.sorted { $0.d < $1.d } ?? []
+            days = Array(all.filter { $0.d <= AppModel.today }.suffix(35))
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+            if let first = days.first.flatMap({ f.date(from: $0.d) }) { lead = (Calendar.current.component(.weekday, from: first) + 5) % 7 }
             try? await Task.sleep(for: .milliseconds(60))
             shown = true
         }
@@ -833,11 +838,12 @@ struct RareProteinView: View {
             ForEach(items.indices, id: \.self) { i in
                 let on = open.contains(i)
                 ZStack {
-                    face(items[i].0, "点开看看", false).opacity(on ? 0 : 1)
-                    face(items[i].1, items[i].2, true).opacity(on ? 1 : 0).rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                    // 6.3.4 正面就写每 100 克多少蛋白（以前只有名字和「点开看看」，七成是空的），背面写怎么吃
+                    face(items[i].0, items[i].1, false).modifier(FlipFace(back: false))
+                    face("怎么吃", items[i].2, true).rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0)).modifier(FlipFace(back: true))
                 }
                 .frame(height: 130)
-                .rotation3DEffect(.degrees(on ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                .modifier(FlipRotate(angle: on ? 180 : 0))
                 .onTapGesture { withAnimation(.spring(response: 0.6, dampingFraction: 0.75)) { if on { open.remove(i) } else { open.insert(i) } } }
             }
         }

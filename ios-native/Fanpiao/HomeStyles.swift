@@ -347,8 +347,9 @@ struct HomeStyled: View {
         if !Perk.quiet.on {
             fx.arm()
             fx.burstAt = Date()
-            fx.burst += 1
             if Perk.sound.on { Ding.play() }
+            // 6.3.4 先让人看到按钮翻成「记好了」（0.32 秒），碗再出来
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { fx.burst += 1 }
         }
         Task {
             try? await Task.sleep(for: .milliseconds(460))
@@ -836,12 +837,12 @@ struct HSEatButton: View {
             if Depth.on {
                 // 6.1.3 立体：按下「吃了」，按钮像一张票翻过去，背面是金色的「记好了」，翻过来的时候亮一下
                 ZStack {
-                    face(title, Color.white, hx(0x1a0608)).opacity(on ? 0 : 1)
+                    face(title, Color.white, hx(0x1a0608)).modifier(FlipFace(back: false))
                     face("记好了", PS.pro, Look.gold ? Color.black : hx(0x10260a))
-                        .opacity(on ? 1 : 0)
                         .rotation3DEffect(.degrees(180), axis: (x: 1, y: 0, z: 0))
+                        .modifier(FlipFace(back: true))
                 }
-                .rotation3DEffect(.degrees(on ? 180 : 0), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
+                .modifier(FlipRotate(angle: on ? 180 : 0, axis: (1, 0, 0), perspective: 0.55))
                 .shadow(color: on ? PS.pro.opacity(0.55) : .clear, radius: on ? 16 : 0)
                 .animation(.spring(response: 0.42, dampingFraction: 0.72), value: on)
             } else {

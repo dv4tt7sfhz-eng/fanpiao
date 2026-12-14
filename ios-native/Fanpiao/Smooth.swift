@@ -140,10 +140,11 @@ extension AnyTransition {
         // 6.0 立体：旧卡片往后倒下去飞走，新卡片从下面翻上来（像翻一摞卡片）
         if Depth.on {
             return .asymmetric(
+                // 6.3.4 旧卡片先走完（0.2 秒），新卡片再翻上来：两张不会叠在一起、字透过来
                 insertion: AnyTransition.modifier(active: Tilt3D(x: -62, y: 0, z: 0, dy: 120, s: 0.9, o: 0), identity: Tilt3D())
-                    .animation(.spring(response: 0.6, dampingFraction: 0.78).delay(0.12)),
+                    .animation(.spring(response: 0.6, dampingFraction: 0.8).delay(0.2)),
                 removal: AnyTransition.modifier(active: Tilt3D(x: 70, y: 0, z: -4, dy: -60, s: 0.8, o: 0), identity: Tilt3D())
-                    .animation(.easeIn(duration: 0.26))
+                    .animation(.easeIn(duration: 0.2))
             )
         }
         return .asymmetric(
@@ -243,6 +244,43 @@ struct Tilt3D: ViewModifier {
 }
 
 /// 6.0 立体：一页（弹出的页面）打开时从下面翻起来、带一点景深
+// MARK: 6.3.4 翻面：转到 90° 那一刻才换面（以前两面一起淡入淡出，翻到一半两面叠在一起、字透过来）
+
+private struct FlipAngleKey: EnvironmentKey { static let defaultValue: Double = 0 }
+extension EnvironmentValues {
+    var flipAngle: Double {
+        get { self[FlipAngleKey.self] }
+        set { self[FlipAngleKey.self] = newValue }
+    }
+}
+
+/// 翻的那一下（角度会被动画一帧一帧算出来，告诉两面现在转到多少度了）
+struct FlipRotate: ViewModifier, Animatable {
+    var angle: Double
+    var axis: (x: CGFloat, y: CGFloat, z: CGFloat) = (0, 1, 0)
+    var perspective: CGFloat = 0.5
+    var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+    func body(content: Content) -> some View {
+        content
+            .environment(\.flipAngle, angle)
+            .rotation3DEffect(.degrees(angle), axis: axis, perspective: perspective)
+    }
+}
+
+/// 一面：back = true 的那面转过 90° 才出现，另一面同时消失
+struct FlipFace: ViewModifier {
+    let back: Bool
+    @Environment(\.flipAngle) private var a
+    func body(content: Content) -> some View {
+        let m = a.truncatingRemainder(dividingBy: 360)
+        let showBack = m >= 90 && m < 270
+        content.opacity(showBack == back ? 1 : 0)
+    }
+}
+
 /// 6.3 黑金里弹页的底是纯黑
 struct BlackSheet: ViewModifier {
     func body(content: Content) -> some View {
@@ -254,9 +292,9 @@ struct DepthAppear: ViewModifier {
     @State private var on = false
     func body(content: Content) -> some View {
         content
-            .rotation3DEffect(.degrees(on || !Depth.on ? 0 : 24), axis: (1, 0, 0), anchor: .bottom, perspective: 0.5)
-            .scaleEffect(on || !Depth.on ? 1 : 0.94, anchor: .bottom)
-            .opacity(on ? 1 : 0.2)
-            .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) { on = true } }
+            .rotation3DEffect(.degrees(on || !Depth.on ? 0 : 10), axis: (1, 0, 0), anchor: .bottom, perspective: 0.5)
+            .scaleEffect(on || !Depth.on ? 1 : 0.98, anchor: .bottom)
+            .opacity(on ? 1 : 0.5)
+            .onAppear { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { on = true } }
     }
 }

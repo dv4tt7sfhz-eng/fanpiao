@@ -300,11 +300,11 @@ struct DailySignView: View {
         let s = Fun3.signs[Fun.dayIndex(Fun3.signs.count)]
         VStack(spacing: 14) {
             ZStack {
-                back.opacity(flipped ? 0 : 1)
-                front(s).opacity(flipped ? 1 : 0).rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                back.modifier(FlipFace(back: false))
+                front(s).rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0)).modifier(FlipFace(back: true))
             }
             .frame(height: 300)
-            .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            .modifier(FlipRotate(angle: flipped ? 180 : 0))
             .depthTilt(6, shine: true, radius: 28)
             .onTapGesture { withAnimation(.spring(response: 0.7, dampingFraction: 0.75)) { flipped.toggle() } }
             if flipped, let image {
@@ -395,7 +395,7 @@ struct LotView: View {
                     }
                     .padding(.horizontal, 16).padding(.vertical, 14)
                     .frame(width: 200)
-                    .background(LinearGradient(colors: [hx(0xffe680), hx(0xfec500)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .shadow(color: hx(0xfec500).opacity(0.35), radius: 14)
                     .offset(y: -214)
                     .id(i)
@@ -717,13 +717,13 @@ struct GuessPriceView: View {
         let diff = abs(guess - item.1)
         VStack(spacing: 14) {
             ZStack {
-                face(item.0, "你觉得多少钱？", false).opacity(shown ? 0 : 1)
+                face(item.0, "你觉得多少钱？", false).modifier(FlipFace(back: false))
                 face("¥\(item.1 == item.1.rounded() ? Fmt.n(item.1) : String(format: "%.1f", item.1))",
                      diff <= max(1, item.1 * 0.1) ? "猜得真准！" : guess > item.1 ? "猜贵了 ¥\(String(format: "%.1f", diff))" : "猜便宜了 ¥\(String(format: "%.1f", diff))", true)
-                    .opacity(shown ? 1 : 0).rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+                    .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0)).modifier(FlipFace(back: true))
             }
             .frame(height: 200)
-            .rotation3DEffect(.degrees(shown ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            .modifier(FlipRotate(angle: shown ? 180 : 0))
             HStack {
                 Text("我猜").foregroundStyle(PS.ink2)
                 Text("¥\(Int(guess))").font(.system(size: 30, weight: .black, design: .rounded)).foregroundStyle(PS.red).contentTransition(.numericText())

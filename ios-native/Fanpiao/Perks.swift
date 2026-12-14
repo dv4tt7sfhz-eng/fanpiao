@@ -361,7 +361,7 @@ enum Perk: String, CaseIterable, Identifiable {
         case .birthdays: return "寿"
         case .cooker: return "锅"
         case .swipeDish: return "滑"
-        case .pick30: return "30"
+        case .pick30: return "快"
         case .teaCal: return "茶"
         case .stockOpt: return "优"
         case .weekQ: return "问"
@@ -439,14 +439,24 @@ struct PerkSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $bus.open) { p in
-                if let h = model.home {
-                    PerkSheet(perk: p, h: h, d: DayPlan(h, hour: model.hour, skip: [])).environment(model)
-                        .presentationDetents([.medium, .large], selection: $detent)
+                Group {
+                    if let h = model.home {
+                        PerkSheet(perk: p, h: h, d: DayPlan(h, hour: model.hour, skip: [])).environment(model)
+                    } else {
+                        // 6.3.4 首页数据还没好（刚打开）：先给一块黑底，不出现灰色的空页
+                        Color.black.ignoresSafeArea()
+                    }
                 }
+                .presentationDetents([.medium, .large], selection: $detent)
+                .modifier(BlackSheet())
             }
             .onChange(of: bus.open) { _, p in if let p { detent = p.isToggle ? .medium : .large } }
             .sheet(isPresented: $bus.all) {
-                if let h = model.home { AllPerks(h: h, d: DayPlan(h, hour: model.hour, skip: [])).environment(model) }
+                Group {
+                    if let h = model.home { AllPerks(h: h, d: DayPlan(h, hour: model.hour, skip: [])).environment(model) }
+                    else { Color.black.ignoresSafeArea() }
+                }
+                .modifier(BlackSheet())
             }
             .sheet(isPresented: $bus.diff) { DiffSheet().environment(model).presentationDetents([.medium, .large]) }
     }
@@ -615,7 +625,7 @@ struct AllPerks: View {
 
     var body: some View {
         SheetFrame(title: "专属功能") {
-            EmblemHeader(kind: .perks)
+            EmblemHeader(kind: .perks, height: 150)
             Text("每种饭票人格都有自己的专属功能，你的排在最前面。别的类型的也能打开用。").font(.system(size: 14)).foregroundStyle(PS.ink2)
             // 自己的类型排第一个
             ForEach(Persona.types.filter { $0.code == Persona.code } + Persona.types.filter { $0.code != Persona.code }) { t in
@@ -917,7 +927,10 @@ struct PerkChips: View {
                         .padding(.horizontal, 12).frame(height: 34).glassCapsule()
                 }
             }
+            .padding(.horizontal, 16)
         }
+        // 6.3.4 一排按钮一直排到屏幕边（以前在内容边上被一刀切掉）
+        .padding(.horizontal, -16)
     }
 }
 

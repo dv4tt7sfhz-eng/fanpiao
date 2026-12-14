@@ -230,11 +230,11 @@ struct BlindBox: View {
                 Text(flipped ? "今天的首页是" : "今天的首页盲盒").font(.system(size: 17, weight: .heavy)).foregroundStyle(.white.opacity(0.8))
                     .contentTransition(.opacity)
                 ZStack {
-                    face(back: true).opacity(flipped ? 0 : 1)
-                    face(back: false).opacity(flipped ? 1 : 0).rotation3DEffect(.degrees(180), axis: (0, 1, 0))
+                    face(back: true).modifier(FlipFace(back: false))
+                    face(back: false).rotation3DEffect(.degrees(180), axis: (0, 1, 0)).modifier(FlipFace(back: true))
                 }
                 .frame(width: 220, height: 300)
-                .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (0, 1, 0), perspective: 0.6)
+                .modifier(FlipRotate(angle: flipped ? 180 : 0, axis: (0, 1, 0), perspective: 0.6))
                 .keyframeAnimator(initialValue: 0.0, trigger: shake) { v, a in v.rotationEffect(.degrees(a)) } keyframes: { _ in
                     KeyframeTrack { CubicKeyframe(-6, duration: 0.08); CubicKeyframe(6, duration: 0.1); CubicKeyframe(-4, duration: 0.1); CubicKeyframe(0, duration: 0.12) }
                 }

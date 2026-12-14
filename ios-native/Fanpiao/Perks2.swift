@@ -462,11 +462,11 @@ struct TalkCardsView: View {
         let t = Fun.talks[i % Fun.talks.count]
         VStack(spacing: 16) {
             ZStack {
-                face(t.0, "点一下看答案", front: true).opacity(flipped ? 0 : 1)
-                face(t.1, "饭桌冷知识", front: false).opacity(flipped ? 1 : 0).rotation3DEffect(.degrees(180), axis: (0, 1, 0))
+                face(t.0, "点一下看答案", front: true).modifier(FlipFace(back: false))
+                face(t.1, "饭桌冷知识", front: false).rotation3DEffect(.degrees(180), axis: (0, 1, 0)).modifier(FlipFace(back: true))
             }
             .frame(height: 230)
-            .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (0, 1, 0), perspective: 0.5)
+            .modifier(FlipRotate(angle: flipped ? 180 : 0))
             .onTapGesture { withAnimation(.spring(response: 0.6, dampingFraction: 0.75)) { flipped.toggle() } }
             .id(i)
             .transition(.asymmetric(insertion: .modifier(active: Tilt3D(y: -80, s: 0.8, o: 0), identity: Tilt3D()),

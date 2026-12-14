@@ -786,7 +786,10 @@ enum EatBuild {
         sp.blendMode = .additive; sp.isLightingEnabled = false
         let grow = CAKeyframeAnimation(); grow.values = [0.5, 1.6]
         sp.propertyControllers = [.size: SCNParticlePropertyController(animation: grow)]
-        steam.runAction(.sequence([.wait(duration: 0.8), .run { $0.addParticleSystem(sp) }]))
+        steam.runAction(.sequence([.wait(duration: 0.8), .run { $0.addParticleSystem(sp) }, .wait(duration: 1.3), .run { n in
+            // 6.3.4 退场前先停热气、把剩下的收掉（以前最后留一团灰色的烟）
+            sp.birthRate = 0
+        }, .wait(duration: 0.5), .run { $0.removeAllParticleSystems() }]))
         // 彩纸：从碗里炸出来（真 3D 小纸片，有物理、会转）
         let colors: [UIColor] = Look.gold
             ? [UIColor(red: 0.996, green: 0.773, blue: 0, alpha: 1), .white, UIColor(red: 1, green: 0.88, blue: 0.5, alpha: 1), UIColor(red: 0.72, green: 0.5, blue: 0, alpha: 1), .white]

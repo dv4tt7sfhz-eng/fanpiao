@@ -453,7 +453,7 @@ struct FlatEmblem: View {
 
     @ViewBuilder
     private var drawn: some View {
-        let gold = LinearGradient(colors: [hx(0xffe680), hx(0xfec500), hx(0xc88e00)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        let gold = LinearGradient(colors: [hx(0xffd34d), hx(0xfec500), hx(0xc88e00)], startPoint: .topLeading, endPoint: .bottomTrailing)
         ZStack {
             Circle()
                 .trim(from: 0.095, to: 0.905)
