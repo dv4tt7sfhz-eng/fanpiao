@@ -181,3 +181,98 @@ extension View {
         } else { self }
     }
 }
+
+// MARK: - 6.9.4 钛与光的打开动画
+//
+// 黑屏里先亮起一点光（0.3 秒）→ 长成钛金属光球，钛环转着落到位（光先动）→「fanpiao」细字从模糊里淡进来，
+// 一道光从左扫到右 → 停 1.2 秒 → 轻轻放大淡出，露出首页。点一下直接进。系统开了「减弱动态效果」时只淡入淡出。
+struct TiLaunchIntro: View {
+    let done: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var dot = false
+    @State private var orb = false
+    @State private var turn = -220.0
+    @State private var word = false
+    @State private var sweep: CGFloat = -0.4
+    @State private var out = false
+    @State private var finished = false
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            // 光球出来时，背后亮起一团很淡的冷光
+            RadialGradient(colors: [Color(hex: 0xdfe8ff).opacity(orb ? 0.12 : 0), .clear], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: 320)
+                .ignoresSafeArea()
+            VStack(spacing: 26) {
+                ZStack {
+                    // 一点光
+                    Circle().fill(Color.white).frame(width: 6, height: 6)
+                        .shadow(color: .white, radius: 10)
+                        .scaleEffect(dot ? 1 : 0.2)
+                        .opacity(dot && !orb ? 1 : 0)
+                    OrbView(size: 92, ringTurn: turn)
+                        .scaleEffect(orb ? 1 : 0.06)
+                        .opacity(orb ? 1 : 0)
+                        .blur(radius: orb ? 0 : 6)
+                }
+                .frame(height: 150)
+                Text("fanpiao")
+                    .font(.system(size: 34, weight: .light, design: .rounded))
+                    .tracking(8)
+                    .foregroundStyle(.white)
+                    .overlay {
+                        // 一道光从左扫到右
+                        GeometryReader { g in
+                            LinearGradient(colors: [.clear, .white.opacity(0.95), .clear], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: g.size.width * 0.38)
+                                .offset(x: g.size.width * sweep)
+                                .blendMode(.plusLighter)
+                        }
+                        .mask(Text("fanpiao").font(.system(size: 34, weight: .light, design: .rounded)).tracking(8))
+                    }
+                    .opacity(word ? 1 : 0)
+                    .blur(radius: word ? 0 : 8)
+                    .offset(y: word ? 0 : 10)
+                Text("下一顿，吃这个")
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.5))
+                    .opacity(word ? 1 : 0)
+            }
+            .offset(y: -24)
+        }
+        .opacity(out ? 0 : 1)
+        .scaleEffect(out ? 1.06 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture { finish() }
+        .task { await run() }
+        .accessibilityLabel("饭票")
+    }
+
+    private func run() async {
+        if reduce {
+            withAnimation(.easeOut(duration: 0.4)) { orb = true; word = true; turn = 0 }
+            try? await Task.sleep(for: .seconds(1.3))
+            finish()
+            return
+        }
+        withAnimation(.easeOut(duration: 0.3)) { dot = true }
+        try? await Task.sleep(for: .milliseconds(330))
+        withAnimation(.spring(response: 0.7, dampingFraction: 0.72)) { orb = true }
+        withAnimation(.spring(response: 1.15, dampingFraction: 0.8)) { turn = 0 }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.6)
+        try? await Task.sleep(for: .milliseconds(520))
+        withAnimation(.easeOut(duration: 0.6)) { word = true }
+        try? await Task.sleep(for: .milliseconds(320))
+        withAnimation(.easeInOut(duration: 0.95)) { sweep = 1.15 }
+        let hold = LaunchArgs.has("-fpIntroHold") ? 30.0 : 1.25
+        try? await Task.sleep(for: .seconds(hold))
+        finish()
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        withAnimation(.easeIn(duration: 0.35)) { out = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { done() }
+    }
+}

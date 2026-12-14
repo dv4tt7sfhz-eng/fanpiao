@@ -172,6 +172,7 @@ jobs:
             N="-fpHour 12.7 -fpEaten b"
             shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
             shotx k-warm 22 $H $N -fpHomeV 1
+            shotx k-intro 7 -fpIntro -fpIntroHold
             for v in 1 2 3 4; do shotx k-home$v 20 $H $N -fpHomeV $v; done
             shotx k-week 16 $H $N -fpTab 1
             for p in statement:ISTJ joyJar:INFP rank:ENTJ letter:INFP; do shotx k-${p%%:*} 18 $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*}; done

@@ -22,9 +22,12 @@ struct FanpiaoApp: App {
         // 5.4 第一次用时的提示
         FPTips.configure()
         // 6.1.1 先在后台把打开动画和常用页面的金色标志搭好（第一次打开那一页就不卡）
-        EmblemCache.shared.prewarm(["fanpiao"])
-        let later = [EmblemKind.perks.glyph(), "7", "我", "变", "5"]
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { EmblemCache.shared.prewarm(later) }
+        // 6.9.4 钛与光里打开动画和页面顶上都不用立体字了，不用先搭
+        if !Look.ti {
+            EmblemCache.shared.prewarm(["fanpiao"])
+            let later = [EmblemKind.perks.glyph(), "7", "我", "变", "5"]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { EmblemCache.shared.prewarm(later) }
+        }
         // 6.1.2 3D 管饭猫和 3D 食物模型也在后台先读进来；打开动画放完之前首页不建 3D 视图（不和动画抢主线程）
         if !Self.wantsIntro() { Boot.shared.introDone = true }
         // 6.9.2 管饭猫不用了，不再读 4.6 MB 的猫模型

@@ -580,6 +580,12 @@ struct LaunchIntro: View {
     @State private var flatIn = false
 
     var body: some View {
+        // 6.9.4 钛与光：一点光长成光球，钛环转进来，「fanpiao」细字淡进来、一道光扫过（不再用挤出来的立体字）
+        if Look.ti { TiLaunchIntro(done: done) } else { legacy }
+    }
+
+    @ViewBuilder
+    private var legacy: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             // 背后一团很淡的金光，标志停下时亮一下
