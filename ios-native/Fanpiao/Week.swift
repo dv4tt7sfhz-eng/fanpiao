@@ -28,14 +28,14 @@ struct WeekPage: View {
                             dayRow(d, i: i)
                         }
                     }
-                    .background(PS.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .solidCard(20)
                     .transition(.opacity)
                 } else {
                     Text("这周还没有记录。吃完一顿点一下「吃了」，这里就会有了。")
                         .font(.system(size: 14)).foregroundStyle(PS.ink2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(18)
-                        .background(PS.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .solidCard(20)
                 }
                 VStack(spacing: 8) {
                     link("scalemass.fill", "体重", weightText, .weight)
@@ -46,10 +46,12 @@ struct WeekPage: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 40)
+            // 6.6 整页跟着手机轻轻转（像拿着一块有厚度的玻璃）
+            .depthTilt(1.6)
         }
         .scrollIndicators(.hidden)
         .softEdges()
-        .background(PS.bg.ignoresSafeArea())
+        .background(PageBG())
         .task {
             rec = await model.records(7)
             try? await Task.sleep(for: .milliseconds(60))
@@ -70,7 +72,7 @@ struct WeekPage: View {
             stat("¥\(Fmt.n(grown ? spent : 0))", grown ? spent : 0, "这周花的饭钱", PS.ink)
         }
         .padding(.vertical, 18)
-        .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .solidCard(22)
     }
 
     private func stat(_ v: String, _ n: Double, _ l: String, _ c: Color) -> some View {
@@ -171,11 +173,12 @@ struct MyPage: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 40)
+            .depthTilt(1.6)
         }
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .softEdges()
-        .background(PS.bg.ignoresSafeArea())
+        .background(PageBG())
         .task {
             // 截图用：-fpMeScroll 滑到最下面看「用旧版界面」开关
             if LaunchArgs.has("-fpMeScroll") {
@@ -201,13 +204,13 @@ struct MyPage: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.home?.goalName ?? "我").font(.system(size: 20, weight: .heavy)).foregroundStyle(PS.ink)
                 if let h = model.home {
-                    Text("每天预算 ¥\(Fmt.n(h.budget)) · 已经连续 \(Fmt.n(h.streak)) 天").font(.system(size: 13)).foregroundStyle(PS.ink2)
+                    Text("每天预算 ¥\(Fmt.n(h.budget)) · 这周记了 \(Fmt.n(h.week ?? 0)) 天").font(.system(size: 13)).foregroundStyle(PS.ink2)
                 }
             }
             Spacer(minLength: 0)
         }
         .padding(16)
-        .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .solidCard(22)
     }
 
     private func group<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View {
@@ -240,7 +243,7 @@ struct MyRow: View {
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink3)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .solidCard(18)
         .contentShape(Rectangle())
     }
 }

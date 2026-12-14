@@ -498,6 +498,8 @@ enum PerkStore {
 final class PerkBus {
     static let shared = PerkBus()
     var open: Perk?
+    /// 6.6 从首页那一排的小卡片点开的：页面从那张小卡片里放大出来（从别处打开的不放大）
+    var zoomPerk: Perk?
     var all = false
     /// 6.2 「今天不一样」的弹页
     var diff = false
@@ -532,8 +534,18 @@ struct PerkSheets: ViewModifier {
                 }
                 .presentationDetents([.medium, .large], selection: $detent)
                 .modifier(BlackSheet())
+                .modifier(PerkZoom(id: "perk-\(p.rawValue)", on: bus.zoomPerk == p))
             }
-            .onChange(of: bus.open) { _, p in if let p { detent = p.isToggle ? .medium : .large } }
+            .onChange(of: bus.open) { _, p in
+                if let p { detent = p.isToggle ? .medium : .large }
+                else {
+                    // 关的时候页面要缩回那张小卡片：等缩完了再清掉
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(900))
+                        if bus.open == nil { bus.zoomPerk = nil }
+                    }
+                }
+            }
             .sheet(isPresented: $bus.all) {
                 Group {
                     if let h = model.home { AllPerks(h: h, d: DayPlan(h, hour: model.hour, skip: [])).environment(model) }
@@ -542,6 +554,15 @@ struct PerkSheets: ViewModifier {
                 .modifier(BlackSheet())
             }
             .sheet(isPresented: $bus.diff) { DiffSheet().environment(model).presentationDetents([.medium, .large]) }
+    }
+}
+
+/// 6.6 从小卡片点开的专属功能页：从那张卡片里放大出来；别处打开的照常从下面推上来
+private struct PerkZoom: ViewModifier {
+    let id: String
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.zoomFrom(id) } else { content }
     }
 }
 
@@ -580,7 +601,7 @@ struct HSPerks: View {
     }
 
     private func chip(_ p: Perk) -> some View {
-        Button { bus.open = p } label: {
+        Button { bus.zoomPerk = p; bus.open = p } label: {
             HStack(spacing: 7) {
                 Image(systemName: p.icon).font(.system(size: 13, weight: .bold)).foregroundStyle(hx(p.color))
                 Text(p.name).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
@@ -589,6 +610,8 @@ struct HSPerks: View {
             .glassCard(cornerRadius: 22, tint: hx(p.color).opacity(0.1), interactive: true)
         }
         .buttonStyle(.press(0.95))
+        // 6.6 页面从这张小卡片里放大出来
+        .zoomSource(id: "perk-\(p.rawValue)", radius: 22)
     }
 
     @ViewBuilder private var banners: some View {
@@ -723,10 +746,22 @@ struct AllPerks: View {
                 }
             }
         }
-        .sheet(item: $open) { p in PerkSheet(perk: p, h: h, d: d).environment(model).presentationDetents([.medium, .large]) }
+        .sheet(item: $open) { p in PerkSheet(perk: p, h: h, d: d).environment(model).presentationDetents([.medium, .large]).zoomFrom("perkrow-\(p.rawValue)") }
     }
 
+    /// 6.6 能打开的一行是按钮：按下去陷进去，页面从这一行放大出来
+    @ViewBuilder
     private func row(_ p: Perk) -> some View {
+        if p.isToggle {
+            rowBody(p)
+        } else {
+            Button { open = p } label: { rowBody(p) }
+                .buttonStyle(.press(0.97))
+                .zoomSource(id: "perkrow-\(p.rawValue)", radius: 18)
+        }
+    }
+
+    private func rowBody(_ p: Perk) -> some View {
         HStack(spacing: 12) {
             Image(systemName: p.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(hx(p.color))
                 .frame(width: 40, height: 40).background(hx(p.color).opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -745,7 +780,6 @@ struct AllPerks: View {
         .padding(12)
         .glassCard(cornerRadius: 18, interactive: !p.isToggle)
         .contentShape(Rectangle())
-        .onTapGesture { if !p.isToggle { open = p } }
     }
 }
 

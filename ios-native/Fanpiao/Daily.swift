@@ -245,7 +245,7 @@ struct DrinksRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 12)
-            .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .solidCard(18)
             .animation(.spring(response: 0.5, dampingFraction: 0.84), value: value)
         }
         .buttonStyle(.press(0.95))
@@ -437,7 +437,7 @@ struct DrinksSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14).padding(.vertical, 11)
-                    .background(PS.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .solidCard(14)
                 }
                 .buttonStyle(.press(0.95))
             }
@@ -726,7 +726,7 @@ struct TodayCheckCard: View {
                 .animation(.spring(response: 0.4, dampingFraction: 0.8), value: x.habits.map(\.done))
             }
             .padding(16)
-            .background(PS.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .solidCard(22)
             .animation(.spring(response: 0.42, dampingFraction: 0.86), value: x.mood == nil)
             .sheet(isPresented: $editHabits) { HabitsSheet() }
         }

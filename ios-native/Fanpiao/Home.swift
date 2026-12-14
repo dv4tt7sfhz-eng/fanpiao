@@ -506,8 +506,8 @@ struct HomeHeader: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Text(PF.date(d.h.date)).font(.system(size: 14, weight: .semibold)).foregroundStyle(PS.ink2)
-                if d.h.streak > 0 {
-                    Label("\(Fmt.n(d.h.streak)) 天", systemImage: "flame.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.red)
+                if let w = d.h.week, w > 0 {
+                    Label("这周记了 \(Fmt.n(w)) 天", systemImage: "checkmark.circle.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.done)
                 }
             }
             if d.proteinLeft > 0 {

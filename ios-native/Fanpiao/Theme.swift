@@ -54,9 +54,13 @@ struct Backdrop: View {
             // 6.5 钛与光：纯黑里飘着几团很淡的冷白光雾（玻璃卡片要有东西可以透、可以折射，不然发灰）
             ZStack {
                 Color.black
-                RadialGradient(colors: [Color(hex: 0x8e9bb0).opacity(0.22), .clear], center: UnitPoint(x: 0.1, y: -0.02), startRadius: 0, endRadius: 380)
-                RadialGradient(colors: [Color(hex: 0x6f7480).opacity(0.18), .clear], center: UnitPoint(x: 1.05, y: 0.42), startRadius: 0, endRadius: 360)
-                RadialGradient(colors: [Color(hex: 0x4a4f5a).opacity(0.22), .clear], center: UnitPoint(x: 0.0, y: 0.95), startRadius: 0, endRadius: 340)
+                // 6.6 光雾在最远的一层：手机一歪往反方向挪一点（比卡片上的光动得少）
+                ZStack {
+                    RadialGradient(colors: [Color(hex: 0x8e9bb0).opacity(0.22), .clear], center: UnitPoint(x: 0.1, y: -0.02), startRadius: 0, endRadius: 380)
+                    RadialGradient(colors: [Color(hex: 0x6f7480).opacity(0.18), .clear], center: UnitPoint(x: 1.05, y: 0.42), startRadius: 0, endRadius: 360)
+                    RadialGradient(colors: [Color(hex: 0x4a4f5a).opacity(0.22), .clear], center: UnitPoint(x: 0.0, y: 0.95), startRadius: 0, endRadius: 340)
+                }
+                .depthParallax(12)
             }
             .ignoresSafeArea()
         } else if Look.gold && accent.id.isEmpty {
@@ -86,22 +90,9 @@ extension View {
     @ViewBuilder
     func glassCard(cornerRadius: CGFloat = 26, tint: Color? = nil, interactive: Bool = false) -> some View {
         if Look.ti {
-            // 6.5 钛与光：磨砂玻璃。半透明 + 顶上一层亮 + 一圈左上亮、右下暗的切面反光 + 下面的影子（浮在背景上）
-            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            self.background {
-                ZStack {
-                    // 6.5.3 不用系统的磨砂材质（卡片在玻璃底栏下面时，系统会把底栏变成浅色），用半透明的深灰 + 一层很淡的白
-                    shape.fill(Color(hex: 0x1c1c1e).opacity(0.82))
-                    shape.fill(Color.white.opacity(0.025))
-                    if let tint { shape.fill(tint.opacity(0.22)) }
-                    shape.fill(LinearGradient(colors: [.white.opacity(0.08), .white.opacity(0)], startPoint: .top, endPoint: .center))
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.07), .white.opacity(0.03), .white.opacity(0.14)],
-                                                      startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                }
-                .compositingGroup()
-                .shadow(color: .black.opacity(0.55), radius: 18, x: 0, y: 12)
-            }
-            .contentShape(shape)
+            // 6.5 钛与光：磨砂玻璃。半透明 + 顶上一层亮 + 一圈切面反光 + 下面的影子（浮在背景上）
+            // 6.6 第 2 步：光跟着手机走、按下去陷进去、滑到屏幕边往后倒（见 TiGlass）
+            self.modifier(TiGlass(r: cornerRadius, tint: tint))
         } else if Look.gold {
             // 6.1.2 黑金：卡片是实心的深灰（#1C1C1E，和 Msats、苹果「健身」一样），纯黑底上玻璃没东西可折射，看起来发灰发脏
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)

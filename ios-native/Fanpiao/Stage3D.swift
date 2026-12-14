@@ -15,8 +15,10 @@ import CoreMotion
 
 enum Depth {
     static let key = "fp.depth3d"
+    /// 截图时强制平面（只读一次）
+    static let flatArg = LaunchArgs.has("-fpFlat")
     static var on: Bool {
-        if LaunchArgs.has("-fpFlat") { return false }
+        if flatArg { return false }
         return (UserDefaults.standard.object(forKey: key) as? Bool ?? true) && !UIAccessibility.isReduceMotionEnabled
     }
 }
@@ -61,8 +63,10 @@ final class Tilt {
             let a = m.attitude.copy() as! CMAttitude
             if let r = self.ref { a.multiply(byInverseOf: r) }
             let tr = max(-1, min(1, a.roll / 0.5)), tp = max(-1, min(1, a.pitch / 0.5))
-            self.roll += (tr - self.roll) * 0.18
-            self.pitch += (tp - self.pitch) * 0.18
+            // 6.6 手机放着不动时不再每帧都通知界面重画（玻璃卡片的光都跟着它，省电）
+            let nr = self.roll + (tr - self.roll) * 0.18, np = self.pitch + (tp - self.pitch) * 0.18
+            if abs(nr - self.roll) > 0.0015 { self.roll = nr }
+            if abs(np - self.pitch) > 0.0015 { self.pitch = np }
             Tilt.rawRoll = self.roll; Tilt.rawPitch = self.pitch
             // 漂移校正：每帧把参考姿势往现在挪一点点
             if abs(a.roll) > 0.9 || abs(a.pitch) > 0.9 { self.ref = m.attitude.copy() as? CMAttitude }
@@ -765,7 +769,7 @@ struct DepthToggle: View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("立体效果").font(.system(size: 15, weight: .bold))
-                Text("3D 光球、3D 的「吃了」和烟花、手机一歪卡片跟着转。觉得晕或想省电就关掉").font(.system(size: 12)).foregroundStyle(PS.ink2)
+                Text("3D 的「吃了」和烟花、手机一歪卡片和玻璃上的光跟着动、列表滑到边上往后倒。觉得晕或想省电就关掉").font(.system(size: 12)).foregroundStyle(PS.ink2)
             }
         }
         .padding(14)

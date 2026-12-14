@@ -391,7 +391,7 @@ struct HomeStyled: View {
         if let t = Persona.type, LaunchArgs.has("-fpMBTI"), t.nonum != (model.home?.nonum ?? false) {
             await model.herSet(["nonum": t.nonum])
         }
-        if ["-fpEatDemo", "-fpScrollDemo", "-fpSheetDemo", "-fpMissedDemo", "-fpDrinkDemo"].contains(where: { LaunchArgs.has($0) }) {
+        if ["-fpEatDemo", "-fpScrollDemo", "-fpSheetDemo", "-fpMissedDemo", "-fpDrinkDemo", "-fpHomeScroll"].contains(where: { LaunchArgs.has($0) }) {
             while !ui.ready { try? await Task.sleep(for: .milliseconds(100)) }
         }
         if let s = LaunchArgs.value("-fpChange") {
@@ -516,9 +516,11 @@ struct HSTop: View {
             .padding(4)
             .glassCapsule(interactive: false)
             Spacer(minLength: 0)
-            if h.streak > 0 {
-                Label("\(Fmt.n(h.streak)) 天", systemImage: "flame.fill")
-                    .font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.red)
+            // 6.6 文档说不做「断了就清零」的火焰连续打卡：只说这周记了几天（周一重新数，不会因为漏一天清零）
+            if let w = h.week, w > 0 {
+                Label("这周记了 \(Fmt.n(w)) 天", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.done)
+                    .lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.horizontal, 12).frame(height: 40)
                     .glassCapsule(interactive: false)
             }
@@ -1220,7 +1222,7 @@ struct HSCalendar: View {
             VStack(spacing: 0) {
                 Text(String(PF.date(h.date).suffix(2))).font(.system(size: 12, weight: .bold)).foregroundStyle(PS.red)
                 Text("\(day)").font(.num(54, .black)).foregroundStyle(.white)
-                Text("连续记了 \(Fmt.n(h.streak)) 天").font(.system(size: 11.5, weight: .bold)).foregroundStyle(PS.ink2)
+                Text("这周记了 \(Fmt.n(h.week ?? 0)) 天").font(.system(size: 11.5, weight: .bold)).foregroundStyle(PS.ink2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -1450,9 +1452,9 @@ struct HSTicketHome: View {
                 Image(systemName: "yensign.circle.fill").foregroundStyle(hx(0xffd27a))
                 Text("已花 ¥\(Fmt.yuan(D.spent)) · \(D.moneyLine)").foregroundStyle(D.overWarn ? PS.warn : PS.ink2)
                 Spacer()
-                if D.h.streak > 0 {
-                    Image(systemName: "flame.fill").foregroundStyle(PS.red)
-                    Text("连续 \(Fmt.n(D.h.streak)) 天")
+                if let w = D.h.week, w > 0 {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(PS.done)
+                    Text("这周记了 \(Fmt.n(w)) 天")
                 }
             }
             .font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)

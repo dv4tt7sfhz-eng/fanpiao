@@ -15,13 +15,24 @@ struct PressStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let down = configuration.isPressed
+        let ti = Look.tiNow
         configuration.label
+            // 6.6 钛与光：告诉里面的玻璃卡片「正被按着」——亮线先暗下来、上沿压一道暗影、影子收短（光先动，卡片后动）
+            .environment(\.tiPressed, down)
             .scaleEffect(down && !reduce ? scale : 1)
             // 6.0 立体：按下去像往屏幕里压了一下（上边往里倒一点）
-            .rotation3DEffect(.degrees(down && !reduce && Depth.on ? 9 : 0), axis: (1, 0, 0), anchor: .bottom, perspective: 0.6)
-            .opacity(down ? 0.86 : 1)
+            .rotation3DEffect(.degrees(down && !reduce && Depth.on ? (ti ? 7 : 9) : 0), axis: (1, 0, 0), anchor: .bottom, perspective: 0.6)
+            // 钛与光里不靠变淡（玻璃变淡会透出后面），靠光和影子
+            .opacity(down ? (ti ? 0.95 : 0.86) : 1)
             .animation(down ? .spring(response: 0.16, dampingFraction: 0.9) : .spring(response: 0.38, dampingFraction: 0.6), value: down)
     }
+}
+
+extension EnvironmentValues {
+    /// 6.6 外面的按钮正被按着：里面的玻璃卡片陷进去
+    @Entry var tiPressed: Bool = false
+    /// 6.6 外面一层卡片已经在「滑到屏幕边往后倒」，里面的卡片不再倒一次
+    @Entry var tiInFall: Bool = false
 }
 
 extension ButtonStyle where Self == PressStyle {

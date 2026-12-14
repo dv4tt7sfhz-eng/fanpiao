@@ -38,12 +38,8 @@ struct OrbView: View {
             Circle()
                 .strokeBorder(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.08), .white.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: max(1, size * 0.025))
                 .frame(width: size, height: size)
-            // 左上角的高光点
-            Ellipse()
-                .fill(LinearGradient(colors: [.white.opacity(0.9), .white.opacity(0.2)], startPoint: .top, endPoint: .bottom))
-                .frame(width: size * 0.3, height: size * 0.16)
-                .rotationEffect(.degrees(-28))
-                .offset(x: -size * 0.19, y: -size * 0.26)
+            // 左上角的高光点（6.6 跟着手机走：玻璃珠转着接光）
+            OrbGlint(size: size)
             ring(back: false)
         }
         .frame(width: size * 1.4, height: size * 1.4)
@@ -59,5 +55,21 @@ struct OrbView: View {
             .frame(width: size * 1.34, height: size * 0.4)
             .rotationEffect(.degrees(-16))
             .opacity(back ? 0.55 : 1)
+    }
+}
+
+/// 6.6 光球上的高光点：手机一歪，反光在玻璃珠上滑（只有光在动，珠子不动）
+private struct OrbGlint: View {
+    let size: CGFloat
+    @State private var m = Tilt.shared
+    var body: some View {
+        let live = Depth.on
+        let rx = CGFloat(live ? m.roll : 0), py = CGFloat(live ? m.pitch : 0)
+        Ellipse()
+            .fill(LinearGradient(colors: [.white.opacity(0.9), .white.opacity(0.2)], startPoint: .top, endPoint: .bottom))
+            .frame(width: size * 0.3, height: size * 0.16)
+            .rotationEffect(.degrees(Double(-28 + rx * 16)))
+            .offset(x: -size * 0.19 + rx * size * 0.11, y: -size * 0.26 + py * size * 0.06)
+            .onAppear { if live { m.start() } }
     }
 }
