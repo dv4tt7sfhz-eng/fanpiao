@@ -146,13 +146,30 @@ struct DailyTasksView: View {
     @AppStorage("fp.tasksDone") private var doneRaw = ""
     @State private var text = ""
     @State private var shown = false
+    /// 按今天的数据自动判断的几件事
+    private var auto: [(String, Bool)] {
+        var a: [(String, Bool)] = []
+        for m in h.meals where !m.items.isEmpty && !m.skip {
+            a.append((m.name + "照计划吃", m.items.allSatisfy { $0.done }))
+        }
+        a.append(("蛋白吃够 " + Fmt.n(h.T.protein) + "g", h.eaten.p >= h.T.protein - 2))
+        a.append(("饭钱不超 ¥" + Fmt.n(h.budget), h.eaten.cost <= h.budget + 0.01))
+        return a
+    }
+    private var mine: [String] { extra.split(separator: "\n").map(String.init) }
+    private var doneSet: Set<String> {
+        let p = AppModel.today + "#"
+        var s = Set<String>()
+        for l in doneRaw.split(separator: "\n") where l.hasPrefix(p) { s.insert(String(l.dropFirst(p.count))) }
+        return s
+    }
+
     var body: some View {
-        let auto: [(String, Bool)] = h.meals.filter { !$0.items.isEmpty && !$0.skip }.map { m in ("\(m.name)照计划吃", m.items.allSatisfy(\.done)) }
-            + [("蛋白吃够 \(Fmt.n(h.T.protein))g", h.eaten.p >= h.T.protein - 2), ("饭钱不超 ¥\(Fmt.n(h.budget))", h.eaten.cost <= h.budget + 0.01)]
-        let mine = extra.split(separator: "\n").map(String.init)
-        let doneSet = Set(doneRaw.split(separator: "\n").map(String.init).filter { $0.hasPrefix(AppModel.today + "#") }.map { String($0.dropFirst(AppModel.today.count + 1)) })
+        let auto = self.auto
+        let mine = self.mine
+        let doneSet = self.doneSet
         let total = auto.count + mine.count
-        let got = auto.filter(\.1).count + mine.filter { doneSet.contains($0) }.count
+        let got = auto.filter { $0.1 }.count + mine.filter { doneSet.contains($0) }.count
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("今天").font(.system(size: 15, weight: .heavy)).foregroundStyle(PS.ink2)
@@ -277,6 +294,37 @@ struct BirthdaysView: View {
 // MARK: ISTP 电锅计时（宿舍电锅：按功率算几分钟，到点提醒）
 
 struct CookerView: View {
+    /// 3D 的锅：锅身 + 盖子，煮的时候盖子会轻轻跳、冒白气
+    private func pot(left: Double?, t: Double, mins: Double) -> some View {
+        let cooking: Bool = (left ?? 0) > 0
+        let bob: CGFloat = cooking ? CGFloat(abs(sin(t * 6))) * 5 : 0
+        var label = "\(Int(mins.rounded())) 分钟"
+        if let l = left { label = l > 0 ? String(format: "%d:%02d", Int(l) / 60, Int(l) % 60) : "好了！" }
+        return VStack(spacing: 12) {
+            ZStack {
+                Ellipse().fill(hx(0x2c2c2e)).frame(width: 150, height: 34).offset(y: 52)
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(LinearGradient(colors: [hx(0x3a3a3c), hx(0x1c1c1e)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 150, height: 96)
+                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(hx(0xfec500).opacity(0.45), lineWidth: 1.2))
+                Capsule().fill(LinearGradient(colors: [hx(0xffd34d), hx(0xfec500)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 164, height: 18).offset(y: -50 - bob)
+                if cooking {
+                    ForEach(0..<3, id: \.self) { k in
+                        let rise: Double = (t * 30 + Double(k) * 17).truncatingRemainder(dividingBy: 40)
+                        Circle().fill(.white.opacity(0.18)).frame(width: 18, height: 18).blur(radius: 5)
+                            .offset(x: CGFloat(k - 1) * 30, y: -80 - CGFloat(rise))
+                    }
+                }
+                Text(label).font(.system(size: 26, weight: .black, design: .rounded)).foregroundStyle(.white).contentTransition(.numericText())
+            }
+            .frame(height: 190)
+            .rotation3DEffect(.degrees(12), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+            Text(foods[food].2).font(.system(size: 13.5)).foregroundStyle(PS.ink2)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     private let foods: [(String, Double, String)] = [("鸡胸肉 200 克", 14, "切成小块熟得快，筷子能扎穿就好"), ("鸡蛋 2 个", 9, "冷水下锅；喜欢溏心就 7 分钟"),
                                                      ("西兰花一把", 4, "水开再放，颜色翠绿就捞"), ("挂面一把", 5, "水开下面，中间加一次冷水"), ("速冻饺子 15 个", 8, "浮起来再煮 2 分钟")]
     @State private var food = 0
@@ -299,31 +347,7 @@ struct CookerView: View {
                 }
             }
             TimelineView(.periodic(from: .now, by: 0.5)) { tl in
-                let left = end.map { max(0, $0.timeIntervalSince(tl.date)) }
-                VStack(spacing: 12) {
-                    ZStack {
-                        // 3D 的锅：锅身 + 盖子，煮的时候盖子会轻轻跳、冒白气
-                        Ellipse().fill(hx(0x2c2c2e)).frame(width: 150, height: 34).offset(y: 52)
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .fill(LinearGradient(colors: [hx(0x3a3a3c), hx(0x1c1c1e)], startPoint: .top, endPoint: .bottom))
-                            .frame(width: 150, height: 96)
-                            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(hx(0xfec500).opacity(0.45), lineWidth: 1.2))
-                        Capsule().fill(LinearGradient(colors: [hx(0xffe680), hx(0xfec500)], startPoint: .top, endPoint: .bottom))
-                            .frame(width: 164, height: 18).offset(y: -50 - (left.map { $0 > 0 ? CGFloat(abs(sin(tl.date.timeIntervalSince1970 * 6))) * 5 : 0 } ?? 0))
-                        if let l = left, l > 0 {
-                            ForEach(0..<3, id: \.self) { k in
-                                Circle().fill(.white.opacity(0.18)).frame(width: 18, height: 18).blur(radius: 5)
-                                    .offset(x: CGFloat(k - 1) * 30, y: -80 - CGFloat((tl.date.timeIntervalSince1970 * 30 + Double(k) * 17).truncatingRemainder(dividingBy: 40)))
-                            }
-                        }
-                        Text(left.map { $0 > 0 ? String(format: "%d:%02d", Int($0) / 60, Int($0) % 60) : "好了！" } ?? "\(Int(mins.rounded())) 分钟")
-                            .font(.system(size: 26, weight: .black, design: .rounded)).foregroundStyle(.white).contentTransition(.numericText())
-                    }
-                    .frame(height: 190)
-                    .rotation3DEffect(.degrees(12), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-                    Text(foods[food].2).font(.system(size: 13.5)).foregroundStyle(PS.ink2)
-                }
-                .frame(maxWidth: .infinity)
+                pot(left: end.map { max(0, $0.timeIntervalSince(tl.date)) }, t: tl.date.timeIntervalSince1970, mins: mins)
             }
             GoldButton(title: end == nil ? "开始煮，到点提醒我" : "停下", icon: end == nil ? "timer" : "stop.fill") {
                 if end == nil {
@@ -480,8 +504,7 @@ struct TeaCalendarView: View {
         let first = cal.date(from: comps) ?? now
         let days = cal.range(of: .day, in: .month, for: now)?.count ?? 30
         let lead = (cal.component(.weekday, from: first) + 5) % 7      // 周一开头
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM"
-        let ym = f.string(from: now)
+        let ym = Self.ym(now)
         let set = Set(raw.split(separator: ",").map(String.init))
         let mine = set.filter { $0.hasPrefix(ym) }.count
         VStack(alignment: .leading, spacing: 12) {
@@ -514,6 +537,11 @@ struct TeaCalendarView: View {
             .padding(12).glassCard(cornerRadius: 20)
             Text(mine >= 8 ? "这个月有点多啦，下一杯试试三分糖或无糖豆浆。" : "点一下哪天喝了。少糖的不算罪过，开心最重要。").font(.system(size: 13)).foregroundStyle(PS.ink2)
         }
+    }
+    static func ym(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM"
+        return f.string(from: d)
     }
     private func toggle(_ k: String) {
         var s = Set(raw.split(separator: ",").map(String.init))
