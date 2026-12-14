@@ -84,7 +84,6 @@ extension View {
 
     /// iOS 26：内容滑到顶栏、底栏下面时是柔和地变模糊，而不是一刀切掉
     @ViewBuilder
-    @ViewBuilder
     func softEdges() -> some View {
         if #available(iOS 26.0, *) {
             // 6.2.2 黑金：底栏（记一笔 + 标签栏）后面用系统的「硬」边：内容滑到下面就被挡住，不再从玻璃里透出数字
