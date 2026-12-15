@@ -442,10 +442,14 @@ struct ExplainPlayer: View {
             let local = t - Double(i) * per
             let b = topic.beats[i]
             ZStack {
+                // 背景一团光，跟着每一幕慢慢挪（放在 overlay 里：480 宽的圆不能把整页撑宽，不然字会被切掉左边）
                 Color.black.ignoresSafeArea()
-                // 背景一团光，跟着每一幕慢慢挪
-                Circle().fill(RadialGradient(colors: [b.tone.opacity(0.18), .clear], center: .center, startRadius: 0, endRadius: 240))
-                    .frame(width: 480, height: 480).offset(x: CGFloat(sin(t * 0.3)) * 40, y: -120 + CGFloat(cos(t * 0.25)) * 30)
+                    .overlay {
+                        Circle().fill(RadialGradient(colors: [b.tone.opacity(0.18), .clear], center: .center, startRadius: 0, endRadius: 240))
+                            .frame(width: 480, height: 480).offset(x: CGFloat(sin(t * 0.3)) * 40, y: -120 + CGFloat(cos(t * 0.25)) * 30)
+                            .allowsHitTesting(false)
+                    }
+                    .clipped()
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 4) {
                         ForEach(topic.beats.indices, id: \.self) { k in
@@ -486,6 +490,7 @@ struct ExplainPlayer: View {
                         .frame(maxWidth: .infinity).padding(.bottom, 20)
                 }
                 .padding(.horizontal, 26)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .id(i)
             }
             .contentShape(Rectangle())
