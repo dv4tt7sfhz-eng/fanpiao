@@ -1,8 +1,8 @@
 package com.benwo.benwo
 
 /**
- * 本地分类器（第一版）：先看是哪个 App，再看屏幕上的文字，判断你在干什么。
- * 全部在手机上算，不联网。以后可以把这里换成真正的小模型（TensorFlow Lite），接口不用变。
+ * 规则分类器：先看是哪个 App，再看屏幕上的文字，判断你在干什么（很快，每 30 秒都跑）。
+ * 打开本地大脑后，大脑会在这个基础上再判断一次，更准。全部在手机上算，不联网。
  *
  * 类别：study 学习 / reading 阅读 / chat 聊天 / tool 工具 / news 新闻 / shortvideo 短视频 /
  *      feed 刷信息流 / video 长视频 / game 游戏 / shopping 购物 / adult 成人内容 / other 其他
@@ -56,6 +56,7 @@ object Classifier {
     private val studyWords = listOf(
         "学习", "课程", "教程", "讲解", "复习", "考试", "单词", "英语", "数学", "物理", "化学", "编程", "论文", "笔记", "网课",
         "知识点", "lecture", "tutorial", "course", "vocabulary", "grammar",
+        "讲座", "习题", "考研", "四级", "六级", "高数", "线代", "微积分", "定理", "公式", "作业", "期末", "公开课", "第一讲", "章节",
     )
     private val funWords = listOf("搞笑", "鬼畜", "直播", "抽奖", "八卦", "吃瓜", "综艺", "短剧", "整活", "名场面", "颜值", "热搜", "爆笑")
 

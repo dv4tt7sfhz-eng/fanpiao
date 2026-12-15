@@ -62,7 +62,7 @@ class BrainCore(
                         backend = be,
                         visionBackend = vb,
                         audioBackend = null,
-                        maxNumTokens = 4096,
+                        maxNumTokens = 6144, // 离线排计划时输入加输出能有五六千个 token
                         maxNumImages = if (vision) 1 else null,
                         cacheDir = cacheDir,
                     )
@@ -270,7 +270,7 @@ class BrainCore(
 - say：对用户说的一句话。温和、具体、不说教，不超过 30 个字，最好提到他的目标或下一个任务。
 
 怎么决定 action：
-1. 学习、阅读、工作、正常聊天、导航、付款、查资料：none。
+1. 学习、阅读、工作、正常聊天、导航、付款、查资料：none。看网课、教程、讲座这类学习视频也算学习（cat 是 study），不管是不是目标里的科目。
 2. 色情或明显裸露的内容：cat 是 adult，action 是 lock。只有文字或画面明确是色情时才这样判断；泳装、健身、医学、新闻报道都不算。画面检测分数只供参考，图表、文字截图常常会被误报。
 3. 短视频、刷信息流、游戏、娱乐视频：
    - 刚开始玩、今天的任务都做完了、或者正在休息：none 或 nudge。
@@ -282,6 +282,7 @@ class BrainCore(
 例子：
 - 抖音，最近 30 分钟刷了 22 分钟，21:00 的背单词已经过了时间 → {"doing":"在抖音刷搞笑视频","cat":"shortvideo","on_goal":false,"risk":70,"action":"wait","say":"刷了20多分钟了，先把21点的背单词做了吧"}
 - 百词斩，屏幕上是单词和例句 → {"doing":"在百词斩背四级单词","cat":"study","on_goal":true,"risk":5,"action":"none","say":"背得不错，继续保持"}
+- 哔哩哔哩，屏幕上是「线性代数 第3讲」 → {"doing":"在B站看线性代数网课","cat":"study","on_goal":true,"risk":10,"action":"none","say":"认真听课，记得做笔记"}
 - 浏览器里是色情网站 → {"doing":"在看色情网站","cat":"adult","on_goal":false,"risk":95,"action":"lock","say":"先离开这里，起来走一走、洗把脸"}
 
 只输出一个 JSON 对象，字段顺序：doing、cat、on_goal、risk、action、say。"""

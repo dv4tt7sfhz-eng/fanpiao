@@ -306,6 +306,24 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('新用户看到上手清单，可以关掉', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final s = makeStore()
+      ..bigFive = []
+      ..habits = []
+      ..brain = BrainSettings();
+    await show(tester, Scaffold(body: TodayPage(store: s, onRoll: () {})));
+    expect(find.text('上手清单'), findsOneWidget);
+    expect(find.text('下载本地大脑'), findsOneWidget);
+    await tester.tap(find.text('不用了'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(s.onboardDone, true);
+    expect(find.text('上手清单'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('iPhone 上也能打开这些页面', (tester) async {
     Guard.testPlatform = 'ios';
     tester.view.physicalSize = const Size(1179, 2556);

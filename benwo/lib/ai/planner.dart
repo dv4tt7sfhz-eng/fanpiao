@@ -187,7 +187,8 @@ $_format''';
     final today = s.dayOf(g, t);
     final start = today != null && today.tasks.any((x) => x.done) ? addDays(t, 1) : t;
     final w = s.currentWeek(g, t);
-    final hasW = p.weeks.isNotEmpty;
+    // 每周安排用完了（比如本地大脑只排了 4 周），就请 AI 从本周开始重新写
+    final hasW = p.weeks.isNotEmpty && s.weekNo(g, t) <= p.weeks.length;
     final user = '''今天是 $t（${weekdayCn(t)}）。
 【用户作息】${_profileText(s)}
 【目标】${g.describe()}

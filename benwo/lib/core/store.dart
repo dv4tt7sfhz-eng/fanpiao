@@ -38,6 +38,7 @@ class AppStore extends ChangeNotifier {
   String reviewAt = '21:30';
   int retestDays = 60;
   int tipShift = 0;
+  bool onboardDone = false;
 
   /// 本地大脑是否可以用（模型已下载并打开）；由「本地大脑」页面刷新
   bool brainReady = false;
@@ -77,6 +78,7 @@ class AppStore extends ChangeNotifier {
         reviewAt = '${m['reviewAt'] ?? '21:30'}';
         retestDays = m['retestDays'] is int ? m['retestDays'] as int : 60;
         tipShift = m['tipShift'] is int ? m['tipShift'] as int : 0;
+        onboardDone = m['onboardDone'] == true;
       } catch (_) {
         // 数据坏了就从空白开始，不让 App 打不开
       }
@@ -109,6 +111,7 @@ class AppStore extends ChangeNotifier {
       'reviewAt': reviewAt,
       'retestDays': retestDays,
       'tipShift': tipShift,
+      'onboardDone': onboardDone,
     };
     await _sp?.setString(_key, jsonEncode(m));
     await Guard.pushConfig(this);

@@ -100,7 +100,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (s.goals.isEmpty) return GoalFormPage(store: s, first: true);
     return Scaffold(
       body: IndexedStack(index: tab, children: [
-        TodayPage(store: s, onRoll: _roll),
+        TodayPage(
+            store: s,
+            onRoll: _roll,
+            onTab: (i) {
+              setState(() => tab = i);
+              if (i == 2) guardKey.currentState?.refresh();
+            }),
         PlanPage(key: planKey, store: s),
         GuardPage(key: guardKey, store: s),
         GrowthPage(store: s),
