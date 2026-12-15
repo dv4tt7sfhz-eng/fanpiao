@@ -11,20 +11,20 @@ import SwiftUI
 extension Perk {
     static let meta7: [Perk: PerkMeta6] = [
         .eatCount: .init(owner: "ISTJ", name: "吃过次数", sub: "最近一个月，每样东西吃过几天、花了多少", icon: "number.square", glyph: "次"),
-        .seasonVeg: .init(owner: "ISFJ", name: "当季便宜菜", sub: "这个月正当季的菜和水果，通常又新鲜又便宜", icon: "leaf.circle", glyph: "季"),
+        .seasonVeg: .init(owner: "ISFJ", name: "当季便宜菜", sub: "这个月正当季的菜和水果，通常又新鲜又便宜", icon: "leaf.circle", glyph: "蔬"),
         .outRatio: .init(owner: "ESTJ", name: "外卖占比", sub: "这一周的饭，食堂、外卖、宿舍各占几顿、各花多少", icon: "chart.pie", glyph: "占"),
         .shareList: .init(owner: "ESFJ", name: "宿舍购物清单", sub: "宿舍一起要买的东西放一个清单，谁买了就勾掉", icon: "checklist", glyph: "单"),
-        .priceLog: .init(owner: "ISTP", name: "网购价格记录", sub: "记下每次买的价格，下次一眼知道现在贵不贵", icon: "tag", glyph: "价"),
+        .priceLog: .init(owner: "ISTP", name: "网购价格记录", sub: "记下每次买的价格，下次一眼知道现在贵不贵", icon: "tag", glyph: "码"),
         .colorMood: .init(owner: "ISFP", name: "心情配色", sub: "选一个今天想要的颜色，推荐那个颜色的吃的", icon: "circle.lefthalf.filled", glyph: "色"),
         .bestMeal: .init(owner: "ESTP", name: "今日最佳一顿", sub: "评出今天吃得最值的一顿，给它点个赞", icon: "star", glyph: "佳"),
-        .happyScore: .init(owner: "ESFP", name: "快乐指数", sub: "每顿吃完打个开心分，看哪些饭最让你开心", icon: "sun.max", glyph: "乐"),
+        .happyScore: .init(owner: "ESFP", name: "快乐指数", sub: "每顿吃完打个开心分，看哪些饭最让你开心", icon: "sun.max", glyph: "悦"),
         .decisionLog: .init(owner: "INTJ", name: "决策日志", sub: "每次改方案写一句为什么，以后回看", icon: "doc.text.magnifyingglass", glyph: "志"),
-        .gratitude: .init(owner: "INFJ", name: "感恩一餐", sub: "记下今天让你感谢的一顿饭", icon: "heart.text.square", glyph: "谢"),
+        .gratitude: .init(owner: "INFJ", name: "感恩一餐", sub: "记下今天让你感谢的一顿饭", icon: "heart.text.square", glyph: "恩"),
         .missReview: .init(owner: "ENTJ", name: "没吃够复盘", sub: "蛋白没吃够的那天选个原因，看哪种最多", icon: "arrow.uturn.backward.circle", glyph: "复"),
         .friendMenu: .init(owner: "ENFJ", name: "推荐给朋友的菜单", sub: "按朋友的目标和加餐预算，挑几样最值得加的，直接发过去", icon: "paperplane", glyph: "荐"),
         .weeklyFact: .init(owner: "INTP", name: "每周冷知识", sub: "每周一条营养冷知识，标好证据强不强", icon: "text.book.closed", glyph: "知"),
         .emoEat: .init(owner: "INFP", name: "情绪进食理解卡", sub: "难过的时候吃多了，看看这几张卡", icon: "cloud.rain", glyph: "懂"),
-        .freshness: .init(owner: "ENTP", name: "新鲜度提醒", sub: "同一样连着吃了 3 天，给一个差不多价钱的新选择", icon: "arrow.triangle.2.circlepath", glyph: "新"),
+        .freshness: .init(owner: "ENTP", name: "新鲜度提醒", sub: "同一样连着吃了 3 天，给一个差不多价钱的新选择", icon: "arrow.triangle.2.circlepath", glyph: "换"),
         .moodBand: .init(owner: "ENFP", name: "心情光带", sub: "一周的心情连成一条光，越开心越亮", icon: "waveform", glyph: "光"),
     ]
 }
