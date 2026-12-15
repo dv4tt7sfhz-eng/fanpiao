@@ -1,0 +1,42 @@
+# 本我（Flutter）：在云端苹果电脑上编出没签名的 iPhone 安装包，用来检查 iOS 代码能不能编过。
+# 安卓安装包在 benwo/downloads/ 里，不在这里编（正式签名文件不进仓库）。
+name: 本我 iPhone 版（Flutter）
+on:
+  push:
+    branches: [benwo]
+    paths: ['benwo/**', '.github/workflows/benwo.yml']
+  workflow_dispatch:
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: 选 Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "用 $X"
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: 编译 iPhone 版（不签名）
+        working-directory: benwo
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign 2>&1 | tee ../ios-build.log
+          test -d build/ios/iphoneos/Runner.app
+          mkdir -p Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry ../benwo-unsigned.ipa Payload
+      - name: 上传编译日志（失败时看）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: ios-build.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benwo-ios-unsigned
+          path: benwo-unsigned.ipa

@@ -1,0 +1,200 @@
+// 数据结构：作息、目标、长期安排（每周）、最近3天的详细任务、AI 设置、守护设置。
+import 'dart:math';
+
+String _s(Map m, String k, [String d = '']) => m[k] == null ? d : m[k].toString();
+int _i(Map m, String k, [int d = 0]) => m[k] is int ? m[k] as int : int.tryParse('${m[k]}') ?? d;
+bool _b(Map m, String k, [bool d = false]) => m[k] is bool ? m[k] as bool : d;
+List _l(Map m, String k) => m[k] is List ? m[k] as List : const [];
+
+String newId() =>
+    '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 20).toRadixString(36)}';
+
+class Profile {
+  String wake, sleep, busy, focus, notes;
+  Profile({this.wake = '07:00', this.sleep = '23:30', this.busy = '', this.focus = '晚上', this.notes = ''});
+  Map<String, dynamic> toJson() => {'wake': wake, 'sleep': sleep, 'busy': busy, 'focus': focus, 'notes': notes};
+  factory Profile.fromJson(Map m) => Profile(
+      wake: _s(m, 'wake', '07:00'),
+      sleep: _s(m, 'sleep', '23:30'),
+      busy: _s(m, 'busy'),
+      focus: _s(m, 'focus', '晚上'),
+      notes: _s(m, 'notes'));
+  String describe() => '起床 $wake，睡觉 $sleep；固定安排：${busy.isEmpty ? '未填' : busy}；精力最好的时段：$focus；其他：${notes.isEmpty ? '无' : notes}';
+}
+
+class TaskItem {
+  String id, time, title, how, tip;
+  int min;
+  bool done, skip;
+  int? doneAt;
+  TaskItem({String? id, this.time = '--:--', this.title = '任务', this.how = '', this.tip = '', this.min = 20, this.done = false, this.skip = false, this.doneAt})
+      : id = id ?? newId();
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'time': time, 'title': title, 'how': how, 'tip': tip, 'min': min, 'done': done, 'skip': skip, 'doneAt': doneAt};
+  factory TaskItem.fromJson(Map m) => TaskItem(
+      id: _s(m, 'id', newId()),
+      time: _s(m, 'time', '--:--'),
+      title: _s(m, 'title', '任务'),
+      how: _s(m, 'how'),
+      tip: _s(m, 'tip'),
+      min: _i(m, 'min', 20),
+      done: _b(m, 'done'),
+      skip: _b(m, 'skip'),
+      doneAt: m['doneAt'] is int ? m['doneAt'] as int : null);
+}
+
+class DayPlan {
+  String date;
+  List<TaskItem> tasks;
+  DayPlan(this.date, this.tasks);
+  Map<String, dynamic> toJson() => {'date': date, 'tasks': tasks.map((t) => t.toJson()).toList()};
+  factory DayPlan.fromJson(Map m) =>
+      DayPlan(_s(m, 'date'), _l(m, 'tasks').whereType<Map>().map(TaskItem.fromJson).toList());
+}
+
+class WeekPlan {
+  String when, focus, target, check;
+  WeekPlan({this.when = '', this.focus = '', this.target = '', this.check = ''});
+  Map<String, dynamic> toJson() => {'when': when, 'focus': focus, 'target': target, 'check': check};
+  factory WeekPlan.fromJson(Map m) =>
+      WeekPlan(when: _s(m, 'when'), focus: _s(m, 'focus'), target: _s(m, 'target'), check: _s(m, 'check'));
+}
+
+class Phase {
+  String name, when, focus;
+  Phase({this.name = '', this.when = '', this.focus = ''});
+  Map<String, dynamic> toJson() => {'name': name, 'when': when, 'focus': focus};
+  factory Phase.fromJson(Map m) => Phase(name: _s(m, 'name'), when: _s(m, 'when'), focus: _s(m, 'focus'));
+}
+
+class Plan {
+  String by, start, summary, minVersion;
+  List<Phase> phases;
+  List<WeekPlan> weeks;
+  List<String> ifthen;
+  List<DayPlan> days;
+  Plan({this.by = 'ai', required this.start, this.summary = '', this.minVersion = '', List<Phase>? phases, List<WeekPlan>? weeks, List<String>? ifthen, List<DayPlan>? days})
+      : phases = phases ?? [],
+        weeks = weeks ?? [],
+        ifthen = ifthen ?? [],
+        days = days ?? [];
+  Map<String, dynamic> toJson() => {
+        'by': by,
+        'start': start,
+        'summary': summary,
+        'minVersion': minVersion,
+        'phases': phases.map((e) => e.toJson()).toList(),
+        'weeks': weeks.map((e) => e.toJson()).toList(),
+        'ifthen': ifthen,
+        'days': days.map((e) => e.toJson()).toList(),
+      };
+  factory Plan.fromJson(Map m) => Plan(
+        by: _s(m, 'by', 'ai'),
+        start: _s(m, 'start'),
+        summary: _s(m, 'summary'),
+        minVersion: _s(m, 'minVersion'),
+        phases: _l(m, 'phases').whereType<Map>().map(Phase.fromJson).toList(),
+        weeks: _l(m, 'weeks').whereType<Map>().map(WeekPlan.fromJson).toList(),
+        ifthen: _l(m, 'ifthen').map((e) => '$e').toList(),
+        days: _l(m, 'days').whereType<Map>().map(DayPlan.fromJson).toList(),
+      );
+}
+
+class Goal {
+  String id, title, target, deadline, level, why, obs;
+  int days, minutes, created;
+  Plan? plan;
+  Goal({String? id, required this.title, this.target = '', this.deadline = '', this.level = '', this.why = '', this.obs = '', this.days = 5, this.minutes = 30, int? created, this.plan})
+      : id = id ?? newId(),
+        created = created ?? DateTime.now().millisecondsSinceEpoch;
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'target': target,
+        'deadline': deadline,
+        'level': level,
+        'why': why,
+        'obs': obs,
+        'days': days,
+        'minutes': minutes,
+        'created': created,
+        'plan': plan?.toJson(),
+      };
+  factory Goal.fromJson(Map m) => Goal(
+        id: _s(m, 'id', newId()),
+        title: _s(m, 'title', '目标'),
+        target: _s(m, 'target'),
+        deadline: _s(m, 'deadline'),
+        level: _s(m, 'level'),
+        why: _s(m, 'why'),
+        obs: _s(m, 'obs'),
+        days: _i(m, 'days', 5),
+        minutes: _i(m, 'minutes', 30),
+        created: _i(m, 'created', DateTime.now().millisecondsSinceEpoch),
+        plan: m['plan'] is Map ? Plan.fromJson(m['plan'] as Map) : null,
+      );
+  String describe() =>
+      '$title；具体想做到：${target.isEmpty ? '没填' : target}；截止日期：${deadline.isEmpty ? '没定' : deadline}；现在的水平：${level.isEmpty ? '没填' : level}；为什么想做：${why.isEmpty ? '没填' : why}；最可能拦住我的事：${obs.isEmpty ? '没填' : obs}；每周练 $days 天；每天最多 $minutes 分钟';
+}
+
+class LlmConfig {
+  String provider, baseUrl, model, apiKey;
+  LlmConfig({this.provider = 'deepseek', this.baseUrl = 'https://api.deepseek.com', this.model = 'deepseek-flash', this.apiKey = ''});
+  static const presets = {
+    'deepseek': ['DeepSeek', 'https://api.deepseek.com', 'deepseek-flash'],
+    'qwen': ['通义千问', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'qwen-plus'],
+    'custom': ['自定义', '', ''],
+  };
+  bool get ready => apiKey.trim().isNotEmpty && baseUrl.trim().isNotEmpty && model.trim().isNotEmpty;
+  Map<String, dynamic> toJson() => {'provider': provider, 'baseUrl': baseUrl, 'model': model, 'apiKey': apiKey};
+  factory LlmConfig.fromJson(Map m) => LlmConfig(
+      provider: _s(m, 'provider', 'deepseek'),
+      baseUrl: _s(m, 'baseUrl', 'https://api.deepseek.com'),
+      model: _s(m, 'model', 'deepseek-flash'),
+      apiKey: _s(m, 'apiKey'));
+}
+
+/// 守护（锁机）设置。mode：auto=按 AI 每小时分析自动调松紧，loose/normal/strict=固定。
+class GuardConfig {
+  List<String> packages;
+  Map<String, String> labels;
+  String mode;
+  bool adultBlock, sample;
+  GuardConfig({List<String>? packages, Map<String, String>? labels, this.mode = 'auto', this.adultBlock = true, this.sample = true})
+      : packages = packages ?? [],
+        labels = labels ?? {};
+  Map<String, dynamic> toJson() => {'packages': packages, 'labels': labels, 'mode': mode, 'adultBlock': adultBlock, 'sample': sample};
+  factory GuardConfig.fromJson(Map m) => GuardConfig(
+      packages: _l(m, 'packages').map((e) => '$e').toList(),
+      labels: m['labels'] is Map ? (m['labels'] as Map).map((k, v) => MapEntry('$k', '$v')) : {},
+      mode: _s(m, 'mode', 'auto'),
+      adultBlock: _b(m, 'adultBlock', true),
+      sample: _b(m, 'sample', true));
+}
+
+class WeeklyReport {
+  int t, score;
+  String title;
+  List<String> good, bad, advice;
+  WeeklyReport({required this.t, this.score = 0, this.title = '', List<String>? good, List<String>? bad, List<String>? advice})
+      : good = good ?? [],
+        bad = bad ?? [],
+        advice = advice ?? [];
+  Map<String, dynamic> toJson() => {'t': t, 'score': score, 'title': title, 'good': good, 'bad': bad, 'advice': advice};
+  factory WeeklyReport.fromJson(Map m) => WeeklyReport(
+      t: _i(m, 't'),
+      score: _i(m, 'score'),
+      title: _s(m, 'title'),
+      good: _l(m, 'good').map((e) => '$e').toList(),
+      bad: _l(m, 'bad').map((e) => '$e').toList(),
+      advice: _l(m, 'advice').map((e) => '$e').toList());
+}
+
+class Note {
+  int t;
+  String kind, text;
+  int minutes;
+  Note({required this.t, required this.kind, this.text = '', this.minutes = 0});
+  Map<String, dynamic> toJson() => {'t': t, 'kind': kind, 'text': text, 'minutes': minutes};
+  factory Note.fromJson(Map m) => Note(t: _i(m, 't'), kind: _s(m, 'kind'), text: _s(m, 'text'), minutes: _i(m, 'minutes'));
+}

@@ -1,0 +1,78 @@
+package com.benwo.benwo
+
+/**
+ * 本地分类器（第一版）：先看是哪个 App，再看屏幕上的文字，判断你在干什么。
+ * 全部在手机上算，不联网。以后可以把这里换成真正的小模型（TensorFlow Lite），接口不用变。
+ *
+ * 类别：study 学习 / reading 阅读 / chat 聊天 / tool 工具 / news 新闻 / shortvideo 短视频 /
+ *      feed 刷信息流 / video 长视频 / game 游戏 / shopping 购物 / adult 成人内容 / other 其他
+ */
+object Classifier {
+    data class Result(val cat: String, val adult: Boolean)
+
+    private val pkgCat = mapOf(
+        // 短视频
+        "com.ss.android.ugc.aweme" to "shortvideo", "com.ss.android.ugc.aweme.lite" to "shortvideo",
+        "com.ss.android.ugc.live" to "shortvideo", "com.smile.gifmaker" to "shortvideo",
+        "com.kuaishou.nebula" to "shortvideo", "com.zhiliaoapp.musically" to "shortvideo",
+        "com.ss.android.ugc.trill" to "shortvideo", "com.tencent.weishi" to "shortvideo",
+        "com.ss.android.article.video" to "shortvideo",
+        // 信息流、社区
+        "com.xingin.xhs" to "feed", "com.sina.weibo" to "feed", "com.zhihu.android" to "feed",
+        "com.baidu.tieba" to "feed", "com.douban.frodo" to "feed", "com.ss.android.article.news" to "feed",
+        "com.hupu.games" to "feed",
+        // 新闻
+        "com.tencent.news" to "news", "com.netease.newsreader.activity" to "news",
+        // 长视频
+        "tv.danmaku.bili" to "video", "com.tencent.qqlive" to "video", "com.qiyi.video" to "video",
+        "com.youku.phone" to "video", "com.hunantv.imgo.activity" to "video",
+        // 游戏
+        "com.tencent.tmgp.sgame" to "game", "com.tencent.tmgp.pubgmhd" to "game", "com.tencent.jkchess" to "game",
+        "com.netease.party" to "game", "com.tencent.lolm" to "game",
+        // 购物
+        "com.taobao.taobao" to "shopping", "com.xunmeng.pinduoduo" to "shopping",
+        "com.jingdong.app.mall" to "shopping", "com.taobao.idlefish" to "shopping",
+        // 聊天
+        "com.tencent.mm" to "chat", "com.tencent.mobileqq" to "chat",
+        // 学习
+        "com.youdao.dict" to "study", "com.eusoft.eudic" to "study", "com.duolingo" to "study",
+        "com.jiongji.andriod.card" to "study", "com.netease.edu.ucmooc" to "study", "com.chaoxing.mobile" to "study",
+        "com.baidu.homework" to "study", "com.ichi2.anki" to "study",
+        // 阅读
+        "com.tencent.weread" to "reading", "com.chaozh.iReaderFree" to "reading", "com.amazon.kindle" to "reading",
+        // 工具
+        "com.alibaba.android.rimet" to "tool", "com.ss.android.lark" to "tool", "cn.wps.moffice_eng" to "tool",
+    )
+    private val prefixCat = listOf("com.tencent.tmgp." to "game", "com.miHoYo." to "game", "com.hypergryph." to "game")
+    private val browsers = setOf(
+        "com.android.chrome", "com.UCMobile", "com.tencent.mtt", "com.quark.browser", "com.huawei.browser",
+        "com.heytap.browser", "com.vivo.browser", "com.android.browser", "com.microsoft.emmx", "org.mozilla.firefox",
+    )
+
+    // 成人内容：强词出现一个就算；弱词要出现两个，减少误判（比如新闻里提到「扫黄」）
+    private val adultStrong = listOf("pornhub", "xvideos", "xhamster", "xnxx", "onlyfans", "hentai", "黄片", "成人视频", "成人影片", "里番")
+    private val adultWeak = listOf("色情", "18禁", "无码", "福利姬", "nsfw", "porn", "成人内容", "约炮")
+
+    private val studyWords = listOf(
+        "学习", "课程", "教程", "讲解", "复习", "考试", "单词", "英语", "数学", "物理", "化学", "编程", "论文", "笔记", "网课",
+        "知识点", "lecture", "tutorial", "course", "vocabulary", "grammar",
+    )
+    private val funWords = listOf("搞笑", "鬼畜", "直播", "抽奖", "八卦", "吃瓜", "综艺", "短剧", "整活", "名场面", "颜值", "热搜", "爆笑")
+
+    fun categoryOf(p: String): String =
+        pkgCat[p] ?: prefixCat.firstOrNull { p.startsWith(it.first) }?.second ?: "other"
+
+    fun classify(p: String, text: String): Result {
+        val low = text.lowercase()
+        val adult = adultStrong.any { low.contains(it) } || adultWeak.count { low.contains(it) } >= 2
+        var cat = categoryOf(p)
+        if (cat == "other" || cat == "video" || p in browsers) {
+            val s = studyWords.count { low.contains(it) }
+            val f = funWords.count { low.contains(it) }
+            if (s >= 2 && s > f) cat = "study"
+            else if (f >= 2 && f > s) cat = if (cat == "video") "video" else "feed"
+        }
+        if (adult) cat = "adult"
+        return Result(cat, adult)
+    }
+}

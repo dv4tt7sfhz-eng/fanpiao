@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guard_desc">「本我」用它来知道你正在用哪个 App，在你打开要守护的 App 时弹出拦截页；并且每30秒在手机上判断一次你在做什么（学习、短视频、游戏等），用来生成信息饮食报告。屏幕上的文字只在手机上处理，不会上传，也不会保存。</string>
+</resources>
