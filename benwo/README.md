@@ -90,7 +90,7 @@ benwo/
 ## 七、自己重新打包安卓版（在 Windows 上）
 
 1. 装 Flutter（3.50 或更新）和 Android Studio，按 Flutter 官网的 Windows 安装说明做。
-2. 把签名文件 `benwo-release.jks` 和 `key.properties` 放进 `benwo/android/` 文件夹，并把 `key.properties` 里 `storeFile=` 后面改成签名文件在你电脑上的完整路径。**这两个文件不能丢，也不要传到网上**，丢了以后就没法覆盖安装更新了。
+2. 把「本我签名文件.zip」里的 `benwo-release.jks` 和 `key.properties` 两个文件放进 `benwo/android/` 文件夹。**这两个文件不能丢，也不要传到网上**，丢了以后就没法覆盖安装更新了。
 3. 在 `benwo` 文件夹里运行：
 
 ```
