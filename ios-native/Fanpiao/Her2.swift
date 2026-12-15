@@ -308,7 +308,7 @@ struct CravePause: View {
     @State private var endAt: Date?
     @State private var chose = false
     private var total: Double { LaunchArgs.has("-fpCrave") ? 24 : 180 }
-    private let lines = ["想吃是正常的，不用怪自己", "先喝几口水", "吸气……慢慢呼气", "饿和馋不一样：饿了什么都想吃，馋只想吃那一样", "3 分钟后，再决定吃不吃"]
+    private let lines = ["想吃是正常的，不用怪自己", "先喝几口水", "光变大时吸气，变小时呼气", "饿和馋不一样：饿了什么都想吃，馋只想吃那一样", "3 分钟后，再决定吃不吃"]
 
     var body: some View {
         TimelineView(.animation) { tl in
@@ -318,13 +318,20 @@ struct CravePause: View {
             let ph = t.truncatingRemainder(dividingBy: 10)
             let s = ph < 4 ? 0.55 + 0.45 * sin(ph / 4 * .pi / 2) : 1 - 0.45 * sin((ph - 4) / 6 * .pi / 2)
             ZStack {
+                // 光放在 overlay 里：520 宽的光不能把整页撑宽（以前长的那句话两头露在屏幕外，换句时两边能看到半截字）
                 Color.black.ignoresSafeArea()
-                Circle().fill(RadialGradient(colors: [.white.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 260))
-                    .frame(width: 520, height: 520).scaleEffect(0.6 + 0.4 * s)
-                Circle().fill(RadialGradient(colors: [.white, Color(hex: 0xdfe8ff).opacity(0.6), .clear], center: .center, startRadius: 0, endRadius: 90))
-                    .frame(width: 180, height: 180).scaleEffect(s).blur(radius: 2)
-                Circle().trim(from: 0, to: min(1, t / total)).stroke(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90)).frame(width: 300, height: 300)
+                    .overlay {
+                        ZStack {
+                            Circle().fill(RadialGradient(colors: [.white.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 260))
+                                .frame(width: 520, height: 520).scaleEffect(0.6 + 0.4 * s)
+                            Circle().fill(RadialGradient(colors: [.white, Color(hex: 0xdfe8ff).opacity(0.6), .clear], center: .center, startRadius: 0, endRadius: 90))
+                                .frame(width: 180, height: 180).scaleEffect(s).blur(radius: 2)
+                            Circle().trim(from: 0, to: min(1, t / total)).stroke(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                                .rotationEffect(.degrees(-90)).frame(width: 300, height: 300)
+                        }
+                        .allowsHitTesting(false)
+                    }
+                    .clipped()
                 VStack {
                     Spacer()
                     if !done {
@@ -347,6 +354,7 @@ struct CravePause: View {
                     }
                     Spacer().frame(height: 60)
                 }
+                .frame(maxWidth: .infinity)
                 .animation(.easeInOut(duration: 0.8), value: Int(t / (total / Double(lines.count))))
             }
         }
@@ -357,7 +365,10 @@ struct CravePause: View {
         Button(action: a) {
             Text(t).font(.system(size: 16, weight: .semibold)).foregroundStyle(t == "不想了" ? .black : .white)
                 .frame(width: 140, height: 48)
-                .background(Capsule().fill(t == "不想了" ? AnyShapeStyle(silver) : AnyShapeStyle(Color.white.opacity(0.1))))
+                .background(Capsule().fill(t == "不想了" ? AnyShapeStyle(silver) : AnyShapeStyle(.ultraThinMaterial)))
+                // 次按钮是玻璃：一圈细亮线，不再是一块看不见的黑
+                .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(t == "不想了" ? 0 : 0.45), .white.opacity(t == "不想了" ? 0 : 0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                .environment(\.colorScheme, .dark)
         }
         .buttonStyle(.press(0.96))
     }

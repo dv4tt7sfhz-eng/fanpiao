@@ -26,7 +26,7 @@ extension Perk {
         .budgetTip: .init(owner: "ENTJ", name: "预算优化建议", sub: "同样的蛋白，怎么少花钱", icon: "chart.line.downtrend.xyaxis", glyph: "优"),
         .gentleWords: .init(owner: "ENFJ", name: "温柔的提醒措辞", sub: "提醒朋友吃饭的话，点一下就复制", icon: "text.bubble", glyph: "语"),
         .sandbox: .init(owner: "INTP", name: "数据沙盒", sub: "随便改数字看结果，不影响真实记录", icon: "slider.horizontal.below.square.filled.and.square", glyph: "盒"),
-        .tinyMeal: .init(owner: "INFP", name: "最小方案", sub: "不想吃饭的时候，只给一个最简单的", icon: "drop", glyph: "小"),
+        .tinyMeal: .init(owner: "INFP", name: "最小方案", sub: "不想吃饭的时候，只给一个最简单的", icon: "fork.knife.circle", glyph: "小"),
         .brainstorm: .init(owner: "ENTP", name: "头脑风暴菜单", sub: "一次给 10 个搭配点子，自己挑", icon: "lightbulb", glyph: "想"),
         .secretBadges: .init(owner: "ENFP", name: "惊喜成就", sub: "做了意想不到的事，会点亮隐藏成就", icon: "seal", glyph: "惊"),
     ]
@@ -608,7 +608,7 @@ struct CheapestView: View {
                     col("最便宜", v.best.cash, v.best.p, hi: true)
                 }
                 let save = v.cur.cash - v.best.cash
-                Text(save > 0.5 ? "蛋白照样够 \(Fmt.n(v.protein))g，今天最多能少花 ¥\(Fmt.yuan(save))。" : "现在的计划已经接近最便宜了。")
+                Text(save > 0.5 ? "蛋白目标 \(Fmt.n(v.protein))g 照样够，今天最多能少花 ¥\(Fmt.yuan(save))。" : "现在的计划已经接近最便宜了。")
                     .font(.system(size: 14)).foregroundStyle(PS.ink2)
                 VStack(alignment: .leading, spacing: 10) {
                     Cap(t: "最便宜的一天")
@@ -622,7 +622,7 @@ struct CheapestView: View {
                     }
                 }
                 .padding(16).glassCard(cornerRadius: 22)
-                Text("算法：已经吃了的不动，剩下几顿把预算压到最低试 3 次，挑蛋白够（≥95%）里最便宜的。只看，不改你的计划。")
+                Text("算法：已经吃了的不动，剩下几顿把预算压到最低试 3 次，挑蛋白够（≥95%）里最便宜的。柜子里已经买了的东西不再算钱，所以用得多的那天会很便宜。只看，不改你的计划。")
                     .font(.system(size: 12)).foregroundStyle(PS.ink3)
             } else {
                 ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 40)

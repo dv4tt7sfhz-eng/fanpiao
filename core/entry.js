@@ -99,7 +99,7 @@ function issues(tp, T, budget, monthly) {
   if (tp.p < T.protein - 5) out.push(`蛋白还可以再加 ${r0(T.protein - tp.p)} g。`);
   if (tp.f > T.fatMax + 5) out.push(`脂肪稍多（${r0(tp.f)} g）。`);
   if (tp.f < T.fatMin - 5) out.push(`脂肪稍少（${r0(tp.f)} g），可以加点坚果。`);
-  if (budget > 0 && tp.cost > budget + 0.05) out.push(monthly ? `按计划今天要花 ¥${tp.cost.toFixed(1)}，比今天能花的多 ¥${(Math.round((tp.cost - budget) * 10) / 10).toFixed(1)}。` : `比预算多 ¥${(Math.round((tp.cost - budget) * 10) / 10).toFixed(1)}。`);
+  if (budget > 0 && tp.cost > budget + 0.05) out.push(monthly ? `按计划今天要花 ¥${tp.cost.toFixed(1)}，比今天能花的多 ¥${(Math.round((tp.cost - budget) * 10) / 10).toFixed(1)}，要吃够蛋白最少也得这么多。` : `比预算多 ¥${(Math.round((tp.cost - budget) * 10) / 10).toFixed(1)}。`);
   return out;
 }
 function streakOf(S, today) {

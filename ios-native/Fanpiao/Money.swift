@@ -13,10 +13,10 @@ enum MoneyWords {
 
     /// 一句话说现在的钱是什么状态（没有要说的就是 nil）
     static func state(_ m: MoneyVM, auto: String) -> (String, Bool)? {
-        if auto == "cheap" || (m.auto == "cheap" && auto.isEmpty && m.state == "tight") { return ("月底钱紧 · 今天只排了最便宜的", true) }
+        if auto == "cheap" || (m.auto == "cheap" && auto.isEmpty && m.state == "tight") { return ("钱有点紧 · 今天只排了最便宜的", true) }
         if auto == "save" { return ("这个月花得有点快 · 今天自动排了省钱版", true) }
         switch m.state {
-        case "tight": return ("月底钱紧 · 每天只剩 ¥\(Fmt.yuan(m.can))", true)
+        case "tight": return ("钱有点紧 · 每天只剩 ¥\(Fmt.yuan(m.can))", true)
         case "fast": return ("这个月花得有点快 · 比平时多 \(Int(((m.pace ?? 1) - 1) * 100))%", true)
         case "spare": return ("月底还有富余 · 可以吃好一点", false)
         default: return nil
@@ -211,7 +211,7 @@ struct MoneySheet: View {
             HStack(alignment: .center, spacing: 6) {
                 term("¥\(Fmt.n(m.month))", "这个月饭钱")
                 op("−")
-                term("¥\(Fmt.n(m.spent))", "已经花的")
+                term("¥\(Fmt.n(m.spent))", "今天以前花的")
                 op("÷")
                 term("\(Int(m.left)) 天", "到发生活费")
                 op("=")
@@ -385,7 +385,7 @@ struct MoneySheet: View {
             Toggle(isOn: Binding(get: { vm.autoSave }, set: { v in Task { await model.setPrefs(["autoSave": v]); await load() } })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("花得快时自动省钱").font(.system(size: 15, weight: .semibold))
-                    Text("月中花得快排省钱版，月底钱紧只排最便宜的").font(.system(size: 12)).foregroundStyle(PS.ink3)
+                    Text("花得快时排省钱版；每天能花的不到原来 7 成时，只排最便宜的").font(.system(size: 12)).foregroundStyle(PS.ink3)
                 }
             }
             Divider().overlay(Color.white.opacity(0.06)).padding(.vertical, 6)

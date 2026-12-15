@@ -818,7 +818,7 @@ struct PickTierCard: View {
                 if let s = t.state, s == "fast" || s == "tight" {
                     HStack(spacing: 5) {
                         Circle().fill(Color(hex: 0xff9f0a)).frame(width: 5, height: 5)
-                        Text(s == "tight" ? "月底钱紧，推荐省钱版" : "这个月花得有点快，推荐省钱版")
+                        Text(s == "tight" ? "钱有点紧，推荐省钱版" : "这个月花得有点快，推荐省钱版")
                             .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color(hex: 0xff9f0a))
                     }
                 }
@@ -842,8 +842,14 @@ struct PickTierCard: View {
                             Text("¥\(Fmt.yuan(x.cash))").font(Look.ti ? .system(size: 22, weight: .light, design: .rounded) : .system(size: 20, weight: .black)).foregroundStyle(.white).monospacedDigit()
                             Text("蛋白 \(Fmt.n(x.p))g").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.pro)
                             if let p = x.pct, (t.month ?? 0) > 0 {
-                                Text((rec ? "推荐 · " : "") + "\(Int(p))% · 按 ¥\(Fmt.n(x.budget))").font(.system(size: 11, weight: rec ? .semibold : .regular))
-                                    .foregroundStyle(rec ? (Look.ti ? PS.money : PS.red) : PS.ink3)
+                                // 一行写完：推荐的那档前面一颗钱蓝的光点（以前「推荐 · 100% · 按 ¥29」会折成两行，三张卡高低不齐）
+                                HStack(spacing: 4) {
+                                    if rec { Circle().fill(Look.ti ? PS.money : PS.red).frame(width: 5, height: 5).shadow(color: Look.ti ? PS.money : PS.red, radius: 2) }
+                                    Text("\(Int(p))% · ¥\(Fmt.n(x.budget))").font(.system(size: 11, weight: rec ? .semibold : .regular))
+                                        .foregroundStyle(rec ? (Look.ti ? PS.money : PS.red) : PS.ink3)
+                                        .lineLimit(1).minimumScaleFactor(0.75)
+                                }
+                                .accessibilityLabel(rec ? "推荐，按今天能花的 \(Int(p))%" : "按今天能花的 \(Int(p))%")
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -856,6 +862,11 @@ struct PickTierCard: View {
                 }
             }
             .sensoryFeedback(.selection, trigger: picked)
+            // 三档蛋白都够的时候说一句：差别在钱和吃得好不好（省钱版多用鸡蛋、蛋白粉这类便宜的蛋白，克数有时反而更多）
+            if t.tiers.prefix(3).allSatisfy({ $0.p >= t.protein * 0.95 }) {
+                Text("三档蛋白都够 \(Fmt.n(t.protein))g，差别在花多少钱、吃得好不好。")
+                    .font(.system(size: 11.5)).foregroundStyle(PS.ink3)
+            }
         }
         .task {
             // 录屏用：-fpTierDemo 过一会儿自己点中间那一档
