@@ -38,6 +38,8 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+
     // 图片识别小模型要直接从安装包里读，不能压缩
     androidResources { noCompress += listOf("tflite") }
 
@@ -76,4 +78,11 @@ flutter {
 dependencies {
     // 谷歌的手机端大模型运行库：跑 Gemma 4（本地大脑），也带了跑图片小模型用的 LiteRT
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.1")
+
+    // 原生逻辑的单元测试（在电脑上模拟安卓运行）
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1") {
+        exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+    }
+    testImplementation("androidx.test:core:1.6.1")
 }
