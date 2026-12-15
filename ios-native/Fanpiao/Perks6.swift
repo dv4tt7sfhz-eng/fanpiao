@@ -30,7 +30,7 @@ extension Perk {
         .brainstorm: .init(owner: "ENTP", name: "头脑风暴菜单", sub: "一次给 10 个搭配点子，自己挑", icon: "lightbulb", glyph: "想"),
         .secretBadges: .init(owner: "ENFP", name: "惊喜成就", sub: "做了意想不到的事，会点亮隐藏成就", icon: "seal", glyph: "惊"),
     ]
-    var m6: PerkMeta6? { Self.meta6[self] ?? Self.meta7[self] }
+    var m6: PerkMeta6? { Self.meta6[self] ?? Self.meta7[self] ?? Self.meta8[self] }
 }
 
 /// 第六批每一页的内容（PerkSheet 的 default 走到这里）

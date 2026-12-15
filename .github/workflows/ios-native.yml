@@ -126,6 +126,24 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 6.12 第八批专属功能（每型 1 个）
+          if [[ "$MSG" == *"[perks8]"* ]]; then
+            N="-fpHour 8.2 -fpEaten b"
+            F="-fpFlatAfter 30"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            for p in dishNote:ISTJ saveTips:ISFJ sundayReview:ESTJ buddyShift:ESFJ homeCook:ISTP sweets:ISFP hungry:ESTP themeWeek:ESFP drift:INTJ energy:INFJ brief:ENTJ noWaste:ENFJ fewChoices:INTP foodStory:INFP comboLab:ENTP weekStory:ENFP; do
+              shotx r-${p%%:*} 18 $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*} $F
+            done
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec rv-brief 20 $H $N -fpMBTI ENTJ -fpPerk brief $F
+            rec rv-weekStory 16 $H $N -fpMBTI ENFP -fpPerk weekStory $F
+            xcrun simctl spawn "$DEV" log show --last 14m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            [[ "$MSG" == *"[perks7]"* ]] || exit 0
+          fi
           # 6.11 第七批专属功能（每型 1 个）
           if [[ "$MSG" == *"[perks7]"* ]]; then
             N="-fpHour 20.2 -fpEaten b,l,s,d"

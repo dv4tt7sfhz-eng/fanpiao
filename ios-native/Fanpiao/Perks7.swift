@@ -51,7 +51,7 @@ struct Perk7View: View {
         case .emoEat: EmoEatView()
         case .freshness: FreshnessView()
         case .moodBand: MoodBandView()
-        default: EmptyView()
+        default: Perk8View(perk: perk, h: h)
         }
     }
 }
@@ -69,7 +69,9 @@ struct Hist7: Decodable, Sendable {
     struct Day: Decodable, Sendable { var d: String; var items: [Item] }
     struct Food: Decodable, Sendable, Hashable {
         var id: String; var n: String; var c: String; var u: String; var p: Double; var k: Double; var price: Double
-        enum CodingKeys: String, CodingKey { case id, n, c, u, p, k, price = "$" }
+        /// 6.12 起：ck 加工（0 即食 / 1 有热水就行 / 2 要开火），s 适合哪几餐（b l s d）
+        var ck: Double?; var s: String?
+        enum CodingKeys: String, CodingKey { case id, n, c, u, p, k, price = "$", ck, s }
     }
     var days: [Day]
     var pool: [Food]

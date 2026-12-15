@@ -433,7 +433,7 @@ export function sceneApi(h) {
         }
         days.push({ d: x, items });
       }
-      const pool = enabled.map((f) => ({ id: f.id, n: f.n, c: f.c || "", u: f.u || "", p: r1(f.p || 0), k: Math.round(f.k || 0), $: r1(+f.$ || 0) }));
+      const pool = enabled.map((f) => ({ id: f.id, n: f.n, c: f.c || "", u: f.u || "", p: r1(f.p || 0), k: Math.round(f.k || 0), $: r1(+f.$ || 0), ck: +f.ck || 0, s: f.s || "" }));
       return { S, v: { days, pool } };
     },
     // 柜子：这一样哪天过期（"" = 不记）
