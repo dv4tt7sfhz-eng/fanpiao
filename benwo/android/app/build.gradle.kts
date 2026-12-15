@@ -34,7 +34,15 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // 本地大脑（Gemma 4）只能在 64 位的手机上跑；只打包 arm64，安装包也小一些
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
+
+    // 图片识别小模型要直接从安装包里读，不能压缩
+    androidResources { noCompress += listOf("tflite") }
+
+    // 只要 64 位手机用的库（大模型运行库自带了别的架构，去掉能省 30MB）
+    packaging { jniLibs { excludes += listOf("lib/x86_64/**", "lib/armeabi-v7a/**", "lib/x86/**") } }
 
     signingConfigs {
         if (keyProps.getProperty("storeFile") != null) {
@@ -63,4 +71,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // 谷歌的手机端大模型运行库：跑 Gemma 4（本地大脑），也带了跑图片小模型用的 LiteRT
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.1")
 }

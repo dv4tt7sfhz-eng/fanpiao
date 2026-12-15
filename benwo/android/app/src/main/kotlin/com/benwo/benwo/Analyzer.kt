@@ -9,11 +9,11 @@ import java.net.URL
 /**
  * 每小时分析：把最近一小时的汇总（只有类别和分钟数，没有屏幕内容）发给国内大模型，
  * 得到一句总结、一句建议，以及接下来守护该放松（loose）、保持（normal）还是收紧（strict）。
- * 没填 API Key 或网络不通时，按规则判断。
+ * 没填 API Key 或网络不通时，交给手机上的本地大脑（它还能看到自己判断过的「在做什么」）；都不行就按规则判断。
  */
 object Analyzer {
     private const val SYSTEM = "你是一个温和、懂脑科学的数字健康教练，帮用户摆脱碎片化、守住注意力。你只输出 JSON。"
-    private val names = mapOf(
+    val names = mapOf(
         "study" to "学习", "reading" to "阅读", "chat" to "聊天", "tool" to "工具", "news" to "新闻",
         "shortvideo" to "短视频", "feed" to "刷信息流", "video" to "长视频", "game" to "游戏",
         "shopping" to "购物", "adult" to "成人内容", "other" to "其他",
@@ -56,9 +56,16 @@ object Analyzer {
 请判断这一小时的状态，并决定接下来一小时守护该放松、保持还是收紧。语气温和，不批评人。
 只输出 JSON：{"summary":"一句话总结这一小时（不超过40字）","risk":0到100的整数,"tighten":"loose或normal或strict","advice":"一句温和、具体的建议（不超过40字）"}"""
         val llm = st.llm()
-        val res = if (llm.optString("apiKey").isNotBlank()) {
-            try { callLlm(llm, user) } catch (e: Exception) { rule(g, j, s.optInt("opens"), s.optInt("adult")).put("note", "AI 没连上，这次按规则判断") }
-        } else rule(g, j, s.optInt("opens"), s.optInt("adult"))
+        val doings = s.optJSONArray("doings") ?: JSONArray()
+        val local = if (doings.length() == 0) user else user.replace("请判断这一小时的状态",
+            "- 本地大脑这一小时看到你在做：${(0 until minOf(doings.length(), 12)).joinToString("；") { doings.optString(it) }}\n请判断这一小时的状态")
+        fun offline(note: String): JSONObject = if (Brain.ready(ctx)) {
+            try { tidy(Brain.chatJson(ctx, SYSTEM, local, 300, 180)).put("note", "这次由手机上的本地大脑分析") }
+            catch (e: Exception) { rule(g, j, s.optInt("opens"), s.optInt("adult")).put("note", note) }
+        } else rule(g, j, s.optInt("opens"), s.optInt("adult")).put("note", note)
+        val res = if (llm.optString("apiKey").isNotBlank() && llm.optString("provider") != "local") {
+            try { callLlm(llm, user) } catch (e: Exception) { offline("AI 没连上，这次按规则判断") }
+        } else offline("还没设置 AI，这次按规则判断")
         res.put("good", g).put("junk", j)
         st.addAnalysis(res)
         return res
@@ -90,7 +97,10 @@ object Analyzer {
         val a = content.indexOf('{')
         val b = content.lastIndexOf('}')
         if (a < 0 || b <= a) throw RuntimeException("AI 返回格式不对")
-        val j = JSONObject(content.substring(a, b + 1))
+        return tidy(JSONObject(content.substring(a, b + 1)))
+    }
+
+    private fun tidy(j: JSONObject): JSONObject {
         val t = j.optString("tighten", "normal").let { if (it == "loose" || it == "normal" || it == "strict") it else "normal" }
         return JSONObject()
             .put("summary", j.optString("summary").take(80))

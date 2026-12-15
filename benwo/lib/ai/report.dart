@@ -68,12 +68,23 @@ class Reporter {
       return '$d：营养${x.good}分钟、中性${x.neutral}分钟、垃圾${x.junk}分钟';
     }).join('\n');
     final cats = st.byCat.entries.where((e) => e.value > 0).map((e) => '${categoryNames[e.key] ?? e.key}${e.value}分钟').join('、');
+    final w = s.weekStats();
+    final brainLog = (data['brainLog'] is List ? data['brainLog'] as List : []).whereType<Map>().where((e) => (e['t'] is int ? e['t'] as int : 0) >= DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch).toList();
+    final brainStops = brainLog.where((e) => e['action'] == 'wait' || e['action'] == 'reason' || e['action'] == 'lock').length;
+    final usage = data['screen'] is Map ? data['screen'] as Map : const {};
+    final screen = usage['days'] is List
+        ? (usage['days'] as List).whereType<Map>().map((d) => '${d['date']}：${d['total']}分钟，拿起手机${d['pickups']}次').join('；')
+        : '';
+    final moods = s.reviews.take(7).map((r) => r.mood).toList();
     final user = '''请根据用户这一周的「信息饮食」数据写一份体检报告。把手机上看的内容当成吃的东西：学习、阅读是营养；短视频、刷信息流、游戏、长视频、购物是垃圾食品；聊天、工具、新闻是中性。
 【近7天每天】
 $perDay
 【各类别合计】${cats.isEmpty ? '没有数据' : cats}
-【拦截】被拦下 $intercepts 次；识别到成人内容 $adult 次
+【拦截】被拦下 $intercepts 次；识别到成人内容 $adult 次；本地大脑判断 ${brainLog.length} 次，其中拦下 $brainStops 次
+【屏幕使用时间】${screen.isEmpty ? '没有数据' : screen}
 【目标情况】${_taskText(s)}
+【练习】专注 ${w['focusCount']} 次共 ${w['focusMin']} 分钟（完整做完 ${w['focusDone']} 次）；见面 ${w['meetCount']} 次共 ${w['meetMin']} 分钟；留白 ${w['blankMin']} 分钟；阅读 ${w['readMin']} 分钟；主动联系别人 ${w['talkCount']} 次
+【习惯】近7天习惯完成率 ${w['habitRate']}%；每日小挑战完成 ${w['challengeDone']} 次；写了 ${w['reviewDays']} 天复盘${moods.isEmpty ? '' : '；最近的心情（1很差~5很好）：${moods.join('、')}'}
 要求：语气温和，不批评人，用简单的中文；advice 给3条下周最值得做的具体小改变，要和脑科学或心理学原理有关。
 只输出 JSON：{"score":0到100的整数,"title":"一句话结论","good":["做得好的地方"],"bad":["需要注意的地方"],"advice":["具体建议"]}''';
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -97,7 +108,11 @@ $perDay
           t: now,
           score: st.total == 0 ? 0 : (40 + ratio * 0.6).round().clamp(0, 100),
           title: st.total == 0 ? '还没有足够的数据，先开启守护服务用几天。' : '这周营养 ${st.good} 分钟，垃圾 ${st.junk} 分钟。',
-          good: [if (st.good > 0) '这周有 ${st.good} 分钟在学习和阅读。'],
+          good: [
+            if (st.good > 0) '这周有 ${st.good} 分钟在学习和阅读。',
+            if ((w['focusMin'] ?? 0) > 0) '专注了 ${w['focusCount']} 次，一共 ${w['focusMin']} 分钟。',
+            if ((w['meetMin'] ?? 0) > 0) '和人见面 ${w['meetMin']} 分钟。',
+          ],
           bad: [if (st.junk > 0) '短视频、游戏这类内容一共 ${st.junk} 分钟。', if (adult > 0) '识别到 $adult 次成人内容。'],
           advice: ['把最容易刷的 App 加进守护列表。', '每次被拦下时，选一个去处：留白一分钟或读十分钟。', '睡前一小时把手机放到床够不着的地方。'],
         ),

@@ -143,9 +143,11 @@ class LlmConfig {
   static const presets = {
     'deepseek': ['DeepSeek', 'https://api.deepseek.com', 'deepseek-flash'],
     'qwen': ['通义千问', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'qwen-plus'],
+    'local': ['本地大脑（离线）', '', ''],
     'custom': ['自定义', '', ''],
   };
-  bool get ready => apiKey.trim().isNotEmpty && baseUrl.trim().isNotEmpty && model.trim().isNotEmpty;
+  bool get local => provider == 'local';
+  bool get ready => !local && apiKey.trim().isNotEmpty && baseUrl.trim().isNotEmpty && model.trim().isNotEmpty;
   Map<String, dynamic> toJson() => {'provider': provider, 'baseUrl': baseUrl, 'model': model, 'apiKey': apiKey};
   factory LlmConfig.fromJson(Map m) => LlmConfig(
       provider: _s(m, 'provider', 'deepseek'),
@@ -155,21 +157,33 @@ class LlmConfig {
 }
 
 /// 守护（锁机）设置。mode：auto=按 AI 每小时分析自动调松紧，loose/normal/strict=固定。
+/// nsfwImage：用截图识别色情画面；sensitivity：灵敏度 low/mid/high。
 class GuardConfig {
   List<String> packages;
   Map<String, String> labels;
-  String mode;
-  bool adultBlock, sample;
-  GuardConfig({List<String>? packages, Map<String, String>? labels, this.mode = 'auto', this.adultBlock = true, this.sample = true})
+  String mode, sensitivity;
+  bool adultBlock, sample, nsfwImage;
+  GuardConfig(
+      {List<String>? packages, Map<String, String>? labels, this.mode = 'auto', this.adultBlock = true, this.sample = true, this.nsfwImage = true, this.sensitivity = 'mid'})
       : packages = packages ?? [],
         labels = labels ?? {};
-  Map<String, dynamic> toJson() => {'packages': packages, 'labels': labels, 'mode': mode, 'adultBlock': adultBlock, 'sample': sample};
+  Map<String, dynamic> toJson() => {
+        'packages': packages,
+        'labels': labels,
+        'mode': mode,
+        'adultBlock': adultBlock,
+        'sample': sample,
+        'nsfwImage': nsfwImage,
+        'sensitivity': sensitivity,
+      };
   factory GuardConfig.fromJson(Map m) => GuardConfig(
       packages: _l(m, 'packages').map((e) => '$e').toList(),
       labels: m['labels'] is Map ? (m['labels'] as Map).map((k, v) => MapEntry('$k', '$v')) : {},
       mode: _s(m, 'mode', 'auto'),
       adultBlock: _b(m, 'adultBlock', true),
-      sample: _b(m, 'sample', true));
+      sample: _b(m, 'sample', true),
+      nsfwImage: _b(m, 'nsfwImage', true),
+      sensitivity: _s(m, 'sensitivity', 'mid'));
 }
 
 class WeeklyReport {

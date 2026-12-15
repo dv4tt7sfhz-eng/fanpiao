@@ -1,4 +1,5 @@
-// 调用国内大模型（DeepSeek、通义千问都兼容 OpenAI 的接口格式）。
+// 调用国内大模型（DeepSeek、通义千问都兼容 OpenAI 的接口格式）；
+// 选了「本地大脑」或者没填 API Key 时，交给手机上的 Gemma 4（离线，慢一些）。
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -6,6 +7,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../core/models.dart';
+import '../guard/guard.dart';
 
 class LlmException implements Exception {
   final String message;
@@ -23,9 +25,34 @@ Map<String, dynamic> parseJsonObject(String text) {
 }
 
 class Llm {
+  /// 手机上的本地大脑能不能用来写东西（模型已经下载好）
+  static Future<bool> localReady() async {
+    if (!Guard.android) return false;
+    final s = await Guard.brainStatus();
+    final id = '${s['model'] ?? ''}';
+    final ms = s['models'] is List ? s['models'] as List : const [];
+    return ms.whereType<Map>().any((m) => m['id'] == id && m['downloaded'] == true);
+  }
+
+  static Future<Map<String, dynamic>> _local(String system, String user) async {
+    try {
+      final r = await Guard.brainChat(system, user, maxOut: 3000);
+      if (r.isEmpty) throw LlmException('本地大脑没有给出结果，请再试一次');
+      return r;
+    } on LlmException {
+      rethrow;
+    } catch (e) {
+      throw LlmException('本地大脑：${'$e'.replaceFirst('Exception: ', '')}');
+    }
+  }
+
   static Future<Map<String, dynamic>> chatJson(LlmConfig c, String system, String user,
       {Duration timeout = const Duration(seconds: 120)}) async {
-    if (!c.ready) throw LlmException('还没有在「我的 → AI 设置」里填好 API Key');
+    if (c.local) return _local(system, user);
+    if (!c.ready) {
+      if (await localReady()) return _local(system, user);
+      throw LlmException('还没有在「我的 → AI 设置」里填好 API Key，也还没有下载本地大脑');
+    }
     final base = c.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final body = {
       'model': c.model.trim(),
@@ -71,6 +98,10 @@ class Llm {
 
   /// 设置页「测试一下」
   static Future<String> test(LlmConfig c) async {
+    if (c.local) {
+      final j = await _local('你只输出 JSON。', '请输出 JSON：{"ok":true,"say":"用一句中文打个招呼"}');
+      return '${j['say'] ?? '本地大脑可以用'}';
+    }
     final j = await chatJson(c, '你只输出 JSON。', '请输出 JSON：{"ok":true,"say":"用一句中文打个招呼"}',
         timeout: const Duration(seconds: 40));
     return '${j['say'] ?? '连接成功'}';

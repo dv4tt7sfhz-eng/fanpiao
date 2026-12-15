@@ -4,9 +4,12 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/bigfive.dart';
+import '../data/challenges.dart';
 import '../guard/guard.dart';
 import 'dates.dart';
 import 'models.dart';
+import 'more_models.dart';
 
 class AppStore extends ChangeNotifier {
   static const _key = 'benwo.data.v1';
@@ -21,12 +24,32 @@ class AppStore extends ChangeNotifier {
   List<WeeklyReport> reports = [];
   List<Note> notes = [];
 
+  // ---------- 第二版 ----------
+  List<Habit> habits = [];
+  List<LockSchedule> schedules = [];
+  LockSession? session;
+  List<FocusLog> focusLogs = [];
+  List<BigFiveResult> bigFive = [];
+  String growthTrait = '';
+  List<ChallengeLog> challengeLogs = [];
+  List<DayReview> reviews = [];
+  List<Person> people = [];
+  BrainSettings brain = BrainSettings();
+  String reviewAt = '21:30';
+  int retestDays = 60;
+  int tipShift = 0;
+
+  /// 本地大脑是否可以用（模型已下载并打开）；由「本地大脑」页面刷新
+  bool brainReady = false;
+
   Goal? get active {
     for (final g in goals) {
       if (g.id == activeId) return g;
     }
     return goals.isEmpty ? null : goals.first;
   }
+
+  List<T> _list<T>(Map m, String k, T Function(Map) f) => (m[k] as List? ?? []).whereType<Map>().map(f).toList();
 
   Future<void> load() async {
     _sp = await SharedPreferences.getInstance();
@@ -35,12 +58,25 @@ class AppStore extends ChangeNotifier {
       try {
         final m = jsonDecode(raw) as Map;
         profile = m['profile'] is Map ? Profile.fromJson(m['profile'] as Map) : null;
-        goals = (m['goals'] as List? ?? []).whereType<Map>().map(Goal.fromJson).toList();
+        goals = _list(m, 'goals', Goal.fromJson);
         activeId = m['activeId'] as String?;
         if (m['llm'] is Map) llm = LlmConfig.fromJson(m['llm'] as Map);
         if (m['guard'] is Map) guard = GuardConfig.fromJson(m['guard'] as Map);
-        reports = (m['reports'] as List? ?? []).whereType<Map>().map(WeeklyReport.fromJson).toList();
-        notes = (m['notes'] as List? ?? []).whereType<Map>().map(Note.fromJson).toList();
+        reports = _list(m, 'reports', WeeklyReport.fromJson);
+        notes = _list(m, 'notes', Note.fromJson);
+        habits = _list(m, 'habits', Habit.fromJson);
+        schedules = _list(m, 'schedules', LockSchedule.fromJson);
+        session = m['session'] is Map ? LockSession.fromJson(m['session'] as Map) : null;
+        focusLogs = _list(m, 'focusLogs', FocusLog.fromJson);
+        bigFive = _list(m, 'bigFive', BigFiveResult.fromJson);
+        growthTrait = '${m['growthTrait'] ?? ''}';
+        challengeLogs = _list(m, 'challengeLogs', ChallengeLog.fromJson);
+        reviews = _list(m, 'reviews', DayReview.fromJson);
+        people = _list(m, 'people', Person.fromJson);
+        if (m['brain'] is Map) brain = BrainSettings.fromJson(m['brain'] as Map);
+        reviewAt = '${m['reviewAt'] ?? '21:30'}';
+        retestDays = m['retestDays'] is int ? m['retestDays'] as int : 60;
+        tipShift = m['tipShift'] is int ? m['tipShift'] as int : 0;
       } catch (_) {
         // 数据坏了就从空白开始，不让 App 打不开
       }
@@ -59,7 +95,20 @@ class AppStore extends ChangeNotifier {
       'llm': llm.toJson(),
       'guard': guard.toJson(),
       'reports': reports.take(30).map((r) => r.toJson()).toList(),
-      'notes': notes.take(300).map((n) => n.toJson()).toList(),
+      'notes': notes.take(500).map((n) => n.toJson()).toList(),
+      'habits': habits.map((h) => h.toJson()).toList(),
+      'schedules': schedules.map((x) => x.toJson()).toList(),
+      'session': session?.toJson(),
+      'focusLogs': focusLogs.take(500).map((x) => x.toJson()).toList(),
+      'bigFive': bigFive.take(30).map((x) => x.toJson()).toList(),
+      'growthTrait': growthTrait,
+      'challengeLogs': challengeLogs.take(400).map((x) => x.toJson()).toList(),
+      'reviews': reviews.take(400).map((x) => x.toJson()).toList(),
+      'people': people.map((x) => x.toJson()).toList(),
+      'brain': brain.toJson(),
+      'reviewAt': reviewAt,
+      'retestDays': retestDays,
+      'tipShift': tipShift,
     };
     await _sp?.setString(_key, jsonEncode(m));
     await Guard.pushConfig(this);
@@ -100,6 +149,131 @@ class AppStore extends ChangeNotifier {
       'todayTotal': ts.length,
       'behind': behind > 0,
       'nextTask': ts.where((k) => !k.done && !k.skip).map((k) => '${k.time} ${k.title}').firstOrNull ?? '',
+    };
+  }
+
+  // ---------- 复盘 ----------
+  DayReview? reviewOf(String d) {
+    for (final r in reviews) {
+      if (r.date == d) return r;
+    }
+    return null;
+  }
+
+  // ---------- 大五人格 ----------
+  BigFiveResult? get lastBigFive => bigFive.isEmpty ? null : bigFive.first;
+  String get trait => growthTrait.isNotEmpty ? growthTrait : (lastBigFive == null ? '' : bfWeakest(lastBigFive!.scores));
+  String get retestDue {
+    final r = lastBigFive;
+    if (r == null) return '';
+    return addDays(ymd(DateTime.fromMillisecondsSinceEpoch(r.t)), retestDays);
+  }
+
+  // ---------- 每日小挑战 ----------
+  int get challengesDone => challengeLogs.where((c) => c.done).length;
+  ChallengeLog? challengeLogOf(String d) {
+    for (final c in challengeLogs) {
+      if (c.date == d) return c;
+    }
+    return null;
+  }
+
+  /// 今天的挑战：已经有记录就用记录里的，没有就按方面和级别挑一个
+  Challenge? challengeFor(String d, {int skip = 0}) {
+    final tr = trait;
+    if (tr.isEmpty) return null;
+    final log = challengeLogOf(d);
+    if (log != null && skip == 0) return challengeById(log.id);
+    final recent = challengeLogs.take(14).map((c) => c.id).toSet();
+    if (log != null) recent.add(log.id);
+    final done = challengeLogs.where((c) => c.done && c.trait == tr).length;
+    return pickChallenge(tr, challengeLevel(done), d, recent, skip: skip);
+  }
+
+  Future<void> setChallenge(String d, Challenge c, {bool? done, bool? skip, String? note}) async {
+    var log = challengeLogOf(d);
+    if (log == null || log.id != c.id) {
+      challengeLogs.removeWhere((x) => x.date == d);
+      log = ChallengeLog(date: d, id: c.id, trait: c.trait);
+      challengeLogs.insert(0, log);
+    }
+    if (done != null) log.done = done;
+    if (skip != null) log.skip = skip;
+    if (note != null) log.note = note;
+    await save();
+  }
+
+  // ---------- 锁机 ----------
+  /// 原生那边提前结束了锁机（在拦截页上点了「提前结束」）：记下来，清掉
+  Future<void> syncSession(Map<String, dynamic> data) async {
+    final s = session;
+    if (s == null) return;
+    final ended = data['endedLocks'] is Map ? data['endedLocks'] as Map : const {};
+    if (ended.containsKey(s.id)) {
+      final t = ended[s.id] is int ? ended[s.id] as int : DateTime.now().millisecondsSinceEpoch;
+      finishSession(completed: false, at: t);
+      await save();
+    }
+  }
+
+  /// 结束当前的专注 / 见面，记一条记录
+  FocusLog? finishSession({required bool completed, int? at, String note = '', int feel = 0}) {
+    final s = session;
+    if (s == null) return null;
+    final end = at ?? DateTime.now().millisecondsSinceEpoch;
+    final mins = ((end.clamp(s.start, s.end) - s.start) / 60000).round();
+    final log = FocusLog(
+        t: s.start, minutes: mins, planned: s.minutes, kind: s.kind, title: s.title, who: s.who, completed: completed, note: note, feel: feel);
+    focusLogs.insert(0, log);
+    session = null;
+    return log;
+  }
+
+  /// 今天所有在锁机中的定时（给界面显示）
+  (LockSchedule, DateTime)? activeSchedule() {
+    final now = DateTime.now();
+    for (final x in schedules) {
+      final u = x.activeUntil(now);
+      if (u != null) return (x, u);
+    }
+    return null;
+  }
+
+  // ---------- 提醒（交给原生守护服务按时发通知） ----------
+  Map<String, dynamic> remindJson() {
+    final t = todayStr();
+    return {
+      'reviewAt': reviewAt,
+      'reviewDone': reviewOf(t) != null ? t : '',
+      'retestDue': retestDue,
+      'habits': habits
+          .where((h) => !h.archived && h.time.isNotEmpty && h.on(t))
+          .map((h) => {'id': h.id, 'name': h.name, 'cue': h.cue, 'time': h.time, 'done': h.doneOn(t)})
+          .toList(),
+    };
+  }
+
+  // ---------- 本周统计（报告页、每周体检报告用） ----------
+  Map<String, int> weekStats() {
+    final from = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
+    int sumNotes(String k) => notes.where((n) => n.kind == k && n.t >= from).fold(0, (a, n) => a + n.minutes);
+    final fl = focusLogs.where((f) => f.t >= from);
+    final t = todayStr();
+    final hs = habits.where((h) => !h.archived).toList();
+    final rate = hs.isEmpty ? 0 : (hs.map((h) => h.rate(t, 7)).reduce((a, b) => a + b) * 100 / hs.length).round();
+    final weekAgo = addDays(t, -6);
+    return {
+      'focusCount': fl.where((f) => f.kind == 'focus').length,
+      'focusMin': fl.where((f) => f.kind == 'focus').fold(0, (a, f) => a + f.minutes),
+      'focusDone': fl.where((f) => f.kind == 'focus' && f.completed).length,
+      'meetMin': fl.where((f) => f.kind == 'meet').fold(0, (a, f) => a + f.minutes),
+      'meetCount': fl.where((f) => f.kind == 'meet').length,
+      'blankMin': sumNotes('blank'),
+      'readMin': sumNotes('read'),
+      'talkCount': notes.where((n) => n.kind == 'talk' && n.t >= from).length,
+      'habitRate': rate,
+      'challengeDone': challengeLogs.where((c) => c.done && c.date.compareTo(weekAgo) >= 0).length,
+      'reviewDays': reviews.where((r) => r.date.compareTo(weekAgo) >= 0).length,
     };
   }
 }

@@ -1,15 +1,19 @@
-// 「我的」页：切换和新建目标、修改作息、AI 设置（DeepSeek / 通义千问 / 自定义）、隐私说明。
+// 「我的」页：切换和新建目标、修改作息、AI 设置（DeepSeek / 通义千问 / 本地大脑 / 自定义）、本地大脑、提醒、隐私说明。
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/llm.dart';
+import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
+import 'brain_page.dart';
 import 'common.dart';
 import 'goal_form.dart';
+import 'habits.dart';
 
 class MePage extends StatelessWidget {
   final AppStore store;
-  const MePage({super.key, required this.store});
+  final bool page;
+  const MePage({super.key, required this.store, this.page = false});
 
   Future<void> _delete(BuildContext context, Goal g) async {
     final ok = await showDialog<bool>(
@@ -31,9 +35,19 @@ class MePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (page) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('我的')),
+        body: ListenableBuilder(listenable: store, builder: (c, _) => _list(c, 8)),
+      );
+    }
+    return _list(context, MediaQuery.of(context).padding.top + 12);
+  }
+
+  Widget _list(BuildContext context, double top) {
     final a = store.active;
-    return ListView(padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 12, 20, 40), children: [
-      const Text('我的', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+    return ListView(padding: EdgeInsets.fromLTRB(20, top, 20, 40), children: [
+      if (!page) const Text('我的', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
       const H2('我的目标'),
       ...store.goals.map((g) => ListTile(
             contentPadding: EdgeInsets.zero,
@@ -60,14 +74,48 @@ class MePage extends StatelessWidget {
       ListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('AI 设置'),
-        subtitle: Muted(store.llm.ready ? '${LlmConfig.presets[store.llm.provider]?[0] ?? '自定义'} · ${store.llm.model}' : '还没填 API Key，现在用的是内置模板'),
+        subtitle: Muted(store.llm.local
+            ? '本地大脑（离线）'
+            : store.llm.ready
+                ? '${LlmConfig.presets[store.llm.provider]?[0] ?? '自定义'} · ${store.llm.model}'
+                : '还没填 API Key：有本地大脑就用本地大脑，没有就用内置模板'),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AiSettingsPage(store: store))),
       ),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('本地大脑'),
+        subtitle: Muted(store.brain.enabled ? '已打开 · ${store.brain.model.isEmpty ? '自动选模型' : (store.brain.model == 'e4b' ? 'Gemma 4 E4B' : 'Gemma 4 E2B')}' : '装在手机里的 AI，不联网也能判断和做决定'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrainPage(store: store))),
+      ),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('习惯'),
+        subtitle: Muted('${store.habits.where((h) => !h.archived).length} 个习惯'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HabitsPage(store: store))),
+      ),
+      const H2('提醒'),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('晚上复盘提醒'),
+        subtitle: Muted(store.reviewAt.isEmpty ? '不提醒' : '每天 ${store.reviewAt}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          final p = (store.reviewAt.isEmpty ? '21:30' : store.reviewAt).split(':');
+          final r = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1])));
+          if (r == null) return;
+          store.reviewAt = '${pad2(r.hour)}:${pad2(r.minute)}';
+          await store.save();
+        },
+      ),
+      const Muted('提醒由「守护」服务发出，要在「守护」页打开通知权限。'),
       const H2('隐私'),
-      const Muted('计划、打卡和用量记录都存在你的手机里。\n'
-          '会发给 AI 的只有：你的作息和目标（排计划时）、每小时的用量汇总（只有类别和分钟数）、每周的统计数字。\n'
-          '屏幕上的文字只在手机上用来判断类别，不会上传，也不会保存。'),
+      const Muted('计划、打卡、复盘、人格测试和用量记录都存在你的手机里。\n'
+          '会发给云端 AI 的只有：你的作息和目标（排计划时）、每小时的用量汇总（只有类别和分钟数）、每周的统计数字。\n'
+          '屏幕上的文字和截图只在手机上用（交给图片小模型和本地大脑判断），不会上传，也不会保存。\n'
+          '本地大脑的模型下载好以后，判断都在手机里完成，不需要联网。'),
     ]);
   }
 }
@@ -114,7 +162,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('AI 设置')),
         body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-          const Muted('选一家国内大模型，填上你自己申请的 API Key。DeepSeek 在 platform.deepseek.com 申请；通义千问在阿里云百炼申请。'),
+          const Muted('选一家国内大模型，填上你自己申请的 API Key。DeepSeek 在 platform.deepseek.com 申请；通义千问在阿里云百炼申请。\n'
+              '也可以选「本地大脑（离线）」：用手机里的 Gemma 4 排计划、写报告，不花钱、不联网，但比较慢（排一次计划要 1~3 分钟）。没填 API Key 时，也会自动用本地大脑。'),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -124,7 +173,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                       selected: provider == e.key,
                       onSelected: (_) => setState(() {
                         provider = e.key;
-                        if (e.key != 'custom') {
+                        if (e.key != 'custom' && e.key != 'local') {
                           base.text = e.value[1];
                           model.text = e.value[2];
                         }
@@ -133,6 +182,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                 .toList(),
           ),
           const SizedBox(height: 14),
+          if (provider != 'local') ...[
           TextField(controller: base, decoration: const InputDecoration(labelText: '接口地址')),
           const SizedBox(height: 12),
           TextField(controller: model, decoration: const InputDecoration(labelText: '模型名')),
@@ -145,6 +195,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               suffixIcon: IconButton(icon: Icon(show ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => show = !show)),
             ),
           ),
+          ],
           const SizedBox(height: 16),
           FilledButton(onPressed: _save, child: const Text('保存')),
           const SizedBox(height: 8),

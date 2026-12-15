@@ -1,4 +1,5 @@
-// 和原生守护功能通话的桥：安卓（无障碍服务、拦截页、30秒识别、每小时分析）和 iOS（屏幕使用时间）。
+// 和原生守护功能通话的桥：安卓（无障碍服务、拦截页、30秒识别、本地大脑、每小时分析、屏幕使用时间）
+// 和 iOS（屏幕使用时间）。
 import 'dart:convert';
 import 'dart:io';
 
@@ -27,6 +28,9 @@ const categoryNames = {
   'other': '其他',
 };
 
+/// 本地大脑的动作
+const actionNames = {'none': '不打扰', 'nudge': '提醒一句', 'wait': '等一等', 'reason': '写理由', 'lock': '锁住'};
+
 /// 信息饮食：营养 / 中性 / 垃圾
 String dietOf(String cat) {
   if (cat == 'study' || cat == 'reading') return 'good';
@@ -34,10 +38,21 @@ String dietOf(String cat) {
   return 'neutral';
 }
 
+Map<String, dynamic> _obj(String? s) {
+  if (s == null) return {};
+  try {
+    final v = jsonDecode(s);
+    return v is Map ? Map<String, dynamic>.from(v) : {};
+  } catch (_) {
+    return {};
+  }
+}
+
 class Guard {
   static const _ch = MethodChannel('benwo/guard');
   static bool get android => Platform.isAndroid;
   static bool get ios => Platform.isIOS;
+  static List<AppInfo>? _apps;
 
   static Future<T?> _call<T>(String m, [dynamic arg]) async {
     try {
@@ -54,12 +69,17 @@ class Guard {
     return r == null ? {} : Map<String, dynamic>.from(r);
   }
 
-  /// 把设置交给原生：要守护的 App、松紧模式、AI 接口、目标摘要
+  /// 把设置交给原生：要守护的 App、松紧模式、AI 接口、目标摘要、本地大脑、锁机、提醒
   static Future<void> pushConfig(AppStore s) async {
     final cfg = {
       ...s.guard.toJson(),
       'llm': s.llm.toJson(),
       'goal': s.goalSummary(),
+      'brain': s.brain.toJson(),
+      'session': s.session?.toJson(),
+      'schedules': s.schedules.map((x) => x.toJson()).toList(),
+      'remind': s.remindJson(),
+      'profile': s.profile?.toJson(),
     };
     await _call('setConfig', jsonEncode(cfg));
   }
@@ -67,35 +87,63 @@ class Guard {
   // ---------- 安卓 ----------
   static Future<void> open(String what) async => _call('open', what);
 
-  static Future<List<AppInfo>> listApps() async {
+  static Future<List<AppInfo>> listApps({bool fresh = false}) async {
+    if (_apps != null && !fresh) return _apps!;
     final r = await _call<String>('apps');
     if (r == null) return [];
-    return (jsonDecode(r) as List).whereType<Map>().map((m) => AppInfo('${m['pkg']}', '${m['label']}', '${m['cat']}')).toList();
+    final list = (jsonDecode(r) as List).whereType<Map>().map((m) => AppInfo('${m['pkg']}', '${m['label']}', '${m['cat']}')).toList();
+    list.sort((a, b) => a.label.compareTo(b.label));
+    return _apps = list;
   }
 
-  /// 用量、拦截记录、每小时分析结果
-  static Future<Map<String, dynamic>> data() async {
-    final r = await _call<String>('data');
-    if (r == null) return {};
-    try {
-      return Map<String, dynamic>.from(jsonDecode(r) as Map);
-    } catch (_) {
-      return {};
-    }
-  }
+  /// 用量、拦截记录、每小时分析结果、本地大脑的判断记录
+  static Future<Map<String, dynamic>> data() async => _obj(await _call<String>('data'));
 
   static Future<Map<String, dynamic>?> analyzeNow() async {
     final r = await _call<String>('analyzeNow');
-    if (r == null) return null;
-    try {
-      return Map<String, dynamic>.from(jsonDecode(r) as Map);
-    } catch (_) {
-      return null;
-    }
+    return r == null ? null : _obj(r);
   }
 
   /// 从拦截页点「去留白」「去读书」等跳回来时，取走要打开的页面
   static Future<String?> takeRoute() => _call<String>('takeRoute');
+
+  static Future<bool> launch(String pkg) async => await _call<bool>('launch', pkg) ?? false;
+  static Future<bool> dial(String number) async => await _call<bool>('dial', number) ?? false;
+  static Future<bool> sms(String number) async => await _call<bool>('sms', number) ?? false;
+
+  /// 系统记录的屏幕使用时间（要先打开「使用情况访问权限」）
+  static Future<Map<String, dynamic>> usageDaily(int days) async => _obj(await _call<String>('usageDaily', days));
+
+  // ---------- 本地大脑 ----------
+  static Future<Map<String, dynamic>> brainStatus() async => _obj(await _call<String>('brainStatus'));
+  static Future<String> modelDownload(String id, String src, bool cellular) async =>
+      await _call<String>('modelDownload', {'id': id, 'src': src, 'cellular': cellular}) ?? '没能开始下载';
+  static Future<void> modelCancel(String id) async => _call('modelCancel', id);
+  static Future<void> modelDelete(String id) async => _call('modelDelete', id);
+  static Future<void> brainUnload() async => _call('brainUnload');
+
+  /// 试一试：返回 {loadMs, decision, backend}；失败时抛出带原因的异常
+  static Future<Map<String, dynamic>> brainTest() async {
+    try {
+      return _obj(await _ch.invokeMethod<String>('brainTest'));
+    } on PlatformException catch (e) {
+      throw Exception(e.message ?? '本地大脑出错了');
+    } on MissingPluginException {
+      throw Exception('这台手机不支持本地大脑');
+    }
+  }
+
+  /// 用本地大脑要一个 JSON（离线排计划、写报告）
+  static Future<Map<String, dynamic>> brainChat(String system, String user, {int maxOut = 2048}) async {
+    try {
+      final r = await _ch.invokeMethod<String>('brainChat', {'system': system, 'user': user, 'maxOut': maxOut});
+      return _obj(r);
+    } on PlatformException catch (e) {
+      throw Exception(e.message ?? '本地大脑出错了');
+    } on MissingPluginException {
+      throw Exception('这台手机不支持本地大脑');
+    }
+  }
 
   // ---------- iOS ----------
   static Future<bool> requestAuth() async => await _call<bool>('requestAuth') ?? false;

@@ -6,6 +6,7 @@ import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
 import 'common.dart';
+import 'review.dart';
 
 class PlanPage extends StatefulWidget {
   final AppStore store;
@@ -68,6 +69,11 @@ class PlanPageState extends State<PlanPage> {
       const SizedBox(height: 10),
       FilledButton(onPressed: busy ? null : roll, child: Text(busy ? 'AI 正在排…' : '排接下来3天')),
       if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
+      const SizedBox(height: 10),
+      OutlinedButton(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoalReviewPage(store: s, goal: g))),
+        child: const Text('目标复盘：看每周完成率，调整计划'),
+      ),
       const H2('长期安排'),
       ...?p?.phases.asMap().entries.map((e) => Padding(
             padding: const EdgeInsets.only(bottom: 10),

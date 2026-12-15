@@ -1,4 +1,4 @@
-// 「报告」页：信息饮食（营养 / 中性 / 垃圾）、每小时 AI 分析、每周体检报告。
+// 「报告」页：信息饮食（营养 / 中性 / 垃圾）、屏幕使用时间、这周的练习、本地大脑的判断、每小时 AI 分析、每周体检报告。
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/report.dart';
@@ -17,6 +17,7 @@ class ReportPage extends StatefulWidget {
 
 class ReportPageState extends State<ReportPage> {
   Map<String, dynamic> data = {};
+  Map<String, dynamic> screen = {};
   bool busy = false, analyzing = false;
 
   @override
@@ -27,12 +28,19 @@ class ReportPageState extends State<ReportPage> {
 
   Future<void> refresh() async {
     final d = await Guard.data();
-    if (mounted) setState(() => data = d);
+    final u = Guard.android ? await Guard.usageDaily(7) : <String, dynamic>{};
+    await widget.store.syncSession(d);
+    if (mounted) {
+      setState(() {
+        data = d;
+        screen = u;
+      });
+    }
   }
 
   Future<void> _weekly() async {
     setState(() => busy = true);
-    final (r, msg) = await Reporter.weekly(widget.store, data);
+    final (r, msg) = await Reporter.weekly(widget.store, {...data, 'screen': screen});
     widget.store.reports.insert(0, r);
     await widget.store.save();
     if (!mounted) return;
@@ -80,6 +88,8 @@ class ReportPageState extends State<ReportPage> {
           _diet('近7天', week),
           const SizedBox(height: 10),
           Muted('近7天被拦下 ${ev.where((e) => e['kind'] == 'open').length} 次，识别到成人内容 ${ev.where((e) => e['kind'] == 'adult').length} 次。'),
+          ..._screen(),
+          ..._brain(),
           const H2('每小时分析'),
           const Muted('守护服务开着时，每小时会把这一小时的汇总（只有类别和分钟数，没有屏幕内容）发给 AI，AI 给一句建议，并决定接下来松一点还是紧一点。'),
           const SizedBox(height: 8),
@@ -99,12 +109,96 @@ class ReportPageState extends State<ReportPage> {
             );
           }),
         ],
+        ..._practice(),
         const H2('每周体检报告'),
         FilledButton(onPressed: busy ? null : _weekly, child: Text(busy ? 'AI 正在写报告…' : '生成本周体检报告')),
         if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
         if (r != null) _reportCard(r),
       ]),
     );
+  }
+
+  /// 系统记录的屏幕使用时间
+  List<Widget> _screen() {
+    if (screen['granted'] != true) {
+      return [
+        const H2('屏幕使用时间'),
+        const Muted('打开「使用情况访问」权限后，这里能看到每天用了多久手机、拿起几次、哪些 App 用得最多。'),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: () => Guard.open('usage'), child: const Text('去打开权限')),
+      ];
+    }
+    final days = (screen['days'] is List ? screen['days'] as List : []).whereType<Map>().toList();
+    if (days.isEmpty) return [];
+    final today = days.last;
+    final maxDay = days.map((d) => d['total'] is int ? d['total'] as int : 0).fold(1, (a, b) => a > b ? a : b);
+    final top = (today['top'] is List ? today['top'] as List : []).whereType<Map>().take(6).toList();
+    final maxApp = top.isEmpty ? 1 : (top.first['min'] is int ? top.first['min'] as int : 1).clamp(1, 100000);
+    String hm(int m) => m >= 60 ? '${m ~/ 60}小时${m % 60}分' : '$m分钟';
+    return [
+      const H2('屏幕使用时间'),
+      Box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('今天 ${hm(today['total'] is int ? today['total'] as int : 0)}，拿起手机 ${today['pickups'] ?? 0} 次',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          ...top.map((a) => BarRow(
+              label: '${a['label']}'.length > 5 ? '${'${a['label']}'.substring(0, 5)}…' : '${a['label']}',
+              ratio: (a['min'] is int ? a['min'] as int : 0) / maxApp,
+              value: '${a['min']}分',
+              color: dietOf('${a['cat']}') == 'junk' ? kRed : (dietOf('${a['cat']}') == 'good' ? kGood : kNeutral))),
+          const SizedBox(height: 10),
+          const Text('近7天', style: TextStyle(fontWeight: FontWeight.w700)),
+          ...days.map((d) => BarRow(
+              label: mdCn('${d['date']}'),
+              ratio: (d['total'] is int ? d['total'] as int : 0) / maxDay,
+              value: hm(d['total'] is int ? d['total'] as int : 0))),
+        ]),
+      ),
+    ];
+  }
+
+  /// 本地大脑这周的判断
+  List<Widget> _brain() {
+    final since = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
+    final log = (data['brainLog'] is List ? data['brainLog'] as List : []).whereType<Map>().where((e) => (e['t'] is int ? e['t'] as int : 0) >= since).toList();
+    if (log.isEmpty) return [];
+    int n(String a) => log.where((e) => e['action'] == a).length;
+    final doing = <String, int>{};
+    for (final e in log) {
+      final d = '${e['doing'] ?? ''}';
+      if (d.isNotEmpty) doing[d] = (doing[d] ?? 0) + 1;
+    }
+    final topDoing = doing.entries.toList()..sort((a, b) => b.value - a.value);
+    return [
+      const H2('本地大脑这周'),
+      Box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('判断了 ${log.length} 次：提醒 ${n('nudge')} 次，拦下 ${n('wait') + n('reason') + n('lock')} 次'),
+          if (topDoing.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            const Text('它最常看到你在：', style: TextStyle(fontWeight: FontWeight.w700)),
+            ...topDoing.take(5).map((e) => Muted('· ${e.key}（${e.value} 次）')),
+          ],
+        ]),
+      ),
+    ];
+  }
+
+  /// 这周的练习
+  List<Widget> _practice() {
+    final w = widget.store.weekStats();
+    return [
+      const H2('这周的练习'),
+      Box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('专注 ${w['focusCount']} 次，一共 ${w['focusMin']} 分钟（完整做完 ${w['focusDone']} 次）'),
+          Text('见面 ${w['meetCount']} 次，一共 ${w['meetMin']} 分钟；主动联系别人 ${w['talkCount']} 次'),
+          Text('留白 ${w['blankMin']} 分钟，阅读 ${w['readMin']} 分钟'),
+          Text('习惯完成率 ${w['habitRate']}%，小挑战做到 ${w['challengeDone']} 次，复盘 ${w['reviewDays']} 天'),
+        ]),
+      ),
+    ];
   }
 
   Widget _reportCard(WeeklyReport r) {

@@ -4,12 +4,13 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
- * 守护功能的本地存储：Flutter 传来的设置、临时放行、打开次数、用量、拦截记录、每小时分析结果。
- * 全部存在手机里（SharedPreferences）。
+ * 守护功能的本地存储：Flutter 传来的设置、临时放行、打开次数、用量、拦截记录、每小时分析、
+ * 本地大脑的判断记录、专注 / 见面 / 定时锁机。全部存在手机里（SharedPreferences）。
  */
 class GuardStore(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("benwo_guard", Context.MODE_PRIVATE)
@@ -17,6 +18,7 @@ class GuardStore(ctx: Context) {
     companion object {
         private val lock = Any()
         private const val HOUR = 3_600_000L
+        fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     }
 
     // ---------- Flutter 传来的设置 ----------
@@ -31,14 +33,26 @@ class GuardStore(ctx: Context) {
     fun mode(): String = config().optString("mode", "auto")
     fun adultBlock() = config().optBoolean("adultBlock", true)
     fun sampleOn() = config().optBoolean("sample", true)
+    fun nsfwImage() = config().optBoolean("nsfwImage", true)
+    fun sensitivity(): String = config().optString("sensitivity", "mid")
     fun goal(): JSONObject = config().optJSONObject("goal") ?: JSONObject()
     fun llm(): JSONObject = config().optJSONObject("llm") ?: JSONObject()
+    fun brain(): JSONObject = config().optJSONObject("brain") ?: JSONObject()
+    fun remind(): JSONObject = config().optJSONObject("remind") ?: JSONObject()
+    fun profile(): JSONObject = config().optJSONObject("profile") ?: JSONObject()
     fun aiTighten(): String = sp.getString("aiTighten", "normal") ?: "normal"
 
+    /** 当前允许的最严厉程度：loose 最多「等一等」，normal 最多「写理由」，strict 可以锁住 */
+    fun strictness(): String = when (mode()) {
+        "loose", "normal", "strict" -> mode()
+        else -> aiTighten()
+    }
+
     // ---------- 临时放行 ----------
-    fun allow(p: String, minutes: Int) =
-        sp.edit().putLong("allow_$p", System.currentTimeMillis() + minutes * 60_000L).apply()
+    fun allow(p: String, minutes: Int, reason: String = "") =
+        sp.edit().putLong("allow_$p", System.currentTimeMillis() + minutes * 60_000L).putString("why_$p", reason).apply()
     fun isAllowed(p: String) = sp.getLong("allow_$p", 0L) > System.currentTimeMillis()
+    fun allowReason(p: String): String = if (isAllowed(p)) sp.getString("why_$p", "") ?: "" else ""
 
     // ---------- 打开次数和拦截级别 ----------
     /** 记一次打开，返回这个 App 一小时内被打开的次数 */
@@ -59,12 +73,7 @@ class GuardStore(ctx: Context) {
 
     /** 拦截级别 1~4：基础松紧 + 一小时内反复打开 + 今天任务落后 */
     fun level(attempts: Int): Int {
-        var l = when (mode()) {
-            "loose" -> 1
-            "normal" -> 2
-            "strict" -> 3
-            else -> when (aiTighten()) { "loose" -> 1; "strict" -> 3; else -> 2 }
-        }
+        var l = when (strictness()) { "loose" -> 1; "strict" -> 3; else -> 2 }
         if (attempts >= 3) l++
         if (attempts >= 6) l++
         if (goal().optBoolean("behind", false)) l++
@@ -95,13 +104,54 @@ class GuardStore(ctx: Context) {
         sp.edit().putString("usage", u.toString()).putString("apps", a.toString()).putString("recent", keep.toString()).apply()
     }
 
+    /** 本地大脑给出了更准的类别时，把刚记的 30 秒挪过去 */
+    fun recat(p: String, from: String, to: String, secs: Int) = synchronized(lock) {
+        if (from == to) return@synchronized
+        val hour = SimpleDateFormat("yyyyMMddHH", Locale.US).format(Date())
+        val u = obj("usage")
+        val h = u.optJSONObject(hour) ?: JSONObject()
+        h.put(from, maxOf(0, h.optInt(from, 0) - secs))
+        h.put(to, h.optInt(to, 0) + secs)
+        u.put(hour, h)
+        val r = arr("recent")
+        if (r.length() > 0) r.optJSONObject(r.length() - 1)?.let { if (it.optString("p") == p) it.put("c", to) }
+        sp.edit().putString("usage", u.toString()).putString("recent", r.toString()).apply()
+    }
+
     private fun prune(o: JSONObject) {
         val cutoff = SimpleDateFormat("yyyyMMddHH", Locale.US).format(Date(System.currentTimeMillis() - 8L * 24 * HOUR))
         val keys = o.keys().asSequence().toList()
         for (k in keys) if (k < cutoff) o.remove(k)
     }
 
-    /** 最近一小时：各类别分钟、用得最多的 App、拦截次数和理由、成人内容次数 */
+    /** 最近 minutes 分钟：每个 App 用了几分钟（给本地大脑看） */
+    fun recentApps(minutes: Int): List<Pair<String, Int>> = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        val m = HashMap<String, Int>()
+        val r = arr("recent")
+        for (i in 0 until r.length()) {
+            val o = r.optJSONObject(i) ?: continue
+            if (now - o.optLong("t") > minutes * 60_000L) continue
+            m[o.optString("p")] = (m[o.optString("p")] ?: 0) + o.optInt("s")
+        }
+        m.entries.sortedByDescending { it.value }.map { it.key to (it.value + 30) / 60 }
+    }
+
+    /** 这个 App 连续用了几分钟（从最近一条往回数，中间断开超过 2 分钟就停） */
+    fun streakMinutes(p: String): Int = synchronized(lock) {
+        val r = arr("recent")
+        var secs = 0
+        var last = System.currentTimeMillis()
+        for (i in r.length() - 1 downTo 0) {
+            val o = r.optJSONObject(i) ?: continue
+            if (o.optString("p") != p || last - o.optLong("t") > 120_000L) break
+            secs += o.optInt("s")
+            last = o.optLong("t")
+        }
+        (secs + 30) / 60
+    }
+
+    /** 最近一小时：各类别分钟、用得最多的 App、拦截次数和理由、成人内容次数、大脑判断 */
     fun lastHour(): JSONObject = synchronized(lock) {
         val now = System.currentTimeMillis()
         val cats = HashMap<String, Int>()
@@ -121,10 +171,16 @@ class GuardStore(ctx: Context) {
             val o = ev.optJSONObject(i) ?: continue
             if (now - o.optLong("t") > HOUR) continue
             when (o.optString("kind")) {
-                "open" -> opens++
+                "open", "brain" -> opens++
                 "adult" -> adult++
                 "pass" -> if (o.optString("reason").isNotEmpty()) reasons.put(o.optString("reason"))
             }
+        }
+        val doings = JSONArray()
+        val bl = arr("brainLog")
+        for (i in 0 until bl.length()) {
+            val o = bl.optJSONObject(i) ?: continue
+            if (now - o.optLong("t") <= HOUR && o.optString("doing").isNotEmpty()) doings.put(o.optString("doing"))
         }
         val c = JSONObject()
         cats.forEach { (k, v) -> c.put(k, (v + 30) / 60) }
@@ -132,7 +188,7 @@ class GuardStore(ctx: Context) {
         apps.entries.sortedByDescending { it.value }.take(3).forEach {
             top.put(JSONObject().put("label", label(it.key)).put("min", (it.value + 30) / 60).put("cat", Classifier.categoryOf(it.key)))
         }
-        JSONObject().put("cats", c).put("top", top).put("opens", opens).put("adult", adult).put("reasons", reasons)
+        JSONObject().put("cats", c).put("top", top).put("opens", opens).put("adult", adult).put("reasons", reasons).put("doings", doings)
     }
 
     // ---------- 记录 ----------
@@ -148,6 +204,12 @@ class GuardStore(ctx: Context) {
         sp.edit().putString("analyses", tail(a, 72).toString()).putString("aiTighten", e.optString("tighten", "normal")).apply()
     }
 
+    fun addBrainLog(e: JSONObject) = synchronized(lock) {
+        val a = arr("brainLog")
+        a.put(e.put("t", System.currentTimeMillis()))
+        sp.edit().putString("brainLog", tail(a, 200).toString()).apply()
+    }
+
     fun lastAdvice(): String {
         val a = arr("analyses")
         return if (a.length() == 0) "" else a.optJSONObject(a.length() - 1)?.optString("advice", "") ?: ""
@@ -156,11 +218,100 @@ class GuardStore(ctx: Context) {
     fun lastAnalysis() = sp.getLong("lastAnalysis", 0L)
     fun markAnalysis() = sp.edit().putLong("lastAnalysis", System.currentTimeMillis()).apply()
 
+    // ---------- 冷却：别一直打扰同一个 App ----------
+    fun cooled(key: String, ms: Long): Boolean = System.currentTimeMillis() - sp.getLong("cool_$key", 0L) > ms
+    fun mark(key: String) = sp.edit().putLong("cool_$key", System.currentTimeMillis()).apply()
+
+    // ---------- 通知：每天只提醒一次 ----------
+    fun notifiedToday(key: String) = sp.getString("nt_$key", "") == today()
+    fun markNotified(key: String) = sp.edit().putString("nt_$key", today()).apply()
+
+    // ---------- 专注 / 见面 / 定时锁机 ----------
+    /** 现在是不是在锁机中：返回 {id, kind, title, until, allow, strict}，没有就返回 null */
+    fun activeLock(): JSONObject? {
+        val now = System.currentTimeMillis()
+        val ended = obj("endedLocks")
+        config().optJSONObject("session")?.let { s ->
+            val id = s.optString("id")
+            if (id.isNotEmpty() && now < s.optLong("end") && !ended.has(id)) {
+                return JSONObject().put("id", id).put("kind", s.optString("kind", "focus")).put("title", s.optString("title"))
+                    .put("until", s.optLong("end")).put("allow", s.optJSONArray("allow") ?: JSONArray()).put("strict", s.optBoolean("strict"))
+            }
+        }
+        val sch = config().optJSONArray("schedules") ?: return null
+        val skips = obj("skipSched")
+        val cal = Calendar.getInstance()
+        val dow = ((cal.get(Calendar.DAY_OF_WEEK) + 5) % 7) + 1 // 周一=1 … 周日=7
+        val prev = if (dow == 1) 7 else dow - 1
+        val minNow = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        for (i in 0 until sch.length()) {
+            val s = sch.optJSONObject(i) ?: continue
+            if (!s.optBoolean("on", true)) continue
+            val st = hm(s.optString("start")) ?: continue
+            val en = hm(s.optString("end")) ?: continue
+            val days = s.optJSONArray("days")?.let { a -> (0 until a.length()).map { a.optInt(it) }.toSet() } ?: (1..7).toSet()
+            var until = -1L
+            if (st < en) {
+                if (dow in days && minNow >= st && minNow < en) until = at(0, en)
+            } else if (st > en) {
+                if (dow in days && minNow >= st) until = at(1, en)
+                else if (prev in days && minNow < en) until = at(0, en)
+            }
+            val id = s.optString("id")
+            if (until > 0 && skips.optLong(id, 0L) < until) {
+                return JSONObject().put("id", id).put("kind", "schedule").put("title", s.optString("name", "定时锁机"))
+                    .put("until", until).put("allow", s.optJSONArray("allow") ?: JSONArray()).put("strict", s.optBoolean("strict"))
+            }
+        }
+        return null
+    }
+
+    private fun hm(s: String): Int? {
+        val p = s.split(":")
+        if (p.size != 2) return null
+        val h = p[0].toIntOrNull() ?: return null
+        val m = p[1].toIntOrNull() ?: return null
+        return h * 60 + m
+    }
+
+    private fun at(addDays: Int, minutes: Int): Long {
+        val c = Calendar.getInstance()
+        c.add(Calendar.DAY_OF_YEAR, addDays)
+        c.set(Calendar.HOUR_OF_DAY, minutes / 60)
+        c.set(Calendar.MINUTE, minutes % 60)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        return c.timeInMillis
+    }
+
+    /** 提前结束锁机（定时锁机只跳过这一次） */
+    fun endLock(l: JSONObject, reason: String) = synchronized(lock) {
+        val id = l.optString("id")
+        if (l.optString("kind") == "schedule") {
+            val s = obj("skipSched")
+            s.put(id, l.optLong("until"))
+            sp.edit().putString("skipSched", s.toString()).apply()
+        } else {
+            val e = obj("endedLocks")
+            e.put(id, System.currentTimeMillis())
+            val keys = e.keys().asSequence().toList()
+            if (keys.size > 50) keys.take(keys.size - 50).forEach { e.remove(it) }
+            sp.edit().putString("endedLocks", e.toString()).apply()
+        }
+        addEvent(JSONObject().put("kind", "lockEnd").put("lock", l.optString("kind")).put("title", l.optString("title"))
+            .put("id", id).put("reason", reason))
+    }
+
     /** 给 Flutter 的报告页 */
     fun dump(): String = synchronized(lock) {
         val ev = arr("events")
         for (i in 0 until ev.length()) {
             val o = ev.optJSONObject(i) ?: continue
+            if (!o.has("label") && o.has("p")) o.put("label", label(o.optString("p")))
+        }
+        val bl = arr("brainLog")
+        for (i in 0 until bl.length()) {
+            val o = bl.optJSONObject(i) ?: continue
             if (!o.has("label")) o.put("label", label(o.optString("p")))
         }
         JSONObject()
@@ -168,6 +319,8 @@ class GuardStore(ctx: Context) {
             .put("apps", obj("apps"))
             .put("events", ev)
             .put("analyses", arr("analyses"))
+            .put("brainLog", bl)
+            .put("endedLocks", obj("endedLocks"))
             .put("aiTighten", aiTighten())
             .toString()
     }

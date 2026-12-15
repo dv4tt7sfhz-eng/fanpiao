@@ -18,22 +18,43 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 
 /**
- * 拦截页：一步步变严。
- * 第1级：只提醒；第2级：等10秒；第3级：写下理由 + 等10秒；第4级：锁住，只给去处（紧急情况写理由、等30秒，放行2分钟）。
- * 不管哪一级，最显眼的都是「去处」：回到今天的任务、留白1分钟、读10分钟、找人聊聊。
+ * 拦截页。
+ * open / brain：一步步变严。第1级只提醒；第2级等10秒；第3级写理由（本地大脑会看理由决定放几分钟）；
+ *               第4级锁住，只给去处（紧急情况写理由、等30秒，放行2分钟）。
+ * adult：识别到色情内容，直接锁住。
+ * lock：专注 / 见面 / 定时锁机中，只能用允许的 App。
+ * protect：严格锁机中，不让关掉守护。
+ * 不管哪种，最显眼的都是「去处」：回到今天的任务、留白、读书、找人聊天。
  */
 class InterceptActivity : Activity() {
     companion object {
         @Volatile var showing = false
         private val allowMinutes = intArrayOf(0, 15, 10, 5, 2)
 
-        fun start(ctx: Context, pkg: String, level: Int, kind: String) {
+        fun start(ctx: Context, pkg: String, level: Int, kind: String, say: String = "", doing: String = "") {
             ctx.startActivity(
                 Intent(ctx, InterceptActivity::class.java)
-                    .putExtra("pkg", pkg).putExtra("level", level).putExtra("kind", kind)
+                    .putExtra("pkg", pkg).putExtra("level", level).putExtra("kind", kind).putExtra("say", say).putExtra("doing", doing)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            )
+        }
+
+        fun startLock(ctx: Context, pkg: String, lock: JSONObject) {
+            ctx.startActivity(
+                Intent(ctx, InterceptActivity::class.java)
+                    .putExtra("pkg", pkg).putExtra("level", 4).putExtra("kind", "lock").putExtra("lock", lock.toString())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            )
+        }
+
+        fun startProtect(ctx: Context, pkg: String, lock: JSONObject) {
+            ctx.startActivity(
+                Intent(ctx, InterceptActivity::class.java)
+                    .putExtra("pkg", pkg).putExtra("level", 4).putExtra("kind", "protect").putExtra("lock", lock.toString())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             )
         }
@@ -43,9 +64,16 @@ class InterceptActivity : Activity() {
     private var pkg = ""
     private var level = 1
     private var kind = "open"
+    private var say = ""
+    private var doing = ""
+    private var lock: JSONObject? = null
     private var wait = 0
     private var goBtn: Button? = null
     private var reason: EditText? = null
+    private var note: TextView? = null
+    private var clock: TextView? = null
+    private var thinking = false
+    private var denied = false
     private val red = Color.parseColor("#FF4A1C")
     private val ink = Color.parseColor("#111111")
     private val mute = Color.parseColor("#5B5552")
@@ -75,10 +103,24 @@ class InterceptActivity : Activity() {
         pkg = i.getStringExtra("pkg") ?: ""
         level = i.getIntExtra("level", 1).coerceIn(1, 4)
         kind = i.getStringExtra("kind") ?: "open"
-        wait = if (level >= 4) 30 else if (level >= 2) 10 else 0
+        say = i.getStringExtra("say") ?: ""
+        doing = i.getStringExtra("doing") ?: ""
+        lock = i.getStringExtra("lock")?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+        thinking = false
+        denied = false
+        wait = when {
+            kind == "lock" || kind == "protect" -> 0
+            level >= 4 -> 30
+            level >= 2 -> 10
+            else -> 0
+        }
         h.removeCallbacksAndMessages(null)
-        build()
-        if (wait > 0) countdown()
+        if (kind == "lock" || kind == "protect") {
+            buildLock()
+        } else {
+            build()
+            if (wait > 0) countdown()
+        }
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -106,36 +148,62 @@ class InterceptActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
+    private fun column() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(24), dp(48), dp(24), dp(32))
+    }
+
+    private fun show(col: LinearLayout) = setContentView(ScrollView(this).apply {
+        setBackgroundColor(Color.WHITE)
+        isFillViewport = true
+        addView(col)
+    })
+
+    private fun places(col: LinearLayout) {
+        col.addView(text("换一个去处", 20f, ink, true, 24))
+        col.addView(button("回到今天的任务", true) { openApp("today") })
+        col.addView(button("去留白1分钟", false) { openApp("blank") })
+        col.addView(button("读10分钟", false) { openApp("read") })
+        col.addView(button("找一个人聊聊天", false) { openApp("people") })
+    }
+
+    private fun appLabel(p: String): String {
+        val l = GuardStore(this).label(p)
+        return if (l == p) UsageReader.appLabel(this, p) else l
+    }
+
+    // ---------------- 一步步变严 / 色情内容 / 大脑判断 ----------------
     private fun build() {
         val st = GuardStore(this)
-        val label = st.label(pkg)
+        val label = appLabel(pkg)
         val goal = st.goal()
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(48), dp(24), dp(32))
-        }
+        val col = column()
         val title = when {
             kind == "adult" -> "这里可能有成人内容"
+            kind == "brain" -> "停一下"
             level >= 4 -> "这一阵先锁住了"
             else -> "等一下"
         }
         col.addView(text(title, 32f, red, true, 0))
-        col.addView(text(if (kind == "adult") "「$label」里识别到了成人内容。" else "你正要打开「$label」· 第${level}级", 16f, mute))
+        col.addView(text(when (kind) {
+            "adult" -> "「$label」里识别到了成人内容。${if (say.isNotEmpty()) "（依据：$say）" else ""}"
+            "brain" -> "本地大脑觉得你该停一下${if (doing.isNotEmpty()) "：你正在$doing" else "。"}"
+            else -> "你正要打开「$label」· 第${level}级"
+        }, 16f, mute))
+        if (kind == "brain" && say.isNotEmpty()) col.addView(text("「$say」", 19f, ink, true, 14))
+        if (kind == "adult") col.addView(text("成人内容会让大脑习惯更强、更快的刺激，平常的事就越来越没意思。先离开这里，起来走一走、洗把脸。", 15f, mute, false, 12))
         val week = goal.optString("week")
         val next = goal.optString("nextTask")
         if (week.isNotEmpty()) col.addView(text("这周的目标：$week", 16f, ink, false, 16))
         if (next.isNotEmpty()) col.addView(text("下一个任务：$next", 16f, ink))
         val advice = st.lastAdvice()
-        if (advice.isNotEmpty()) col.addView(text("AI 的建议：$advice", 15f, mute))
+        if (advice.isNotEmpty() && kind != "brain") col.addView(text("AI 的建议：$advice", 15f, mute))
 
-        col.addView(text("换一个去处", 20f, ink, true, 24))
-        col.addView(button("回到今天的任务", true) { openApp("today") })
-        col.addView(button("去留白1分钟", false) { openApp("blank") })
-        col.addView(button("读10分钟", false) { openApp("read") })
-        col.addView(text("或者给一个朋友发条消息，约他聊聊天、见个面。", 15f, mute, false, 12))
+        places(col)
 
         col.addView(text("还是要用", 20f, ink, true, 28))
         if (level >= 3) {
+            if (Brain.ready(this)) col.addView(text("写下理由后，本地大脑会看一看，决定放行几分钟。", 14f, mute))
             reason = EditText(this).apply {
                 hint = "写下为什么现在要用（至少4个字）"
                 textSize = 16f
@@ -148,16 +216,13 @@ class InterceptActivity : Activity() {
             }
             col.addView(reason)
         } else reason = null
+        note = text("", 15f, red, false, 8).apply { visibility = View.GONE }
+        col.addView(note)
         goBtn = button("", false) { go() }
         col.addView(goBtn)
         col.addView(text("返回键 = 回到桌面。", 13f, mute, false, 16).apply { gravity = Gravity.CENTER })
         refreshGo()
-
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(Color.WHITE)
-            isFillViewport = true
-            addView(col)
-        })
+        show(col)
     }
 
     private fun countdown() {
@@ -170,28 +235,171 @@ class InterceptActivity : Activity() {
         }, 1000L)
     }
 
-    private fun canGo() = wait <= 0 && (level < 3 || (reason?.text?.toString()?.trim()?.length ?: 0) >= 4)
+    private fun reasonText() = reason?.text?.toString()?.trim() ?: ""
+    private fun canGo() = !thinking && wait <= 0 && (level < 3 || reasonText().length >= 4)
 
     private fun refreshGo() {
         val b = goBtn ?: return
-        val m = allowMinutes[level]
+        if (kind == "lock" || kind == "protect") return
+        val m = if (denied) 2 else allowMinutes[level]
         b.text = when {
+            thinking -> "本地大脑正在看你的理由…"
             wait > 0 -> "再等 $wait 秒"
+            denied -> "我坚持要用（只给 2 分钟）"
             level >= 4 -> "紧急使用 $m 分钟"
+            level >= 3 && Brain.ready(this) -> "交给本地大脑判断"
             else -> "继续使用 $m 分钟"
         }
         b.isEnabled = canGo()
         b.alpha = if (b.isEnabled) 1f else 0.45f
-        b.visibility = View.VISIBLE
     }
 
     private fun go() {
         if (!canGo()) return
         val st = GuardStore(this)
-        val m = allowMinutes[level]
-        st.allow(pkg, m)
+        val why = reasonText()
+        if (level >= 3 && !denied && Brain.ready(this)) {
+            thinking = true
+            refreshGo()
+            val g = st.goal()
+            val prompt = """App：${appLabel(pkg)}（${Analyzer.names[Classifier.categoryOf(pkg)] ?: "其他"}）
+理由：$why
+今天的进度：完成 ${g.optInt("todayDone")}/${g.optInt("todayTotal")}${g.optString("nextTask").let { if (it.isEmpty()) "" else "；下一个任务：$it" }}${if (g.optBoolean("behind")) "（已经过了时间）" else ""}
+拦截级别：第${level}级（级别越高，放行时间应该越短）"""
+            Thread {
+                val r = Brain.judgeReason(applicationContext, prompt)
+                h.post {
+                    thinking = false
+                    if (isFinishing) return@post
+                    if (r == null) {
+                        pass(st, allowMinutes[level], why, "本地大脑没来得及回答")
+                    } else if (r.optBoolean("ok") && r.optInt("minutes") > 0) {
+                        val cap = if (level >= 4) 5 else 10
+                        val m = minOf(r.optInt("minutes"), cap)
+                        Toast.makeText(this, "本地大脑：${r.optString("say")}（放行 $m 分钟）", Toast.LENGTH_LONG).show()
+                        pass(st, m, why, r.optString("say"))
+                    } else {
+                        denied = true
+                        wait = 30
+                        note?.text = "本地大脑：${r.optString("say").ifEmpty { "这个理由不太够，先做点别的吧。" }}"
+                        note?.visibility = View.VISIBLE
+                        st.addEvent(JSONObject().put("p", pkg).put("label", st.label(pkg)).put("kind", "deny").put("level", level).put("reason", why))
+                        refreshGo()
+                        countdown()
+                    }
+                }
+            }.start()
+            return
+        }
+        pass(st, if (denied) 2 else allowMinutes[level], why, "")
+    }
+
+    private fun pass(st: GuardStore, minutes: Int, why: String, brainSay: String) {
+        st.allow(pkg, minutes, why)
         st.addEvent(JSONObject().put("p", pkg).put("label", st.label(pkg)).put("kind", "pass").put("level", level)
-            .put("reason", reason?.text?.toString()?.trim() ?: ""))
+            .put("reason", why).put("minutes", minutes).put("brain", brainSay))
+        finish()
+    }
+
+    // ---------------- 专注 / 见面 / 定时锁机 ----------------
+    private fun buildLock() {
+        val l = lock ?: run { finish(); return }
+        val col = column()
+        val strict = l.optBoolean("strict")
+        val name = when (l.optString("kind")) { "meet" -> "见面模式"; "schedule" -> l.optString("title", "定时锁机"); else -> "专注中" }
+        if (kind == "protect") {
+            col.addView(text("先别关掉守护", 32f, red, true, 0))
+            col.addView(text("现在是「$name」的严格锁机时间。锁机结束后再改设置吧。", 16f, mute))
+        } else {
+            col.addView(text(name, 32f, red, true, 0))
+            val t = l.optString("title")
+            if (l.optString("kind") == "focus" && t.isNotEmpty()) col.addView(text("这次专注要做：$t", 17f, ink, true, 8))
+            if (l.optString("kind") == "meet") col.addView(text(if (t.isNotEmpty()) "正在和 $t 见面。把手机放一边，看着对方说话。" else "把手机放一边，看着对方说话。", 17f, ink, false, 8))
+            col.addView(text("「${appLabel(pkg)}」现在不能用。", 16f, mute))
+        }
+        clock = text("", 56f, ink, true, 16)
+        col.addView(clock)
+        tickClock(l)
+
+        val a = l.optJSONArray("allow")
+        if (a != null && a.length() > 0) {
+            col.addView(text("现在可以用的 App", 20f, ink, true, 20))
+            for (i in 0 until a.length()) {
+                val p = a.optString(i)
+                val launch = packageManager.getLaunchIntentForPackage(p) ?: continue
+                col.addView(button(appLabel(p), false) {
+                    startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    finish()
+                })
+            }
+        }
+        col.addView(text("电话、短信、闹钟随时都能用。", 14f, mute, false, 10))
+        col.addView(button("回到本我", true) { openApp(if (l.optString("kind") == "meet") "meet" else "focus") })
+        col.addView(button("去留白1分钟", false) { openApp("blank") })
+
+        if (kind == "lock") {
+            col.addView(text("提前结束", 20f, ink, true, 28))
+            if (!strict) {
+                col.addView(text("写下为什么要提前结束，等 10 秒就能结束。", 14f, mute))
+                reason = EditText(this).apply { hint = "为什么要提前结束（至少4个字）"; textSize = 16f }
+                col.addView(reason)
+                wait = 10
+                val b = button("再等 10 秒", false) { endLock(l) }
+                goBtn = b
+                col.addView(b)
+                lockCountdown(b, "提前结束")
+            } else {
+                col.addView(text("这是严格模式，原则上不能提前结束。真的遇到紧急情况：等 60 秒，再输入「我确定要提前结束」。", 14f, mute))
+                reason = EditText(this).apply { hint = "输入：我确定要提前结束"; textSize = 16f }
+                col.addView(reason)
+                wait = 60
+                val b = button("再等 60 秒", false) { endLock(l) }
+                goBtn = b
+                col.addView(b)
+                lockCountdown(b, "紧急结束")
+            }
+        }
+        col.addView(text("返回键 = 回到桌面。", 13f, mute, false, 16).apply { gravity = Gravity.CENTER })
+        show(col)
+    }
+
+    private fun tickClock(l: JSONObject) {
+        val left = (l.optLong("until") - System.currentTimeMillis()) / 1000
+        if (left <= 0) { clock?.text = "时间到"; h.postDelayed({ finish() }, 1500); return }
+        val hh = left / 3600
+        val mm = (left % 3600) / 60
+        val ss = left % 60
+        clock?.text = if (hh > 0) "还剩 %d:%02d:%02d".format(hh, mm, ss) else "还剩 %02d:%02d".format(mm, ss)
+        h.postDelayed({ tickClock(l) }, 1000L)
+    }
+
+    private fun lockCountdown(b: Button, label: String) {
+        b.isEnabled = false
+        b.alpha = 0.45f
+        h.postDelayed(object : Runnable {
+            override fun run() {
+                wait--
+                if (wait > 0) {
+                    b.text = "再等 $wait 秒"
+                    h.postDelayed(this, 1000L)
+                } else {
+                    b.text = label
+                    b.isEnabled = true
+                    b.alpha = 1f
+                }
+            }
+        }, 1000L)
+    }
+
+    private fun endLock(l: JSONObject) {
+        val t = reasonText()
+        val ok = if (l.optBoolean("strict")) t == "我确定要提前结束" else t.length >= 4
+        if (!ok) {
+            Toast.makeText(this, if (l.optBoolean("strict")) "请准确输入：我确定要提前结束" else "先写下理由（至少4个字）", Toast.LENGTH_SHORT).show()
+            return
+        }
+        GuardStore(this).endLock(l, t)
+        Toast.makeText(this, "已经结束了。下次可以把时间定短一点。", Toast.LENGTH_LONG).show()
         finish()
     }
 

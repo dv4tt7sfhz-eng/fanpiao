@@ -2,6 +2,7 @@ package com.benwo.benwo
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +29,18 @@ class MainActivity : FlutterActivity() {
         intent.getStringExtra("route")?.let { route = it }
     }
 
+    /** 在后台线程做事，做完回到主线程把结果交给 Flutter */
+    private fun bg(result: MethodChannel.Result, job: () -> Any?) {
+        Thread {
+            try {
+                val r = job()
+                main.post { result.success(r) }
+            } catch (t: Throwable) {
+                main.post { result.error("fail", t.message ?: "出错了", null) }
+            }
+        }.start()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "benwo/guard").setMethodCallHandler { call, result ->
@@ -38,28 +51,38 @@ class MainActivity : FlutterActivity() {
                     result.success(
                         mapOf(
                             "platform" to "android",
+                            "sdk" to Build.VERSION.SDK_INT,
                             "accessibility" to GuardService.enabled(this),
                             "running" to (GuardService.instance != null),
                             "overlay" to Settings.canDrawOverlays(this),
                             "battery" to pm.isIgnoringBatteryOptimizations(packageName),
+                            "usage" to UsageReader.granted(this),
+                            "notify" to Notifier.allowed(this),
+                            "screenshot" to (Build.VERSION.SDK_INT >= 30),
+                            "brand" to Build.BRAND,
+                            "model" to Build.MODEL,
                         )
                     )
                 }
                 "open" -> {
-                    val i = when (call.arguments as? String) {
-                        "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                        "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-                        "battery" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                        else -> Intent(Settings.ACTION_SETTINGS)
+                    when (call.arguments as? String) {
+                        "notify" -> if (Build.VERSION.SDK_INT >= 33) {
+                            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+                        } else openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                        "accessibility" -> openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        "overlay" -> openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                        "battery" -> openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        "usage" -> openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        "app" -> openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                        else -> openSettings(Intent(Settings.ACTION_SETTINGS))
                     }
-                    try { startActivity(i) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                     result.success(true)
                 }
                 "setConfig" -> {
                     (call.arguments as? String)?.let { st.setConfig(it) }
                     result.success(true)
                 }
-                "apps" -> Thread {
+                "apps" -> bg(result) {
                     val pm = packageManager
                     val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                     val seen = HashSet<String>()
@@ -69,8 +92,8 @@ class MainActivity : FlutterActivity() {
                         if (p == packageName || !seen.add(p)) continue
                         out.put(JSONObject().put("pkg", p).put("label", ri.loadLabel(pm).toString()).put("cat", Classifier.categoryOf(p)))
                     }
-                    main.post { result.success(out.toString()) }
-                }.start()
+                    out.toString()
+                }
                 "data" -> result.success(st.dump())
                 "analyzeNow" -> Analyzer.runAsync(applicationContext) { r -> main.post { result.success(r) } }
                 "takeRoute" -> {
@@ -78,8 +101,50 @@ class MainActivity : FlutterActivity() {
                     route = null
                     result.success(r)
                 }
+                // ---------- 本地大脑 ----------
+                "brainStatus" -> result.success(Brain.status(this).toString())
+                "modelDownload" -> {
+                    val a = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+                    result.success(ModelManager.download(this, "${a["id"]}", "${a["src"] ?: "ms"}", a["cellular"] == true))
+                }
+                "modelCancel" -> { ModelManager.cancel(this, "${call.arguments}"); result.success(true) }
+                "modelDelete" -> {
+                    Brain.unload()
+                    ModelManager.delete(this, "${call.arguments}")
+                    result.success(true)
+                }
+                "brainTest" -> bg(result) { Brain.test(applicationContext).toString() }
+                "brainChat" -> {
+                    val a = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+                    bg(result) {
+                        Brain.chatJson(applicationContext, "${a["system"]}", "${a["user"]}", (a["maxOut"] as? Int) ?: 2048).toString()
+                    }
+                }
+                "brainUnload" -> { Brain.unload(); result.success(true) }
+                // ---------- 屏幕使用时间 ----------
+                "usageDaily" -> bg(result) { UsageReader.daily(applicationContext, (call.arguments as? Int) ?: 7).toString() }
+                // ---------- 打开别的 App、打电话、发短信 ----------
+                "launch" -> {
+                    val i = packageManager.getLaunchIntentForPackage("${call.arguments}")
+                    if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    result.success(i != null)
+                }
+                "dial" -> {
+                    result.success(tryStart(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${call.arguments}"))))
+                }
+                "sms" -> {
+                    result.success(tryStart(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${call.arguments}"))))
+                }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun tryStart(i: Intent): Boolean = try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
+
+    private fun openSettings(i: Intent) {
+        try { startActivity(i) } catch (_: Exception) {
+            try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
         }
     }
 }

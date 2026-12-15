@@ -1,14 +1,17 @@
-// 主框架：底部五个页面（今天 / 计划 / 守护 / 报告 / 我的）。第一次打开先填作息和目标。
+// 主框架：底部五个页面（今天 / 计划 / 守护 / 成长 / 报告），「我的」在今天页右上角。第一次打开先填作息和目标。
 import 'package:material_ui/material_ui.dart';
 
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'goal_form.dart';
+import 'growth.dart';
 import 'guard_page.dart';
-import 'me.dart';
+import 'lock_pages.dart';
+import 'people.dart';
 import 'plan.dart';
 import 'practice.dart';
 import 'report.dart';
+import 'review.dart';
 import 'today.dart';
 
 class HomeShell extends StatefulWidget {
@@ -48,19 +51,40 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (s == AppLifecycleState.resumed) _onResume();
   }
 
-  /// 回到 App 时：iOS 检查临时放行是否到期；安卓看是不是从拦截页的「去处」跳过来的
+  void _push(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+
+  /// 回到 App 时：iOS 检查临时放行是否到期；同步拦截页上提前结束的锁机；看是不是从拦截页的「去处」或通知跳过来的
   Future<void> _onResume() async {
+    final s = widget.store;
     if (Guard.ios) await Guard.relockIfNeeded();
-    await Guard.pushConfig(widget.store);
+    if (Guard.android) await s.syncSession(await Guard.data());
+    await Guard.pushConfig(s);
     guardKey.currentState?.refresh();
     reportKey.currentState?.refresh();
     final r = await Guard.takeRoute();
-    if (!mounted || r == null || r.isEmpty) return;
-    if (r == 'blank' || r == 'read') {
-      setState(() => tab = 0);
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => PracticePage(store: widget.store, mode: r)));
-    } else {
-      setState(() => tab = 0);
+    if (!mounted) return;
+    if (r == null || r.isEmpty) {
+      if (s.session?.over == true) _push(SessionPage(store: s));
+      return;
+    }
+    switch (r) {
+      case 'blank':
+      case 'read':
+        setState(() => tab = 0);
+        _push(PracticePage(store: s, mode: r));
+      case 'people':
+        setState(() => tab = 0);
+        _push(PeoplePage(store: s));
+      case 'focus':
+      case 'meet':
+        if (s.session != null) _push(SessionPage(store: s));
+      case 'review':
+        setState(() => tab = 0);
+        _push(DayReviewPage(store: s));
+      case 'growth':
+        setState(() => tab = 3);
+      default:
+        setState(() => tab = 0);
     }
   }
 
@@ -79,22 +103,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         TodayPage(store: s, onRoll: _roll),
         PlanPage(key: planKey, store: s),
         GuardPage(key: guardKey, store: s),
+        GrowthPage(store: s),
         ReportPage(key: reportKey, store: s),
-        MePage(store: s),
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) {
           setState(() => tab = i);
           if (i == 2) guardKey.currentState?.refresh();
-          if (i == 3) reportKey.currentState?.refresh();
+          if (i == 4) reportKey.currentState?.refresh();
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: '今天'),
           NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: '计划'),
           NavigationDestination(icon: Icon(Icons.shield_outlined), selectedIcon: Icon(Icons.shield), label: '守护'),
+          NavigationDestination(icon: Icon(Icons.spa_outlined), selectedIcon: Icon(Icons.spa), label: '成长'),
           NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: '报告'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: '我的'),
         ],
       ),
     );
