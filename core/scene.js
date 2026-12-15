@@ -419,6 +419,22 @@ export function sceneApi(h) {
       const cur = dayView(S, day.plan.meals, byId);
       return { S, v: { best, cur: { cash: cur.cash, p: cur.p, kcal: cur.kcal }, protein: T.protein } };
     },
+    // 6.11 第七批专属功能要的：最近 n 天每一顿真正吃了什么（吃过次数、外卖占比、新鲜度提醒、今日最佳一顿）+ 能排的食物
+    eatenHistory: (S, d, n) => {
+      S = norm(S); const { byId, enabled } = ctx(S, d); const days = [];
+      for (let i = (n || 14) - 1; i >= 0; i--) {
+        const x = addDays(d, -i), day = S.days[x]; if (!day || !day.plan) { days.push({ d: x, items: [] }); continue; }
+        const items = [];
+        for (const sl of SLOTS) for (const it of day.plan.meals[sl] || []) {
+          if (!it.done) continue; const f = byId[it.id] || {};
+          items.push({ id: it.id, n: f.n || "（已删除）", c: f.c || "", slot: sl, qty: r1(it.qty), p: r1((f.p || 0) * it.qty), k: Math.round((f.k || 0) * it.qty),
+            cash: it.stk ? 0 : r1(unitOf(it, f) * it.qty), out: !!f.out || String(it.id).startsWith("o_") });
+        }
+        days.push({ d: x, items });
+      }
+      const pool = enabled.map((f) => ({ id: f.id, n: f.n, c: f.c || "", u: f.u || "", p: r1(f.p || 0), k: Math.round(f.k || 0), $: r1(+f.$ || 0) }));
+      return { S, v: { days, pool } };
+    },
     // 柜子：这一样哪天过期（"" = 不记）
     setExp: (S, id, date) => { S = norm(S); S.exp = { ...(S.exp || {}) }; if (date) S.exp[id] = date; else delete S.exp[id]; return { S }; },
     // 截图用：这个月每天大约花 ¥22–36（按 Swift 那边的「今天」d 算，-fpSeed 时引擎自己的日期是假的）

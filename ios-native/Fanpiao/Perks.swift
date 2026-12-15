@@ -22,6 +22,8 @@ enum Perk: String, CaseIterable, Identifiable {
     case statement, gentleWeek, yearGoal, tableEst, rawTable, shops, proteinRush, catDance, costTrend, values, rank, carry, whyNumber, joyJar, challenge, adventure
     // 6.9 第六批（名字、图标这些写在 Perks6.swift 的 meta6 里）
     case reconcile, overOk, overspend, groupOrder, priceCheck, oneTaste, saveWeek, teaFund, cheapest, monthHabit, budgetTip, gentleWords, sandbox, tinyMeal, brainstorm, secretBadges
+    // 6.11 第七批（名字、图标这些写在 Perks7.swift 的 meta7 里）
+    case eatCount, seasonVeg, outRatio, shareList, priceLog, colorMood, bestMeal, happyScore, decisionLog, gratitude, missReview, friendMenu, weeklyFact, emoEat, freshness, moodBand
     var id: String { rawValue }
     var owner: String {
         switch self {
