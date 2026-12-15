@@ -324,8 +324,8 @@ struct DishNoteView: View {
 
 struct SaveTipsView: View {
     @Environment(AppModel.self) private var model
-    struct Tip: Hashable { let t: String; let how: String }
-    static let tips: [Tip] = [
+    struct TipRow: Hashable { let t: String; let how: String }
+    static let tips: [TipRow] = [
         .init(t: "鸡蛋是最便宜的好蛋白", how: "早餐、加餐都能放一个。煮蛋一次多煮几个，放宿舍冰箱两三天没问题。"),
         .init(t: "食堂的「荤菜半份」更划算", how: "很多食堂荤菜可以打半份，两个半份比一个整份多一种菜，钱差不多。"),
         .init(t: "豆腐、豆干便宜又有蛋白", how: "同样花几块钱，豆制品的蛋白常常比肉多。素菜里优先挑带豆腐的。"),
@@ -578,7 +578,8 @@ struct BuddyShiftView: View {
     @State private var newName = ""
     @State private var pick: String?
 
-    private let slots = [("l", "午"), ("d", "晚")]
+    private let slotIDs = ["l", "d"]
+    private let slotNames = ["午", "晚"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -608,10 +609,10 @@ struct BuddyShiftView: View {
                             .foregroundStyle(i == weekday8() ? .white : PS.ink3).frame(maxWidth: .infinity)
                     }
                 }
-                ForEach(slots, id: \.0) { s in
+                ForEach(0..<2, id: \.self) { si in
                     HStack(spacing: 6) {
-                        Text(s.1).font(.system(size: 12)).foregroundStyle(PS.ink3).frame(width: 22)
-                        ForEach(0..<7) { i in cell("\(i)\(s.0)", past: i < weekday8()) }
+                        Text(slotNames[si]).font(.system(size: 12)).foregroundStyle(PS.ink3).frame(width: 22)
+                        ForEach(0..<7, id: \.self) { i in cell("\(i)\(slotIDs[si])", past: i < weekday8()) }
                     }
                 }
             }
@@ -699,10 +700,9 @@ struct HomeCookView: View {
 
     private func food(_ id: String) -> Hist7.Food? { pool.first { $0.id == id } }
     private var total: (p: Double, k: Double, cash: Double) {
-        parts.reduce((0, 0, 0)) { a, x in
-            guard let f = food(x.id) else { return a }
-            return (a.0 + f.p * x.qty, a.1 + f.k * x.qty, a.2 + f.price * x.qty)
-        }
+        var p = 0.0, k = 0.0, c = 0.0
+        for x in parts { if let f = food(x.id) { p += f.p * x.qty; k += f.k * x.qty; c += f.price * x.qty } }
+        return (p, k, c)
     }
 
     var body: some View {
@@ -1015,7 +1015,7 @@ struct ThemeWeekView: View {
                     ForEach(0..<7) { i in
                         let on = done.contains(i)
                         Button {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { if on { done.remove(i) } else { done.insert(i) } }
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { if on { _ = done.remove(i) } else { _ = done.insert(i) } }
                             Tap8.go()
                             var all = box.load(); all[weekKey8()] = Array(done); box.save(all)
                         } label: {
@@ -1186,7 +1186,7 @@ struct EnergyView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Cap8(t: "最近 14 天：光点是精力，竖线是蛋白")
                 GeometryReader { g in
-                    let top = max(h.T.protein * 1.3, prot.map(\.1).max() ?? 1)
+                    let top = max(h.T.protein * 1.3, prot.map { $0.1 }.max() ?? 1)
                     HStack(alignment: .bottom, spacing: 4) {
                         ForEach(Array(prot.enumerated()), id: \.offset) { i, x in
                             let e = marks[x.0]
