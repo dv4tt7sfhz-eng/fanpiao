@@ -52,29 +52,29 @@ struct Perk8View: View {
         case .foodStory: FoodStoryView()
         case .comboLab: ComboLabView()
         case .weekStory: WeekStoryView(h: h)
-        default: EmptyView()
+        default: Perk9View(perk: perk, h: h)
         }
     }
 }
 
 // MARK: - 共用
 
-private let blue8 = Color(hex: 0x0a84ff)
-private let red8 = Color(hex: 0xff375f)
-private let green8 = Color(hex: 0x30d158)
-private let orange8 = Color(hex: 0xff9f0a)
+let blue8 = Color(hex: 0x0a84ff)
+let red8 = Color(hex: 0xff375f)
+let green8 = Color(hex: 0x30d158)
+let orange8 = Color(hex: 0xff9f0a)
 
-private struct Cap8: View {
+struct Cap8: View {
     let t: String
     var body: some View { Text(t).font(.system(size: 13, weight: .semibold)).foregroundStyle(PS.ink2) }
 }
 
-private struct Note8: View {
+struct Note8: View {
     let t: String
     var body: some View { Text(t).font(.system(size: 12)).foregroundStyle(PS.ink3).fixedSize(horizontal: false, vertical: true) }
 }
 
-private struct Num8: View {
+struct Num8: View {
     let text: String
     var unit = ""
     var glow: Color = .white
@@ -89,7 +89,7 @@ private struct Num8: View {
     }
 }
 
-private struct Btn8: View {
+struct Btn8: View {
     let t: String
     var primary = true
     let tap: () -> Void
@@ -104,7 +104,7 @@ private struct Btn8: View {
     }
 }
 
-private struct Field8: View {
+struct Field8: View {
     let ph: String
     @Binding var text: String
     var num = false
@@ -117,13 +117,13 @@ private struct Field8: View {
     }
 }
 
-private struct Dot8: View {
+struct Dot8: View {
     var color: Color = .white
     var size: CGFloat = 8
     var body: some View { Circle().fill(color).frame(width: size, height: size).shadow(color: color.opacity(0.9), radius: size * 0.6) }
 }
 
-private struct Chip8: View {
+struct Chip8: View {
     let t: String
     let on: Bool
     let tap: () -> Void
@@ -138,11 +138,11 @@ private struct Chip8: View {
     }
 }
 
-private struct Loading8: View {
+struct Loading8: View {
     var body: some View { ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 40) }
 }
 
-private struct Empty8: View {
+struct Empty8: View {
     let t: String
     var body: some View {
         Text(t).font(.system(size: 14)).foregroundStyle(PS.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(16).glassCard(cornerRadius: 20)
@@ -150,43 +150,43 @@ private struct Empty8: View {
 }
 
 /// 存成 JSON 的值（只在手机上）
-private struct Box8<T: Codable> {
+struct Box8<T: Codable> {
     let key: String
     let empty: T
     func load() -> T { (UserDefaults.standard.data(forKey: key)).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? empty }
     func save(_ v: T) { if let d = try? JSONEncoder().encode(v) { UserDefaults.standard.set(d, forKey: key) } }
 }
 
-private func md8(_ d: String) -> String {
+func md8(_ d: String) -> String {
     let p = d.split(separator: "-")
     guard p.count == 3 else { return d }
     return "\(Int(p[1]) ?? 0)/\(Int(p[2]) ?? 0)"
 }
 
-private func n8(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+func n8(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
 /// 这一周（周一开始）在一年里是第几周，用来每周换一条
-private func weekIndex8(_ n: Int) -> Int {
+func weekIndex8(_ n: Int) -> Int {
     var c = Calendar(identifier: .iso8601); c.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
     let w = c.component(.weekOfYear, from: Date()) + c.component(.yearForWeekOfYear, from: Date()) * 53
     return ((w % n) + n) % n
 }
 
-private func weekKey8() -> String {
+func weekKey8() -> String {
     var c = Calendar(identifier: .iso8601); c.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
     return "\(c.component(.yearForWeekOfYear, from: Date()))-W\(c.component(.weekOfYear, from: Date()))"
 }
 
 /// 今天是这周的第几天（周一 = 0）
-private func weekday8() -> Int {
+func weekday8() -> Int {
     let w = Calendar(identifier: .gregorian).component(.weekday, from: Date())   // 周日 = 1
     return (w + 5) % 7
 }
 
-private let weekNames8 = ["一", "二", "三", "四", "五", "六", "日"]
+let weekNames8 = ["一", "二", "三", "四", "五", "六", "日"]
 
 /// 一条细的光带进度（银白，或者数据色）
-private struct Bar8: View {
+struct Bar8: View {
     let v: Double
     var color: Color = .white
     var on = true
@@ -546,7 +546,7 @@ struct SundayReviewView: View {
 }
 
 /// 一行排不下就换行的胶囊
-private struct FlowLayout8: Layout {
+struct FlowLayout8: Layout {
     var spacing: CGFloat = 8
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let w = proposal.width ?? 320
@@ -1744,6 +1744,6 @@ struct WeekStoryView: View {
 }
 
 /// 轻轻震一下
-private enum Tap8 {
+enum Tap8 {
     @MainActor static func go() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
 }
