@@ -181,6 +181,8 @@ class InterceptActivity : Activity() {
         val title = when {
             kind == "adult" -> "这里可能有成人内容"
             kind == "brain" -> "停一下"
+            kind == "limit" -> "今天的额度用完了"
+            kind == "rest" -> "休息一下"
             level >= 4 -> "这一阵先锁住了"
             else -> "等一下"
         }
@@ -188,8 +190,9 @@ class InterceptActivity : Activity() {
         col.addView(text(when (kind) {
             "adult" -> "「$label」里识别到了成人内容。${if (say.isNotEmpty()) "（依据：$say）" else ""}"
             "brain" -> "本地大脑觉得你该停一下${if (doing.isNotEmpty()) "：你正在$doing" else "。"}"
+            "limit", "rest" -> say
             else -> "你正要打开「$label」· 第${level}级"
-        }, 16f, mute))
+        }, 16f, if (kind == "limit" || kind == "rest") ink else mute))
         if (kind == "brain" && say.isNotEmpty()) col.addView(text("「$say」", 19f, ink, true, 14))
         if (kind == "adult") col.addView(text("成人内容会让大脑习惯更强、更快的刺激，平常的事就越来越没意思。先离开这里，起来走一走、洗把脸。", 15f, mute, false, 12))
         val week = goal.optString("week")

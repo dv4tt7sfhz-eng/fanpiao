@@ -135,6 +135,10 @@ class _TodayPageState extends State<TodayPage> {
                 ]),
                 const SizedBox(height: 6),
                 Text(g.title, style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800, height: 1.1)),
+                if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(g.deadline) && g.deadline.compareTo(t) >= 0)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('离截止还有 ${daysBetween(t, g.deadline)} 天', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700))),
                 if (w != null)
                   Padding(
                       padding: const EdgeInsets.only(top: 8),

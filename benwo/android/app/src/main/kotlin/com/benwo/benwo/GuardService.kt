@@ -102,6 +102,8 @@ class GuardService : AccessibilityService() {
                 return
             }
         }
+        if (rules(st, p, Classifier.categoryOf(p))) return
+        if (st.pageRules(p).isNotEmpty()) rootInActiveWindow?.let { if (pageHit(st, p, collectText(it, 3000))) return }
         if (!changed) return
         if (st.isGuarded(p) && !st.isAllowed(p) && !InterceptActivity.showing) {
             val n = st.logAttempt(p)
@@ -151,6 +153,8 @@ class GuardService : AccessibilityService() {
             adult(st, p, "屏幕上的文字")
             return
         }
+        if (pageHit(st, p, text)) return
+        if (rules(st, p, r.cat)) return
         val wantNsfw = Build.VERSION.SDK_INT >= 30 && st.adultBlock() && st.nsfwImage() && r.cat !in safeCats &&
             p !in Essentials.launchers(this)
         val wantImg = Build.VERSION.SDK_INT >= 30 && Brain.ready(this) && Brain.vision(this)
@@ -279,6 +283,11 @@ class GuardService : AccessibilityService() {
         val st = GuardStore(this)
         val cat = d.optString("cat", r.cat)
         if (cat != r.cat) st.recat(p, r.cat, cat, 30)
+        if (current() == p && cat != r.cat && rules(st, p, cat)) {
+            st.addBrainLog(JSONObject().put("p", p).put("doing", d.optString("doing")).put("cat", cat).put("action", "lock")
+                .put("raw", d.optString("action")).put("say", "超过了你定的规则").put("risk", d.optInt("risk")).put("ms", d.optLong("ms")))
+            return
+        }
         var action = d.optString("action", "none")
         val streak = st.streakMinutes(p)
         if (cat in junkCats) {
@@ -309,6 +318,57 @@ class GuardService : AccessibilityService() {
                 InterceptActivity.start(this, p, level, kind, say, d.optString("doing"))
             }
         }
+    }
+
+    /** 自控规则：休息时间、每日额度、连续使用。拦下了就返回 true */
+    private fun rules(st: GuardStore, p: String, cat: String): Boolean {
+        if (cat !in junkCats || st.isAllowed(p) || InterceptActivity.showing) return false
+        val now = System.currentTimeMillis()
+        val name = catName(cat)
+        if (st.restUntil() > now) {
+            InterceptActivity.start(this, p, 4, "rest", "休息到 ${SimpleDateFormat("HH:mm", Locale.US).format(Date(st.restUntil()))}。起来走一走、看看远处，让眼睛和大脑歇一歇。")
+            return true
+        }
+        val lim = st.limitFor(cat)
+        if (lim > 0) {
+            val used = st.todayCatMinutes(cat)
+            if (used >= lim) {
+                st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "limit").put("reason", "$name 今天用了 $used 分钟"))
+                InterceptActivity.start(this, p, 4, "limit", "今天「$name」已经用了 $used 分钟，你定的上限是 $lim 分钟。")
+                return true
+            }
+        }
+        val play = st.contPlay()
+        if (play > 0) {
+            val streak = st.junkStreakMinutes(junkCats)
+            if (streak >= play) {
+                val until = now + st.contRest() * 60_000L
+                st.setRest(until)
+                st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "rest").put("reason", "连续刷了 $streak 分钟"))
+                InterceptActivity.start(this, p, 4, "rest", "你已经连续刷了 $streak 分钟，休息 ${st.contRest()} 分钟（到 ${SimpleDateFormat("HH:mm", Locale.US).format(Date(until))}）。")
+                return true
+            }
+        }
+        return false
+    }
+
+    private var lastPageBack = 0L
+
+    /** 屏蔽页面：这个 App 的屏幕上出现了你设的词，就按一下返回键退出那个页面 */
+    private fun pageHit(st: GuardStore, p: String, text: String): Boolean {
+        val words = st.pageRules(p)
+        if (words.isEmpty() || st.isAllowed(p)) return false
+        val w = words.firstOrNull { text.contains(it) } ?: return false
+        val now = System.currentTimeMillis()
+        if (now - lastPageBack < 1500L) return true
+        lastPageBack = now
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        Toast.makeText(this, "本我：「$w」这个页面被你屏蔽了", Toast.LENGTH_SHORT).show()
+        if (st.cooled("page_$p", 60_000L)) {
+            st.mark("page_$p")
+            st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "page").put("reason", "屏蔽了「$w」"))
+        }
+        return true
     }
 
     /** 专注 / 见面到时间了：发个通知 */

@@ -83,7 +83,7 @@ object ModelManager {
             .setTitle("本我 · 下载本地大脑 ${m.name}")
             .setDescription("大约 ${"%.1f".format((m.sizes[if (src == "ms") "ms" else "hf"] ?: 0L) / 1e9)} GB")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-            .setDestinationUri(Uri.fromFile(part(ctx, id)))
+            .setDestinationInExternalFilesDir(ctx, "models", part(ctx, id).name)
             .setAllowedOverMetered(cellular)
             .setAllowedOverRoaming(false)
         val dlId = dm(ctx).enqueue(req)

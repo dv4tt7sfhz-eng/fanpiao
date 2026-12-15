@@ -42,6 +42,41 @@ class GuardStore(ctx: Context) {
     fun profile(): JSONObject = config().optJSONObject("profile") ?: JSONObject()
     fun aiTighten(): String = sp.getString("aiTighten", "normal") ?: "normal"
 
+    // ---------- 自控规则：每日额度、连续使用、屏蔽页面 ----------
+    fun limitFor(cat: String): Int = config().optJSONObject("limits")?.optInt(cat, 0) ?: 0
+    fun contPlay(): Int = config().optInt("contPlay", 0)
+    fun contRest(): Int = config().optInt("contRest", 10).coerceAtLeast(1)
+    fun pageRules(p: String): List<String> {
+        val a = config().optJSONArray("pages") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("pkg") == p }
+            .map { it.optString("word").trim() }.filter { it.isNotEmpty() }
+    }
+    fun restUntil(): Long = sp.getLong("restUntil", 0L)
+    fun setRest(until: Long) = sp.edit().putLong("restUntil", until).apply()
+
+    /** 今天这个类别一共用了几分钟（按 30 秒一次的记录算） */
+    fun todayCatMinutes(cat: String): Int = synchronized(lock) {
+        val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+        val u = obj("usage")
+        var secs = 0
+        for (k in u.keys()) if (k.startsWith(day)) secs += u.optJSONObject(k)?.optInt(cat, 0) ?: 0
+        secs / 60
+    }
+
+    /** 连续刷了几分钟（短视频、信息流、视频、游戏、购物算在一起；中间断开超过 2 分钟就重新算） */
+    fun junkStreakMinutes(junk: Set<String>): Int = synchronized(lock) {
+        val r = arr("recent")
+        var secs = 0
+        var last = System.currentTimeMillis()
+        for (i in r.length() - 1 downTo 0) {
+            val o = r.optJSONObject(i) ?: continue
+            if (o.optString("c") !in junk || last - o.optLong("t") > 120_000L) break
+            secs += o.optInt("s")
+            last = o.optLong("t")
+        }
+        secs / 60
+    }
+
     /** 当前允许的最严厉程度：loose 最多「等一等」，normal 最多「写理由」，strict 可以锁住 */
     fun strictness(): String = when (mode()) {
         "loose", "normal", "strict" -> mode()

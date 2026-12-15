@@ -48,6 +48,17 @@ void main() {
       h.done.addAll([addDays(t, -7), addDays(t, -14)]);
       expect(h.streak(t), 2);
     });
+    test('最长连续天数', () {
+      final t = todayStr();
+      final h = Habit(name: '读书', created: parseYmd(addDays(t, -10)).millisecondsSinceEpoch);
+      // 10 天前到 6 天前连续 5 天，中间断了，最近 2 天
+      for (var i = 10; i >= 6; i--) {
+        h.done.add(addDays(t, -i));
+      }
+      h.done.addAll([addDays(t, -2), addDays(t, -1)]);
+      expect(h.best(t), 5);
+      expect(h.streak(t), 2);
+    });
     test('昨天漏了要提醒', () {
       final t = todayStr();
       final h = Habit(name: '读书', created: DateTime.now().subtract(const Duration(days: 5)).millisecondsSinceEpoch);

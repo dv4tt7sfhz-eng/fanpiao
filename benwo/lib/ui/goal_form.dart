@@ -127,6 +127,9 @@ class _GoalFormPageState extends State<GoalFormPage> {
       _field('其他情况（可以不填）', notes, hint: '比如：周三晚上有社团活动'),
       if (!widget.profileOnly) ...[
         const H2('你的目标'),
+        const Muted('这一页用的是心理学里很有效的「WOOP」方法：先想清楚愿望和做到后的样子，再想清楚最可能拦住你的障碍，'
+            'AI 会帮你提前写好「如果……我就……」的应对办法。研究发现，只想美好结果反而容易放弃；同时想到障碍和对策，更容易坚持下来。'),
+        const SizedBox(height: 8),
         _field('想达成什么', title, hint: '比如：学英语'),
         _field('具体想做到什么程度', target, hint: '比如：半年后能看懂简单的英文文章'),
         _field('截止日期（可以不填）', deadline, onTap: _pickDate),

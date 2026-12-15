@@ -163,10 +163,32 @@ class GuardConfig {
   Map<String, String> labels;
   String mode, sensitivity;
   bool adultBlock, sample, nsfwImage;
+
+  /// 每日额度：类别 → 每天最多几分钟（0 = 不限）
+  Map<String, int> limits;
+
+  /// 连续使用：刷 contPlay 分钟就休息 contRest 分钟（0 = 不限）
+  int contPlay, contRest;
+
+  /// 屏蔽页面：某个 App 里出现某个词，就退出那个页面 [{pkg, label, word}]
+  List<Map<String, String>> pages;
+
   GuardConfig(
-      {List<String>? packages, Map<String, String>? labels, this.mode = 'auto', this.adultBlock = true, this.sample = true, this.nsfwImage = true, this.sensitivity = 'mid'})
+      {List<String>? packages,
+      Map<String, String>? labels,
+      this.mode = 'auto',
+      this.adultBlock = true,
+      this.sample = true,
+      this.nsfwImage = true,
+      this.sensitivity = 'mid',
+      Map<String, int>? limits,
+      this.contPlay = 0,
+      this.contRest = 10,
+      List<Map<String, String>>? pages})
       : packages = packages ?? [],
-        labels = labels ?? {};
+        labels = labels ?? {},
+        limits = limits ?? {},
+        pages = pages ?? [];
   Map<String, dynamic> toJson() => {
         'packages': packages,
         'labels': labels,
@@ -175,6 +197,10 @@ class GuardConfig {
         'sample': sample,
         'nsfwImage': nsfwImage,
         'sensitivity': sensitivity,
+        'limits': limits,
+        'contPlay': contPlay,
+        'contRest': contRest,
+        'pages': pages,
       };
   factory GuardConfig.fromJson(Map m) => GuardConfig(
       packages: _l(m, 'packages').map((e) => '$e').toList(),
@@ -183,7 +209,11 @@ class GuardConfig {
       adultBlock: _b(m, 'adultBlock', true),
       sample: _b(m, 'sample', true),
       nsfwImage: _b(m, 'nsfwImage', true),
-      sensitivity: _s(m, 'sensitivity', 'mid'));
+      sensitivity: _s(m, 'sensitivity', 'mid'),
+      limits: m['limits'] is Map ? (m['limits'] as Map).map((k, v) => MapEntry('$k', v is int ? v : int.tryParse('$v') ?? 0)) : {},
+      contPlay: _i(m, 'contPlay', 0),
+      contRest: _i(m, 'contRest', 10),
+      pages: _l(m, 'pages').whereType<Map>().map((e) => e.map((k, v) => MapEntry('$k', '$v'))).toList());
 }
 
 class WeeklyReport {

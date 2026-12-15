@@ -12,6 +12,7 @@ import 'brain_page.dart';
 import 'common.dart';
 import 'lock_pages.dart';
 import 'practice.dart';
+import 'rules_page.dart';
 
 class GuardPage extends StatefulWidget {
   final AppStore store;
@@ -154,6 +155,12 @@ class GuardPageState extends State<GuardPage> {
     ];
   }
 
+  String _rulesText() {
+    final g = widget.store.guard;
+    final n = g.limits.values.where((v) => v > 0).length + (g.contPlay > 0 ? 1 : 0) + g.pages.length;
+    return n == 0 ? '自控规则：每日额度、连续使用就休息、屏蔽页面' : '自控规则（已设 $n 条）';
+  }
+
   /// 本地大脑
   List<Widget> _brain() {
     final b = widget.store.brain;
@@ -196,6 +203,11 @@ class GuardPageState extends State<GuardPage> {
       }),
       const H2('第二步：松紧模式'),
       _modes(),
+      const SizedBox(height: 10),
+      OutlinedButton(
+        onPressed: () => _go(RulesPage(store: widget.store)),
+        child: Text(_rulesText()),
+      ),
       const H2('第三步：识别和拦截'),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -270,7 +282,16 @@ class GuardPageState extends State<GuardPage> {
       if (events.isEmpty) const Muted('还没有记录。'),
       ...events.map((e) {
         final d = DateTime.fromMillisecondsSinceEpoch(e['t'] is int ? e['t'] as int : 0);
-        const kinds = {'adult': '识别到成人内容', 'pass': '放行', 'brain': '本地大脑拦下', 'deny': '本地大脑没放行', 'lockEnd': '提前结束锁机'};
+        const kinds = {
+          'adult': '识别到成人内容',
+          'pass': '放行',
+          'brain': '本地大脑拦下',
+          'deny': '本地大脑没放行',
+          'lockEnd': '提前结束锁机',
+          'limit': '额度用完',
+          'rest': '连续使用，休息',
+          'page': '屏蔽页面',
+        };
         final kind = kinds[e['kind']] ?? '拦截';
         final reason = '${e['reason'] ?? ''}';
         return Padding(

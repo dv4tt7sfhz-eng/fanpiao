@@ -130,8 +130,66 @@ class GrowthPage extends StatelessWidget {
           () => _go(context, PracticePage(store: s, mode: 'read'))),
       _practice(context, '见面模式', '练「线下社交」：和人见面时把手机锁起来。', '这周 ${w['meetMin']} 分钟', () => _go(context, MeetPage(store: s))),
       _practice(context, '找人聊天', '想刷手机的时候，换成联系一个真人。', '这周 ${w['talkCount']} 次', () => _go(context, PeoplePage(store: s))),
+      const H2('成就'),
+      _badges(context),
       const H2('脑科学 1000 条'),
       _practice(context, '脑科学小知识', '注意力、习惯、睡眠、情绪、学习方法……每条都有原理和做法，标了证据强弱。', '', () => _go(context, const LibraryPage())),
+    ]);
+  }
+
+  Widget _badges(BuildContext context) {
+    final s = store;
+    final t = todayStr();
+    final focusDone = s.focusLogs.where((f) => f.kind == 'focus' && f.completed).length;
+    final focusMin = s.focusLogs.where((f) => f.kind == 'focus').fold(0, (a, f) => a + f.minutes);
+    final meets = s.focusLogs.where((f) => f.kind == 'meet').length;
+    final best = s.habits.fold(0, (a, h) => h.best(t) > a ? h.best(t) : a);
+    final most = s.habits.fold(0, (a, h) => h.done.length > a ? h.done.length : a);
+    int notes(String k) => s.notes.where((n) => n.kind == k).fold(0, (a, n) => a + n.minutes);
+    final list = <(String, String, bool)>[
+      ('迈出第一步', '完成第一次专注', focusDone >= 1),
+      ('专注达人', '完成 10 次专注', focusDone >= 10),
+      ('深度工作者', '专注累计 10 小时', focusMin >= 600),
+      ('坚持 7 天', '一个习惯连续 7 天', best >= 7),
+      ('21 天自律', '一个习惯连续 21 天', best >= 21),
+      ('习惯成自然', '一个习惯打卡满 66 天', most >= 66),
+      ('勇敢一点', '完成 10 个小挑战', s.challengesDone >= 10),
+      ('升维进行中', '完成 30 个小挑战', s.challengesDone >= 30),
+      ('见面的人', '用 3 次见面模式', meets >= 3),
+      ('留白者', '留白累计 60 分钟', notes('blank') >= 60),
+      ('读书人', '阅读累计 10 小时', notes('read') >= 600),
+      ('复盘 7 天', '写了 7 天复盘', s.reviews.length >= 7),
+      ('认识自己', '完成大五人格测试', s.bigFive.isNotEmpty),
+      ('看见变化', '重测一次大五人格', s.bigFive.length >= 2),
+    ];
+    final got = list.where((x) => x.$3).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Muted('已经拿到 $got / ${list.length} 个。'),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: list
+            .map((x) => Container(
+                  width: 150,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: x.$3 ? kRed.withValues(alpha: 0.12) : cardColor(context),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(children: [
+                    Icon(x.$3 ? Icons.emoji_events : Icons.lock_outline, color: x.$3 ? kRed : kNeutral, size: 22),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(x.$1, style: TextStyle(fontWeight: FontWeight.w700, color: x.$3 ? null : kNeutral)),
+                        Text(x.$2, style: const TextStyle(fontSize: 11)),
+                      ]),
+                    ),
+                  ]),
+                ))
+            .toList(),
+      ),
     ]);
   }
 

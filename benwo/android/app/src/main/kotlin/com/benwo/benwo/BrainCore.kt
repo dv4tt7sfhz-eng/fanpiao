@@ -157,7 +157,7 @@ class BrainCore(
         if (!vision) return JSONObject().put("adult", false).put("why", "没有开启看图")
         return newConv(ADULT_SYS, 60, 0.1, false).use {
             val j = ask(it, "这是用户手机屏幕的截图。判断画面里有没有色情或明显裸露的内容。", image, ADULT_SCHEMA)
-            JSONObject().put("adult", j.optBoolean("adult", false)).put("why", j.optString("why").take(40)).put("ms", lastMs)
+            JSONObject().put("adult", j.optBoolean("adult", false)).put("why", clean(j.optString("why"))).put("ms", lastMs)
         }
     }
 

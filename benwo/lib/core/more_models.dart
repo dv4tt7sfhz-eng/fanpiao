@@ -61,6 +61,24 @@ class Habit {
     return n;
   }
 
+  /// 历史上最长的连续天数
+  int best(String today) {
+    var bestRun = 0, run = 0;
+    var d = ymd(DateTime.fromMillisecondsSinceEpoch(created));
+    for (var i = 0; i < 2000 && d.compareTo(today) <= 0; i++) {
+      if (on(d)) {
+        if (doneOn(d)) {
+          run++;
+          if (run > bestRun) bestRun = run;
+        } else if (d != today) {
+          run = 0;
+        }
+      }
+      d = addDays(d, 1);
+    }
+    return bestRun;
+  }
+
   /// 昨天该做却没做（「不要连断两次」）
   bool missedYesterday(String today) {
     final y = addDays(today, -1);
