@@ -182,6 +182,14 @@ class _BrainPageState extends State<BrainPage> {
             if (testing) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
             if (testText.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Box(child: Text(testText))),
             if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('上次出错：$err', style: const TextStyle(color: kRed))),
+            if ('${st['broken'] ?? ''}'.isNotEmpty || st['gpuBroken'] == true)
+              TextButton(
+                  onPressed: () async {
+                    await Guard.brainReset();
+                    await _refresh();
+                    if (context.mounted) toast(context, '已经清掉了出错记录，可以再试一次。');
+                  },
+                  child: const Text('重新尝试（清掉出错记录）')),
             const H2('最近的判断'),
             if (log.isEmpty) const Muted('还没有。打开本地大脑、开着守护用一会儿手机，这里就会有记录。'),
             ...log.map((e) {

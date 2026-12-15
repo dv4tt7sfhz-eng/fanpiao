@@ -27,7 +27,24 @@ object Brain {
     fun enabled(ctx: Context) = settings(ctx).optBoolean("enabled", false)
     fun modelId(ctx: Context): String = settings(ctx).optString("model", "").ifEmpty { ModelManager.recommended(ctx) }
     fun vision(ctx: Context) = settings(ctx).optBoolean("vision", false)
-    fun ready(ctx: Context) = enabled(ctx) && ModelManager.isDownloaded(ctx, modelId(ctx))
+    fun ready(ctx: Context) = enabled(ctx) && ModelManager.isDownloaded(ctx, modelId(ctx)) && broken(ctx) != modelId(ctx)
+
+    // ---------- 防崩溃：加载模型时如果整个 App 崩了，下次自动改用 CPU；CPU 也崩了就先停用这个模型 ----------
+    private fun bsp(ctx: Context) = ctx.getSharedPreferences("benwo_brain", Context.MODE_PRIVATE)
+    fun gpuBroken(ctx: Context) = bsp(ctx).getBoolean("gpuBroken", false)
+    fun broken(ctx: Context): String = bsp(ctx).getString("broken", "") ?: ""
+    fun reset(ctx: Context) = bsp(ctx).edit().clear().commit()
+
+    private fun checkLastCrash(ctx: Context, inBrainThread: Boolean) {
+        if (!inBrainThread && (loading || busy)) return // 正在加载，不是崩溃
+        val p = bsp(ctx)
+        val last = p.getString("loading", "") ?: ""
+        if (last.isEmpty()) return
+        // 上次加载到一半，App 就没了
+        val e = p.edit().remove("loading")
+        if (last.endsWith("|gpu")) e.putBoolean("gpuBroken", true) else e.putString("broken", last.substringBefore('|'))
+        e.commit()
+    }
     val loaded get() = core != null
 
     private fun threads(): Int {
@@ -37,10 +54,12 @@ object Brain {
 
     /** 在大脑线程里调用：确保模型已加载（换了模型或开关了看图，就重新加载） */
     private fun ensure(ctx: Context): BrainCore {
+        if (!loading) checkLastCrash(ctx, true)
         val s = settings(ctx)
         val id = modelId(ctx)
+        if (broken(ctx) == id) throw IllegalStateException("这个模型上次加载时 App 崩溃了（可能是内存不够），已经先停用。可以换成 E2B，或者在本地大脑页点「重新尝试」")
         val vis = s.optBoolean("vision", false)
-        val gpu = s.optBoolean("gpu", true)
+        val gpu = s.optBoolean("gpu", true) && !gpuBroken(ctx)
         val key = "$id|$vis|$gpu"
         core?.let { if (coreKey == key) return it }
         core?.close()
@@ -49,7 +68,8 @@ object Brain {
         loading = true
         try {
             val c = BrainCore(ModelManager.file(ctx, id).absolutePath, ctx.cacheDir.absolutePath, gpu, vis, threads())
-            c.load()
+            bsp(ctx).edit().putString("loading", "$id|${if (gpu) "gpu" else "cpu"}").commit()
+            try { c.load() } finally { bsp(ctx).edit().remove("loading").commit() }
             core = c
             coreKey = key
             backend = c.backendName
@@ -154,7 +174,7 @@ object Brain {
         }
     }
 
-    fun status(ctx: Context): JSONObject = ModelManager.status(ctx)
+    fun status(ctx: Context): JSONObject = ModelManager.status(ctx).also { checkLastCrash(ctx, false) }
         .put("enabled", enabled(ctx))
         .put("model", modelId(ctx))
         .put("ready", ready(ctx))
@@ -163,5 +183,13 @@ object Brain {
         .put("busy", busy)
         .put("backend", backend)
         .put("lastMs", lastMs)
-        .put("lastError", lastError)
+        .put("lastError", lastError.ifEmpty {
+            when {
+                broken(ctx).isNotEmpty() -> "模型 ${broken(ctx)} 上次加载时 App 崩溃了（可能是内存不够），已经先停用"
+                gpuBroken(ctx) -> "用显卡加载时 App 崩溃过，已经自动改用 CPU"
+                else -> ""
+            }
+        })
+        .put("gpuBroken", gpuBroken(ctx))
+        .put("broken", broken(ctx))
 }

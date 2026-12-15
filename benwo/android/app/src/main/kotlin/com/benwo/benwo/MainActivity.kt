@@ -121,6 +121,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "brainUnload" -> { Brain.unload(); result.success(true) }
+                "brainReset" -> { Brain.reset(this); Brain.lastError = ""; result.success(true) }
                 // ---------- 屏幕使用时间 ----------
                 "usageDaily" -> bg(result) { UsageReader.daily(applicationContext, (call.arguments as? Int) ?: 7).toString() }
                 // ---------- 打开别的 App、打电话、发短信 ----------

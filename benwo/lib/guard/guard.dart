@@ -121,6 +121,7 @@ class Guard {
   static Future<void> modelCancel(String id) async => _call('modelCancel', id);
   static Future<void> modelDelete(String id) async => _call('modelDelete', id);
   static Future<void> brainUnload() async => _call('brainUnload');
+  static Future<void> brainReset() async => _call('brainReset');
 
   /// 试一试：返回 {loadMs, decision, backend}；失败时抛出带原因的异常
   static Future<Map<String, dynamic>> brainTest() async {
