@@ -133,7 +133,13 @@ benwo/
   test/logic_test.dart         逻辑测试（大五人格计分、习惯连续天数、锁机时间、小挑战）
 ```
 
-## 八、自己重新打包安卓版（在 Windows 上）
+## 八、测试
+
+- `flutter test`：20 个测试。逻辑（大五人格计分、习惯连续天数、锁机时间窗口、每日小挑战）+ 界面冒烟测试（假装是 360×780 的安卓手机，把 24 个页面都打开、滚到底，走一遍大五人格、专注、见面、打卡的流程；也按 iPhone 打开一遍）。
+- `cd android && ./gradlew :app:testDebugUnitTest`：9 个原生测试（Robolectric）。锁机和「跳过一次」、定时锁机、自控规则、用量和连续使用统计、本地大脑回答的解析、拦截页 9 种样子都能打开、提醒。
+- 本地大脑的判断质量：用 `litertlm-jvm` 在电脑上跑同一份 `BrainCore.kt`，测了 9 种情况和 4 种理由（结果见上面第二节），还测了看截图。
+
+## 九、自己重新打包安卓版（在 Windows 上）
 
 1. 装 Flutter（3.50 或更新）和 Android Studio，按 Flutter 官网的 Windows 安装说明做。
 2. 把「本我签名文件.zip」里的 `benwo-release.jks` 和 `key.properties` 两个文件放进 `benwo/android/` 文件夹。**这两个文件不能丢，也不要传到网上**，丢了以后就没法覆盖安装更新了。
@@ -146,7 +152,7 @@ flutter build apk --release --target-platform android-arm64
 
 4. 打好的安装包在 `build/app/outputs/flutter-apk/app-release.apk`。
 
-## 九、第三方
+## 十、第三方
 
 - Gemma 4（Google，Apache-2.0），运行库 LiteRT-LM（Google，Apache-2.0）
 - 色情图片识别：Marqo/nsfw-image-detection-384（Apache-2.0）
