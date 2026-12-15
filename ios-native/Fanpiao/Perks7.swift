@@ -10,22 +10,22 @@ import SwiftUI
 
 extension Perk {
     static let meta7: [Perk: PerkMeta6] = [
-        .eatCount: .init(owner: "ISTJ", name: "吃过次数", sub: "最近一个月，每样东西吃过几天、一共吃了多少", icon: "number.square", glyph: "次"),
+        .eatCount: .init(owner: "ISTJ", name: "吃过次数", sub: "最近一个月，每样东西吃过几天、花了多少", icon: "number.square", glyph: "次"),
         .seasonVeg: .init(owner: "ISFJ", name: "当季便宜菜", sub: "这个月正当季的菜和水果，通常又新鲜又便宜", icon: "leaf.circle", glyph: "季"),
         .outRatio: .init(owner: "ESTJ", name: "外卖占比", sub: "这一周的饭，食堂、外卖、宿舍各占几顿、各花多少", icon: "chart.pie", glyph: "占"),
         .shareList: .init(owner: "ESFJ", name: "宿舍购物清单", sub: "宿舍一起要买的东西放一个清单，谁买了就勾掉", icon: "checklist", glyph: "单"),
         .priceLog: .init(owner: "ISTP", name: "网购价格记录", sub: "记下每次买的价格，下次一眼知道现在贵不贵", icon: "tag", glyph: "价"),
         .colorMood: .init(owner: "ISFP", name: "心情配色", sub: "选一个今天想要的颜色，推荐那个颜色的吃的", icon: "circle.lefthalf.filled", glyph: "色"),
-        .bestMeal: .init(owner: "ESTP", name: "今日最佳一顿", sub: "评出今天吃得最值的一顿，给它点个赞", icon: "hand.thumbsup", glyph: "佳"),
-        .happyScore: .init(owner: "ESFP", name: "快乐指数", sub: "每顿吃完打个开心分，看哪些饭最让你开心", icon: "face.smiling", glyph: "乐"),
+        .bestMeal: .init(owner: "ESTP", name: "今日最佳一顿", sub: "评出今天吃得最值的一顿，给它点个赞", icon: "star", glyph: "佳"),
+        .happyScore: .init(owner: "ESFP", name: "快乐指数", sub: "每顿吃完打个开心分，看哪些饭最让你开心", icon: "sun.max", glyph: "乐"),
         .decisionLog: .init(owner: "INTJ", name: "决策日志", sub: "每次改方案写一句为什么，以后回看", icon: "doc.text.magnifyingglass", glyph: "志"),
-        .gratitude: .init(owner: "INFJ", name: "感恩一餐", sub: "记下今天让你感谢的一顿饭", icon: "heart.circle", glyph: "谢"),
+        .gratitude: .init(owner: "INFJ", name: "感恩一餐", sub: "记下今天让你感谢的一顿饭", icon: "heart.text.square", glyph: "谢"),
         .missReview: .init(owner: "ENTJ", name: "没吃够复盘", sub: "蛋白没吃够的那天选个原因，看哪种最多", icon: "arrow.uturn.backward.circle", glyph: "复"),
-        .friendMenu: .init(owner: "ENFJ", name: "推荐给朋友的菜单", sub: "按朋友的目标和预算，生成一份能直接发的菜单", icon: "paperplane", glyph: "荐"),
-        .weeklyFact: .init(owner: "INTP", name: "每周冷知识", sub: "每周一条营养冷知识，标好证据强不强", icon: "brain", glyph: "知"),
+        .friendMenu: .init(owner: "ENFJ", name: "推荐给朋友的菜单", sub: "按朋友的目标和加餐预算，挑几样最值得加的，直接发过去", icon: "paperplane", glyph: "荐"),
+        .weeklyFact: .init(owner: "INTP", name: "每周冷知识", sub: "每周一条营养冷知识，标好证据强不强", icon: "text.book.closed", glyph: "知"),
         .emoEat: .init(owner: "INFP", name: "情绪进食理解卡", sub: "难过的时候吃多了，看看这几张卡", icon: "cloud.rain", glyph: "懂"),
         .freshness: .init(owner: "ENTP", name: "新鲜度提醒", sub: "同一样连着吃了 3 天，给一个差不多价钱的新选择", icon: "arrow.triangle.2.circlepath", glyph: "新"),
-        .moodBand: .init(owner: "ENFP", name: "心情光带", sub: "一周的心情连成一条光，越开心越亮", icon: "rays", glyph: "光"),
+        .moodBand: .init(owner: "ENFP", name: "心情光带", sub: "一周的心情连成一条光，越开心越亮", icon: "waveform", glyph: "光"),
     ]
 }
 
@@ -152,6 +152,13 @@ private struct Chip7: View {
     }
 }
 
+/// 横着滑的一排：右边渐渐淡掉，看得出还能往右滑（不是被切掉）
+private extension View {
+    func fadeTrailing7() -> some View {
+        mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+    }
+}
+
 /// 存成 JSON 的小列表（只在手机上）
 private struct Store7<T: Codable> {
     let key: String
@@ -252,7 +259,7 @@ struct SeasonVegView: View {
     struct Pick: Hashable { let n: String; let why: String }
     /// 按月份：常见上市季节（大部分地区），价格以食堂、超市当天为准
     private static let byMonth: [Int: [Pick]] = [
-        1: [.init(n: "大白菜", why: "冬天的当家菜，炖、炒、做汤都行"), .init(n: "白萝卜", why: "冬天最便宜的根菜之一"), .init(n: "菠菜", why: "冬菠菜更甜，焯一下就能吃"), .init(n: "橙子", why: "冬天上市，维 C 多，配着补铁"), .init(n: "砂糖橘", why: "冬天正当季，小份好带")],
+        1: [.init(n: "大白菜", why: "冬天的当家菜，炖、炒、做汤都行"), .init(n: "白萝卜", why: "冬天最便宜的根菜之一"), .init(n: "菠菜", why: "冬菠菜更甜，焯一下就能吃"), .init(n: "橙子", why: "冬天上市，维 C 多，配着补铁"), .init(n: "莲藕", why: "冬藕粉糯，炖汤、清炒都行")],
         2: [.init(n: "大白菜", why: "还在当季，耐放"), .init(n: "白萝卜", why: "便宜耐放"), .init(n: "菠菜", why: "开春前的菠菜嫩"), .init(n: "橙子", why: "还在季节里"), .init(n: "苹果", why: "冷库苹果一年四季都便宜")],
         3: [.init(n: "春笋", why: "春天才有，鲜"), .init(n: "菠菜", why: "春菠菜正好"), .init(n: "韭菜", why: "头茬韭菜最香"), .init(n: "豆芽", why: "一年都便宜，蛋白也有一点"), .init(n: "草莓", why: "春天大量上市，价格往下走")],
         4: [.init(n: "春笋", why: "还在季节里"), .init(n: "莴笋", why: "春天上市，清脆"), .init(n: "豌豆", why: "春天的嫩豌豆，带点蛋白"), .init(n: "生菜", why: "便宜，凉拌、夹馒头都行"), .init(n: "草莓", why: "季末更便宜")],
@@ -263,7 +270,7 @@ struct SeasonVegView: View {
         9: [.init(n: "南瓜", why: "秋天当季，当主食也行"), .init(n: "玉米", why: "鲜玉米还在"), .init(n: "红薯", why: "秋天新红薯上市"), .init(n: "莲藕", why: "秋藕粉糯"), .init(n: "梨", why: "秋天大量上市")],
         10: [.init(n: "红薯", why: "正当季，宿舍微波炉就能做"), .init(n: "南瓜", why: "便宜耐放"), .init(n: "莲藕", why: "秋天当季"), .init(n: "山药", why: "秋冬上市"), .init(n: "苹果", why: "新苹果下来了，最便宜的时候")],
         11: [.init(n: "大白菜", why: "冬储白菜上市，最便宜的时候"), .init(n: "白萝卜", why: "秋冬当季"), .init(n: "红薯", why: "还在季节里"), .init(n: "山药", why: "当季"), .init(n: "橘子", why: "秋冬正当季")],
-        12: [.init(n: "大白菜", why: "冬天的当家菜，量大便宜"), .init(n: "白萝卜", why: "冬天最便宜的根菜之一"), .init(n: "菠菜", why: "冬菠菜更甜"), .init(n: "橙子", why: "冬天上市，配着吃铁吸收更好"), .init(n: "砂糖橘", why: "正当季，小份好带")],
+        12: [.init(n: "大白菜", why: "冬天的当家菜，量大便宜"), .init(n: "白萝卜", why: "冬天最便宜的根菜之一"), .init(n: "菠菜", why: "冬菠菜更甜"), .init(n: "橙子", why: "冬天上市，配着吃铁吸收更好"), .init(n: "冬笋", why: "冬天才有，炒肉片很香")],
     ]
     private var month: Int { Calendar.current.component(.month, from: Date()) }
 
@@ -416,7 +423,7 @@ struct ShareListView: View {
                             .buttonStyle(.press(0.9))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(it.n).font(.system(size: 15)).foregroundStyle(it.done ? PS.ink3 : .white).strikethrough(it.done, color: PS.ink3)
-                                if !it.who.isEmpty { Text(it.who + (it.done ? " 买好了" : " 去买")).font(.system(size: 12)).foregroundStyle(PS.ink3) }
+                                if !it.who.isEmpty { Text(it.who + (it.done ? "买好了" : "去买")).font(.system(size: 12)).foregroundStyle(PS.ink3) }
                             }
                             Spacer()
                             Button {
@@ -533,23 +540,24 @@ struct ColorMoodView: View {
     @Environment(AppModel.self) private var model
     struct Hue: Identifiable { let id: String; let n: String; let c: Color; let words: [String]; let line: String }
     private let hues: [Hue] = [
-        .init(id: "green", n: "绿", c: Color(hex: 0x9fe8b0), words: ["菜", "西兰花", "黄瓜", "生菜", "菠菜", "青", "毛豆", "猕猴桃", "牛油果"], line: "清清爽爽的一天"),
-        .init(id: "red", n: "红", c: Color(hex: 0xffa0b0), words: ["番茄", "西红柿", "牛肉", "苹果", "红", "草莓", "辣"], line: "想要一点热闹"),
-        .init(id: "gold", n: "暖", c: Color(hex: 0xffd6a0), words: ["鸡蛋", "蛋", "玉米", "橙", "南瓜", "红薯", "香蕉", "坚果", "花生"], line: "暖暖的、软软的"),
-        .init(id: "white", n: "白", c: Color(hex: 0xf2f2f7), words: ["豆腐", "牛奶", "奶", "酸奶", "鸡胸", "米饭", "馒头", "面", "燕麦", "鱼"], line: "干干净净、简简单单"),
-        .init(id: "violet", n: "紫", c: Color(hex: 0xc8b6ff), words: ["紫薯", "葡萄", "蓝莓", "茄子", "紫"], line: "今天想安静一点"),
+        // 颜色都很淡（像光照在钛上的一点色温），只用在小光点和细边上；不用黄、不用金
+        .init(id: "green", n: "绿", c: Color(hex: 0xb8e6c4), words: ["西兰花", "黄瓜", "生菜", "菠菜", "青菜", "绿叶", "芹菜", "青椒", "毛豆", "猕猴桃", "牛油果", "海带"], line: "清清爽爽的一天"),
+        .init(id: "red", n: "红", c: Color(hex: 0xf2b8c2), words: ["番茄", "西红柿", "牛肉", "苹果", "草莓", "红枣", "胡萝卜"], line: "想要一点热闹"),
+        .init(id: "white", n: "白", c: Color(hex: 0xf2f2f7), words: ["豆腐", "牛奶", "酸奶", "鸡胸", "米饭", "馒头", "燕麦", "鱼", "虾", "蛋清"], line: "干干净净、简简单单"),
+        .init(id: "violet", n: "紫", c: Color(hex: 0xcfc6f2), words: ["紫薯", "葡萄", "蓝莓", "茄子", "紫甘蓝"], line: "今天想安静一点"),
     ]
     @AppStorage("fp.perk7.hue") private var pick = "green"
     @State private var pool: [Hist7.Food] = []
 
     var body: some View {
         let h = hues.first { $0.id == pick } ?? hues[0]
-        let foods = pool.filter { f in h.words.contains { f.n.contains($0) } }.sorted { $0.p > $1.p }
+        // 食堂的「荤菜 / 素菜」看不出颜色，不算
+        let foods = pool.filter { f in !f.id.hasPrefix("c_") && h.words.contains { f.n.contains($0) } }.sorted { $0.p > $1.p }
         VStack(alignment: .leading, spacing: 14) {
             // 一团光：选的颜色，慢慢呼吸
             ZStack {
-                Circle().fill(RadialGradient(colors: [h.c.opacity(0.55), h.c.opacity(0.08), .clear], center: .center, startRadius: 2, endRadius: 110))
-                    .frame(width: 220, height: 220)
+                Circle().fill(RadialGradient(colors: [h.c.opacity(0.28), h.c.opacity(0.04), .clear], center: .center, startRadius: 2, endRadius: 90))
+                    .frame(width: 180, height: 180)
                     .phaseAnimator([0.92, 1.06]) { v, s in v.scaleEffect(s) } animation: { _ in .easeInOut(duration: 2.6) }
                 VStack(spacing: 4) {
                     Text(h.line).font(.system(size: 20, weight: .light)).foregroundStyle(.white)
@@ -562,9 +570,11 @@ struct ColorMoodView: View {
                 ForEach(hues) { x in
                     Button { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { pick = x.id } } label: {
                         VStack(spacing: 6) {
-                            Circle().fill(x.c).frame(width: 30, height: 30)
-                                .shadow(color: x.c.opacity(pick == x.id ? 0.9 : 0), radius: 10)
-                                .overlay(Circle().strokeBorder(.white.opacity(pick == x.id ? 0.9 : 0), lineWidth: 1.5).padding(-4))
+                            // 钛色的小珠子，只有一圈很淡的色光；选中的那颗亮起来
+                            Circle().fill(Color.white.opacity(pick == x.id ? 0.22 : 0.08)).frame(width: 26, height: 26)
+                                .overlay(Circle().strokeBorder(x.c.opacity(pick == x.id ? 0.95 : 0.45), lineWidth: 1.2))
+                                .overlay(Circle().fill(x.c).frame(width: 6, height: 6).opacity(pick == x.id ? 1 : 0.6))
+                                .shadow(color: x.c.opacity(pick == x.id ? 0.7 : 0), radius: 8)
                             Text(x.n).font(.system(size: 12)).foregroundStyle(pick == x.id ? .white : PS.ink3)
                         }
                         .frame(maxWidth: .infinity)
@@ -613,7 +623,9 @@ struct BestMealView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let meals {
-                if let best = meals.max(by: { $0.score < $1.score }) {
+                // 没花钱的那顿（全是柜子里早就买了的）不参加评比，除非今天只有这样的
+                let paid = meals.filter { $0.cash >= 0.5 }
+                if let best = (paid.isEmpty ? meals : paid).max(by: { $0.score < $1.score }) {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text("今日最佳").font(.system(size: 13, weight: .semibold)).foregroundStyle(PS.ink2)
@@ -711,6 +723,7 @@ struct HappyScoreView: View {
                     .padding(.vertical, 10)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16).glassCard(cornerRadius: 22)
             let top = topFoods()
             VStack(alignment: .leading, spacing: 8) {
@@ -772,8 +785,9 @@ struct DecisionLogView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Cap7(t: "改了什么")
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) { ForEach(quick, id: \.self) { q in Chip7(t: q, on: what == q) { what = q } } }
+                    HStack(spacing: 6) { ForEach(quick, id: \.self) { q in Chip7(t: q, on: what == q) { what = q } }; Color.clear.frame(width: 24) }
                 }
+                .fadeTrailing7()
                 Field7(ph: "或者自己写", text: $what)
                 Cap7(t: "为什么")
                 Field7(ph: "一句话就好，比如 这周钱有点紧", text: $why)
@@ -844,9 +858,11 @@ struct GratitudeView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Cap7(t: "今天哪一顿让你想说声谢谢")
                     HStack(spacing: 6) { ForEach(["早餐", "午餐", "晚餐", "加餐"], id: \.self) { m in Chip7(t: m, on: meal == m) { meal = m } } }
+                    Text("因为").font(.system(size: 12)).foregroundStyle(PS.ink3)
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) { ForEach(prompts, id: \.self) { p in Chip7(t: p, on: text == p) { text = p } } }
+                        HStack(spacing: 6) { ForEach(prompts, id: \.self) { p in Chip7(t: p, on: text == p) { text = p } }; Color.clear.frame(width: 24) }
                     }
+                    .fadeTrailing7()
                     Field7(ph: "或者自己写一句", text: $text)
                     Btn7(t: "存下来") {
                         let t = text.trimmingCharacters(in: .whitespaces)
@@ -937,8 +953,9 @@ struct MissReviewView: View {
                             Text("蛋白 \(Fmt.n(d.e.p)) / \(Fmt.n(d.T.protein))g").font(.system(size: 12.5)).foregroundStyle(red7)
                         }
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) { ForEach(reasons, id: \.self) { r in Chip7(t: r, on: map[d.d] == r) { withAnimation(.spring(response: 0.35)) { setReason(d.d, r) } } } }
+                            HStack(spacing: 6) { ForEach(reasons, id: \.self) { r in Chip7(t: r, on: map[d.d] == r) { withAnimation(.spring(response: 0.35)) { setReason(d.d, r) } } }; Color.clear.frame(width: 24) }
                         }
+                        .fadeTrailing7()
                     }
                     .padding(14).glassCard(cornerRadius: 18)
                 }
@@ -956,7 +973,7 @@ struct MissReviewView: View {
 
     private func advice(_ r: String) -> String {
         switch r {
-        case "太忙了": return "忙的日子在「今天不一样」里点「这周很忙」，饭票会排即食的、拿了就走的。"
+        case "太忙了": return "忙的日子在「今天不一样」里点「这周很忙」，饭票会优先推荐即食的、拿了就走的。"
         case "钱不够": return "钱紧时用省钱版：鸡蛋、牛奶、豆腐这些每块钱蛋白最多。"
         case "没胃口": return "没胃口时少量多次：一盒牛奶、一个鸡蛋，也算数。"
         case "有聚餐": return "有饭局提前在「今天不一样」里说一声，其他几顿会先补蛋白。"
@@ -971,7 +988,7 @@ struct MissReviewView: View {
 struct FriendMenuView: View {
     @Environment(AppModel.self) private var model
     @State private var goal = "gain"
-    @State private var budget = 30.0
+    @State private var budget = 12.0
     @State private var name = ""
     @State private var pool: [Hist7.Food] = []
     private let goals: [(String, String)] = [("gain", "想长肌肉"), ("cut", "想减脂"), ("save", "想省钱")]
@@ -983,19 +1000,19 @@ struct FriendMenuView: View {
                 Field7(ph: "朋友的名字（可以不填）", text: $name)
                 HStack(spacing: 6) { ForEach(goals, id: \.0) { g in Chip7(t: g.1, on: goal == g.0) { withAnimation(.spring(response: 0.4)) { goal = g.0 } } } }
                 HStack {
-                    Text("一天大约").font(.system(size: 13)).foregroundStyle(PS.ink2)
+                    Text("加餐每天大约").font(.system(size: 13)).foregroundStyle(PS.ink2)
                     Text("¥\(Int(budget))").font(.system(size: 17, weight: .light, design: .rounded)).foregroundStyle(blue7).monospacedDigit()
                     Spacer()
                 }
-                Slider(value: $budget, in: 15...60, step: 1).tint(.white)
+                Slider(value: $budget, in: 5...30, step: 1).tint(.white)
             }
             .padding(16).glassCard(cornerRadius: 22)
             VStack(alignment: .leading, spacing: 10) {
-                Text((name.isEmpty ? "给你" : "给\(name)") + "的一天").font(.system(size: 20, weight: .light)).foregroundStyle(.white)
+                Text((name.isEmpty ? "给你" : "给\(name)") + "的加餐").font(.system(size: 20, weight: .light)).foregroundStyle(.white)
                 ForEach(Array(menu.items.enumerated()), id: \.offset) { _, fq in
                     let f = fq.0, q = fq.1
                     HStack {
-                        Text(f.n).font(.system(size: 15)).foregroundStyle(.white)
+                        Text(clean(f.n)).font(.system(size: 15)).foregroundStyle(.white)
                         Text("× \(Fmt.one(q))").font(.system(size: 12.5)).foregroundStyle(PS.ink3)
                         Spacer()
                         Text("蛋白 \(Fmt.n(f.p * q))g").font(.system(size: 12.5)).foregroundStyle(red7)
@@ -1008,7 +1025,7 @@ struct FriendMenuView: View {
                     Text("¥\(Fmt.one(menu.cash))").foregroundStyle(blue7)
                 }
                 .font(.system(size: 14, design: .rounded))
-                Text("这是正餐之外最值得加的几样；三顿正餐照常吃。").font(.system(size: 12)).foregroundStyle(PS.ink3)
+                Text("三顿正餐照常吃，这几样是在正餐之外最值得加的。").font(.system(size: 12)).foregroundStyle(PS.ink3)
             }
             .padding(18).glassCard(cornerRadius: 24)
             ShareLink(item: share(menu)) {
@@ -1021,7 +1038,7 @@ struct FriendMenuView: View {
 
     struct Menu { var items: [(Hist7.Food, Double)]; var p: Double; var k: Double; var cash: Double }
 
-    /// 从食物库里挑 4 样：长肌肉按蛋白多、减脂按每千卡蛋白多、省钱按每块钱蛋白多；加起来不超过预算的一半（另一半留给三顿正餐）
+    /// 从食物库里挑 4 样：长肌肉按蛋白多、减脂按每千卡蛋白多、省钱按每块钱蛋白多；加起来不超过加餐预算
     private func make() -> Menu {
         let cand = pool.filter { $0.p >= 3 && $0.price > 0 && !$0.id.hasPrefix("c_") }
         let key: (Hist7.Food) -> Double = {
@@ -1031,16 +1048,21 @@ struct FriendMenuView: View {
             default: return $0.p
             }
         }
-        var left = budget * 0.5, out: [(Hist7.Food, Double)] = []
+        var left = budget, out: [(Hist7.Food, Double)] = []
         for f in cand.sorted(by: { key($0) > key($1) }) where out.count < 4 {
             if f.price <= left { out.append((f, 1)); left -= f.price }
         }
         return Menu(items: out, p: out.reduce(0) { $0 + $1.0.p * $1.1 }, k: out.reduce(0) { $0 + $1.0.k * $1.1 }, cash: out.reduce(0) { $0 + $1.0.price * $1.1 })
     }
 
+    /// 名字里的「（生）」这种做法说明不写进推荐
+    private func clean(_ n: String) -> String {
+        n.replacingOccurrences(of: "（生）", with: "").replacingOccurrences(of: "(生)", with: "")
+    }
+
     private func share(_ m: Menu) -> String {
         let g = goals.first { $0.0 == goal }?.1 ?? ""
-        return (name.isEmpty ? "" : "\(name)，") + "你\(g)，正餐之外可以每天加这几样：\n" + m.items.map { "· \($0.0.n)" }.joined(separator: "\n")
+        return (name.isEmpty ? "" : "\(name)，") + "你\(g)，正餐之外可以每天加这几样：\n" + m.items.map { "· \(clean($0.0.n))" }.joined(separator: "\n")
             + "\n一共大约蛋白 \(Fmt.n(m.p))g、¥\(Fmt.one(m.cash))。（饭票算的）"
     }
 }
@@ -1053,7 +1075,7 @@ struct WeeklyFactView: View {
         .init(t: "米饭配豆子，蛋白更完整", body: "谷物里赖氨酸少，豆类里蛋氨酸少，一起吃正好互相补上。食堂的米饭 + 豆腐就是这个道理。", ev: 3),
         .init(t: "一个鸡蛋约 6 克蛋白", body: "蛋黄里也有不少，大约占四成。只吃蛋白，蛋白质会少一截。", ev: 3),
         .init(t: "1 克蛋白 4 千卡，1 克脂肪 9 千卡", body: "同样重量，油的热量是蛋白、碳水的两倍多。炒菜多一勺油，大约多 90 千卡。", ev: 3),
-        .init(t: "冷了的米饭会多一点「抗性淀粉」", body: "米饭煮好放凉，一部分淀粉变得不容易消化，升糖会慢一点。差别不大，但是真的。", ev: 2),
+        .init(t: "放凉的米饭，升糖慢一点", body: "米饭煮好放凉，一部分淀粉会变成不容易消化的「抗性淀粉」，升糖会慢一点。差别不大，但是真的。", ev: 2),
         .init(t: "蛋白分几顿吃，比一顿吃完好用", body: "研究里每顿 20–40 克，分 3–4 顿，比集中在一顿更利于长肌肉。所以饭票每顿都排一点。", ev: 2),
         .init(t: "铁和维 C 一起吃，吸收得更好", body: "蔬菜、豆子里的铁不好吸收，一起吃个橙子、猕猴桃，吸收能多不少。茶和咖啡会拦一点，隔开喝。", ev: 3),
         .init(t: "一盒 250 毫升牛奶约 8 克蛋白", body: "还有大约 260 毫克钙。早餐一盒奶，蛋白和钙一起解决一部分。", ev: 3),
@@ -1125,14 +1147,17 @@ struct EmoEatView: View {
                 ForEach(Array(cards.enumerated()), id: \.offset) { k, c in
                     if k >= i && k < i + 3 {
                         let depth = CGFloat(k - i)
+                        // 后面堆着的卡只有玻璃和边，不放字（以前磨砂透出后面卡的字，两层叠在一起）
                         VStack(alignment: .leading, spacing: 14) {
                             Text("\(k + 1) / \(cards.count)").font(.system(size: 12, design: .rounded)).foregroundStyle(PS.ink3)
                             Text(c.0).font(.system(size: 24, weight: .light)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                             Text(c.1).font(.system(size: 15)).foregroundStyle(PS.ink2).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
+                        .opacity(depth == 0 ? 1 : 0)
                         .padding(22)
                         .frame(maxWidth: .infinity, minHeight: 280, alignment: .topLeading)
+                        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.black.opacity(depth == 0 ? 0.55 : 0.2)))
                         .glassCard(cornerRadius: 26)
                         // 后面的卡越远越暗、越小、越往上
                         .scaleEffect(1 - depth * 0.05)
@@ -1256,17 +1281,21 @@ struct MoodBandView: View {
                             CGPoint(x: w * (CGFloat(i) + 0.5) / CGFloat(max(1, ms.count)), y: hgt - hgt * CGFloat(m == 0 ? 0.08 : 0.15 + 0.17 * Double(m)))
                         }
                         ZStack {
-                            Path { p in
-                                guard let f = pts.first else { return }
-                                p.move(to: f)
-                                for k in 1..<max(1, pts.count) {
+                            // 只连记了心情的相邻两天；没记的那天断开（以前被当成 0 画到底，看着像心情掉到谷底）
+                            let band = Path { p in
+                                for k in 1..<max(1, pts.count) where ms[k - 1] > 0 && ms[k] > 0 {
                                     let a = pts[k - 1], b = pts[k]
+                                    p.move(to: a)
                                     p.addCurve(to: b, control1: CGPoint(x: (a.x + b.x) / 2, y: a.y), control2: CGPoint(x: (a.x + b.x) / 2, y: b.y))
                                 }
                             }
-                            .trim(from: 0, to: grow ? 1 : 0)
-                            .stroke(LinearGradient(colors: [.white.opacity(0.25), .white.opacity(0.9)], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                            .shadow(color: .white.opacity(0.6), radius: 6)
+                            // 一宽一细两层：外面一层模糊的光，里面一条亮线
+                            band.trim(from: 0, to: grow ? 1 : 0)
+                                .stroke(Color.white.opacity(0.22), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                                .blur(radius: 6)
+                            band.trim(from: 0, to: grow ? 1 : 0)
+                                .stroke(LinearGradient(colors: [.white.opacity(0.4), .white.opacity(0.95)], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                .shadow(color: .white.opacity(0.6), radius: 6)
                             ForEach(Array(pts.enumerated()), id: \.offset) { i, pt in
                                 let m = ms[i]
                                 Circle().fill(Color.white.opacity(m == 0 ? 0.15 : 0.35 + 0.13 * Double(m)))

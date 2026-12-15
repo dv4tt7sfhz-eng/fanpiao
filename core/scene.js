@@ -420,8 +420,9 @@ export function sceneApi(h) {
       return { S, v: { best, cur: { cash: cur.cash, p: cur.p, kcal: cur.kcal }, protein: T.protein } };
     },
     // 6.11 第七批专属功能要的：最近 n 天每一顿真正吃了什么（吃过次数、外卖占比、新鲜度提醒、今日最佳一顿）+ 能排的食物
-    eatenHistory: (S, d, n) => {
-      S = norm(S); const { byId, enabled } = ctx(S, d); const days = [];
+    eatenHistory: (S, d0, n) => {
+      // 用引擎自己的「今天」（和 records 一样；截图示例数据 -fpSeed 时引擎的日期是假的，用手机的日期会对不上）
+      S = norm(S); const d = dateStr(); const { byId, enabled } = ctx(S, d); const days = [];
       for (let i = (n || 14) - 1; i >= 0; i--) {
         const x = addDays(d, -i), day = S.days[x]; if (!day || !day.plan) { days.push({ d: x, items: [] }); continue; }
         const items = [];
