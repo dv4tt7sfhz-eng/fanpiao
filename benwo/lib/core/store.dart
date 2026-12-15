@@ -221,7 +221,9 @@ class AppStore extends ChangeNotifier {
     final s = session;
     if (s == null) return null;
     final end = at ?? DateTime.now().millisecondsSinceEpoch;
-    final mins = ((end.clamp(s.start, s.end) - s.start) / 60000).round();
+    final hi = s.end > s.start ? s.end : s.start;
+    final e = end < s.start ? s.start : (end > hi ? hi : end);
+    final mins = ((e - s.start) / 60000).round();
     final log = FocusLog(
         t: s.start, minutes: mins, planned: s.minutes, kind: s.kind, title: s.title, who: s.who, completed: completed, note: note, feel: feel);
     focusLogs.insert(0, log);

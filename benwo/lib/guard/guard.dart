@@ -50,8 +50,11 @@ Map<String, dynamic> _obj(String? s) {
 
 class Guard {
   static const _ch = MethodChannel('benwo/guard');
-  static bool get android => Platform.isAndroid;
-  static bool get ios => Platform.isIOS;
+
+  /// 测试时用来假装是安卓或 iPhone（正常运行时不用）
+  static String? testPlatform;
+  static bool get android => testPlatform == null ? Platform.isAndroid : testPlatform == 'android';
+  static bool get ios => testPlatform == null ? Platform.isIOS : testPlatform == 'ios';
   static List<AppInfo>? _apps;
 
   static Future<T?> _call<T>(String m, [dynamic arg]) async {
