@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "6.10.2"
-    CURRENT_PROJECT_VERSION: "90"
+    MARKETING_VERSION: "6.10.3"
+    CURRENT_PROJECT_VERSION: "91"
 targets:
   Fanpiao:
     type: application

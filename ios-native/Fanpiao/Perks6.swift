@@ -501,8 +501,11 @@ struct SaveWeekView: View {
                         ZStack(alignment: .bottom) {
                             Capsule().fill(Color.white.opacity(0.05)).frame(width: 22, height: 110)
                             if r != nil {
-                                Capsule().fill(c > per ? orange : blue).frame(width: 22, height: max(4, min(110, 110 * c / max(1, per * 1.6))))
-                                    .shadow(color: (c > per ? orange : blue).opacity(0.6), radius: 4)
+                                Capsule().fill(LinearGradient(colors: [blue, blue.opacity(0.4)], startPoint: .top, endPoint: .bottom)).frame(width: 22, height: max(4, min(110, 110 * c / max(1, per * 1.6))))
+                                    .shadow(color: blue.opacity(0.6), radius: 4)
+                                    .overlay(alignment: .top) {
+                                        if c > per { Circle().fill(orange).frame(width: 7, height: 7).shadow(color: orange, radius: 3).offset(y: -12) }
+                                    }
                             }
                             Rectangle().fill(Color.white.opacity(0.35)).frame(width: 30, height: 0.75).offset(y: -110 / 1.6)
                         }

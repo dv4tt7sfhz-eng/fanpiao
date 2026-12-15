@@ -99,7 +99,7 @@ struct HSMoneyStrip: View {
     }
 }
 
-/// 一圈钱蓝的光：今天能花的用了多少（超了这一圈变成橙色）
+/// 一圈钱蓝的光：今天能花的用了多少（超了右上角亮一颗橙色小点）
 struct MoneyDial: View {
     let frac: Double
     var size: CGFloat = 40
@@ -107,7 +107,8 @@ struct MoneyDial: View {
     @State private var shown = 0.0
     var body: some View {
         let over = frac > 1.001
-        let c = over ? MoneyWords.warn : MoneyWords.blue
+        // 环一直是钱蓝的光；超了只在右上角亮一颗橙色小点（大块橙色看起来像金色）
+        let c = MoneyWords.blue
         ZStack {
             Circle().stroke(Color.white.opacity(0.08), lineWidth: line)
             Circle().trim(from: 0, to: max(0.001, min(1, shown)))
@@ -117,6 +118,9 @@ struct MoneyDial: View {
             Text("¥").font(.system(size: size * 0.36, weight: .light, design: .rounded)).foregroundStyle(c.opacity(0.95))
         }
         .frame(width: size, height: size)
+        .overlay(alignment: .topTrailing) {
+            if over { Circle().fill(MoneyWords.warn).frame(width: 6, height: 6).shadow(color: MoneyWords.warn, radius: 3).offset(x: 1, y: -1) }
+        }
         .onAppear { withAnimation(.spring(response: 0.9, dampingFraction: 0.85).delay(0.2)) { shown = frac } }
         .onChange(of: frac) { _, v in withAnimation(.spring(response: 0.7, dampingFraction: 0.85)) { shown = v } }
     }
@@ -442,9 +446,13 @@ struct MoneyBars: View {
                     ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                         let over = d.cash > m.avg * 1.25
                         Capsule()
-                            .fill(LinearGradient(colors: [(over ? MoneyWords.warn : MoneyWords.blue), (over ? MoneyWords.warn : MoneyWords.blue).opacity(0.35)], startPoint: .top, endPoint: .bottom))
+                            .fill(LinearGradient(colors: [MoneyWords.blue, MoneyWords.blue.opacity(0.35)], startPoint: .top, endPoint: .bottom))
                             .frame(width: bw, height: grow ? max(2, y(d.cash)) : 2)
-                            .shadow(color: (over ? MoneyWords.warn : MoneyWords.blue).opacity(0.6), radius: 3)
+                            .shadow(color: MoneyWords.blue.opacity(0.6), radius: 3)
+                            // 花多的那天：柱子还是钱蓝，顶上一颗橙色小光点提醒
+                            .overlay(alignment: .top) {
+                                if over { Circle().fill(MoneyWords.warn).frame(width: bw + 1, height: bw + 1).shadow(color: MoneyWords.warn, radius: 2).offset(y: -(bw + 3)) }
+                            }
                             .offset(x: step * CGFloat(i) + (step - bw) / 2)
                             .animation(.spring(response: 0.7, dampingFraction: 0.8).delay(Double(i) * 0.015), value: grow)
                     }
