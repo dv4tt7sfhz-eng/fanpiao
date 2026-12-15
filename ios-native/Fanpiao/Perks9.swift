@@ -129,9 +129,10 @@ struct YearSheetView: View {
             } else { Loading8() }
         }
         .task {
-            let year = String(h.date.prefix(4)), m0 = Int(h.date.dropFirst(5).prefix(2)) ?? 12
-            let n = (Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 200)
-            guard let hs = await model.hist7(min(366, max(31, n + 31))) else { months = []; return }
+            guard let hs = await model.hist7(366) else { months = []; return }
+            // 用引擎自己的「今天」（最后一天）定今年和这个月
+            let today = hs.days.last?.d ?? h.date
+            let year = String(today.prefix(4)), m0 = Int(today.dropFirst(5).prefix(2)) ?? 12
             var ms = (1...m0).map { Month(m: $0) }
             let goal = max(1, h.T.protein) * 0.95
             for d in hs.days where d.d.hasPrefix(year) && !d.items.isEmpty {
@@ -358,7 +359,7 @@ struct LateSnackView: View {
         }
         .task {
             guard let hs = await model.hist7(1) else { picks = []; return }
-            picks = Array(hs.pool.filter { ($0.ck ?? 2) <= 1 && $0.k > 0 && $0.k <= 250 && $0.p > 0 && !$0.id.hasPrefix("o_") && !$0.id.hasPrefix("c_") }
+            picks = Array(hs.pool.filter { ($0.ck ?? 2) <= 1 && $0.k > 0 && $0.k <= 250 && $0.p >= 5 && !$0.id.hasPrefix("o_") && !$0.id.hasPrefix("c_") }
                 .sorted { $0.p / $0.k > $1.p / $1.k }.prefix(5))
         }
     }
@@ -741,7 +742,7 @@ struct CanteenCallView: View {
     }
     private var text: String {
         let m = ["b": "早饭", "l": "午饭", "d": "晚饭"][meal] ?? "饭"
-        return "\(at) 去\(place)吃\(m)，谁一起？\(mins) 分钟后楼下见～"
+        return "\(at) 去\(place)吃\(m)，谁一起？\(mins)\u{00A0}分钟后楼下见～"
     }
 
     var body: some View {

@@ -18,7 +18,7 @@ extension Perk {
         .homeCook: .init(owner: "ISTP", name: "自制菜计算", sub: "宿舍自己做的菜，按用料算每份多少蛋白、多少钱", icon: "frying.pan", glyph: "厨"),
         .sweets: .init(owner: "ISFP", name: "好看的低糖甜品", sub: "想吃甜的时候，挑好看、糖又少一点的", icon: "birthday.cake", glyph: "甜"),
         .hungry: .init(owner: "ESTP", name: "我饿了", sub: "一按就给现在最快能吃到的，不用想", icon: "bolt.circle", glyph: "饿"),
-        .themeWeek: .init(owner: "ESFP", name: "主题周", sub: "辣味周、面食周……每周一个主题，配更好的吃法", icon: "sparkles.tv", glyph: "周"),
+        .themeWeek: .init(owner: "ESFP", name: "主题周", sub: "辣味周、面食周……每周一个主题，配更好的吃法", icon: "sparkles.tv", glyph: "题"),
         .drift: .init(owner: "INTJ", name: "偏离警报", sub: "连续 3 天没吃够才算偏离，偶尔一次不打扰", icon: "waveform.path.ecg", glyph: "偏"),
         .energy: .init(owner: "INFJ", name: "精力和吃饭", sub: "每天点一下精力好不好，看和吃得够不够有没有关系", icon: "battery.75percent", glyph: "能"),
         .brief: .init(owner: "ENTJ", name: "1 分钟早会", sub: "早上 4 张卡，把今天的目标、钱、吃什么一次说完", icon: "sunrise", glyph: "晨"),
@@ -139,7 +139,14 @@ struct Chip8: View {
 }
 
 struct Loading8: View {
-    var body: some View { ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 40) }
+    @State private var on = false
+    var body: some View {
+        Circle().fill(Color.white).frame(width: 8, height: 8)
+            .shadow(color: .white.opacity(0.9), radius: on ? 12 : 4)
+            .scaleEffect(on ? 1.25 : 0.8).opacity(on ? 1 : 0.4)
+            .frame(maxWidth: .infinity).padding(.vertical, 40)
+            .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { on = true } }
+    }
 }
 
 struct Empty8: View {
@@ -161,6 +168,13 @@ func md8(_ d: String) -> String {
     let p = d.split(separator: "-")
     guard p.count == 3 else { return d }
     return "\(Int(p[1]) ?? 0)/\(Int(p[2]) ?? 0)"
+}
+
+/// 展示用的名字：去掉「（生）」「(生)」这类括号说明
+func clean8(_ n: String) -> String {
+    var t = n
+    for x in ["（生）", "(生)", "（干）", "(干)"] { t = t.replacingOccurrences(of: x, with: "") }
+    return t
 }
 
 func n8(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
@@ -211,6 +225,7 @@ struct DishNoteView: View {
     @State private var notes: [String: String] = [:]
     @State private var foods: [Hist7.Food]?
     @State private var recent: [String] = []
+    @State private var ago: [String: Int] = [:]
     @State private var q = ""
     @State private var editing: String?
     @State private var draft = ""
@@ -258,11 +273,11 @@ struct DishNoteView: View {
             notes = box.load()
             guard let h = await model.hist7(21) else { foods = []; return }
             var seen: [String] = []
-            for d in h.days.reversed() { for it in d.items where !seen.contains(it.id) { seen.append(it.id) } }
+            for (k, d) in h.days.reversed().enumerated() { for it in d.items where !seen.contains(it.id) { seen.append(it.id); ago[it.id] = k } }
             recent = seen
             foods = h.pool
             if LaunchArgs.has("-fpPerk") && notes.isEmpty {
-                let demo = ["二食堂这家偏咸，要少盐", "早上去晚了就卖完了", "选大份更划算"]
+                let demo = ["泡牛奶比泡水好吃，加半根香蕉", "冰的直接喝会胀，热一下", "二食堂中午这家偏咸"]
                 for (i, id) in seen.prefix(3).enumerated() { notes[id] = demo[i] }
             }
         }
@@ -287,7 +302,7 @@ struct DishNoteView: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    if recent.contains(f.id) { Text("最近吃过").font(.system(size: 11)).foregroundStyle(PS.ink3) }
+                    if let k = ago[f.id] { Text(k == 0 ? "今天吃过" : "\(k) 天前").font(.system(size: 11)).foregroundStyle(PS.ink3).monospacedDigit() }
                 }
                 .contentShape(Rectangle())
             }
@@ -393,7 +408,7 @@ struct SaveTipsView: View {
                     .padding(.vertical, 8)
                 }
             }
-            .padding(16).glassCard(cornerRadius: 22)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 22)
             Note8(t: "每周一换一条。「每块钱蛋白」按你食物库里的默认价钱算。")
         }
         .task {
@@ -653,7 +668,7 @@ struct BuddyShiftView: View {
                 RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(who == nil ? 0.04 : 0.12))
                     .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(who == nil ? 0.08 : 0.3), lineWidth: 0.5))
                 if let who {
-                    Text(String(who.prefix(2))).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(String(who.prefix(3))).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
                         .shadow(color: .white.opacity(0.5), radius: 4)
                 }
             }
@@ -758,7 +773,9 @@ struct HomeCookView: View {
                         }
                     }
                 }
+                .padding(.trailing, 24)
             }
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.85), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             HStack(spacing: 10) {
                 Field8(ph: "给这道菜起个名", text: $name)
                 Button {
@@ -798,10 +815,10 @@ struct HomeCookView: View {
             guard let h = await model.hist7(1) else { return }
             pool = h.pool
             if LaunchArgs.has("-fpPerk") && parts.isEmpty {
-                let ids = ["egg", "noodle", "tomato", "tofu"].filter { id in pool.contains { $0.id == id } }
+                let ids = ["egg", "tomato", "tofu"].filter { id in pool.contains { $0.id == id } }
                 parts = ids.map { .init(id: $0, qty: $0 == "egg" ? 3 : 1) }
                 if parts.isEmpty { parts = pool.prefix(3).map { .init(id: $0.id, qty: 1) } }
-                name = "番茄鸡蛋面"
+                name = "番茄豆腐炒蛋"
                 if saved.isEmpty { saved = [.init(name: "电锅鸡胸饭", parts: parts, serve: 2)] }
             }
         }
@@ -847,7 +864,7 @@ struct SweetsView: View {
                 ForEach(Array(Self.list.enumerated()), id: \.offset) { i, s in card(s).tag(i).padding(.horizontal, 2) }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 300)
+            .frame(height: 286)
             HStack(spacing: 6) {
                 ForEach(0..<Self.list.count, id: \.self) { i in
                     Capsule().fill(Color.white.opacity(i == sel ? 0.9 : 0.18)).frame(width: i == sel ? 16 : 6, height: 6)
@@ -855,7 +872,7 @@ struct SweetsView: View {
                 }
             }
             .frame(maxWidth: .infinity).animation(.spring(response: 0.4, dampingFraction: 0.8), value: sel)
-            Btn8(t: "帮我挑一个", primary: false) {
+            Btn8(t: "帮我挑一个") {
                 var n = sel
                 while n == sel { n = Int.random(in: 0..<Self.list.count) }
                 withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { sel = n; spin.toggle() }
@@ -944,7 +961,7 @@ struct HungryView: View {
                     }
                 }
                 .padding(16).glassCard(cornerRadius: 22)
-                Note8(t: "按「每千卡里蛋白多」排的，再按一下换一组。现在是 \(slotName)，挑的是适合\(slotName)的。")
+                Note8(t: "按「每千卡里蛋白多」排的，再按一下换一组。现在是\(slotName)，挑的是适合这时候吃的。")
             } else if !pool.isEmpty {
                 Note8(t: "按一下，给你三样不用开火、马上能吃的。")
             }
@@ -967,7 +984,7 @@ struct HungryView: View {
         Tap8.go()
         pulse = false
         withAnimation { pulse = true }
-        let ready = pool.filter { ($0.ck ?? 2) == 0 && $0.p > 0 && $0.k > 0 }
+        let ready = pool.filter { ($0.ck ?? 2) == 0 && $0.p >= 5 && $0.k >= 60 && !$0.id.hasPrefix("c_") && !$0.id.hasPrefix("o_") }
         let fit = ready.filter { ($0.s ?? "").contains(slot) }
         let base = (fit.count >= 3 ? fit : ready).sorted { $0.p / $0.k > $1.p / $1.k }
         guard !base.isEmpty else { return }
@@ -991,7 +1008,7 @@ struct ThemeWeekView: View {
         .init(n: "豆制品周", line: "便宜的蛋白，一周换着吃", sym: "square.stack.3d.up", picks: ["家常豆腐", "卤豆干当加餐", "豆浆当早餐", "腐竹炒青菜"]),
         .init(n: "鱼虾周", line: "清蒸、白灼，少油也很好吃", sym: "water.waves", picks: ["清蒸鱼配米饭", "白灼虾", "番茄龙利鱼", "金枪鱼罐头拌饭"]),
         .init(n: "早餐升级周", line: "这周早餐都加一样蛋白", sym: "sunrise", picks: ["包子 + 鸡蛋", "燕麦 + 牛奶", "全麦面包夹蛋", "豆浆 + 茶叶蛋"]),
-        .init(n: "夜市小吃周", line: "逛夜市也能吃得不赖", sym: "moon.stars", picks: ["烤串挑瘦肉、鸡肉的", "铁板豆腐", "烤红薯", "关东煮挑蛋、豆腐、鱼丸"]),
+        .init(n: "鸡蛋周", line: "最便宜的好蛋白，换着花样吃", sym: "oval", picks: ["番茄炒蛋盖饭", "茶叶蛋当加餐", "蒸蛋羹配米饭", "鸡蛋饼夹生菜"]),
         .init(n: "甜品周", line: "每天可以有一小份甜的", sym: "birthday.cake", picks: ["双皮奶小份", "无糖酸奶 + 水果", "红豆汤少糖", "黑巧两小块"]),
     ]
     private let box = Box8<[String: [Int]]>(key: "fp.p8.themeWeek", empty: [:])
@@ -1084,11 +1101,11 @@ struct DriftView: View {
                     Text(run >= 3 ? "已经连着 \(run) 天蛋白不到 90%。不用一下补回来，从下一顿开始：多一个蛋，或者加一盒奶。" : run > 0 ? "偶尔一两天没吃够不算偏离，不打扰你。连着 3 天才会亮橙灯。" : "最近一天吃够了。连着 3 天没吃够才会亮橙灯。")
                         .font(.system(size: 14)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(18).glassCard(cornerRadius: 24)
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 24)
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Cap8(t: "最近 14 天蛋白")
+                        Cap8(t: "最近 \(days.count) 天蛋白")
                         Spacer()
                         Text("线 = 90% 目标").font(.system(size: 11)).foregroundStyle(PS.ink3)
                     }
@@ -1128,7 +1145,9 @@ struct DriftView: View {
         }
         .task {
             guard let hs = await model.hist7(14) else { days = []; return }
-            days = hs.days.map { Day(d: $0.d, p: $0.items.reduce(0) { $0 + $1.p }, logged: !$0.items.isEmpty) }
+            var ds = hs.days.map { Day(d: $0.d, p: $0.items.reduce(0) { $0 + $1.p }, logged: !$0.items.isEmpty) }
+            while ds.count > 7, let f = ds.first, !f.logged { ds.removeFirst() }
+            days = ds
             try? await Task.sleep(for: .milliseconds(200)); grow = true
         }
     }
@@ -1168,7 +1187,8 @@ struct EnergyView: View {
                             box.save(marks); Tap8.go()
                         } label: {
                             VStack(spacing: 8) {
-                                Circle().fill(Color.white.opacity(0.12 + Double(v) * 0.16))
+                                Circle().fill(Color.white.opacity(on ? 1 : 0.16))
+                                    .overlay(Circle().strokeBorder(Color.white.opacity(on ? 0 : 0.25), lineWidth: 0.6))
                                     .frame(width: 14 + CGFloat(v) * 4, height: 14 + CGFloat(v) * 4)
                                     .shadow(color: .white.opacity(on ? 0.9 : 0), radius: on ? 12 : 0)
                                     .scaleEffect(on ? 1.25 : 1)
@@ -1227,7 +1247,7 @@ struct EnergyView: View {
         for (d, p) in prot { guard let e = marks[d], p > 0 else { continue }; if p >= goal { hi.append(e) } else { lo.append(e) } }
         guard hi.count >= 2, lo.count >= 2 else { return "再点几天精力，就能看出吃够蛋白的那几天，精力是不是更好。" }
         let a = Double(hi.reduce(0, +)) / Double(hi.count), b = Double(lo.reduce(0, +)) / Double(lo.count)
-        if a - b >= 0.5 { return "吃够蛋白的 \(hi.count) 天，精力平均 \(Fmt.one(a)) 分；没吃够的 \(lo.count) 天是 \(Fmt.one(b)) 分。你的身体好像在说：吃够了更有劲。" }
+        if a - b >= 0.5 { return "吃够蛋白的 \(hi.count) 天，精力平均\u{00A0}\(Fmt.one(a))\u{00A0}分；没吃够的 \(lo.count) 天是\u{00A0}\(Fmt.one(b))\u{00A0}分。你的身体好像在说：吃够了更有劲。" }
         if b - a >= 0.5 { return "这几天吃够的日子精力反而低一点，可能是别的事更累（睡觉、考试）。再看几周。" }
         return "吃够和没吃够的日子，精力差不多（\(Fmt.one(a)) 和 \(Fmt.one(b)) 分）。再看几周。"
     }
@@ -1265,7 +1285,7 @@ struct BriefView: View {
                 slide.id(page)
                     .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
             }
-            .frame(maxWidth: .infinity, minHeight: 300, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 210, alignment: .topLeading)
             .padding(20).glassCard(cornerRadius: 26)
             .contentShape(Rectangle())
             .onTapGesture { if page < 3 { next() } else { withAnimation(.spring(response: 0.5, dampingFraction: 0.88)) { page = 0; t0 = Date() } } }
@@ -1307,6 +1327,9 @@ struct BriefView: View {
                 Cap8(t: "2 / 4 · 今天的钱")
                 if let m = h.money {
                     Num8(text: Fmt.n(m.can), unit: "元 今天能花", glow: blue8, size: 56)
+                    if h.planned.cost > m.can + 0.5 {
+                        HStack(spacing: 6) { Dot8(color: orange8, size: 6); Text("计划比能花的多 ¥\(Fmt.yuan(h.planned.cost - m.can))，早上可以选省钱版").font(.system(size: 13)).foregroundStyle(.white) }
+                    }
                     Text("计划花 ¥\(Fmt.yuan(h.planned.cost))，这个月还剩 ¥\(Fmt.n(m.leftMoney))，\(Fmt.n(m.left)) 天。").font(.system(size: 15)).foregroundStyle(PS.ink2)
                 } else {
                     Num8(text: Fmt.yuan(h.planned.cost), unit: "元 计划", glow: blue8, size: 56)
@@ -1364,7 +1387,7 @@ struct NoWasteView: View {
                             .frame(width: on ? 16 : 12, height: on ? 16 : 12)
                             .shadow(color: on ? .white.opacity(0.9) : .clear, radius: 8)
                             .overlay(Circle().strokeBorder(Color.white.opacity(i == today ? 0.7 : 0), lineWidth: 1).frame(width: 22, height: 22))
-                            .offset(x: cos(a.radians) * 78, y: sin(a.radians) * 78)
+                            .offset(x: cos(a.radians) * 96, y: sin(a.radians) * 96)
                     }
                     VStack(spacing: 2) {
                         Text("\(lit)").font(.system(size: 54, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit()
@@ -1372,7 +1395,7 @@ struct NoWasteView: View {
                         Text("/ 7 天没剩饭").font(.system(size: 12)).foregroundStyle(PS.ink3)
                     }
                 }
-                .frame(height: 190)
+                .frame(height: 230)
                 let on = rec.days.contains(today)
                 Btn8(t: on ? "今天没剩 ✓（再点取消）" : "今天一粒米都没剩", primary: !on) {
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {
@@ -1386,7 +1409,7 @@ struct NoWasteView: View {
 
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("一共 \(rec.total) 天").font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) { Text("\(rec.total)").font(.system(size: 30, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit(); Text("天 · 一共").font(.system(size: 13)).foregroundStyle(PS.ink3) }
                     Text("一顿剩下的饭大约是一小碗，少剩一点就是少浪费一点").font(.system(size: 12)).foregroundStyle(PS.ink3)
                 }
                 Spacer()
@@ -1425,10 +1448,11 @@ struct FewChoicesView: View {
             else {
                 let s = sets[k % sets.count]
                 let p = s.reduce(0) { $0 + $1.p * 2 }, cost = s.reduce(0) { $0 + $1.price * 2 }
+                let show4 = Array(s.prefix(4))
                 VStack(alignment: .leading, spacing: 12) {
-                    Cap8(t: "这周只用这 4 样")
+                    Cap8(t: s.count == 5 ? "这周只用这 5 样（主食两样换着来）" : "这周只用这几样")
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(Array(s.enumerated()), id: \.element.id) { i, f in
+                        ForEach(Array((s.count == 5 ? s : show4).enumerated()), id: \.offset) { i, f in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(f.c).font(.system(size: 11)).foregroundStyle(PS.ink3)
                                 Text(f.n).font(.system(size: 17, weight: .medium)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
@@ -1445,22 +1469,28 @@ struct FewChoicesView: View {
                 }
                 .padding(16).glassCard(cornerRadius: 22)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Cap8(t: "每天两轮，周一到周日")
-                    ForEach(0..<7) { d in
-                        HStack(spacing: 8) {
-                            Text("周\(weekNames8[d])").font(.system(size: 12.5)).foregroundStyle(d == weekday8() ? .white : PS.ink3).frame(width: 34, alignment: .leading)
-                            Text(dayLine(s, d)).font(.system(size: 13)).foregroundStyle(d == weekday8() ? .white : PS.ink2).lineLimit(1).minimumScaleFactor(0.8)
-                            Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 10) {
+                    Cap8(t: "一周怎么轮")
+                    HStack(spacing: 5) {
+                        Text("").frame(width: 18)
+                        ForEach(0..<7, id: \.self) { d in
+                            Text(weekNames8[d]).font(.system(size: 11.5, weight: d == weekday8() ? .semibold : .regular)).foregroundStyle(d == weekday8() ? .white : PS.ink3).frame(maxWidth: .infinity)
                         }
                     }
+                    ForEach(0..<2, id: \.self) { row in
+                        HStack(spacing: 5) {
+                            Text(row == 0 ? "午" : "晚").font(.system(size: 11.5)).foregroundStyle(PS.ink3).frame(width: 18)
+                            ForEach(0..<7, id: \.self) { d in cell(s, d, row) }
+                        }
+                    }
+                    Text("每格：主食 + 一样蛋白（晚上再加一份\(s.count > 3 ? clean8(s[3].n) : "蔬菜")）").font(.system(size: 11.5)).foregroundStyle(PS.ink3)
                 }
                 .padding(16).glassCard(cornerRadius: 22)
 
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 5) { Dot8(color: red8, size: 5); Text("每样两份，一天约 \(Fmt.n(p)) g 蛋白").font(.system(size: 13)).foregroundStyle(PS.ink2) }
-                        HStack(spacing: 5) { Dot8(color: blue8, size: 5); Text("约 ¥\(Fmt.yuan(cost)) / 天").font(.system(size: 13)).foregroundStyle(PS.ink2) }
+                        HStack(spacing: 5) { Dot8(color: red8, size: 5); Text("一天约 \(Fmt.n(p / 2)) g 蛋白").font(.system(size: 13)).foregroundStyle(PS.ink2) }
+                        HStack(spacing: 5) { Dot8(color: blue8, size: 5); Text("约 ¥\(Fmt.yuan(cost / 2)) / 天").font(.system(size: 13)).foregroundStyle(PS.ink2) }
                     }
                     Spacer()
                     Button {
@@ -1484,15 +1514,26 @@ struct FewChoicesView: View {
                 by.append(Array(l.prefix(3)))
             }
             guard by.allSatisfy({ !$0.isEmpty }) else { sets = [Array(h.pool.prefix(4))]; show = true; return }
-            sets = (0..<3).map { r in by.map { $0[min(r, $0.count - 1)] } }
+            // 主食挑两样，午饭、晚饭各用一样（一周 14 顿不全是同一种主食）
+            sets = (0..<3).map { r in
+                let st = by[0], a = st[r % st.count], b = st[(r + 1) % st.count]
+                return [a, by[1][min(r, by[1].count - 1)], by[2][min(r, by[2].count - 1)], by[3][min(r, by[3].count - 1)], b]
+            }
             try? await Task.sleep(for: .milliseconds(150)); show = true
         }
     }
 
-    /// 两轮：午饭 主食 + 肉蛋，晚饭 主食 + 奶豆 + 蔬菜（单双日换一下顺序）
-    private func dayLine(_ s: [Hist7.Food], _ d: Int) -> String {
-        guard s.count == 4 else { return s.map(\.n).joined(separator: " · ") }
-        return d % 2 == 0 ? "午 \(s[0].n)+\(s[1].n) · 晚 \(s[0].n)+\(s[2].n)+\(s[3].n)" : "午 \(s[0].n)+\(s[2].n) · 晚 \(s[0].n)+\(s[1].n)+\(s[3].n)"
+    /// 一格：午饭用第一样主食、晚饭用第二样；蛋白单双日在肉蛋和奶豆之间换
+    @ViewBuilder private func cell(_ s: [Hist7.Food], _ d: Int, _ row: Int) -> some View {
+        let staple = s.count == 5 ? (row == 0 ? s[0] : s[4]) : s.first
+        let prot = s.count >= 3 ? ((d + row) % 2 == 0 ? s[1] : s[2]) : s.last
+        VStack(spacing: 3) {
+            Text(String(clean8(staple?.n ?? "").prefix(2))).font(.system(size: 10.5)).foregroundStyle(PS.ink2)
+            Text(String(clean8(prot?.n ?? "").prefix(2))).font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+        }
+        .lineLimit(1).frame(maxWidth: .infinity).frame(height: 44)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(d == weekday8() ? 0.12 : 0.05)))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(d == weekday8() ? 0.35 : 0.08), lineWidth: 0.5))
     }
 }
 
@@ -1574,10 +1615,11 @@ struct ComboLabView: View {
             if let pair {
                 VStack(spacing: 16) {
                     ZStack {
-                        orb(pair.0.n).offset(x: merged ? -46 : -110)
-                        orb(pair.1.n).offset(x: merged ? 46 : 110)
-                        Image(systemName: "plus").font(.system(size: 16, weight: .light)).foregroundStyle(.white.opacity(merged ? 0.9 : 0))
-                            .shadow(color: .white, radius: 6)
+                        orb(clean8(pair.0.n)).offset(x: merged ? -58 : -110)
+                        orb(clean8(pair.1.n)).offset(x: merged ? 58 : 110)
+                        Image(systemName: "plus").font(.system(size: 10, weight: .semibold)).foregroundStyle(.black)
+                            .frame(width: 20, height: 20).background(Circle().fill(PS.done)).shadow(color: .white.opacity(0.8), radius: 6)
+                            .opacity(merged ? 1 : 0).scaleEffect(merged ? 1 : 0.4)
                     }
                     .frame(height: 130)
                     HStack(spacing: 0) {
@@ -1618,14 +1660,14 @@ struct ComboLabView: View {
                         Cap8(t: "试过的组合").padding(.bottom, 4)
                         ForEach(tried.sorted { $0.score > $1.score }.prefix(6), id: \.self) { t in
                             HStack {
-                                Text("\(t.a) + \(t.b)").font(.system(size: 14)).foregroundStyle(.white).lineLimit(1)
+                                Text("\(clean8(t.a)) + \(clean8(t.b))").font(.system(size: 14)).foregroundStyle(.white).lineLimit(1)
                                 Spacer()
                                 HStack(spacing: 3) { ForEach(0..<5) { i in Circle().fill(Color.white.opacity(i < t.score ? 0.9 : 0.12)).frame(width: 5, height: 5) } }
                             }
                             .padding(.vertical, 8)
                         }
                     }
-                    .padding(16).glassCard(cornerRadius: 22)
+                    .padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 22)
                 }
             } else { Loading8() }
         }
@@ -1659,7 +1701,7 @@ struct ComboLabView: View {
             Circle().fill(RadialGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 2, endRadius: 60))
                 .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8))
                 .shadow(color: .white.opacity(merged ? 0.25 : 0.08), radius: 18)
-            Text(n).font(.system(size: 14, weight: .medium)).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).padding(10)
+            Text(n).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).padding(16)
         }
         .frame(width: 104, height: 104)
     }
@@ -1687,7 +1729,7 @@ struct WeekStoryView: View {
             if paras.isEmpty { Loading8() }
             else {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(PS.ink3).tracking(2)
+                    Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(PS.ink3).tracking(0.5)
                     ForEach(Array(paras.enumerated()), id: \.offset) { i, p in
                         Text(p).font(.system(size: i == 0 ? 22 : 16, weight: i == 0 ? .light : .regular)).foregroundStyle(i == 0 ? .white : PS.ink2)
                             .lineSpacing(i == 0 ? 3 : 6).fixedSize(horizontal: false, vertical: true)
@@ -1707,7 +1749,7 @@ struct WeekStoryView: View {
             guard let hs = await model.hist7(7) else { return }
             build(hs)
             for i in 0...paras.count {
-                try? await Task.sleep(for: .milliseconds(i == 0 ? 200 : 650))
+                try? await Task.sleep(for: .milliseconds(i == 0 ? 60 : 480))
                 withAnimation(.spring(response: 0.8, dampingFraction: 0.9)) { shown = i + 1 }
             }
         }
@@ -1724,19 +1766,20 @@ struct WeekStoryView: View {
         let names = Set(hs.days.flatMap { $0.items.map(\.n) })
         let cash = hs.days.reduce(0) { $0 + $1.items.reduce(0) { $0 + $1.cash } }
         var c = Calendar(identifier: .iso8601); c.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        title = "第 \(c.component(.weekOfYear, from: Date())) 章"
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = c.timeZone
+        title = "第 \(c.component(.weekOfYear, from: f.date(from: hs.days.last?.d ?? h.date) ?? Date())) 章"
         var p: [String] = []
         if logged.isEmpty {
             p.append("这一章还是空白的。")
             p.append("没关系，故事从哪一顿开始都可以。下一顿吃完按一下「吃了」，第一句就写好了。")
         } else {
-            p.append(ok.count >= 5 ? "这一周，主角吃够了 \(ok.count) 天。" : ok.count >= 1 ? "这一周，主角认真吃饭的日子有 \(logged.count) 天。" : "这一周，主角一直在路上。")
+            p.append(ok.count >= 5 ? "这一周，主角吃够了 \(ok.count) 天。" : ok.count >= 1 ? "这一周，主角认真吃饭的日子有\u{00A0}\(logged.count)\u{00A0}天。" : "这一周，主角一直在路上。")
             if let fav { p.append("出场最多的配角是「\(fav.key)」，一共来了 \(fav.value) 天，像个靠谱的老朋友。") }
             if let best, !best.items.isEmpty {
                 let bp = best.items.reduce(0) { $0 + $1.p }
-                p.append("最精彩的一天是 \(md8(best.d))：吃了 \(Fmt.n(bp)) 克蛋白，\(best.items.count) 样东西轮番上场。")
+                p.append("最精彩的一天是 \(md8(best.d))：吃了\u{00A0}\(Fmt.n(bp))\u{00A0}克蛋白，\(best.items.count)\u{00A0}样东西轮番上场。")
             }
-            p.append("这 7 天一共见了 \(names.count) 种吃的，花了 ¥\(Fmt.n(cash))。" + (names.count >= 10 ? "冒险的味道很足。" : "下周要不要认识一个新朋友？"))
+            p.append("这 7 天一共见了 \(names.count) 种吃的，花了 ¥\(Fmt.n(cash))。" + ((fav?.value ?? 0) >= 5 ? "老朋友很靠谱，下周也可以认识一个新朋友。" : names.count >= 10 ? "冒险的味道很足。" : "下周要不要认识一个新朋友？"))
             p.append(ok.count >= 5 ? "下一章，继续保持这个节奏。" : "下一章，从下一顿开始就好。")
         }
         paras = p
