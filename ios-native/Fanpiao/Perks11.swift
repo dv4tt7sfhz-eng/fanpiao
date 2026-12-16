@@ -16,8 +16,8 @@ extension Perk {
         .snackShelf: .init(owner: "ESFJ", name: "宿舍零食柜", sub: "大家一起买的零食，谁吃了几份、该出多少钱", icon: "basket", glyph: "零"),
         .typeLog: .init(owner: "ISTP", name: "打字就记", sub: "打「鸡胸 200」，回车就记好", icon: "keyboard", glyph: "打"),
         .texture: .init(owner: "ISFP", name: "口感偏好", sub: "喜欢脆的、软的还是有嚼劲的，按口感挑", icon: "hand.tap", glyph: "口"),
-        .burnEat: .init(owner: "ESTP", name: "多练多吃", sub: "今天练掉的热量，换算成能多吃几样", icon: "flame", glyph: "燃"),
-        .eventDay: .init(owner: "ESFP", name: "活动日方案", sub: "演唱会、运动会那天，什么时候吃、吃什么", icon: "music.mic", glyph: "演"),
+        .burnEat: .init(owner: "ESTP", name: "多练多吃", sub: "今天练掉的热量，换算成能多吃多少", icon: "flame", glyph: "燃"),
+        .eventDay: .init(owner: "ESFP", name: "活动日方案", sub: "演唱会、运动会那天，什么时候吃、吃什么", icon: "calendar.badge.clock", glyph: "演"),
         .tierScore: .init(owner: "INTJ", name: "方案评分", sub: "三档按营养、价钱、方便打分，看综合哪档最好", icon: "star.leadinghalf.filled", glyph: "评"),
         .moodFood: .init(owner: "INFJ", name: "心情和吃饭", sub: "心情低的那几天吃得怎么样，看见自己的规律", icon: "waveform.path.ecg", glyph: "察"),
         .examMode: .init(owner: "ENTJ", name: "考试周作战", sub: "再忙蛋白也不掉：最省时间的吃法", icon: "pencil.and.list.clipboard", glyph: "考"),
@@ -25,7 +25,7 @@ extension Perk {
         .missPredict: .init(owner: "INTP", name: "漏饭预测", sub: "按最近的记录，猜今天最可能漏哪一顿", icon: "clock.badge.questionmark", glyph: "漏"),
         .oneGood: .init(owner: "INFP", name: "只要一顿好的", sub: "状态不好的日子，只要好好吃一顿就够了", icon: "moon.circle", glyph: "一"),
         .debate: .init(owner: "ENTP", name: "饭桌辩论", sub: "夜宵该不该吃？两边的理由和靠谱的办法", icon: "bubble.left.and.bubble.right", glyph: "辩"),
-        .weekendOut: .init(owner: "ENFP", name: "周末聚会方案", sub: "火锅、烧烤、自助……开心吃又不过头", icon: "wineglass", glyph: "周"),
+        .weekendOut: .init(owner: "ENFP", name: "周末聚会方案", sub: "火锅、烧烤、自助……开心吃又不过头", icon: "fork.knife.circle", glyph: "周"),
     ]
 }
 
@@ -177,7 +177,7 @@ struct HomeTasteView: View {
         VStack(alignment: .leading, spacing: 12) {
             Head11(big: "想家的时候", line: "写下家里常做的菜。饭票帮你找学校里最像的那一口，和宿舍能做的简单版本。")
             HStack(spacing: 8) {
-                Field8(ph: "比如：妈妈做的番茄炒蛋", text: $input)
+                Field8(ph: "比如：外婆的红烧肉", text: $input)
                 Button { add() } label: {
                     Image(systemName: "plus").font(.system(size: 16, weight: .medium)).foregroundStyle(.black)
                         .frame(width: 44, height: 44).background(Circle().fill(PS.done))
@@ -186,7 +186,7 @@ struct HomeTasteView: View {
             }
             if dishes.isEmpty { Empty8(t: "还没写。想到一道就写一道。") }
             ForEach(dishes, id: \.self) { d in card(d) }
-            Note8(t: "只存在这台手机上。味道比不上家里，但热乎、有蛋白，吃完会好受一点。")
+            Note8(t: "味道比不上家里，但热乎、有蛋白，吃完会好受一点。（只存在这台手机上）")
         }
         .onAppear {
             dishes = box.load()
@@ -392,7 +392,7 @@ struct SnackShelfView: View {
             HStack {
                 Text(x.n).font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
                 Spacer()
-                Text("¥\(Fmt.yuan(x.price)) · \(all) 份").font(.system(size: 12.5)).foregroundStyle(PS.ink3)
+                Text("¥\(Fmt.one(x.price)) · \(all) 份").font(.system(size: 12.5)).foregroundStyle(PS.ink3)
                 Button { withAnimation { _ = s.snacks.remove(at: i) }; box.save(s) } label: { Image(systemName: "xmark").font(.system(size: 11)).foregroundStyle(PS.ink3).frame(width: 26, height: 26) }.buttonStyle(.plain)
             }
             FlowLayout8(spacing: 8) {
@@ -487,7 +487,7 @@ struct TypeLogView: View {
             } else if !text.isEmpty {
                 Empty8(t: "没找到。换个说法试试，比如「鸡胸」「牛奶」「米饭」。")
             }
-            Note8(t: "从《中国食物成分表》约 1700 种里找最像的一个。记好后后面几顿会自动重新排。")
+            Note8(t: "从《中国食物成分表》约 1700 种里找最像的一个。记好以后，后面几顿会自动重排。")
         }
         .onAppear {
             let hr = Calendar.current.component(.hour, from: Date())
@@ -540,7 +540,7 @@ struct TextureView: View {
         func hash(into h: inout Hasher) { h.combine(n) }
     }
     static let all: [T] = [
-        T(n: "脆", line: "咬下去有声音的", foods: [("黄瓜、生菜沙拉", "配鸡胸，清爽"), ("烤鸡腿的皮（偶尔）", "去掉一半更好"), ("苹果", "当加餐"), ("烤鱿鱼", "蛋白高，有嚼劲又脆"), ("全麦饼干", "配一盒牛奶")]),
+        T(n: "脆", line: "咬下去有声音的", foods: [("黄瓜、生菜沙拉", "配鸡胸，清爽"), ("炸豆腐 / 脆皮豆腐", "外脆里嫩，有蛋白"), ("苹果", "当加餐"), ("海苔、脆萝卜", "配饭一口一口很香"), ("全麦饼干", "配一盒牛奶，补上蛋白")]),
         T(n: "软糯", line: "入口就化开的", foods: [("红薯、南瓜", "当主食，又甜又软"), ("嫩豆腐 / 豆腐脑", "蛋白不少"), ("蒸蛋羹", "一碗两个蛋"), ("香蕉", "运动后吃"), ("燕麦粥", "冲热牛奶")]),
         T(n: "有嚼劲", line: "越嚼越香的", foods: [("牛肉面里的牛肉", "多加一份肉"), ("卤牛腱、鸭腿", "蛋白高"), ("荞麦面", "比白面更顶饱"), ("豆腐干", "宿舍随手吃"), ("玉米", "啃着有满足感")]),
         T(n: "嫩滑", line: "滑滑的、很嫩的", foods: [("水煮鱼片（少油）", "鱼肉嫩，蛋白高"), ("滑蛋虾仁", "食堂常有"), ("无糖酸奶", "加点水果"), ("清蒸鱼", "最嫩的一口"), ("白切鸡", "去皮吃")]),
@@ -632,7 +632,7 @@ struct BurnEatView: View {
     let h: HomeVM
     @State private var kcal: Double = 300
     @State private var shown = false
-    static let units: [(n: String, k: Double, p: Double, icon: String)] = [("鸡腿", 180, 20, "chicken_leg"), ("鸡蛋", 72, 6.3, "egg"), ("纯牛奶", 135, 7.5, "milk"), ("米饭", 174, 3.9, "rice"), ("香蕉", 93, 1.1, "banana")]
+    static let units: [(n: String, k: Double, p: Double, icon: String, u: String)] = [("鸡腿", 180, 20, "chicken_leg", "个"), ("鸡蛋", 72, 6.3, "egg", "个"), ("纯牛奶", 135, 7.5, "milk", "盒"), ("米饭", 174, 3.9, "rice", "碗"), ("香蕉", 93, 1.1, "banana", "根")]
 
     var body: some View {
         let back = kcal * 0.6
@@ -648,12 +648,12 @@ struct BurnEatView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Cap8(t: "\(Fmt.n(back)) 千卡，任选一样").padding(.bottom, 8)
                 ForEach(Array(Self.units.enumerated()), id: \.offset) { i, u in
-                    let n = back / u.k
+                    let n = max(0.5, (back / u.k * 2).rounded() / 2)
                     HStack(spacing: 12) {
                         FoodIcon(id: u.icon, size: 34)
                         Text(u.n).font(.system(size: 15.5)).foregroundStyle(.white)
                         Spacer()
-                        HStack(alignment: .firstTextBaseline, spacing: 2) { Text(Fmt.one(n)).font(.system(size: 22, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit(); Text("份").font(.system(size: 11)).foregroundStyle(PS.ink3) }.frame(width: 64, alignment: .trailing)
+                        HStack(alignment: .firstTextBaseline, spacing: 2) { Text(Fmt.one(n)).font(.system(size: 22, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit(); Text(u.u).font(.system(size: 11)).foregroundStyle(PS.ink3) }.frame(width: 64, alignment: .trailing)
                     }
                     .padding(.vertical, 6)
                     .opacity(shown ? 1 : 0).offset(x: shown ? 0 : 12)
@@ -691,13 +691,13 @@ enum Steps11 {
         func hash(into h: inout Hasher) { h.combine(n) }
     }
     static let events: [S] = [
-        S(n: "演唱会", icon: "music.mic", steps: [("出发前 2 小时", "好好吃一顿：米饭 + 一份肉 + 青菜，排队几小时也不饿"), ("包里放", "一个面包或蛋白棒、一瓶水（看场馆让不让带）"), ("散场后", "很饿就吃碗面或者几个包子，别一个人干掉一整份烧烤"), ("第二天", "正常吃，多喝水，嗓子哑了吃点软的")]),
+        S(n: "演唱会", icon: "music.mic", steps: [("出发前 2 小时", "好好吃一顿：米饭 + 一份肉 + 青菜，排队几小时也不饿"), ("排队时", "包里放一个面包或蛋白棒、一瓶水（先看场馆能不能带）"), ("散场后", "很饿就吃碗面或者几个包子，别一个人干掉一整份烧烤"), ("第二天", "正常吃，多喝水，嗓子哑了吃点软的")]),
         S(n: "运动会", icon: "figure.run", steps: [("比赛前 2–3 小时", "吃好消化的：米饭、面条、鸡蛋，少油少辣"), ("比赛前 30 分钟", "半根香蕉或者几口面包，别吃太饱"), ("比完", "一盒牛奶或酸奶 + 一个鸡蛋，1 小时内补蛋白"), ("晚上", "正常一顿，主食多一点")]),
         S(n: "社团活动", icon: "person.3", steps: [("活动在饭点", "提前半小时吃，或者先吃个饭团垫一下"), ("开会很久", "带一盒牛奶，比饿着撑完强"), ("活动后聚餐", "先吃肉和菜，饮料换成无糖的"), ("回宿舍", "饿了就一个鸡蛋或一杯牛奶，别泡面加肠")]),
         S(n: "逛一整天", icon: "bag", steps: [("早上", "出门前吃早餐：鸡蛋 + 牛奶 + 面包"), ("中午", "选有肉有菜的正餐，别只喝奶茶"), ("下午", "想喝奶茶就点小杯三分糖，配一份烤串当加餐"), ("晚上", "回来饿了吃清淡的，比如番茄鸡蛋面")]),
     ]
     static let weekend: [S] = [
-        S(n: "火锅", icon: "flame", steps: [("点锅底", "清汤和辣锅一半一半，番茄锅也很好"), ("先下", "肉片、虾滑、豆腐、菌菇，丸子少点几种"), ("蘸料", "醋、蒜、葱、香菜，香油和麻酱少一点"), ("第二天", "多喝水，正常吃，不用饿一顿")]),
+        S(n: "火锅", icon: "flame", steps: [("点锅底", "清汤和辣锅一半一半，番茄锅也很好"), ("先下", "肉片、虾滑、豆腐、菌菇，丸子少点几种"), ("蘸料", "醋、蒜、葱、香菜，香油和麻酱少一点"), ("第二天", "多喝水，早饭照常吃")]),
         S(n: "烧烤", icon: "smoke", steps: [("多点", "鸡胸、牛肉、羊肉串、烤鱼、玉米、韭菜"), ("少点", "五花肉、肥肠、烤馒头片刷油的"), ("喝的", "无糖茶、气泡水，啤酒一两瓶就好"), ("吃到", "七八分饱就停，剩下的打包当明天的加餐")]),
         S(n: "自助餐", icon: "fork.knife", steps: [("第一盘", "先拿蛋白：牛排、三文鱼、虾、鸡肉"), ("第二盘", "加蔬菜和一点主食"), ("甜品", "挑两三样最想吃的，每样一小块"), ("别想着吃回本", "吃到舒服就是赚到")]),
         S(n: "KTV", icon: "music.note.list", steps: [("去之前", "先吃饭，空着肚子唱歌最容易乱点零食"), ("果盘", "多吃水果，少吃爆米花和薯片"), ("喝的", "无糖茶、柠檬水，嗓子也舒服"), ("唱完", "饿了就一碗粥或者面")]),
@@ -790,7 +790,7 @@ struct TierScoreView: View {
     private func score(_ x: TierVM, _ t: TiersVM) -> Sc {
         let pr = max(1, t.protein), kc = max(1, t.kcal), can = max(1, t.can)
         let nut = min(1, x.p / pr) * 70 + max(0, 1 - abs(x.kcal - kc) / kc) * 30
-        let price = x.cash <= can ? 100 - (x.cash / can) * 40 : max(0, 60 - (x.cash / can - 1) * 150)
+        let price = x.cash <= can ? 100 - (x.cash / can) * 40 : max(10, 60 - (x.cash / can - 1) * 150)
         let lines = x.meals.flatMap(\.items)
         let stk = lines.isEmpty ? 0 : Double(lines.filter(\.stk).count) / Double(lines.count)
         let conv = max(0, min(100, 100 - Double(max(0, lines.count - 5)) * 6 + stk * 20 - 10))
@@ -858,14 +858,18 @@ struct MoodFoodView: View {
                     HStack(spacing: 8) {
                         VStack { Text("很好"); Spacer(); Text("一般"); Spacer(); Text("很差") }
                             .font(.system(size: 10.5)).foregroundStyle(PS.ink3).frame(height: 158).padding(.vertical, 6)
-                        chart(pts).frame(height: 170)
+                        VStack(spacing: 4) {
+                            chart(pts).frame(height: 170).padding(.horizontal, 10)
+                            HStack { Text(pts.first.map { md8($0.id) } ?? ""); Spacer(); Text(pts.last.map { md8($0.id) } ?? "") }
+                                .font(.system(size: 10.5)).foregroundStyle(PS.ink3)
+                        }
                     }
                 }
                 .padding(16).glassCard(cornerRadius: 22)
                 if pts.filter({ $0.m <= 2 }).count >= 2 && pts.filter({ $0.m >= 4 }).count >= 2 { groups(pts) }
                 Text(insight(pts)).font(.system(size: 15)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 20)
-                Note8(t: "心情来自「这周」里每天点的那 5 个光点。只是看看自己的规律，不是结论；心情低的时候吃得少或多一点，都很正常。")
+                Note8(t: "心情来自「这周」页每天点的心情。只是看看规律，不是结论；心情低时吃得少或多一点，都很正常。")
             } else { Loading8() }
         }
         .task {
@@ -964,13 +968,9 @@ struct ExamModeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Cap8(t: on ? "考试周进行中 · 还剩 \(daysLeft) 天" : "今天还差")
                 Num8(text: Fmt.n(gap), unit: "g 蛋白", glow: red8, size: 56)
-                Text(gap < 1 ? "今天的蛋白已经够了。专心复习。" : "不用去食堂排队，下面几样最快补齐。").font(.system(size: 14)).foregroundStyle(PS.ink2)
-                Btn8(t: on ? "考完了，关掉" : "开启考试周（7 天）", primary: !on) {
-                    Tap8.go()
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { until = on ? 0 : Date().addingTimeInterval(7 * 86400).timeIntervalSince1970 }
-                }
+                Text(gap < 1 ? "今天的蛋白已经够了。专心复习。" : covered >= gap - 0.5 ? "不用去食堂排队，下面这几样一起吃，正好补齐。" : "下面这几样一起能补 \(Fmt.n(covered))g，剩下的晚饭吃一份肉就够。").font(.system(size: 14)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(18).glassCard(cornerRadius: 24)
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 24)
 
             if !picks.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
@@ -990,9 +990,13 @@ struct ExamModeView: View {
                         .animation(.spring(response: 0.5, dampingFraction: 0.86).delay(Double(i) * 0.05), value: shown)
                     }
                 }
-                .padding(16).glassCard(cornerRadius: 22)
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 22)
             }
 
+            Btn8(t: on ? "考完了，关掉" : "开启考试周（7 天）", primary: !on) {
+                Tap8.go()
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { until = on ? 0 : Date().addingTimeInterval(7 * 86400).timeIntervalSince1970 }
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Cap8(t: "考试周 5 条").padding(.bottom, 6)
                 ForEach(Array(Self.rules.enumerated()), id: \.offset) { i, r in
@@ -1006,16 +1010,20 @@ struct ExamModeView: View {
                     .padding(.vertical, 8)
                 }
             }
-            .padding(16).glassCard(cornerRadius: 22)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 22)
             Note8(t: "考试周开着时，这一页顶上会显示还剩几天。")
         }
         .task {
             guard let hs = await model.hist7(1) else { return }
-            picks = Array(hs.pool.filter { ($0.ck ?? 2) == 0 && $0.p >= 5 && $0.p / max(1, $0.k) >= 0.06 && !$0.id.hasPrefix("o_") && !$0.id.hasPrefix("c_") }
-                .sorted { $0.p > $1.p }.prefix(4))
+            let pool = hs.pool.filter { ($0.ck ?? 2) == 0 && $0.p >= 5 && $0.p / max(1, $0.k) >= 0.06 && !$0.id.hasPrefix("o_") && !$0.id.hasPrefix("c_") }.sorted { $0.p > $1.p }
+            let gap = max(0, h.T.protein - h.eaten.p)
+            var out: [Hist7.Food] = []; var sum = 0.0
+            for f in pool where out.count < 5 { if sum >= gap && out.count >= 2 { break }; out.append(f); sum += f.p }
+            picks = out
             try? await Task.sleep(for: .milliseconds(100)); shown = true
         }
     }
+    private var covered: Double { picks.reduce(0) { $0 + $1.p } }
     private var daysLeft: Int { max(1, Int(ceil((until - Date().timeIntervalSince1970) / 86400))) }
 }
 
@@ -1042,18 +1050,19 @@ struct VoteView: View {
                 ForEach(Array(opts.enumerated()), id: \.offset) { i, o in
                     let lead = o.v > 0 && o.v == top
                     HStack(spacing: 12) {
+                        Text("\(i + 1)").font(.system(size: 18, weight: .thin, design: .rounded)).foregroundStyle(lead ? .white : PS.ink3).frame(width: 16)
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text(o.n).font(.system(size: 16, weight: lead ? .semibold : .regular)).foregroundStyle(.white)
                                 Spacer()
                                 Text("\(o.v) 票").font(.system(size: 15, weight: .light, design: .rounded)).foregroundStyle(lead ? .white : PS.ink2).monospacedDigit()
                             }
-                            Bar8(v: Double(o.v) / Double(all), color: .white)
+                            Bar8(v: Double(o.v) / Double(all), color: .white).opacity(lead ? 1 : 0.55)
                         }
                     }
                     .padding(14)
                     .glassCard(cornerRadius: 18, tint: lead ? Color.white.opacity(0.06) : nil)
-                    .shadow(color: .white.opacity(lead ? 0.15 : 0), radius: 14)
+                    .shadow(color: .white.opacity(lead ? 0.28 : 0), radius: 16)
                     .contentShape(Rectangle())
                     .onTapGesture { bump(i, 1) }
                     .onLongPressGesture { bump(i, -1) }
@@ -1069,7 +1078,6 @@ struct VoteView: View {
             }
             .buttonStyle(.press(0.97))
             Button { withAnimation { for i in opts.indices { opts[i].v = 0 } }; box.save(opts) } label: { Text("清零重新投").font(.system(size: 13)).foregroundStyle(PS.ink3).frame(maxWidth: .infinity) }.buttonStyle(.plain)
-            Note8(t: "有肉有菜的店，大家都吃得好。")
         }
         .onAppear {
             opts = box.load()
@@ -1193,7 +1201,7 @@ struct OneGoodView: View {
                             FoodIcon(id: it.id, size: 30)
                             Text(clean8(it.n)).font(.system(size: 15)).foregroundStyle(.white)
                             Spacer()
-                            Text("\(it.qtyText) \(it.u)").font(.system(size: 13)).foregroundStyle(PS.ink2).lineLimit(1)
+                            Text("\(it.qtyText) \(it.u.components(separatedBy: "(").first ?? it.u)").font(.system(size: 13)).foregroundStyle(PS.ink2).lineLimit(1)
                         }
                     }
                 }
@@ -1209,7 +1217,7 @@ struct OneGoodView: View {
                 Tap8.go()
                 withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) { day = on ? "" : h.date }
             }
-            Text("这一顿里蛋白最多，吃完今天就有一个踏实的底。").font(.system(size: 12.5)).foregroundStyle(PS.ink3)
+            Text("这是今天蛋白最多的一顿（\(Fmt.n(best?.sum.p ?? 0))g），吃完今天就有一个踏实的底。").font(.system(size: 12.5)).foregroundStyle(PS.ink3)
         }
     }
 }
@@ -1242,7 +1250,6 @@ struct DebateView: View {
                         }
                     }
                     Spacer()
-                    Text("\(i + 1) / \(Self.all.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(PS.ink3).monospacedDigit()
                 }
                 Text(d.q).font(.system(size: 30, weight: .thin)).foregroundStyle(.white).shadow(color: .white.opacity(0.3), radius: 14)
                 HStack(spacing: 0) {
