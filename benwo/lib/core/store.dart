@@ -34,6 +34,7 @@ class AppStore extends ChangeNotifier {
   List<ChallengeLog> challengeLogs = [];
   List<DayReview> reviews = [];
   List<Person> people = [];
+  List<Countdown> countdowns = [];
   BrainSettings brain = BrainSettings();
   String reviewAt = '21:30';
   int retestDays = 60;
@@ -85,6 +86,7 @@ class AppStore extends ChangeNotifier {
     challengeLogs = _list(m, 'challengeLogs', ChallengeLog.fromJson);
     reviews = _list(m, 'reviews', DayReview.fromJson);
     people = _list(m, 'people', Person.fromJson);
+    countdowns = _list(m, 'countdowns', Countdown.fromJson);
     brain = m['brain'] is Map ? BrainSettings.fromJson(m['brain'] as Map) : BrainSettings();
     reviewAt = '${m['reviewAt'] ?? '21:30'}';
     retestDays = m['retestDays'] is int ? m['retestDays'] as int : 60;
@@ -110,6 +112,7 @@ class AppStore extends ChangeNotifier {
         'challengeLogs': challengeLogs.take(400).map((x) => x.toJson()).toList(),
         'reviews': reviews.take(400).map((x) => x.toJson()).toList(),
         'people': people.map((x) => x.toJson()).toList(),
+        'countdowns': countdowns.map((x) => x.toJson()).toList(),
         'brain': brain.toJson(),
         'reviewAt': reviewAt,
         'retestDays': retestDays,
@@ -178,6 +181,18 @@ class AppStore extends ChangeNotifier {
   }
 
   /// 给原生守护服务用的目标摘要：今天完成情况、是否落后、本周目标
+  /// 还没到的倒数日（加上当前目标的截止日期），近的在前
+  List<Countdown> upcoming() {
+    final t = todayStr();
+    final out = countdowns.where((c) => c.date.compareTo(t) >= 0).toList();
+    final g = active;
+    if (g != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(g.deadline) && g.deadline.compareTo(t) >= 0) {
+      out.add(Countdown(id: 'goal', title: g.title, date: g.deadline));
+    }
+    out.sort((a, b) => a.date.compareTo(b.date));
+    return out;
+  }
+
   Map<String, dynamic> goalSummary() {
     final g = active;
     if (g == null) return {};
@@ -193,6 +208,9 @@ class AppStore extends ChangeNotifier {
       'todayTotal': ts.length,
       'behind': behind > 0,
       'nextTask': ts.where((k) => !k.done && !k.skip).map((k) => '${k.time} ${k.title}').firstOrNull ?? '',
+      // 原生那边按现在的时间重新算「有没有任务过了时间」，不用等 App 再打开
+      'date': t,
+      'tasks': ts.map((k) => {'time': k.time, 'title': k.title, 'done': k.done, 'skip': k.skip}).toList(),
     };
   }
 
@@ -310,6 +328,17 @@ class AppStore extends ChangeNotifier {
   }
 
   // ---------- 本周统计（报告页、每周体检报告用） ----------
+  /// 这周冲动冲浪平均让冲动降了几分 × 10（记录写的是「8→4」）
+  int _urgeDrop10(int from) {
+    final drops = <int>[];
+    for (final n in notes.where((n) => n.kind == 'urge' && n.t >= from)) {
+      final p = n.text.split('→');
+      final a = p.length == 2 ? int.tryParse(p[0]) : null, b = p.length == 2 ? int.tryParse(p[1]) : null;
+      if (a != null && b != null) drops.add(a - b);
+    }
+    return drops.isEmpty ? 0 : (drops.reduce((x, y) => x + y) * 10 / drops.length).round();
+  }
+
   Map<String, int> weekStats() {
     final from = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
     int sumNotes(String k) => notes.where((n) => n.kind == k && n.t >= from).fold(0, (a, n) => a + n.minutes);
@@ -327,6 +356,8 @@ class AppStore extends ChangeNotifier {
       'blankMin': sumNotes('blank'),
       'readMin': sumNotes('read'),
       'talkCount': notes.where((n) => n.kind == 'talk' && n.t >= from).length,
+      'urgeCount': notes.where((n) => n.kind == 'urge' && n.t >= from).length,
+      'urgeDrop10': _urgeDrop10(from),
       'habitRate': rate,
       'challengeDone': challengeLogs.where((c) => c.done && c.date.compareTo(weekAgo) >= 0).length,
       'reviewDays': reviews.where((r) => r.date.compareTo(weekAgo) >= 0).length,

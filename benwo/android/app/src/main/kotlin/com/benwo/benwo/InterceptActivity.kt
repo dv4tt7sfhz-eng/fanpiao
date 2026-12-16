@@ -215,7 +215,11 @@ class InterceptActivity : Activity() {
 
     private fun places(col: LinearLayout) {
         col.addView(text("换一个去处", 20f, ink, true, 24))
-        col.addView(button("回到今天的任务", true) { openApp("today") })
+        if (kind == "adult") {
+            col.addView(text("冲动像海浪，会升起来，也会自己退下去。跟着做 3 分钟，看着它退。", 14f, mute))
+            col.addView(button("冲动冲浪 3 分钟", true) { openApp("urge") })
+        }
+        col.addView(button("回到今天的任务", kind != "adult") { openApp("today") })
         col.addView(button("去留白1分钟", false) { openApp("blank") })
         col.addView(button("读10分钟", false) { openApp("read") })
         col.addView(button("找一个人聊聊天", false) { openApp("people") })
@@ -268,6 +272,7 @@ class InterceptActivity : Activity() {
             show(col)
             return
         }
+        wrongButton(col)
         col.addView(text("还是要用", 20f, ink, true, 28))
         if (level >= 3) {
             if (Brain.ready(this)) col.addView(text("写下理由后，本地大脑会看一看，决定放行几分钟。", 14f, mute))
@@ -290,6 +295,41 @@ class InterceptActivity : Activity() {
         col.addView(text("返回键 = 回到桌面。", 13f, mute, false, 16).apply { gravity = Gravity.CENTER })
         refreshGo()
         show(col)
+    }
+
+    private var wrongBtn: Button? = null
+
+    /** 「这次拦错了」：只给脑科学规则的拦截（深夜锁机也算），成人内容没有；每天最多 3 次，也要先等倒计时 */
+    private fun wrongButton(col: LinearLayout) {
+        wrongBtn = null
+        val ok = kind == "rule" || (kind == "rest" && rule == "night")
+        val st = GuardStore(this)
+        if (!ok || rule.isEmpty() || st.wrongToday() >= 3) return
+        val b = Button(this).apply {
+            text = "这次拦错了"
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(mute)
+            background = null
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; topMargin = dp(8) }
+            setOnClickListener { markWrong() }
+        }
+        wrongBtn = b
+        col.addView(b)
+        col.addView(text("点了以后，这条规则对「${appLabel(pkg)}」先停 1 小时，并记下来，以后用来调规则。今天还能点 ${3 - st.wrongToday()} 次。", 12f, mute, false, 0))
+    }
+
+    private fun markWrong() {
+        if (wait > 0) {
+            Toast.makeText(this, "先等倒计时结束", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val st = GuardStore(this)
+        st.exempt(rule, pkg, 60)
+        if (kind == "rest" && rule == "night") st.setRest(0L, "night")
+        st.addEvent(JSONObject().put("p", pkg).put("label", st.label(pkg)).put("kind", "wrong").put("rule", rule).put("reason", say))
+        Toast.makeText(this, "记下了。这条规则对「${appLabel(pkg)}」先停 1 小时。", Toast.LENGTH_LONG).show()
+        finish()
     }
 
     private fun countdown() {

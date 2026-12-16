@@ -35,7 +35,30 @@ class GuardStore(ctx: Context) {
     fun sampleOn() = config().optBoolean("sample", true)
     fun nsfwImage() = config().optBoolean("nsfwImage", true)
     fun sensitivity(): String = config().optString("sensitivity", "mid")
-    fun goal(): JSONObject = config().optJSONObject("goal") ?: JSONObject()
+    /**
+     * 目标和今天的进度。App 推过来的是那一刻的样子，这里按现在的时间重新算：
+     * 有没有任务过了时间还没做、下一个任务是什么；过了半夜，昨天的任务就不算了。
+     */
+    fun goal(): JSONObject {
+        val g = config().optJSONObject("goal") ?: return JSONObject()
+        val tasks = g.optJSONArray("tasks") ?: return g
+        if (g.optString("date") != today()) {
+            return g.put("todayTotal", 0).put("todayDone", 0).put("behind", false).put("nextTask", "")
+        }
+        val now = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+        var done = 0
+        var behind = false
+        var next = ""
+        for (i in 0 until tasks.length()) {
+            val t = tasks.optJSONObject(i) ?: continue
+            if (t.optBoolean("done")) { done++; continue }
+            if (t.optBoolean("skip")) continue
+            val time = t.optString("time")
+            if (time.length == 5 && time < now) behind = true
+            if (next.isEmpty()) next = "$time ${t.optString("title")}"
+        }
+        return g.put("todayTotal", tasks.length()).put("todayDone", done).put("behind", behind).put("nextTask", next)
+    }
     fun llm(): JSONObject = config().optJSONObject("llm") ?: JSONObject()
     fun brain(): JSONObject = config().optJSONObject("brain") ?: JSONObject()
     fun remind(): JSONObject = config().optJSONObject("remind") ?: JSONObject()
@@ -114,6 +137,23 @@ class GuardStore(ctx: Context) {
         val a = arr("pickups")
         var n = 0
         for (i in 0 until a.length()) if (now - a.optLong(i) < minutes * 60_000L) n++
+        n
+    }
+
+    // ---------- 「这次拦错了」：这条规则对这个 App 停一会儿 ----------
+    fun exempt(rule: String, p: String, minutes: Int) =
+        sp.edit().putLong("ex_${rule}_$p", System.currentTimeMillis() + minutes * 60_000L).apply()
+    fun exempted(rule: String, p: String): Boolean = sp.getLong("ex_${rule}_$p", 0L) > System.currentTimeMillis()
+
+    /** 今天点了几次「拦错了」 */
+    fun wrongToday(): Int = synchronized(lock) {
+        val day = today()
+        val a = arr("events")
+        var n = 0
+        for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i) ?: continue
+            if (o.optString("kind") == "wrong" && SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(o.optLong("t"))) == day) n++
+        }
         n
     }
 

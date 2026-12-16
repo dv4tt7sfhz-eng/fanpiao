@@ -1,6 +1,8 @@
 // 主框架：底部五个页面（今天 / 计划 / 守护 / 成长 / 报告），「我的」在今天页右上角。第一次打开先填作息和目标。
 import 'package:material_ui/material_ui.dart';
 
+import '../core/dates.dart';
+import '../core/models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'goal_form.dart';
@@ -13,6 +15,7 @@ import 'practice.dart';
 import 'report.dart';
 import 'review.dart';
 import 'today.dart';
+import 'urge.dart';
 
 class HomeShell extends StatefulWidget {
   final AppStore store;
@@ -75,6 +78,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       case 'people':
         setState(() => tab = 0);
         _push(PeoplePage(store: s));
+      case 'urge':
+        setState(() => tab = 0);
+        _push(UrgePage(store: s));
+      case 'focusNew':
+        // 桌面小组件上的「专注」：专注下一个还没做的任务
+        setState(() => tab = 0);
+        final g = s.active;
+        final next = (g == null ? const <TaskItem>[] : (s.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[])).where((k) => !k.done && !k.skip).firstOrNull;
+        _push(s.session != null ? SessionPage(store: s) : FocusPage(store: s, task: next));
       case 'focus':
       case 'meet':
         if (s.session != null) _push(SessionPage(store: s));

@@ -168,9 +168,15 @@ class NativeLogicTest {
         val ruleScreen = open(intent("rule", 2, "短视频、信息流已经连续刷了 16 分钟。").putExtra("rule", "scroll"))
         assertTrue(ruleScreen.any { it.contains("无限滚动要停一下") })
         assertTrue(ruleScreen.any { it.contains("连续刷了 16 分钟") })
+        assertTrue("规则拦截可以说「拦错了」", ruleScreen.any { it.contains("这次拦错了") })
+        st.exempt("scroll", "com.ss.android.ugc.aweme", 60)
+        assertTrue(st.exempted("scroll", "com.ss.android.ugc.aweme"))
+        assertFalse(st.exempted("night", "com.ss.android.ugc.aweme"))
         st.block("com.ss.android.ugc.aweme", 15)
         val blockedScreen = open(intent("adult", 4, "画面识别").putExtra("rule", "adult"))
         assertTrue(blockedScreen.any { it.contains("以后才能再打开") })
+        assertTrue("成人内容的第一个去处是冲动冲浪", blockedScreen.any { it.contains("冲动冲浪 3 分钟") })
+        assertFalse("成人内容没有「拦错了」", blockedScreen.any { it.contains("这次拦错了") })
         assertFalse(blockedScreen.any { it.contains("还是要用") })
         val now = System.currentTimeMillis()
         val lock = JSONObject().put("id", "s1").put("kind", "focus").put("title", "背单词").put("until", now + 600_000)
@@ -262,6 +268,45 @@ class NativeLogicTest {
         assertTrue(RuleEngine.inWindow(30, 23 * 60 + 30, 7 * 60))
         assertFalse(RuleEngine.inWindow(12 * 60, 23 * 60 + 30, 7 * 60))
         assertEquals(23 * 60 + 30, RuleEngine.parseHm("23:30"))
+    }
+
+    @Test
+    fun goalProgressIsRecomputedFromTheClock() {
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        val tasks = JSONArray()
+            .put(JSONObject().put("time", "00:00").put("title", "背单词").put("done", false).put("skip", false))
+            .put(JSONObject().put("time", "23:59").put("title", "复盘").put("done", false).put("skip", false))
+            .put(JSONObject().put("time", "08:00").put("title", "早读").put("done", true).put("skip", false))
+        st.setConfig(JSONObject().put("goal", JSONObject().put("title", "学英语").put("behind", false).put("date", today).put("tasks", tasks)).toString())
+        val g = st.goal()
+        assertTrue("00:00 的任务没做，就算落后", g.optBoolean("behind"))
+        assertEquals(1, g.optInt("todayDone"))
+        assertEquals(3, g.optInt("todayTotal"))
+        assertEquals("00:00 背单词", g.optString("nextTask"))
+        // 过了半夜，昨天的任务不算
+        st.setConfig(JSONObject().put("goal", JSONObject().put("title", "学英语").put("date", "2000-01-01").put("tasks", tasks)).toString())
+        assertEquals(0, st.goal().optInt("todayTotal"))
+        assertFalse(st.goal().optBoolean("behind"))
+    }
+
+    @Test
+    fun widgetShowsProgressAndCountdown() {
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        val conf = JSONObject().put("countdowns", JSONArray()
+            .put(JSONObject().put("title", "四级考试").put("date", "2027-06-12"))
+            .put(JSONObject().put("title", "期末").put("date", "2027-01-10")))
+        assertEquals("离「期末」还有 25 天", BenwoWidget.countdownText(conf, "2026-12-16"))
+        assertEquals("今天就是「期末」", BenwoWidget.countdownText(conf, "2027-01-10"))
+        assertEquals("离「四级考试」还有 152 天", BenwoWidget.countdownText(conf, "2027-01-11"))
+        assertEquals("", BenwoWidget.countdownText(JSONObject(), today))
+        val tasks = JSONArray().put(JSONObject().put("time", "23:59").put("title", "背单词").put("done", false))
+        st.setConfig(JSONObject().put("goal", JSONObject().put("title", "学英语").put("date", today).put("tasks", tasks)).put("countdowns", JSONArray()).toString())
+        val m = android.appwidget.AppWidgetManager.getInstance(ctx)
+        val id = org.robolectric.Shadows.shadowOf(m).createWidget(BenwoWidget::class.java, R.layout.benwo_widget)
+        BenwoWidget.refresh(ctx)
+        val v = org.robolectric.Shadows.shadowOf(m).getViewFor(id)
+        assertEquals("今天 0/1", v.findViewById<TextView>(R.id.w_progress).text.toString())
+        assertEquals("下一个：23:59 背单词", v.findViewById<TextView>(R.id.w_next).text.toString())
     }
 
     @Test

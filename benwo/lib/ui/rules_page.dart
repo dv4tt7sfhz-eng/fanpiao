@@ -22,12 +22,84 @@ class RulesPage extends StatefulWidget {
 class _RulesPageState extends State<RulesPage> {
   List<BrainRule> rules = [];
 
+  /// 近 7 天：每条规则触发了几次、你说拦错了几次
+  Map<String, int> fired = {}, wrong = {};
+
   @override
   void initState() {
     super.initState();
     RuleBook.all().then((r) {
       if (mounted) setState(() => rules = r);
     });
+    if (Guard.android) _counts();
+  }
+
+  Future<void> _counts() async {
+    final d = await Guard.data();
+    final since = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
+    final f = <String, int>{}, w = <String, int>{};
+    for (final e in (d['events'] is List ? d['events'] as List : []).whereType<Map>()) {
+      if ((e['t'] is int ? e['t'] as int : 0) < since) continue;
+      final r = '${e['rule'] ?? ''}';
+      if (r.isEmpty) continue;
+      if (e['kind'] == 'wrong') {
+        w[r] = (w[r] ?? 0) + 1;
+      } else {
+        f[r] = (f[r] ?? 0) + 1;
+      }
+    }
+    if (mounted) {
+      setState(() {
+        fired = f;
+        wrong = w;
+      });
+    }
+  }
+
+  /// 选了一个毛病：打开并收紧相关规则；取消：把它改过的数字恢复成默认
+  void _toggleProblem(Problem p, bool on) {
+    final g = widget.store.guard;
+    if (on) {
+      g.problems.add(p.id);
+      p.rules.forEach((id, m) {
+        g.setRule(id, 'on', true);
+        m.forEach((k, v) => g.setRule(id, k, v));
+      });
+      if (p.id == 'adult') {
+        g.adultBlock = true;
+        g.nsfwImage = true;
+        g.sensitivity = 'high';
+        g.setRule('incognito', 'on', true);
+      }
+    } else {
+      g.problems.remove(p.id);
+      p.rules.forEach((id, m) {
+        m.forEach((k, v) {
+          if (g.rules[id]?[k] == v) g.rules[id]!.remove(k);
+        });
+      });
+      if (p.id == 'adult' && g.sensitivity == 'high') g.sensitivity = 'mid';
+    }
+    _save();
+  }
+
+  Widget _problems() {
+    final g = widget.store.guard;
+    return Box(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('你最想改哪些？', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        const Muted('选了以后，相关的规则会自动打开、收紧。可以多选，随时能改。'),
+        const SizedBox(height: 8),
+        Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: problems
+                .map((p) => FilterChip(label: Text(p.name), selected: g.problems.contains(p.id), onSelected: (v) => _toggleProblem(p, v)))
+                .toList()),
+        ...problems.where((p) => g.problems.contains(p.id)).map((p) => Padding(padding: const EdgeInsets.only(top: 6), child: Muted('· ${p.name}：${p.why}'))),
+      ]),
+    );
   }
 
   Future<void> _save() async {
@@ -183,6 +255,12 @@ class _RulesPageState extends State<RulesPage> {
           const SizedBox(height: 2),
           Text('会怎样：${RuleBook.fill(r, cfg, r.does)}', style: const TextStyle(fontWeight: FontWeight.w600)),
           if (needs != null) ...[const SizedBox(height: 4), Muted(needs)],
+          if ((fired[r.id] ?? 0) > 0 || (wrong[r.id] ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('近 7 天触发 ${fired[r.id] ?? 0} 次${(wrong[r.id] ?? 0) > 0 ? '，你说拦错了 ${wrong[r.id]} 次' : ''}',
+                  style: const TextStyle(color: kRed, fontWeight: FontWeight.w600)),
+            ),
           if (on)
             ...r.params.map((p) => Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -221,6 +299,8 @@ class _RulesPageState extends State<RulesPage> {
         const Muted('规则会看你在用哪类 App、连续用了多久、几点了、离睡觉还有多久、最近拿起手机几次。所以是灵活的：同样刷抖音，下午十分钟没事，半夜就会被拦。真有急事，大多数规则都可以等一等、写理由再用一会儿。'),
         const SizedBox(height: 6),
         const Muted('最重能到哪一步，还受「松紧模式」限制：宽松最多等 10 秒，正常最多写理由（深夜锁机除外），严格可以锁住。'),
+        const SizedBox(height: 12),
+        _problems(),
         for (final grp in RuleBook.groups) ...[
           H2(grp),
           ...rules.where((r) => r.group == grp).map(_card),

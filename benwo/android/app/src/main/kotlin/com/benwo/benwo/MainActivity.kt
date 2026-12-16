@@ -87,6 +87,7 @@ class MainActivity : FlutterActivity() {
                 "setConfig" -> {
                     (call.arguments as? String)?.let { st.setConfig(it) }
                     GuardService.instance?.invalidate()
+                    BenwoWidget.refresh(this)
                     result.success(true)
                 }
                 "apps" -> bg(result) {

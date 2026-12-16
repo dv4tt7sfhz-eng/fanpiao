@@ -180,6 +180,9 @@ class GuardConfig {
   bool watchBuiltIn;
   List<String> watch;
 
+  /// 你最想改的毛病（选了以后相关规则自动收紧）
+  List<String> problems;
+
   GuardConfig(
       {List<String>? packages,
       Map<String, String>? labels,
@@ -194,13 +197,15 @@ class GuardConfig {
       List<Map<String, String>>? pages,
       Map<String, Map<String, dynamic>>? rules,
       this.watchBuiltIn = true,
-      List<String>? watch})
+      List<String>? watch,
+      List<String>? problems})
       : packages = packages ?? [],
         labels = labels ?? {},
         limits = limits ?? {},
         pages = pages ?? [],
         rules = rules ?? {},
-        watch = watch ?? [];
+        watch = watch ?? [],
+        problems = problems ?? [];
 
   bool ruleOn(String id) => rules[id]?['on'] != false;
   Map<String, dynamic> ruleCfg(String id) => rules[id] ?? const {};
@@ -220,6 +225,7 @@ class GuardConfig {
         'rules': rules,
         'watchBuiltIn': watchBuiltIn,
         'watch': watch,
+        'problems': problems,
       };
   factory GuardConfig.fromJson(Map m) => GuardConfig(
       packages: _l(m, 'packages').map((e) => '$e').toList(),
@@ -237,7 +243,8 @@ class GuardConfig {
           ? (m['rules'] as Map).map((k, v) => MapEntry('$k', v is Map ? v.map((a, b) => MapEntry('$a', b)) : <String, dynamic>{}))
           : {},
       watchBuiltIn: _b(m, 'watchBuiltIn', true),
-      watch: _l(m, 'watch').map((e) => '$e').toList());
+      watch: _l(m, 'watch').map((e) => '$e').toList(),
+      problems: _l(m, 'problems').map((e) => '$e').toList());
 }
 
 class WeeklyReport {

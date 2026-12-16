@@ -13,6 +13,7 @@ import 'package:benwo/ui/apps_picker.dart';
 import 'package:benwo/ui/bigfive_page.dart';
 import 'package:benwo/ui/brain_page.dart';
 import 'package:benwo/ui/common.dart';
+import 'package:benwo/ui/countdown.dart';
 import 'package:benwo/ui/goal_form.dart';
 import 'package:benwo/ui/growth.dart';
 import 'package:benwo/ui/guard_page.dart';
@@ -28,6 +29,7 @@ import 'package:benwo/ui/report.dart';
 import 'package:benwo/ui/review.dart';
 import 'package:benwo/ui/rules_page.dart';
 import 'package:benwo/ui/today.dart';
+import 'package:benwo/ui/urge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,7 +148,7 @@ AppStore makeStore() {
   s.reviews = [DayReview(date: addDays(t, -1), did: '背完了单词', stuck: '晚上刷手机', next: '7:30 背单词', mood: 4)];
   s.notes = [Note(t: DateTime.now().millisecondsSinceEpoch, kind: 'blank', minutes: 3), Note(t: DateTime.now().millisecondsSinceEpoch, kind: 'read', minutes: 20, text: '读了一章')];
   s.brain = BrainSettings(enabled: true, model: 'e4b');
-  s.guard = GuardConfig(packages: ['com.ss.android.ugc.aweme'], labels: {'com.ss.android.ugc.aweme': '抖音'}, limits: {'shortvideo': 60}, contPlay: 20, pages: [
+  s.guard = GuardConfig(problems: ['scroll'], packages: ['com.ss.android.ugc.aweme'], labels: {'com.ss.android.ugc.aweme': '抖音'}, limits: {'shortvideo': 60}, contPlay: 20, pages: [
     {'pkg': 'com.tencent.mm', 'label': '微信', 'word': '视频号'}
   ]);
   return s;
@@ -211,6 +213,8 @@ void main() {
       '脑科学': const LibraryPage(),
       '新目标': GoalFormPage(store: s, first: true),
       '留白': PracticePage(store: s, mode: 'blank'),
+      '冲动冲浪': UrgePage(store: s),
+      '倒数日': CountdownPage(store: s),
       '阅读': PracticePage(store: s, mode: 'read'),
     };
     for (final e in pages.entries) {
@@ -230,6 +234,14 @@ void main() {
     await show(tester, RulesPage(store: s));
     await tester.pumpAndSettle();
     expect(find.textContaining('1000 条知识'), findsOneWidget);
+    // 选一个毛病：晚上停不下来 → 深夜规则收紧到再刷 10 分钟就锁
+    await tester.tap(find.widgetWithText(FilterChip, '晚上停不下来'));
+    await tester.pumpAndSettle();
+    expect(s.guard.problems, contains('night'));
+    expect(s.guard.ruleCfg('night')['lock'], 10);
+    await tester.tap(find.widgetWithText(FilterChip, '晚上停不下来'));
+    await tester.pumpAndSettle();
+    expect(s.guard.ruleCfg('night')['lock'], isNull, reason: '取消后恢复默认');
     Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Box)).first;
     // 关掉「来回切换 App」
     await tester.scrollUntilVisible(find.text('来回切换 App'), 300);
@@ -249,6 +261,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('这条规则有'), findsOneWidget);
     expect(find.textContaining('#'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('冲动冲浪：打分 → 呼吸 → 再打分 → 记下来', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final s = makeStore();
+    await show(tester, UrgePage(store: s));
+    await tester.tap(find.widgetWithText(ChoiceChip, '8'));
+    await tester.pump();
+    await tester.tap(find.text('开始 3 分钟'));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('吸气').evaluate().isNotEmpty || find.text('呼气').evaluate().isNotEmpty, true);
+    await tester.pump(const Duration(seconds: 40));
+    expect(find.textContaining('跟着圆圈呼吸'), findsOneWidget);
+    await tester.tap(find.text('冲动已经退了，提前结束'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(ChoiceChip, '4'));
+    await tester.pump();
+    expect(find.textContaining('从 8 降到了 4'), findsOneWidget);
+    await tester.tap(find.text('记下来'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(s.notes.first.kind, 'urge');
+    expect(s.notes.first.text, '8→4');
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -83,6 +83,7 @@ class Guard {
       'schedules': s.schedules.map((x) => x.toJson()).toList(),
       'remind': s.remindJson(),
       'profile': s.profile?.toJson(),
+      'countdowns': s.upcoming().map((c) => c.toJson()).toList(),
     };
     await _call('setConfig', jsonEncode(cfg));
   }

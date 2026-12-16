@@ -94,3 +94,40 @@ class RuleBook {
 
 String actName(String a) =>
     const {'nudge': '提醒一句', 'wait': '等 10 秒', 'reason': '写理由', 'lock': '锁住', 'rest': '强制休息', 'back': '退出页面'}[a] ?? a;
+
+/// 你最想改的毛病 → 打开并收紧哪些规则（数字都在规则自己的选项里）
+class Problem {
+  final String id, name, why;
+  final Map<String, Map<String, int>> rules;
+  const Problem(this.id, this.name, this.why, this.rules);
+}
+
+const problems = [
+  Problem('night', '晚上停不下来', '过了睡觉时间再刷 10 分钟就锁到早上；睡前一个半小时开始提醒', {
+    'night': {'lock': 10},
+    'windDown': {'before': 90},
+  }),
+  Problem('scroll', '一刷就停不下来', '短视频、信息流刷 10 分钟就等 10 秒，20 分钟要写理由；视频 30 分钟', {
+    'scroll': {'wait': 10, 'reason': 20},
+    'video': {'wait': 30, 'reason': 60},
+    'game': {'wait': 20, 'reason': 45},
+  }),
+  Problem('pickup', '老是拿起手机', '30 分钟里亮屏 6 次就要等 10 秒；离开又回来第 2 次就拦', {
+    'pickup': {'n': 6},
+    'boredom': {'n': 2},
+  }),
+  Problem('adult', '色情内容', '灵敏度调到高；识别到后 30 分钟打不开；无痕窗口一律不让用', {
+    'adult': {'block': 30},
+  }),
+  Problem('focus', '学习时分心', '任务落后刷 5 分钟就等 10 秒；5 分钟切换 8 次就提醒', {
+    'taskFirst': {'wait': 5, 'reason': 15},
+    'switch': {'n': 8},
+    'prime': {'min': 5},
+  }),
+  Problem('morning', '起床就刷', '起床后一个半小时里打开短视频、信息流、新闻要等 10 秒', {
+    'morning': {'after': 90},
+  }),
+  Problem('mood', '心情不好就刷', '复盘里心情低落时，刷 10 分钟就提醒你换个方式', {
+    'mood': {'min': 10},
+  }),
+];

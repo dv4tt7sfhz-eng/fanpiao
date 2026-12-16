@@ -10,12 +10,14 @@ import '../guard/guard.dart';
 import 'bigfive_page.dart';
 import 'brain_page.dart';
 import 'common.dart';
+import 'countdown.dart';
 import 'growth.dart';
 import 'habits.dart';
 import 'lock_pages.dart';
 import 'me.dart';
 import 'practice.dart';
 import 'review.dart';
+import 'rules_page.dart';
 
 class TodayPage extends StatefulWidget {
   final AppStore store;
@@ -54,6 +56,13 @@ class _TodayPageState extends State<TodayPage> {
           '手机里的 AI，每 30 秒判断你在做什么。建议连 Wi-Fi 下载。',
           s.brain.enabled,
           () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrainPage(store: s))).then((_) => _checkGuard()),
+        ),
+      if (Guard.android)
+        (
+          '选你最想改的毛病',
+          '比如「晚上停不下来」「色情内容」，相关的脑科学锁机规则会自动收紧。',
+          s.guard.problems.isNotEmpty,
+          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RulesPage(store: s))).then((_) => setState(() {})),
         ),
       (
         '做一次大五人格测试',
@@ -285,6 +294,7 @@ class _TodayPageState extends State<TodayPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _onboard(),
+              CountdownCard(store: s, onChanged: () => setState(() {})),
               if (sess != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),

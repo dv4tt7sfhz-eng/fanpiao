@@ -131,6 +131,34 @@ void main() {
     });
   });
 
+  group('倒数日和冲动冲浪', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    test('倒数日：存得下、近的在前、目标截止日期自动算进去、过去的不算', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final a = AppStore();
+      await a.load();
+      final t = todayStr();
+      a.goals = [Goal(title: '四级 500 分', deadline: addDays(t, 100))];
+      a.countdowns = [Countdown(title: '期末', date: addDays(t, 20)), Countdown(title: '去年的事', date: addDays(t, -3))];
+      final up = a.upcoming();
+      expect(up.map((c) => c.title).toList(), ['期末', '四级 500 分']);
+      final b = AppStore();
+      await b.load();
+      expect(await b.importBackup(a.exportBackup()), isNull);
+      expect(b.countdowns.length, 2);
+    });
+    test('冲动冲浪：这周几次、平均降了几分', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final a = AppStore();
+      await a.load();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      a.notes.insertAll(0, [Note(t: now, kind: 'urge', text: '8→4', minutes: 3), Note(t: now, kind: 'urge', text: '6→5', minutes: 3)]);
+      final w = a.weekStats();
+      expect(w['urgeCount'], 2);
+      expect(w['urgeDrop10'], 25);
+    });
+  });
+
   group('备份和恢复', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
     test('导出再恢复，数据一样；API Key 不会被导出', () async {

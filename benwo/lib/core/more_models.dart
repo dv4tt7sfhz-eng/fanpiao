@@ -252,3 +252,11 @@ class BrainSettings {
       freq: _s(m, 'freq', 'smart'),
       src: _s(m, 'src', 'ms'));
 }
+
+/// 倒数日：考试、截止日期、出发的日子……倒着数
+class Countdown {
+  String id, title, date;
+  Countdown({String? id, required this.title, required this.date}) : id = id ?? newId();
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'date': date};
+  factory Countdown.fromJson(Map m) => Countdown(id: _s(m, 'id', newId()), title: _s(m, 'title', '倒数日'), date: _s(m, 'date'));
+}

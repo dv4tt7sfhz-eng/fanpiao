@@ -345,6 +345,7 @@ class GuardPageState extends State<GuardPage> {
         final d = DateTime.fromMillisecondsSinceEpoch(e['t'] is int ? e['t'] as int : 0);
         const kinds = {
           'rule': '规则',
+          'wrong': '你说拦错了',
           'adult': '识别到成人内容',
           'pass': '放行',
           'brain': '本地大脑拦下',

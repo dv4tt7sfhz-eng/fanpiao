@@ -518,6 +518,7 @@ class GuardService : AccessibilityService() {
             lastMinute = now / 60_000L
             try { Notifier.tick(this) } catch (_: Throwable) {}
             lockEndNotice(st, now)
+            if (lastMinute % 5 == 0L) BenwoWidget.refresh(this)
         }
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!pm.isInteractive) {
@@ -606,7 +607,7 @@ class GuardService : AccessibilityService() {
     /** 落实一条规则：提醒一句 / 弹出拦截页 / 休息到某个时间。在冷却中就返回 null */
     private fun fire(st: GuardStore, p: String, hit: RuleEngine.Hit, doing: String = ""): String? {
         val act = RuleEngine.cap(hit.act, hit.rule, st.strictness())
-        if (act == "none") return null
+        if (act == "none" || st.exempted(hit.rule, p)) return null
         val coolMin = when {
             act == "rest" -> 0
             act == "nudge" -> if (hit.rule == "move" || hit.rule == "studyBreak") 45 else 30

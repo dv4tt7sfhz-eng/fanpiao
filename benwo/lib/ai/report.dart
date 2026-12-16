@@ -67,8 +67,9 @@ class Reporter {
     final fired = <String, int>{};
     for (final e in ev) {
       final r = '${e['rule'] ?? ''}';
-      if (r.isNotEmpty && r != 'open') fired[r] = (fired[r] ?? 0) + 1;
+      if (r.isNotEmpty && r != 'open' && e['kind'] != 'wrong') fired[r] = (fired[r] ?? 0) + 1;
     }
+    final wrongN = ev.where((e) => e['kind'] == 'wrong').length;
     final firedText = (fired.entries.toList()..sort((a, b) => b.value - a.value)).map((e) => '${RuleBook.byId(e.key)?.name ?? e.key} ${e.value} 次').join('、');
     final perDay = List.generate(7, (i) {
       final d = addDays(t, -6 + i);
@@ -89,10 +90,10 @@ class Reporter {
 $perDay
 【各类别合计】${cats.isEmpty ? '没有数据' : cats}
 【拦截】被拦下 $intercepts 次；识别到成人内容 $adult 次；本地大脑判断 ${brainLog.length} 次，其中拦下 $brainStops 次
-【脑科学锁机规则】${firedText.isEmpty ? '这周没有触发' : firedText}
+【脑科学锁机规则】${firedText.isEmpty ? '这周没有触发' : firedText}${wrongN > 0 ? '；用户说「拦错了」$wrongN 次' : ''}
 【屏幕使用时间】${screen.isEmpty ? '没有数据' : screen}
 【目标情况】${_taskText(s)}
-【练习】专注 ${w['focusCount']} 次共 ${w['focusMin']} 分钟（完整做完 ${w['focusDone']} 次）；见面 ${w['meetCount']} 次共 ${w['meetMin']} 分钟；留白 ${w['blankMin']} 分钟；阅读 ${w['readMin']} 分钟；主动联系别人 ${w['talkCount']} 次
+【练习】专注 ${w['focusCount']} 次共 ${w['focusMin']} 分钟（完整做完 ${w['focusDone']} 次）；见面 ${w['meetCount']} 次共 ${w['meetMin']} 分钟；留白 ${w['blankMin']} 分钟；阅读 ${w['readMin']} 分钟；主动联系别人 ${w['talkCount']} 次；冲动冲浪 ${w['urgeCount']} 次${(w['urgeCount'] ?? 0) > 0 ? '（冲动平均降了 ${((w['urgeDrop10'] ?? 0) / 10).toStringAsFixed(1)} 分）' : ''}
 【习惯】近7天习惯完成率 ${w['habitRate']}%；每日小挑战完成 ${w['challengeDone']} 次；写了 ${w['reviewDays']} 天复盘${moods.isEmpty ? '' : '；最近的心情（1很差~5很好）：${moods.join('、')}'}
 要求：语气温和，不批评人，用简单的中文；advice 给3条下周最值得做的具体小改变，要和脑科学或心理学原理有关。
 只输出 JSON：{"score":0到100的整数,"title":"一句话结论","good":["做得好的地方"],"bad":["需要注意的地方"],"advice":["具体建议"]}''';

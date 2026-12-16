@@ -166,7 +166,7 @@ class ReportPageState extends State<ReportPage> {
     final n = <String, int>{};
     for (final e in ev) {
       final r = '${e['rule'] ?? ''}';
-      if (r.isNotEmpty && r != 'open') n[r] = (n[r] ?? 0) + 1;
+      if (r.isNotEmpty && r != 'open' && e['kind'] != 'wrong') n[r] = (n[r] ?? 0) + 1;
     }
     if (n.isEmpty) return [];
     final top = n.entries.toList()..sort((a, b) => b.value - a.value);
