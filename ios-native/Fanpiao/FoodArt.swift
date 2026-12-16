@@ -60,7 +60,7 @@ struct HeroPhoto<S: Shape>: View {
         if let id, let img = FoodArt.photo(id), !reduceT {
             GeometryReader { g in
                 let w = g.size.width, h = g.size.height
-                let side = min(w * 0.68, max(h * 0.62, 180))
+                let side = min(w * 0.54, max(h * 0.5, 160))
                 ZStack(alignment: .topTrailing) {
                     // 玻璃后面：同一张图放大、很虚，只留颜色
                     Image(uiImage: img)
@@ -79,12 +79,12 @@ struct HeroPhoto<S: Shape>: View {
                         .mask {
                             RadialGradient(stops: [
                                 .init(color: .black, location: 0),
-                                .init(color: .black.opacity(0.85), location: 0.42),
-                                .init(color: .clear, location: 0.72),
+                                .init(color: .black.opacity(0.75), location: 0.36),
+                                .init(color: .clear, location: 0.66),
                             ], center: UnitPoint(x: 0.6, y: 0.42), startRadius: 0, endRadius: side * 0.62)
                         }
-                        .offset(x: side * 0.1, y: -side * 0.06)
-                        .opacity(0.92)
+                        .offset(x: side * 0.16, y: -side * 0.12)
+                        .opacity(0.78)
                 }
                 .frame(width: w, height: h, alignment: .topTrailing)
             }
