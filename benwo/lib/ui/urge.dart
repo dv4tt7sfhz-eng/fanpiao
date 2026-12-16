@@ -93,79 +93,100 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
+    final c = Bw.of(context);
     final past = widget.store.notes.where((n) => n.kind == 'urge').toList();
     final mm = (left ~/ 60).toString(), ss = (left % 60).toString().padLeft(2, '0');
     return Scaffold(
       appBar: AppBar(title: const Text('冲动冲浪 3 分钟')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        const Muted('冲动不是命令。它像海浪：升起来、到最高、再自己退下去。不硬压、也不跟着做，只是看着它，一般几分钟就会弱下去。'),
-        const SizedBox(height: 16),
-        if (!running && !done) ...[
-          const Text('现在冲动有多强？（1 很弱 ~ 10 很强）', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          _scale(before, (n) => before = n),
-          const SizedBox(height: 20),
-          FilledButton(onPressed: before == null ? null : _start, child: const Text('开始 3 分钟')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
+        if (!running) ...[
+          const Center(child: Hero3D('urge_wave', size: 210, fallback: GlassToken(icon: Icons.waves_rounded, size: 110))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text('冲动不是命令。它像海浪：升起来、到最高、再自己退下去。不硬压、也不跟着做，只是看着它，一般几分钟就会弱下去。',
+                textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink2)),
+          ),
+          const SizedBox(height: 18),
         ],
+        if (!running && !done)
+          Glass(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('现在冲动有多强？', style: Tx.headline.copyWith(color: c.ink)),
+              Text('1 很弱 ~ 10 很强', style: Tx.footnote.copyWith(color: c.ink2)),
+              const SizedBox(height: 12),
+              _scale(before, (n) => before = n),
+              const SizedBox(height: 18),
+              PrimaryButton('开始 3 分钟', icon: Icons.play_arrow_rounded, onPressed: before == null ? null : _start),
+            ]),
+          ),
         if (running) ...[
           Center(
             child: AnimatedBuilder(
               animation: breath,
-              builder: (c, _) {
+              builder: (ctx, _) {
                 final v = breath.value;
                 final inhale = v < 0.4;
                 final k = inhale ? Curves.easeInOut.transform(v / 0.4) : 1 - Curves.easeInOut.transform((v - 0.4) / 0.6);
-                final size = 120 + 100 * k;
+                final size = 150 + 110 * k;
                 return SizedBox(
-                  height: 240,
+                  height: 300,
                   child: Center(
-                    child: Container(
-                      width: size,
-                      height: size,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: kRed.withValues(alpha: 0.15 + 0.2 * k)),
-                      alignment: Alignment.center,
-                      child: Text(inhale ? '吸气' : '呼气', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kRed)),
-                    ),
+                    child: Stack(alignment: Alignment.center, children: [
+                      Image.asset(asset3d('today_orb_06'),
+                          width: size, height: size, gaplessPlayback: true, errorBuilder: (_, _, _) => GlassOrb(size: size * 0.8, fill: 0.3 + 0.4 * k)),
+                      Text(inhale ? '吸气' : '呼气',
+                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, shadows: [Shadow(color: kRed.withValues(alpha: 0.6), blurRadius: 12)])),
+                    ]),
                   ),
                 );
               },
             ),
           ),
-          Center(child: Text('$mm:$ss', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700))),
-          const SizedBox(height: 10),
-          Text(step, style: const TextStyle(fontSize: 17)),
+          Center(child: Text('$mm:$ss', style: Tx.number(30, color: c.ink))),
+          const SizedBox(height: 14),
+          Glass(child: Text(step, style: Tx.body.copyWith(color: c.ink))),
           const SizedBox(height: 16),
-          OutlinedButton(onPressed: _stopEarly, child: const Text('冲动已经退了，提前结束')),
+          GlassButton('冲动已经退了，提前结束', onPressed: _stopEarly),
         ],
-        if (done) ...[
-          const Text('现在冲动有多强？', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          _scale(after, (n) => after = n),
-          if (after != null && before != null) ...[
-            const SizedBox(height: 10),
-            Text(after! < before! ? '从 $before 降到了 $after，浪退下去了。' : '还没退也没关系，冲动有时要多几轮。可以再来一次，或者先出去走两分钟。',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          ],
-          const SizedBox(height: 12),
-          FilledButton(onPressed: after == null ? null : _save, child: const Text('记下来')),
-          TextButton(
-              onPressed: () => setState(() {
-                    done = false;
-                    before = after;
-                    after = null;
-                  }),
-              child: const Text('再来一轮')),
-        ],
+        if (done)
+          Glass(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('现在冲动有多强？', style: Tx.headline.copyWith(color: c.ink)),
+              const SizedBox(height: 12),
+              _scale(after, (n) => after = n),
+              if (after != null && before != null) ...[
+                const SizedBox(height: 12),
+                Text(after! < before! ? '从 $before 降到了 $after，浪退下去了。' : '还没退也没关系，冲动有时要多几轮。可以再来一次，或者先出去走两分钟。',
+                    style: Tx.headline.copyWith(color: after! < before! ? kGood : c.ink)),
+              ],
+              const SizedBox(height: 16),
+              PrimaryButton('记下来', onPressed: after == null ? null : _save),
+              TextButton(
+                  onPressed: () => setState(() {
+                        done = false;
+                        before = after;
+                        after = null;
+                      }),
+                  child: const Text('再来一轮')),
+            ]),
+          ),
         if (tip != null) ...[
-          const H2('为什么有用'),
-          Box(child: TipView(t: tip!, no: 124, rule: RuleBook.ofTip(123))),
+          const SectionLabel('为什么有用'),
+          Glass(child: TipView(t: tip!, no: 124, rule: RuleBook.ofTip(123))),
         ],
         if (past.isNotEmpty) ...[
-          const H2('最近的记录'),
-          ...past.take(8).map((n) {
-            final d = DateTime.fromMillisecondsSinceEpoch(n.t);
-            return Padding(padding: const EdgeInsets.only(bottom: 6), child: Muted('${d.month}月${d.day}日 ${d.hour}:${d.minute.toString().padLeft(2, '0')} · 冲动 ${n.text}'));
-          }),
+          const SectionLabel('最近的记录'),
+          Glass(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ...past.take(8).map((n) {
+                final d = DateTime.fromMillisecondsSinceEpoch(n.t);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text('${d.month}月${d.day}日 ${d.hour}:${d.minute.toString().padLeft(2, '0')} · 冲动 ${n.text}', style: Tx.callout.copyWith(color: c.ink)),
+                );
+              }),
+            ]),
+          ),
         ],
       ]),
     );

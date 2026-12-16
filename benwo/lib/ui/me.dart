@@ -101,92 +101,111 @@ class MePage extends StatelessWidget {
   }
 
   Widget _list(BuildContext context, double top) {
+    final c = Bw.of(context);
     final a = store.active;
+    void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+    final days = store.lastBackup == 0 ? -1 : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays;
     return ListView(padding: EdgeInsets.fromLTRB(20, top, 20, 40), children: [
-      if (!page) const Text('我的', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-      const H2('我的目标'),
-      ...store.goals.map((g) => ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(g.id == a?.id ? Icons.radio_button_checked : Icons.radio_button_off, color: kRed),
-            title: Text(g.title),
-            subtitle: Muted(g.target.isEmpty ? '每周 ${g.days} 天，每天 ${g.minutes} 分钟' : g.target),
-            onTap: () {
-              store.activeId = g.id;
-              store.save();
-            },
-            trailing: IconButton(icon: const Icon(Icons.delete_outline), tooltip: '删除', onPressed: () => _delete(context, g)),
-          )),
-      OutlinedButton(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoalFormPage(store: store))),
-          child: const Text('新目标')),
-      const H2('作息和 AI'),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('我的作息'),
-        subtitle: Muted(store.profile?.describe() ?? '还没填'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoalFormPage(store: store, profileOnly: true))),
-      ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('AI 设置'),
-        subtitle: Muted(store.llm.local
-            ? '本地大脑（离线）'
-            : store.llm.ready
-                ? '${LlmConfig.presets[store.llm.provider]?[0] ?? '自定义'} · ${store.llm.model}'
-                : '还没填 API Key：有本地大脑就用本地大脑，没有就用内置模板'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AiSettingsPage(store: store))),
-      ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('本地大脑'),
-        subtitle: Muted(store.brain.enabled ? '已打开 · ${store.brain.model.isEmpty ? '自动选模型' : (store.brain.model == 'e4b' ? 'Gemma 4 E4B' : 'Gemma 4 E2B')}' : '装在手机里的 AI，不联网也能判断和做决定'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrainPage(store: store))),
-      ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('习惯'),
-        subtitle: Muted('${store.habits.where((h) => !h.archived).length} 个习惯'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HabitsPage(store: store))),
-      ),
-      const H2('提醒'),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('晚上复盘提醒'),
-        subtitle: Muted(store.reviewAt.isEmpty ? '不提醒' : '每天 ${store.reviewAt}'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () async {
-          final p = (store.reviewAt.isEmpty ? '21:30' : store.reviewAt).split(':');
-          final r = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1])));
-          if (r == null) return;
-          store.reviewAt = '${pad2(r.hour)}:${pad2(r.minute)}';
-          await store.save();
-        },
-      ),
-      const Muted('提醒由「守护」服务发出，要在「守护」页打开通知权限。'),
-      const H2('备份和恢复'),
-      Muted(store.lastBackup == 0
-          ? '还没有备份过。所有数据只存在这台手机里，换手机、重装之前一定要先备份。'
-          : '上次备份：${DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays == 0 ? '今天' : '${DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays} 天前'}'),
-      const SizedBox(height: 8),
-      if (Guard.android) ...[
-        FilledButton.tonal(onPressed: () => _backupFile(context), child: const Text('备份到手机的「下载/本我」文件夹')),
-        const SizedBox(height: 8),
-        OutlinedButton(onPressed: () => _restoreFile(context), child: const Text('从备份文件恢复')),
-      ],
-      Row(children: [
-        TextButton(onPressed: () => _copyBackup(context), child: const Text('复制备份内容')),
-        TextButton(onPressed: () => _pasteRestore(context), child: const Text('用复制的内容恢复')),
+      if (!page) Text('我的', style: Tx.largeTitle.copyWith(color: c.ink)),
+      const SectionLabel('我的目标', top: 8),
+      GroupList(children: [
+        ...store.goals.map((g) => GroupRow(
+              leading: Icon(g.id == a?.id ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: kRed),
+              title: g.title,
+              subtitle: g.target.isEmpty ? '每周 ${g.days} 天，每天 ${g.minutes} 分钟' : g.target,
+              trailing: IconButton(icon: Icon(Icons.delete_outline_rounded, color: c.ink3), tooltip: '删除', onPressed: () => _delete(context, g)),
+              onTap: () {
+                store.activeId = g.id;
+                store.save();
+              },
+            )),
+        GroupRow(
+          leading: const Icon(Icons.add_circle_rounded, color: kRed),
+          title: '新目标',
+          onTap: () => go(GoalFormPage(store: store)),
+        ),
       ]),
-      const Muted('备份里有目标、计划、打卡、习惯、复盘、人格测试、设置。为了安全，不包含 AI 的 API Key；拦截记录和用量也不在里面。'),
-      const H2('隐私'),
-      const Muted('计划、打卡、复盘、人格测试和用量记录都存在你的手机里。\n'
-          '会发给云端 AI 的只有：你的作息和目标（排计划时）、每小时的用量汇总（只有类别和分钟数）、每周的统计数字。\n'
-          '屏幕上的文字和截图只在手机上用（交给图片小模型和本地大脑判断），不会上传，也不会保存。\n'
-          '本地大脑的模型下载好以后，判断都在手机里完成，不需要联网。'),
+      const SectionLabel('作息和 AI'),
+      GroupList(children: [
+        GroupRow(
+          leading: const Icon3D('icon_clock', fallback: Icons.bedtime_rounded, size: 36),
+          title: '我的作息',
+          subtitle: store.profile?.describe() ?? '还没填',
+          onTap: () => go(GoalFormPage(store: store, profileOnly: true)),
+        ),
+        GroupRow(
+          leading: const Icon3D('icon_brain', fallback: Icons.auto_awesome_rounded, size: 36),
+          title: 'AI 设置',
+          subtitle: store.llm.local
+              ? '本地大脑（离线）'
+              : store.llm.ready
+                  ? '${LlmConfig.presets[store.llm.provider]?[0] ?? '自定义'} · ${store.llm.model}'
+                  : '还没填 API Key：有本地大脑就用本地大脑，没有就用内置模板',
+          onTap: () => go(AiSettingsPage(store: store)),
+        ),
+        GroupRow(
+          leading: const Icon3D('icon_chip', fallback: Icons.memory_rounded, size: 36),
+          title: '本地大脑',
+          subtitle: store.brain.enabled
+              ? '已打开 · ${store.brain.model.isEmpty ? '自动选模型' : (store.brain.model == 'e4b' ? 'Gemma 4 E4B' : 'Gemma 4 E2B')}'
+              : '装在手机里的 AI，不联网也能判断和做决定',
+          onTap: () => go(BrainPage(store: store)),
+        ),
+        GroupRow(
+          leading: const Icon3D('icon_habit', fallback: Icons.check_circle_rounded, size: 36),
+          title: '习惯',
+          subtitle: '${store.habits.where((h) => !h.archived).length} 个习惯',
+          onTap: () => go(HabitsPage(store: store)),
+        ),
+      ]),
+      const SectionLabel('提醒'),
+      GroupList(children: [
+        GroupRow(
+          leading: const Icon3D('icon_review', fallback: Icons.edit_note_rounded, size: 36),
+          title: '晚上复盘提醒',
+          value: store.reviewAt.isEmpty ? '不提醒' : '每天 ${store.reviewAt}',
+          onTap: () async {
+            final p = (store.reviewAt.isEmpty ? '21:30' : store.reviewAt).split(':');
+            final r = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1])));
+            if (r == null) return;
+            store.reviewAt = '${pad2(r.hour)}:${pad2(r.minute)}';
+            await store.save();
+          },
+        ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+        child: Text('提醒由「守护」服务发出，要在「守护」页打开通知权限。', style: Tx.footnote.copyWith(color: c.ink3)),
+      ),
+      const SectionLabel('备份和恢复'),
+      Glass(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(
+              days < 0 ? '还没有备份过。所有数据只存在这台手机里，换手机、重装之前一定要先备份。' : '上次备份：${days == 0 ? '今天' : '$days 天前'}',
+              style: Tx.callout.copyWith(color: days < 0 ? kRed : c.ink)),
+          const SizedBox(height: 12),
+          if (Guard.android) ...[
+            PrimaryButton('备份到手机的「下载/本我」文件夹', icon: Icons.download_rounded, onPressed: () => _backupFile(context)),
+            const SizedBox(height: 10),
+            GlassButton('从备份文件恢复', onPressed: () => _restoreFile(context)),
+          ],
+          Row(children: [
+            Expanded(child: TextButton(onPressed: () => _copyBackup(context), child: const Text('复制备份内容'))),
+            Expanded(child: TextButton(onPressed: () => _pasteRestore(context), child: const Text('用复制的内容恢复'))),
+          ]),
+          Text('备份里有目标、计划、打卡、习惯、复盘、人格测试、设置。为了安全，不包含 AI 的 API Key；拦截记录和用量也不在里面。',
+              style: Tx.footnote.copyWith(color: c.ink2)),
+        ]),
+      ),
+      const SectionLabel('隐私'),
+      Glass(
+        child: Text(
+            '计划、打卡、复盘、人格测试和用量记录都存在你的手机里。\n'
+            '会发给云端 AI 的只有：你的作息和目标（排计划时）、每小时的用量汇总（只有类别和分钟数）、每周的统计数字。\n'
+            '屏幕上的文字和截图只在手机上用（交给图片小模型和本地大脑判断），不会上传，也不会保存。\n'
+            '本地大脑的模型下载好以后，判断都在手机里完成，不需要联网。',
+            style: Tx.footnote.copyWith(color: c.ink2, height: 1.6)),
+      ),
     ]);
   }
 }

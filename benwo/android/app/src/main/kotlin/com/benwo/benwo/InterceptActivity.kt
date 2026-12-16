@@ -3,6 +3,7 @@ package com.benwo.benwo
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -81,8 +83,9 @@ class InterceptActivity : Activity() {
     private var denied = false
     private var tipShift = 0
     private val red = Color.parseColor("#FF4A1C")
-    private val ink = Color.parseColor("#111111")
-    private val mute = Color.parseColor("#5B5552")
+    private val redLight = Color.parseColor("#FF7A4D")
+    private val ink = Color.parseColor("#1D1714")
+    private val mute = Color.parseColor("#7A6D66")
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -145,27 +148,79 @@ class InterceptActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
     }
 
+    /** 主按钮：橙色立体胶囊；次按钮：白色玻璃胶囊、橙色字（和 App 里一样） */
     private fun button(s: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
         text = s
         textSize = 17f
         isAllCaps = false
-        setTextColor(if (primary) Color.WHITE else ink)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(12).toFloat()
-            if (primary) setColor(red) else { setColor(Color.TRANSPARENT); setStroke(dp(2), ink) }
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(if (primary) Color.WHITE else red)
+        stateListAnimator = null
+        background = if (primary) {
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(redLight, red)).apply { cornerRadius = dp(28).toFloat() }
+        } else {
+            GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(Color.parseColor("#C7FFFFFF")); setStroke(dp(1), Color.WHITE) }
         }
-        minHeight = dp(52)
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        if (primary) elevation = dp(6).toFloat()
+        minHeight = dp(54)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
         setOnClickListener { onClick() }
     }
 
     private fun column() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(24), dp(48), dp(24), dp(32))
+        setPadding(dp(22), dp(28), dp(22), dp(36))
+    }
+
+    /** 磨砂玻璃一样的白卡片 */
+    private fun card(top: Int = 16) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(16), dp(18), dp(14))
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#D9FFFFFF"), Color.parseColor("#A8FFFFFF"))).apply {
+            cornerRadius = dp(26).toFloat()
+            setStroke(dp(1), Color.parseColor("#F2FFFFFF"))
+        }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
+    }
+
+    private fun field(hintText: String) = EditText(this).apply {
+        hint = hintText
+        textSize = 16f
+        setTextColor(ink)
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Color.parseColor("#E6FFFFFF")) }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+    }
+
+    /** GPT 用 Blender 渲染的 3D 图（放在 Flutter 的资源里）；没有就不显示 */
+    private fun asset3d(name: String, maxPx: Int) = try {
+        assets.open("flutter_assets/assets/3d/$name.webp").use { BitmapFactory.decodeStream(it) }?.let {
+            if (it.width > maxPx) android.graphics.Bitmap.createScaledBitmap(it, maxPx, it.height * maxPx / it.width, true) else it
+        }
+    } catch (_: Exception) { null }
+
+    private fun hero(col: LinearLayout, name: String, size: Int = 190) {
+        val bmp = asset3d(name, dp(size)) ?: return
+        col.addView(ImageView(this).apply {
+            setImageBitmap(bmp)
+            adjustViewBounds = true
+            layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        })
+    }
+
+    /** 这一页用哪个 3D 主视觉 */
+    private fun heroName(): String = when {
+        kind == "adult" || kind == "protect" || kind == "guard" -> "guard_on"
+        rule == "night" -> "night_moon"
+        kind == "rest" -> "blank_stones"
+        kind == "limit" -> "report_hourglass"
+        kind == "brain" || kind == "rule" -> "brain"
+        kind == "lock" -> when (lock?.optString("kind")) { "meet" -> "meet_bubbles"; "schedule" -> "night_moon"; else -> "focus_ring_glow" }
+        else -> "urge_wave"
     }
 
     private fun show(col: LinearLayout) = setContentView(ScrollView(this).apply {
-        setBackgroundColor(Color.WHITE)
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#FFF8F4"), Color.parseColor("#FFEDE5")))
         isFillViewport = true
         addView(col)
     })
@@ -180,12 +235,7 @@ class InterceptActivity : Activity() {
             col.addView(text("脑科学规则：${r.name}", 17f, ink, true, 18))
             col.addView(text("这条规则：${RuleBook.describe(this, GuardStore(this).config(), ruleId)}", 14f, mute, false, 4))
         }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(10))
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.parseColor("#FFF1EC")) }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) }
-        }
+        val box = card(18)
         val head = text("", 13f, red, true, 0)
         val title = text("", 18f, ink, true, 4)
         val why = text("", 15f, ink, false, 6)
@@ -216,15 +266,36 @@ class InterceptActivity : Activity() {
     }
 
     private fun places(col: LinearLayout) {
-        col.addView(text("换一个去处", 20f, ink, true, 24))
+        col.addView(text("换一个去处", 21f, ink, true, 26))
         if (kind == "adult") {
             col.addView(text("冲动像海浪，会升起来，也会自己退下去。跟着做 3 分钟，看着它退。", 14f, mute))
             col.addView(button("冲动冲浪 3 分钟", true) { openApp("urge") })
         }
         col.addView(button("回到今天的任务", kind != "adult") { openApp("today") })
-        col.addView(button("去留白1分钟", false) { openApp("blank") })
-        col.addView(button("读10分钟", false) { openApp("read") })
-        col.addView(button("找一个人聊聊天", false) { openApp("people") })
+        val box = card(14).apply { setPadding(dp(8), dp(6), dp(8), dp(6)) }
+        fun row(icon: String, label: String, sub: String, route: String) {
+            val r = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                isClickable = true
+                setOnClickListener { openApp(route) }
+            }
+            asset3d("icons/$icon", dp(44))?.let { b ->
+                r.addView(ImageView(this).apply { setImageBitmap(b); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(12) } })
+            }
+            val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+            t.addView(text(label, 17f, ink, true, 0))
+            t.addView(text(sub, 13f, mute, false, 2))
+            r.addView(t)
+            r.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(Color.parseColor("#B0A49D")) })
+            box.addView(r)
+        }
+        row("icon_stones", "去留白1分钟", "什么都不做，让大脑歇一歇", "blank")
+        row("icon_book", "读10分钟", "换成慢一点的信息", "read")
+        row("icon_bubbles", "找一个人聊聊天", "联系一个真人，比刷手机更解闷", "people")
+        if (kind != "adult") row("icon_wave", "冲动冲浪 3 分钟", "不硬压、不跟着做，看着它退下去", "urge")
+        col.addView(box)
     }
 
     private fun appLabel(p: String): String {
@@ -246,13 +317,14 @@ class InterceptActivity : Activity() {
             level >= 4 -> "这一阵先锁住了"
             else -> "等一下"
         }
-        col.addView(text(title, 32f, red, true, 0))
+        hero(col, heroName())
+        col.addView(text(title, 30f, ink, true, 6).apply { gravity = Gravity.CENTER_HORIZONTAL })
         col.addView(text(when (kind) {
             "adult" -> "「$label」里识别到了成人内容。${if (say.isNotEmpty()) "（$say）" else ""}"
             "brain", "rule" -> if (doing.isNotEmpty()) "本地大脑看到：你正在$doing" else "「$label」"
             "limit", "rest" -> say
             else -> "你正要打开「$label」· 第${level}级"
-        }, 16f, if (kind == "limit" || kind == "rest") ink else mute))
+        }, 16f, if (kind == "limit" || kind == "rest") ink else mute).apply { gravity = Gravity.CENTER_HORIZONTAL })
         if ((kind == "brain" || kind == "rule" || (kind == "open" && rule == "relapse")) && say.isNotEmpty()) col.addView(text("「$say」", 19f, ink, true, 14))
         if (kind == "adult") col.addView(text("成人内容会让大脑习惯更强、更快的刺激，平常的事就越来越没意思。先离开这里，起来走一走、洗把脸。", 15f, mute, false, 12))
         val until = GuardStore(this).blockedUntil(pkg)
@@ -278,10 +350,7 @@ class InterceptActivity : Activity() {
         col.addView(text("还是要用", 20f, ink, true, 28))
         if (level >= 3) {
             if (Brain.ready(this)) col.addView(text("写下理由后，本地大脑会看一看，决定放行几分钟。", 14f, mute))
-            reason = EditText(this).apply {
-                hint = "写下为什么现在要用（至少4个字）"
-                textSize = 16f
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            reason = field("写下为什么现在要用（至少4个字）").apply {
                 addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                     override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -413,7 +482,8 @@ class InterceptActivity : Activity() {
     // ---------------- 设置保护：不让冲动关掉守护 ----------------
     private fun buildGuard() {
         val col = column()
-        col.addView(text("先别关掉守护", 32f, red, true, 0))
+        hero(col, heroName())
+        col.addView(text("先别关掉守护", 30f, ink, true, 6).apply { gravity = Gravity.CENTER_HORIZONTAL })
         col.addView(text("你打开的设置里有「本我」：可能是要关掉无障碍、强行停止或者卸载本我。冲动的时候做的决定，冷静下来常常会后悔。", 16f, ink, false, 8))
         tipCard(col, rule)
         col.addView(text("先做点别的", 20f, ink, true, 24))
@@ -421,7 +491,7 @@ class InterceptActivity : Activity() {
         col.addView(button("回到今天的任务", false) { openApp("today") })
         col.addView(text("还是要改设置", 20f, ink, true, 28))
         col.addView(text("等 60 秒，再输入「我确定要关掉守护」，设置会放行 5 分钟。", 14f, mute))
-        reason = EditText(this).apply { hint = "输入：我确定要关掉守护"; textSize = 16f }
+        reason = field("输入：我确定要关掉守护")
         col.addView(reason)
         wait = 60
         val b = button("再等 60 秒", false) { openGuard() }
@@ -450,18 +520,19 @@ class InterceptActivity : Activity() {
         val col = column()
         val strict = l.optBoolean("strict")
         val name = when (l.optString("kind")) { "meet" -> "见面模式"; "schedule" -> l.optString("title", "定时锁机"); else -> "专注中" }
+        hero(col, heroName())
         if (kind == "protect") {
-            col.addView(text("先别关掉守护", 32f, red, true, 0))
+            col.addView(text("先别关掉守护", 30f, ink, true, 6).apply { gravity = Gravity.CENTER_HORIZONTAL })
             col.addView(text("现在是「$name」的严格锁机时间。锁机结束后再改设置吧。", 16f, mute))
         } else {
-            col.addView(text(name, 32f, red, true, 0))
+            col.addView(text(name, 30f, ink, true, 6).apply { gravity = Gravity.CENTER_HORIZONTAL })
             val t = l.optString("title")
             if (l.optString("kind") == "focus" && t.isNotEmpty()) col.addView(text("这次专注要做：$t", 17f, ink, true, 8))
             if (l.optInt("rounds") > 1) col.addView(text("番茄钟 第 ${l.optInt("round")}/${l.optInt("rounds")} 轮：这一轮专注完就能休息，休息时不锁手机。", 15f, ink, false, 6))
             if (l.optString("kind") == "meet") col.addView(text(if (t.isNotEmpty()) "正在和 $t 见面。把手机放一边，看着对方说话。" else "把手机放一边，看着对方说话。", 17f, ink, false, 8))
             col.addView(text("「${appLabel(pkg)}」现在不能用。", 16f, mute))
         }
-        clock = text("", 56f, ink, true, 16)
+        clock = text("", 52f, ink, true, 16).apply { gravity = Gravity.CENTER_HORIZONTAL; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
         col.addView(clock)
         tickClock(l)
         tipCard(col, rule)
@@ -486,7 +557,7 @@ class InterceptActivity : Activity() {
             col.addView(text("提前结束", 20f, ink, true, 28))
             if (!strict) {
                 col.addView(text("写下为什么要提前结束，等 10 秒就能结束。", 14f, mute))
-                reason = EditText(this).apply { hint = "为什么要提前结束（至少4个字）"; textSize = 16f }
+                reason = field("为什么要提前结束（至少4个字）")
                 col.addView(reason)
                 wait = 10
                 val b = button("再等 10 秒", false) { endLock(l) }
@@ -495,7 +566,7 @@ class InterceptActivity : Activity() {
                 lockCountdown(b, "提前结束")
             } else {
                 col.addView(text("这是严格模式，原则上不能提前结束。真的遇到紧急情况：等 60 秒，再输入「我确定要提前结束」。", 14f, mute))
-                reason = EditText(this).apply { hint = "输入：我确定要提前结束"; textSize = 16f }
+                reason = field("输入：我确定要提前结束")
                 col.addView(reason)
                 wait = 60
                 val b = button("再等 60 秒", false) { endLock(l) }

@@ -15,34 +15,56 @@ class HabitTile extends StatelessWidget {
   const HabitTile({super.key, required this.store, required this.h});
   @override
   Widget build(BuildContext context) {
+    final c = Bw.of(context);
     final t = todayStr();
     final done = h.doneOn(t);
     final streak = h.streak(t);
     final warn = !done && h.missedYesterday(t);
-    return Container(
+    return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
       child: Row(children: [
-        IconButton(
-          iconSize: 32,
-          onPressed: () async {
+        Press(
+          onTap: () async {
             h.toggle(t);
             await store.save();
           },
-          icon: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, color: done ? kRed : null),
+          child: Semantics(
+            label: done ? '已打卡' : '打卡',
+            child: AnimatedContainer(
+              key: const ValueKey('habit-check'),
+              duration: M.fast,
+              width: 32,
+              height: 32,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: done ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kRedLight, kRed]) : null,
+                border: done ? null : Border.all(color: c.ink3, width: 1.6),
+                boxShadow: done ? [BoxShadow(color: kRed.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3))] : null,
+              ),
+              child: done ? const Icon(Icons.check_rounded, size: 20, color: Colors.white) : null,
+            ),
+          ),
         ),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(h.name, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, decoration: done ? TextDecoration.lineThrough : null)),
-            if (h.cue.isNotEmpty) Muted(h.cue),
-            if (!done && h.tiny.isNotEmpty) Muted('最小版本：${h.tiny}'),
-            if (warn) const Text('昨天漏了，今天一定做一下最小版本，不要连断两次。', style: TextStyle(color: kRed, fontSize: 13)),
+            Text(h.name,
+                style: Tx.headline.copyWith(color: done ? c.ink3 : c.ink, decoration: done ? TextDecoration.lineThrough : null)),
+            if (h.cue.isNotEmpty) Text(h.cue, style: Tx.footnote.copyWith(color: c.ink2)),
+            if (!done && h.tiny.isNotEmpty) Text('最小版本：${h.tiny}', style: Tx.footnote.copyWith(color: c.ink2)),
+            if (warn) Text('昨天漏了，今天一定做一下最小版本，不要连断两次。', style: Tx.footnote.copyWith(color: kRed)),
           ]),
         ),
+        const SizedBox(width: 8),
         Column(children: [
-          Text('$streak', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kRed)),
-          const Text('连续天', style: TextStyle(fontSize: 11)),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.local_fire_department_rounded, size: 16, color: streak > 0 ? kRed : c.ink3),
+            Text('$streak', style: Tx.number(20, color: streak > 0 ? kRed : c.ink3)),
+          ]),
+          Text('连续天', style: Tx.caption.copyWith(color: c.ink3)),
         ]),
+        const SizedBox(width: 6),
       ]),
     );
   }

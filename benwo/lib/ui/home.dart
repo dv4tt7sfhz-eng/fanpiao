@@ -1,4 +1,5 @@
 // 主框架：底部五个页面（今天 / 计划 / 守护 / 成长 / 报告），「我的」在今天页右上角。第一次打开先填作息和目标。
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/adapt.dart';
@@ -6,6 +7,7 @@ import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
+import 'common.dart';
 import 'goal_form.dart';
 import 'growth.dart';
 import 'guard_page.dart';
@@ -132,6 +134,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!s.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (s.goals.isEmpty) return GoalFormPage(store: s, first: true);
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(index: tab, children: [
         TodayPage(
             store: s,
@@ -145,19 +148,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         GrowthPage(store: s),
         ReportPage(key: reportKey, store: s),
       ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) {
+      bottomNavigationBar: FloatingTabBar(
+        index: tab,
+        onTap: (i) {
           setState(() => tab = i);
           if (i == 2) guardKey.currentState?.refresh();
           if (i == 4) reportKey.currentState?.refresh();
         },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: '今天'),
-          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: '计划'),
-          NavigationDestination(icon: Icon(Icons.shield_outlined), selectedIcon: Icon(Icons.shield), label: '守护'),
-          NavigationDestination(icon: Icon(Icons.spa_outlined), selectedIcon: Icon(Icons.spa), label: '成长'),
-          NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: '报告'),
+        items: const [
+          TabItem('今天', CupertinoIcons.sun_max, CupertinoIcons.sun_max_fill),
+          TabItem('计划', CupertinoIcons.map, CupertinoIcons.map_fill),
+          TabItem('守护', CupertinoIcons.shield, CupertinoIcons.shield_fill),
+          TabItem('成长', CupertinoIcons.leaf_arrow_circlepath, CupertinoIcons.leaf_arrow_circlepath),
+          TabItem('报告', CupertinoIcons.chart_bar, CupertinoIcons.chart_bar_fill),
         ],
       ),
     );

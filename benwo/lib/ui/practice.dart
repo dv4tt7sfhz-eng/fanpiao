@@ -77,51 +77,81 @@ class _PracticePageState extends State<PracticePage> {
 
   @override
   Widget build(BuildContext context) {
+    final c = Bw.of(context);
     final running = timer?.isActive == true;
     final mm = (left ~/ 60).toString().padLeft(2, '0'), ss = (left % 60).toString().padLeft(2, '0');
+    final past = widget.store.notes.where((n) => n.kind == widget.mode).take(10).toList();
     return Scaffold(
       appBar: AppBar(title: Text(blank ? '留白时间' : '阅读')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        Muted(blank
-            ? '这段时间什么都不做：不看手机、不听东西，让大脑自己转一转。研究发现，很多人连独处几分钟都受不了，但这种能力可以慢慢练出来。'
-            : '找一本纸质书或一篇长文，这段时间只读它。读完用一句话写下读到了什么。$ladder。'),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
+        Center(
+          child: Hero3D(blank ? 'blank_stones' : 'read_book',
+              size: 210, fallback: GlassToken(icon: blank ? Icons.spa_rounded : Icons.menu_book_rounded, size: 110, color: blank ? kGood : kRed)),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(
+              blank
+                  ? '这段时间什么都不做：不看手机、不听东西，让大脑自己转一转。研究发现，很多人连独处几分钟都受不了，但这种能力可以慢慢练出来。'
+                  : '找一本纸质书或一篇长文，这段时间只读它。读完用一句话写下读到了什么。$ladder。',
+              textAlign: TextAlign.center,
+              style: Tx.footnote.copyWith(color: c.ink2)),
+        ),
         const SizedBox(height: 18),
-        if (!running && !finished) ...[
-          Text('选时长', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-              spacing: 8,
-              children: (blank ? [1, 3, 5, 10, 15] : [5, 10, 20, 30])
-                  .map((m) => ChoiceChip(label: Text('$m 分钟'), selected: m == minutes, onSelected: (_) => setState(() => minutes = m)))
-                  .toList()),
-          const SizedBox(height: 20),
-          FilledButton(onPressed: _start, child: const Text('开始')),
-        ],
+        if (!running && !finished)
+          Glass(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('选时长', style: Tx.headline.copyWith(color: c.ink)),
+              const SizedBox(height: 10),
+              Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: (blank ? [1, 3, 5, 10, 15] : [5, 10, 20, 30])
+                      .map((m) => ChoiceChip(label: Text('$m 分钟'), selected: m == minutes, onSelected: (_) => setState(() => minutes = m)))
+                      .toList()),
+              const SizedBox(height: 18),
+              PrimaryButton('开始', icon: Icons.play_arrow_rounded, onPressed: _start),
+            ]),
+          ),
         if (running || finished)
           Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 30),
-              child: Text(finished ? '时间到' : '$mm:$ss', style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, color: kRed)),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(finished ? '时间到' : '$mm:$ss', style: Tx.number(finished ? 44 : 64, color: finished ? kRed : c.ink)),
             ),
           ),
-        if (running) OutlinedButton(onPressed: () => setState(() { timer?.cancel(); finished = true; }), child: const Text('提前结束')),
-        if (finished) ...[
-          TextField(
-            controller: note,
-            maxLines: 3,
-            decoration: InputDecoration(labelText: blank ? '刚才脑子里冒出来什么想法？（可以不写）' : '用一句话写下你读到了什么'),
+        if (running)
+          GlassButton('提前结束',
+              onPressed: () => setState(() {
+                    timer?.cancel();
+                    finished = true;
+                  })),
+        if (finished)
+          Glass(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextField(
+                controller: note,
+                maxLines: 3,
+                decoration: InputDecoration(labelText: blank ? '刚才脑子里冒出来什么想法？（可以不写）' : '用一句话写下你读到了什么'),
+              ),
+              const SizedBox(height: 14),
+              PrimaryButton('记下来', onPressed: _save),
+            ]),
           ),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _save, child: const Text('记下来')),
-        ],
-        const H2('最近的记录'),
-        ...widget.store.notes.where((n) => n.kind == widget.mode).take(10).map((n) {
-          final d = DateTime.fromMillisecondsSinceEpoch(n.t);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Muted('${d.month}月${d.day}日 · ${n.minutes}分钟${n.text.isEmpty ? '' : ' · ${n.text}'}'),
-          );
-        }),
+        const SectionLabel('最近的记录'),
+        Glass(
+          child: past.isEmpty
+              ? Text('还没有记录。', style: Tx.callout.copyWith(color: c.ink2))
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ...past.map((n) {
+                    final d = DateTime.fromMillisecondsSinceEpoch(n.t);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text('${d.month}月${d.day}日 · ${n.minutes}分钟${n.text.isEmpty ? '' : ' · ${n.text}'}', style: Tx.callout.copyWith(color: c.ink)),
+                    );
+                  }),
+                ]),
+        ),
       ]),
     );
   }

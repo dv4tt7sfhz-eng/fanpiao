@@ -438,12 +438,13 @@ void main() {
     final s = makeStore();
     await show(tester, Scaffold(body: TodayPage(store: s, onRoll: () {})));
     final t = todayStr();
-    await tester.ensureVisible(find.byIcon(Icons.radio_button_unchecked).first);
+    await tester.scrollUntilVisible(find.text('今天的小挑战'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byKey(const ValueKey('habit-check')).first);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byIcon(Icons.radio_button_unchecked).first);
+    await tester.tap(find.byKey(const ValueKey('habit-check')).first);
     await tester.pump(const Duration(milliseconds: 300));
     expect(s.habits.first.doneOn(t), true);
-    await tester.ensureVisible(find.text('做到了'));
+    await tester.scrollUntilVisible(find.text('做到了'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('做到了'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -461,7 +462,7 @@ void main() {
     await show(tester, SessionPage(store: s));
     expect(find.text('正在和 王同学 见面'), findsOneWidget);
     // 锁机页上的脑科学每 10 分钟换一条，长短不一样，按钮可能被挤到屏幕下面
-    await tester.ensureVisible(find.text('提前结束'));
+    await tester.scrollUntilVisible(find.text('提前结束'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('提前结束'));
     await tester.pump(const Duration(milliseconds: 500));
