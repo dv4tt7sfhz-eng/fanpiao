@@ -110,17 +110,22 @@ void main() {
     for (final e in pages.entries.where((e) => only == null || only.any((o) => e.key.startsWith(o)))) {
       await tester.pumpWidget(RepaintBoundary(
         key: key,
-        child: MaterialApp(debugShowCheckedModeBanner: false, theme: withFont(buildTheme(Brightness.light)), home: e.value),
+        child: MaterialApp(debugShowCheckedModeBanner: false, theme: withFont(buildTheme(_env['SHOTS_DARK'] == '1' ? Brightness.dark : Brightness.light)), home: e.value),
       ));
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 300));
+      }
+      // 图片是异步解码的：真等一会儿再画几帧
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+        await tester.pump(const Duration(milliseconds: 100));
       }
       tester.takeException();
       await tester.runAsync(() async {
         final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         final img = await b.toImage(pixelRatio: 3.0);
         final data = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('$_out/${e.key}${tall ? '_tall' : ''}.png').writeAsBytesSync(data!.buffer.asUint8List());
+        File('$_out/${e.key}${tall ? '_tall' : ''}${_env['SHOTS_DARK'] == '1' ? '_dark' : ''}.png').writeAsBytesSync(data!.buffer.asUint8List());
       });
       debugPrint('截好：${e.key}');
     }
