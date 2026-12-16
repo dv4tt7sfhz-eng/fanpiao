@@ -121,6 +121,11 @@ class NativeLogicTest {
     fun brainAnswerParsing() {
         val full = BrainCore.parseJson("""{"doing":"在抖音刷视频","cat":"shortvideo","on_goal":false,"risk":70,"action":"wait","say":"先背单词吧"}""")
         assertEquals("wait", BrainCore.normDecision(full).optString("action"))
+        // 大脑引用的脑科学规则：不认识的当作 none；成人内容一定是 adult
+        assertEquals("none", BrainCore.normDecision(full).optString("rule"))
+        assertEquals("scroll", BrainCore.normDecision(JSONObject(full.toString()).put("rule", "scroll")).optString("rule"))
+        assertEquals("none", BrainCore.normDecision(JSONObject(full.toString()).put("rule", "瞎编的")).optString("rule"))
+        assertEquals("adult", BrainCore.normDecision(JSONObject(full.toString()).put("cat", "adult").put("rule", "scroll")).optString("rule"))
         // 小模型偶尔没写完、或者在后面带出多余的符号
         val cut = BrainCore.parseJson("""{ "minutes": 0, "say": "先完成任务再玩游戏哦。" """ + "\n  \n  ")
         assertEquals(0, cut.optInt("minutes"))
@@ -159,6 +164,14 @@ class NativeLogicTest {
         assertTrue(open(intent("adult", 4, "画面识别")).any { it.contains("成人内容") })
         assertTrue(open(intent("limit", 4, "今天「短视频」已经用了 60 分钟")).any { it.contains("额度用完") })
         assertTrue(open(intent("rest", 4, "休息到 22:10")).any { it.contains("休息一下") })
+        book()
+        val ruleScreen = open(intent("rule", 2, "短视频、信息流已经连续刷了 16 分钟。").putExtra("rule", "scroll"))
+        assertTrue(ruleScreen.any { it.contains("无限滚动要停一下") })
+        assertTrue(ruleScreen.any { it.contains("连续刷了 16 分钟") })
+        st.block("com.ss.android.ugc.aweme", 15)
+        val blockedScreen = open(intent("adult", 4, "画面识别").putExtra("rule", "adult"))
+        assertTrue(blockedScreen.any { it.contains("以后才能再打开") })
+        assertFalse(blockedScreen.any { it.contains("还是要用") })
         val now = System.currentTimeMillis()
         val lock = JSONObject().put("id", "s1").put("kind", "focus").put("title", "背单词").put("until", now + 600_000)
             .put("allow", JSONArray()).put("strict", true)
@@ -168,13 +181,98 @@ class NativeLogicTest {
             .putExtra("lock", lock.toString())).any { it.contains("先别关掉守护") })
     }
 
+    private fun book() = RuleBook.use(java.io.File("../../assets/rulebook.json").readText())
+
     @Test
-    fun tipsMatchTheSituation() {
-        assertEquals(listOf("睡眠"), Tips.catsFor("lock", "schedule", "睡觉"))
-        assertEquals(listOf("社交与人际连接"), Tips.catsFor("lock", "meet", ""))
-        assertTrue(Tips.catsFor("rest").contains("休息、恢复与自然"))
-        assertTrue(Tips.catsFor("open").contains("手机与碎片化"))
-        assertTrue(Tips.catsFor("lock", "focus", "背单词").contains("注意力与专注"))
+    fun ruleBookHoldsAllThousandTips() {
+        book()
+        val rules = RuleBook.parse(java.io.File("../../assets/rulebook.json").readText())
+        val all = rules.values.flatMap { it.tips.toList() }
+        assertEquals(1000, all.size)
+        assertEquals((0 until 1000).toSet(), all.toSet())
+        assertTrue(rules.size >= 25)
+        listOf("adult", "scroll", "night", "taskFirst", "pickup", "boredom", "session", "meet").forEach { assertNotNull(it, rules[it]) }
+        assertEquals("night", RuleBook.forKind("lock", "schedule", "睡觉"))
+        assertEquals("meet", RuleBook.forKind("lock", "meet", ""))
+        assertEquals("session", RuleBook.forKind("lock", "focus", "背单词"))
+        assertEquals("open", RuleBook.forKind("open"))
+        // 每触发一次往后翻一条
+        RuleBook.advance(ctx, "night")
+        val a = RuleBook.tipIndex(ctx, "night", 0)
+        RuleBook.advance(ctx, "night")
+        val b = RuleBook.tipIndex(ctx, "night", 0)
+        assertNotNull(a)
+        assertTrue(a != b)
+        // 数字换成你设的
+        val conf = JSONObject().put("rules", JSONObject().put("scroll", JSONObject().put("wait", 10)))
+        assertTrue(RuleBook.describe(ctx, conf, "scroll").contains("连续刷 10 分钟"))
+        assertFalse(RuleBook.on(JSONObject().put("rules", JSONObject().put("move", JSONObject().put("on", false))), "move"))
+    }
+
+    private fun sig(
+        cat: String, minute: Int, streak: Int = 0, opening: Boolean = false, screen: Int = 0, pickups: Int = 0,
+        switches: Int = 0, quick: Int = 0, behind: Boolean = false, mood: Boolean = false, returned: Int = -1,
+    ) = RuleEngine.Sig(
+        pkg = "x", cat = cat, opening = opening, minute = minute, sleep = 23 * 60 + 30, wake = 7 * 60, untilWake = 123L,
+        prime = RuleEngine.primeRanges("晚上"), streak = { streak }, screen = screen, pickups30 = pickups, switches5 = switches,
+        quick20 = quick, behind = behind, moodLow = mood, returnedMin = returned,
+    )
+
+    private fun top(s: RuleEngine.Sig, off: Set<String> = emptySet(), params: Map<String, Int> = emptyMap()): RuleEngine.Hit? =
+        RuleEngine.evaluate(s, { it !in off }, { id, k, d -> params["$id.$k"] ?: d }).firstOrNull()
+
+    @Test
+    fun brainScienceRulesFireInTheRightSituations() {
+        val t1500 = 15 * 60
+        // 深夜：先写理由，刷够 20 分钟就休息到起床
+        assertEquals("night" to "reason", top(sig("shortvideo", 30, streak = 5))!!.let { it.rule to it.act })
+        top(sig("shortvideo", 30, streak = 25))!!.let { assertEquals("rest", it.act); assertEquals(123L, it.until) }
+        assertEquals("reason", top(sig("shortvideo", 30, streak = 25), params = mapOf("night.lock" to 0))!!.act)
+        // 无限滚动
+        assertNull(top(sig("shortvideo", t1500, streak = 10)))
+        assertEquals("scroll" to "wait", top(sig("shortvideo", t1500, streak = 16))!!.let { it.rule to it.act })
+        assertEquals("scroll" to "reason", top(sig("feed", t1500, streak = 31))!!.let { it.rule to it.act })
+        assertEquals("wait", top(sig("shortvideo", t1500, streak = 11), params = mapOf("scroll.wait" to 10))!!.act)
+        assertNull(top(sig("shortvideo", t1500, streak = 16), off = setOf("scroll")))
+        // 学久了提醒歇一下（学习不会被拦）
+        assertEquals("studyBreak" to "nudge", top(sig("study", t1500, streak = 95))!!.let { it.rule to it.act })
+        assertNull(top(sig("study", t1500, streak = 30)))
+        // 起床先别刷
+        assertEquals("morning", top(sig("shortvideo", 7 * 60 + 20, opening = true))!!.rule)
+        // 任务落后
+        assertEquals("taskFirst" to "wait", top(sig("game", t1500, streak = 12, behind = true))!!.let { it.rule to it.act })
+        // 频繁拿起手机、无聊回头刷、刚放行又回来（打开那一刻）
+        assertEquals("pickup", top(sig("shortvideo", t1500, opening = true, pickups = 12))!!.rule)
+        assertEquals("boredom", top(sig("shortvideo", t1500, opening = true, quick = 3))!!.rule)
+        assertEquals("relapse" to "reason", top(sig("shortvideo", t1500, opening = true, returned = 3))!!.let { it.rule to it.act })
+        assertNull(top(sig("shortvideo", t1500, opening = true, returned = 20)))
+        // 坐太久、来回切换、心情低落、精力最好的时段
+        assertEquals("move", top(sig("chat", t1500, screen = 50))!!.rule)
+        assertEquals("switch", top(sig("chat", t1500, switches = 14))!!.rule)
+        assertEquals("mood", top(sig("shortvideo", 10 * 60, streak = 15, mood = true), off = setOf("scroll", "compare"))!!.rule)
+        assertEquals("prime", top(sig("game", 20 * 60, streak = 12))!!.rule)
+        // 睡前一小时
+        assertEquals("windDown", top(sig("game", 23 * 60, streak = 12), off = setOf("prime"))!!.rule)
+        // 松紧模式限制最重到哪一步
+        assertEquals("wait", RuleEngine.cap("rest", "night", "loose"))
+        assertEquals("rest", RuleEngine.cap("rest", "night", "normal"))
+        assertEquals("reason", RuleEngine.cap("lock", "scroll", "normal"))
+        assertEquals("wait", RuleEngine.cap("reason", "scroll", "loose"))
+        // 跨过半夜的时间段
+        assertTrue(RuleEngine.inWindow(30, 23 * 60 + 30, 7 * 60))
+        assertFalse(RuleEngine.inWindow(12 * 60, 23 * 60 + 30, 7 * 60))
+        assertEquals(23 * 60 + 30, RuleEngine.parseHm("23:30"))
+    }
+
+    @Test
+    fun pickupsAndReturnsAreCounted() {
+        repeat(3) { st.addPickup() }
+        assertEquals(3, st.pickups(30))
+        assertEquals(-1, st.returnedMinutes("x"))
+        st.allow("x", 0)
+        assertEquals(0, st.returnedMinutes("x"))
+        st.block("y", 15)
+        assertTrue(st.blockedUntil("y") > System.currentTimeMillis())
     }
 
     @Test

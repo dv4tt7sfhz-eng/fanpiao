@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 本我守护：只监听「换了哪个窗口」；每30秒由服务自己读一次屏幕文字、截一张图（安卓11以上），只在手机上判断 -->
+<!-- 本我守护：监听「换了哪个窗口」和「滑动了屏幕」（滑动后马上查一次画面）；屏幕文字和截图只在手机上判断 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeViewScrolled"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"

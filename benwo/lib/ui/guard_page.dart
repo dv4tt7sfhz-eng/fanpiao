@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/dates.dart';
+import '../core/rulebook.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
+import 'apps_picker.dart';
 import 'brain_page.dart';
 import 'common.dart';
 import 'library.dart';
@@ -37,6 +39,7 @@ class GuardPageState extends State<GuardPage> {
   Future<void> refresh() async {
     final s = await Guard.status();
     final d = Guard.android ? await Guard.data() : <String, dynamic>{};
+    await RuleBook.all();
     if (!mounted) return;
     setState(() {
       st = s;
@@ -158,8 +161,38 @@ class GuardPageState extends State<GuardPage> {
 
   String _rulesText() {
     final g = widget.store.guard;
-    final n = g.limits.values.where((v) => v > 0).length + (g.contPlay > 0 ? 1 : 0) + g.pages.length;
-    return n == 0 ? '自控规则：每日额度、连续使用就休息、屏蔽页面' : '自控规则（已设 $n 条）';
+    final off = g.rules.values.where((v) => v['on'] == false).length;
+    return '脑科学锁机规则（来自 1000 条知识${off > 0 ? '，关了 $off 条' : ''}）';
+  }
+
+  Future<void> _addWatch() async {
+    final g = widget.store.guard;
+    final picked = await Navigator.of(context).push<List<String>>(MaterialPageRoute(
+        builder: (_) => AppsPickerPage(title: '重点盯防的 App', selected: g.watch, hint: '选你最容易在里面刷到色情内容的 App。这些 App 每 2 秒查一次画面，一滑动就查。')));
+    if (picked == null) return;
+    g.watch = picked;
+    await widget.store.save();
+    if (mounted) setState(() {});
+  }
+
+  String _label(String pkg) {
+    for (final a in apps) {
+      if (a.pkg == pkg) return a.label;
+    }
+    return widget.store.guard.labels[pkg] ?? pkg;
+  }
+
+  /// 画面检查现在多快、最近一小时查了几次
+  Widget _scanStatus() {
+    final sc = st['scan'];
+    if (sc is! Map || st['running'] != true) return const SizedBox();
+    final n = sc['n1h'] is int ? sc['n1h'] as int : 0;
+    final ms = sc['ms'] is int ? sc['ms'] as int : 0;
+    final pkg = '${sc['pkg'] ?? ''}';
+    final now = ms <= 0 || pkg.isEmpty || pkg == 'com.benwo.benwo'
+        ? ''
+        : '；刚才在「${_label(pkg)}」里是每 ${ms % 1000 == 0 ? ms ~/ 1000 : (ms / 1000).toStringAsFixed(1)} 秒一次${sc['alert'] == true ? '（高度警觉）' : ''}';
+    return Padding(padding: const EdgeInsets.only(top: 6), child: Muted('最近一小时查了 $n 次画面$now${sc['low'] == true ? '；电量低，已经放慢' : ''}。'));
   }
 
   /// 本地大脑
@@ -177,7 +210,7 @@ class GuardPageState extends State<GuardPage> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(b.enabled ? '本地大脑已打开' : '本地大脑还没打开', style: const TextStyle(fontWeight: FontWeight.w700)),
-                const Muted('手机里的 Gemma 4，每 30 秒判断你在做什么、要不要拦，不联网。'),
+                const Muted('手机里的 Gemma 4，每 30 秒判断你在做什么、该用哪条脑科学规则，不联网。'),
               ]),
             ),
             const Icon(Icons.chevron_right),
@@ -193,7 +226,7 @@ class GuardPageState extends State<GuardPage> {
     final shot = st['screenshot'] == true;
     return [
       const H2('第一步：打开权限'),
-      _perm('无障碍服务「本我守护」', '用来知道你正在用哪个 App、锁机、每30秒看一眼屏幕。文字和截图只在手机上判断，不会上传。', acc, () => Guard.open('accessibility')),
+      _perm('无障碍服务「本我守护」', '用来知道你正在用哪个 App、锁机、看屏幕判断你在做什么（刷推特、浏览器时每 2 秒一次）。文字和截图只在手机上判断，不会上传。', acc, () => Guard.open('accessibility')),
       _perm('显示在其他应用上层', '用来在你打开被守护的 App 时弹出拦截页。', overlay, () => Guard.open('overlay')),
       _perm('不要省电清理', '有些手机会把后台服务杀掉，建议把「本我」设为不限制。', st['battery'] == true, () => Guard.open('battery')),
       _perm('使用情况访问', '用来统计精确的屏幕使用时间（每个 App 用了多久、拿起手机几次）。', st['usage'] == true, () => Guard.open('usage')),
@@ -212,7 +245,7 @@ class GuardPageState extends State<GuardPage> {
       const H2('第三步：识别和拦截'),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('每30秒识别一次你在干什么'),
+        title: const Text('每 30 秒识别一次你在干什么'),
         subtitle: const Muted('只在手机上判断类别（学习、短视频、游戏等），记进信息饮食报告。'),
         value: g.sample,
         onChanged: (v) {
@@ -237,7 +270,7 @@ class GuardPageState extends State<GuardPage> {
           contentPadding: EdgeInsets.zero,
           title: const Text('用截图识别色情画面'),
           subtitle: Muted(shot
-              ? '每30秒截一张图，交给手机里的图片小模型判断（约 6MB，准确率约 98%）。截图只在内存里用，算完就丢。学习、工具类 App 不截图。'
+              ? '截图交给手机里的图片小模型判断（约 6MB，准确率约 98%）。截图只在内存里用，算完就丢。多久截一次跟着你在干嘛变，见下面的「重点盯防」。'
               : '需要安卓 11 或更新的系统，你的手机暂时用不了。'),
           value: g.nsfwImage && shot,
           onChanged: shot
@@ -265,7 +298,34 @@ class GuardPageState extends State<GuardPage> {
                     }))
                 .toList()),
         const SizedBox(height: 6),
-        const Muted('图片小模型拿不准时，如果打开了本地大脑的「看截图」，会请大脑再看一眼，免得冤枉你；没打开的话，要连续两次都很像才会拦。'),
+        const Muted('图片小模型觉得有点可疑时，会进入「高度警觉」：每秒查一次；如果打开了本地大脑的「看截图」，还会请大脑再看一眼，免得冤枉你。连续两次都很像才会拦。'),
+        const H2('重点盯防'),
+        const Muted('查画面的快慢跟着你在干嘛变：\n· 重点盯防的 App：每 2 秒查一次，一滑动就马上再查；\n· 画面有点可疑：每 1 秒查一次（高度警觉，持续 2 分钟）；\n· 短视频、信息流、视频：每 6 秒；\n· 聊天、购物、游戏等：每 15 秒；\n· 学习、阅读、工具、电话短信：不截图。\n电量低于 15% 又没充电时，放慢一倍（高度警觉最慢 1.5 秒）。'),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('内置的重点盯防名单'),
+          subtitle: const Muted('推特（X）、Reddit、Telegram、Tumblr、Pixiv、Discord、Instagram、Facebook、微博、TikTok、YouTube、Pinterest 和常见的浏览器。'),
+          value: g.watchBuiltIn,
+          onChanged: (v) {
+            g.watchBuiltIn = v;
+            widget.store.save();
+            setState(() {});
+          },
+        ),
+        if (g.watch.isNotEmpty)
+          Wrap(
+              spacing: 6,
+              children: g.watch
+                  .map((p) => InputChip(
+                      label: Text(_label(p)),
+                      onDeleted: () {
+                        g.watch.remove(p);
+                        widget.store.save();
+                        setState(() {});
+                      }))
+                  .toList()),
+        OutlinedButton(onPressed: _addWatch, child: Text(g.watch.isEmpty ? '自己加要重点盯防的 App' : '改自己加的（${g.watch.length} 个）')),
+        _scanStatus(),
       ],
       const H2('第四步：要守护的 App'),
       Muted('已选 ${g.packages.length} 个。排在前面的是短视频、游戏这类最容易停不下来的 App。'),
@@ -284,6 +344,7 @@ class GuardPageState extends State<GuardPage> {
       ...events.map((e) {
         final d = DateTime.fromMillisecondsSinceEpoch(e['t'] is int ? e['t'] as int : 0);
         const kinds = {
+          'rule': '规则',
           'adult': '识别到成人内容',
           'pass': '放行',
           'brain': '本地大脑拦下',
@@ -293,7 +354,10 @@ class GuardPageState extends State<GuardPage> {
           'rest': '连续使用，休息',
           'page': '屏蔽页面',
         };
-        final kind = kinds[e['kind']] ?? '拦截';
+        final rid = '${e['rule'] ?? ''}';
+        final rule = rid.isEmpty || rid == 'open' ? null : RuleBook.byId(rid);
+        var kind = kinds[e['kind']] ?? '拦截';
+        if (rule != null) kind = e['kind'] == 'rule' ? '规则「${rule.name}」${e['act'] != null ? '· ${actName('${e['act']}')}' : ''}' : '$kind · 规则「${rule.name}」';
         final reason = '${e['reason'] ?? ''}';
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
@@ -426,7 +490,7 @@ class _FrictionPageState extends State<FrictionPage> {
         if ('${sum['week'] ?? ''}'.isNotEmpty) Muted('这周的目标：${sum['week']}'),
         if ('${sum['nextTask'] ?? ''}'.isNotEmpty) Muted('下一个任务：${sum['nextTask']}'),
         const SizedBox(height: 12),
-        const LockTipCard(cats: ['手机与碎片化', '多巴胺、奖励与动机', '自控力与冲动', '注意力与专注', '无聊、走神与创造力', '环境设计']),
+        const LockTipCard(rule: 'open'),
         const SizedBox(height: 16),
         FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('回到今天的任务')),
         const SizedBox(height: 8),

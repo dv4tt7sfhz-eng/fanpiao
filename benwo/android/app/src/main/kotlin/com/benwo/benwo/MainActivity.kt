@@ -66,6 +66,7 @@ class MainActivity : FlutterActivity() {
                             "screenshot" to (Build.VERSION.SDK_INT >= 30),
                             "brand" to Build.BRAND,
                             "model" to Build.MODEL,
+                            "scan" to (GuardService.instance?.scanInfo() ?: emptyMap<String, Any>()),
                         )
                     )
                 }
@@ -85,6 +86,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "setConfig" -> {
                     (call.arguments as? String)?.let { st.setConfig(it) }
+                    GuardService.instance?.invalidate()
                     result.success(true)
                 }
                 "apps" -> bg(result) {

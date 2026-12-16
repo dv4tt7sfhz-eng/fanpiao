@@ -20,6 +20,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 拦截页。
@@ -35,10 +38,11 @@ class InterceptActivity : Activity() {
         @Volatile var showing = false
         private val allowMinutes = intArrayOf(0, 15, 10, 5, 2)
 
-        fun start(ctx: Context, pkg: String, level: Int, kind: String, say: String = "", doing: String = "") {
+        fun start(ctx: Context, pkg: String, level: Int, kind: String, say: String = "", doing: String = "", rule: String = "") {
             ctx.startActivity(
                 Intent(ctx, InterceptActivity::class.java)
                     .putExtra("pkg", pkg).putExtra("level", level).putExtra("kind", kind).putExtra("say", say).putExtra("doing", doing)
+                    .putExtra("rule", rule)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             )
         }
@@ -66,6 +70,7 @@ class InterceptActivity : Activity() {
     private var kind = "open"
     private var say = ""
     private var doing = ""
+    private var rule = ""
     private var lock: JSONObject? = null
     private var wait = 0
     private var goBtn: Button? = null
@@ -107,10 +112,13 @@ class InterceptActivity : Activity() {
         say = i.getStringExtra("say") ?: ""
         doing = i.getStringExtra("doing") ?: ""
         lock = i.getStringExtra("lock")?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+        rule = (i.getStringExtra("rule") ?: "").ifEmpty { RuleBook.forKind(kind, lock?.optString("kind") ?: "", lock?.optString("title") ?: "") }
+        tipShift = 0
         thinking = false
         denied = false
         wait = when {
             kind == "lock" || kind == "protect" -> 0
+            blocked() -> 0
             level >= 4 -> 30
             level >= 2 -> 10
             else -> 0
@@ -160,8 +168,16 @@ class InterceptActivity : Activity() {
         addView(col)
     })
 
-    /** 脑科学 1000 条：被拦住的这一刻，看一条和当下有关的 */
-    private fun tipCard(col: LinearLayout, cats: List<String>) {
+    /** 成人内容：这个 App 还在「打不开」的时间里 */
+    private fun blocked() = kind == "adult" && GuardStore(this).blockedUntil(pkg) > System.currentTimeMillis()
+
+    /** 这次是哪条脑科学规则拦的你，依据是哪一条知识（1000 条都挂在规则上，轮流出现） */
+    private fun tipCard(col: LinearLayout, ruleId: String) {
+        val r = RuleBook.rule(this, ruleId)
+        if (r != null) {
+            col.addView(text("脑科学规则：${r.name}", 17f, ink, true, 18))
+            col.addView(text("这条规则：${RuleBook.describe(this, GuardStore(this).config(), ruleId)}", 14f, mute, false, 4))
+        }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(10))
@@ -173,8 +189,9 @@ class InterceptActivity : Activity() {
         val why = text("", 15f, ink, false, 6)
         val how = text("", 15f, ink, true, 6)
         fun fill() {
-            val t = Tips.pick(this, cats, tipShift) ?: run { box.visibility = View.GONE; return }
-            head.text = "脑科学 · ${t.cat} · 证据${t.ev}"
+            val idx = RuleBook.tipIndex(this, ruleId, tipShift)
+            val t = idx?.let { Tips.load(this).getOrNull(it) } ?: run { box.visibility = View.GONE; return }
+            head.text = (if (t.ev == "弱") "你可能不知道" else "依据") + " · 脑科学 #${idx + 1} · ${t.cat} · 证据${t.ev}"
             title.text = t.title
             why.text = t.why
             how.text = "现在可以这样做：${t.how}"
@@ -217,7 +234,7 @@ class InterceptActivity : Activity() {
         val col = column()
         val title = when {
             kind == "adult" -> "这里可能有成人内容"
-            kind == "brain" -> "停一下"
+            kind == "brain" || kind == "rule" -> "停一下"
             kind == "limit" -> "今天的额度用完了"
             kind == "rest" -> "休息一下"
             level >= 4 -> "这一阵先锁住了"
@@ -225,14 +242,16 @@ class InterceptActivity : Activity() {
         }
         col.addView(text(title, 32f, red, true, 0))
         col.addView(text(when (kind) {
-            "adult" -> "「$label」里识别到了成人内容。${if (say.isNotEmpty()) "（依据：$say）" else ""}"
-            "brain" -> "本地大脑觉得你该停一下${if (doing.isNotEmpty()) "：你正在$doing" else "。"}"
+            "adult" -> "「$label」里识别到了成人内容。${if (say.isNotEmpty()) "（$say）" else ""}"
+            "brain", "rule" -> if (doing.isNotEmpty()) "本地大脑看到：你正在$doing" else "「$label」"
             "limit", "rest" -> say
             else -> "你正要打开「$label」· 第${level}级"
         }, 16f, if (kind == "limit" || kind == "rest") ink else mute))
-        if (kind == "brain" && say.isNotEmpty()) col.addView(text("「$say」", 19f, ink, true, 14))
+        if ((kind == "brain" || kind == "rule" || (kind == "open" && rule == "relapse")) && say.isNotEmpty()) col.addView(text("「$say」", 19f, ink, true, 14))
         if (kind == "adult") col.addView(text("成人内容会让大脑习惯更强、更快的刺激，平常的事就越来越没意思。先离开这里，起来走一走、洗把脸。", 15f, mute, false, 12))
-        tipCard(col, Tips.catsFor(kind))
+        val until = GuardStore(this).blockedUntil(pkg)
+        if (blocked()) col.addView(text("「$label」${SimpleDateFormat("HH:mm", Locale.US).format(Date(until))} 以后才能再打开。", 17f, red, true, 12))
+        tipCard(col, rule)
         val week = goal.optString("week")
         val next = goal.optString("nextTask")
         if (week.isNotEmpty()) col.addView(text("这周的目标：$week", 16f, ink, false, 16))
@@ -242,6 +261,13 @@ class InterceptActivity : Activity() {
 
         places(col)
 
+        if (blocked()) {
+            reason = null
+            goBtn = null
+            col.addView(text("返回键 = 回到桌面。", 13f, mute, false, 16).apply { gravity = Gravity.CENTER })
+            show(col)
+            return
+        }
         col.addView(text("还是要用", 20f, ink, true, 28))
         if (level >= 3) {
             if (Brain.ready(this)) col.addView(text("写下理由后，本地大脑会看一看，决定放行几分钟。", 14f, mute))
@@ -361,7 +387,7 @@ class InterceptActivity : Activity() {
         clock = text("", 56f, ink, true, 16)
         col.addView(clock)
         tickClock(l)
-        tipCard(col, Tips.catsFor(kind, l.optString("kind"), l.optString("title")))
+        tipCard(col, rule)
 
         val a = l.optJSONArray("allow")
         if (a != null && a.length() > 0) {

@@ -1,6 +1,10 @@
 // 不依赖界面的逻辑测试：大五人格计分、习惯连续天数、定时锁机的时间窗口、每日小挑战。
 import 'package:benwo/core/dates.dart';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:benwo/core/models.dart';
+import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/core/store.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/data/bigfive.dart';
@@ -87,6 +91,43 @@ void main() {
     test('关掉就不锁', () {
       final x = LockSchedule(start: '00:00', end: '23:59', on: false);
       expect(x.activeUntil(DateTime(2026, 12, 16, 9, 0)), null);
+    });
+  });
+
+  group('脑科学锁机规则', () {
+    test('1000 条知识全部挂在规则上，每条只属于一条规则', () {
+      final tips = jsonDecode(File('assets/tips.json').readAsStringSync()) as List;
+      expect(tips.length, 1000);
+      RuleBook.use(File('assets/rulebook.json').readAsStringSync());
+      final seen = <int>{};
+      return RuleBook.all().then((rules) {
+        for (final r in rules) {
+          for (final t in r.tips) {
+            expect(seen.add(t), true, reason: '#$t 挂在了两条规则上');
+          }
+          expect(RuleBook.groups.contains(r.group), true);
+        }
+        expect(seen.length, 1000);
+        expect(RuleBook.ofTip(367)?.id, 'night', reason: '「睡前刷手机的真问题」是深夜规则的依据');
+        expect(RuleBook.ofTip(45)?.id, 'scroll', reason: '「不确定的奖励最让人停不下来」是无限滚动规则的依据');
+        final scroll = RuleBook.byId('scroll')!;
+        expect(RuleBook.fill(scroll, {'wait': 10}, scroll.when), contains('10 分钟'));
+        expect(RuleBook.fill(scroll, {}, scroll.when), contains('15 分钟'));
+        // 证据强的排在前面
+        final ev = scroll.tips.map((i) => tips[i]['e']).toList();
+        expect(ev.first, '强');
+      });
+    });
+    test('规则设置能存下来', () {
+      final g = GuardConfig()..setRule('scroll', 'wait', 10);
+      g.setRule('move', 'on', false);
+      g.watch = ['com.twitter.android'];
+      final back = GuardConfig.fromJson(jsonDecode(jsonEncode(g.toJson())) as Map);
+      expect(back.ruleCfg('scroll')['wait'], 10);
+      expect(back.ruleOn('move'), false);
+      expect(back.ruleOn('night'), true);
+      expect(back.watch, ['com.twitter.android']);
+      expect(back.watchBuiltIn, true);
     });
   });
 

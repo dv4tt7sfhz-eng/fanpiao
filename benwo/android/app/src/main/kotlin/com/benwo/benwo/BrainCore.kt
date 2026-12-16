@@ -180,6 +180,12 @@ class BrainCore(
         val CATS = listOf("study", "reading", "chat", "tool", "news", "shortvideo", "feed", "video", "game", "shopping", "adult", "other")
         val ACTIONS = listOf("none", "nudge", "wait", "reason", "lock")
 
+        /** 大脑可以引用的脑科学规则（和 assets/rulebook.json 里的编号一致） */
+        val RULES = listOf(
+            "none", "adult", "scroll", "video", "game", "shop", "news", "compare", "night", "windDown", "morning", "prime",
+            "taskFirst", "pickup", "switch", "boredom", "relapse", "studyBreak", "move", "mood",
+        )
+
         /** 解析模型的 JSON；如果被截断（比如结尾少了 }），尽量补好 */
         fun parseJson(s: String): JSONObject {
             val a = s.indexOf('{')
@@ -218,12 +224,14 @@ class BrainCore(
         fun normDecision(j: JSONObject): JSONObject {
             val cat = j.optString("cat").let { if (it in CATS) it else "other" }
             var action = j.optString("action").let { if (it in ACTIONS) it else "none" }
-            if (cat == "adult") action = "lock"
+            var rule = j.optString("rule").let { if (it in RULES) it else "none" }
+            if (cat == "adult") { action = "lock"; rule = "adult" }
             return JSONObject()
                 .put("doing", clean(j.optString("doing")))
                 .put("cat", cat)
                 .put("on_goal", j.optBoolean("on_goal", true))
                 .put("risk", j.optInt("risk", 0).coerceIn(0, 100))
+                .put("rule", rule)
                 .put("action", action)
                 .put("say", clean(j.optString("say")))
         }
@@ -235,9 +243,10 @@ class BrainCore(
                 .put("cat", JSONObject().put("type", "string").put("enum", JSONArray(CATS)))
                 .put("on_goal", JSONObject().put("type", "boolean"))
                 .put("risk", JSONObject().put("type", "integer"))
+                .put("rule", JSONObject().put("type", "string").put("enum", JSONArray(RULES)))
                 .put("action", JSONObject().put("type", "string").put("enum", JSONArray(ACTIONS)))
                 .put("say", JSONObject().put("type", "string")))
-            .put("required", JSONArray(listOf("doing", "cat", "on_goal", "risk", "action", "say")))
+            .put("required", JSONArray(listOf("doing", "cat", "on_goal", "risk", "rule", "action", "say")))
             .toString()
 
         val REASON_SCHEMA = JSONObject()
@@ -259,13 +268,15 @@ class BrainCore(
 
         const val DECIDE_SYS = """你是「本我」App 的本地大脑，运行在用户自己的手机上，不联网。用户装「本我」，是想摆脱碎片化、守住注意力、完成自己的目标。你的任务：判断用户此刻在做什么，以及要不要打扰他。
 
-每次我会告诉你：时间、当前模式、正在用的 App 和类别、屏幕上的部分文字、画面色情检测分数（可能还有一张截图）、最近 30 分钟的使用情况、用户的目标和今天的进度。
+每次我会告诉你：时间、当前模式、正在用的 App 和类别、屏幕上的部分文字、画面色情检测分数（可能还有一张截图）、最近 30 分钟的使用情况、已经触发的脑科学规则、用户的目标和今天的进度。
 
 你要输出 JSON，字段：
 - doing：用户在做什么，具体一点，不超过 20 个字。例如「在抖音刷搞笑短视频」「在百词斩背四级单词」「在微信和同学聊作业」。
 - cat：类别。study 学习，reading 阅读，chat 聊天，tool 工具和生活（地图、付款、外卖、设置），news 新闻，shortvideo 短视频，feed 刷信息流，video 长视频，game 游戏，shopping 购物，adult 色情，other 其他。
 - on_goal：在帮用户完成目标，或者是正常生活需要（学习、工作、联系人、导航、付款、查资料），就是 true；娱乐消遣是 false。
 - risk：0 到 100，继续下去浪费时间、伤害注意力的风险。
+- rule：这次判断依据哪条脑科学规则，从下面选最符合的一条；不需要打扰就写 none。「已经触发的脑科学规则」里有的，优先从里面选。
+  adult 成人内容；scroll 短视频、信息流刷太久；video 视频一集接一集；game 游戏玩太久；shop 冲动购物；news 坏消息一直刷；compare 刷别人的生活容易比较；night 过了睡觉时间还在刷；windDown 快到睡觉时间还在刷；morning 刚起床就刷；prime 精力最好的时段在玩；taskFirst 有任务过了时间还在玩；pickup 频繁拿起手机；switch 来回切换 App；boredom 一无聊就刷；relapse 刚放行又回来刷；studyBreak 学太久该歇一下；move 坐太久该动一动；mood 心情不好时在刷。
 - action：none 不打扰；nudge 轻轻提醒一句；wait 弹出拦截页、等 10 秒冷静；reason 弹出拦截页、要写下理由；lock 锁住、先离开这个 App。
 - say：对用户说的一句话。温和、具体、不说教，不超过 30 个字，最好提到他的目标或下一个任务。
 
@@ -278,14 +289,16 @@ class BrainCore(
    - 连续 30 分钟以上，或者正处在专注、睡觉时间：lock。
 4. 用户刚写了理由被放行，只要还在做理由里说的事，就是 none。
 5. 拿不准的时候，选更轻的那一个，不要冤枉用户。
+6. 要打扰用户（nudge 以上），就一定要选一条 rule；选不出规则，最多 nudge。
 
 例子：
-- 抖音，最近 30 分钟刷了 22 分钟，21:00 的背单词已经过了时间 → {"doing":"在抖音刷搞笑视频","cat":"shortvideo","on_goal":false,"risk":70,"action":"wait","say":"刷了20多分钟了，先把21点的背单词做了吧"}
-- 百词斩，屏幕上是单词和例句 → {"doing":"在百词斩背四级单词","cat":"study","on_goal":true,"risk":5,"action":"none","say":"背得不错，继续保持"}
-- 哔哩哔哩，屏幕上是「线性代数 第3讲」 → {"doing":"在B站看线性代数网课","cat":"study","on_goal":true,"risk":10,"action":"none","say":"认真听课，记得做笔记"}
-- 浏览器里是色情网站 → {"doing":"在看色情网站","cat":"adult","on_goal":false,"risk":95,"action":"lock","say":"先离开这里，起来走一走、洗把脸"}
+- 抖音，最近 30 分钟刷了 22 分钟，21:00 的背单词已经过了时间 → {"doing":"在抖音刷搞笑视频","cat":"shortvideo","on_goal":false,"risk":70,"rule":"taskFirst","action":"wait","say":"刷了20多分钟了，先把21点的背单词做了吧"}
+- 百词斩，屏幕上是单词和例句 → {"doing":"在百词斩背四级单词","cat":"study","on_goal":true,"risk":5,"rule":"none","action":"none","say":"背得不错，继续保持"}
+- 哔哩哔哩，屏幕上是「线性代数 第3讲」 → {"doing":"在B站看线性代数网课","cat":"study","on_goal":true,"risk":10,"rule":"none","action":"none","say":"认真听课，记得做笔记"}
+- 00:40，微博，用户 23:30 睡觉 → {"doing":"深夜在微博刷热搜","cat":"feed","on_goal":false,"risk":80,"rule":"night","action":"reason","say":"已经过了睡觉时间，放下手机吧，明天还要早起"}
+- 浏览器里是色情网站 → {"doing":"在看色情网站","cat":"adult","on_goal":false,"risk":95,"rule":"adult","action":"lock","say":"先离开这里，起来走一走、洗把脸"}
 
-只输出一个 JSON 对象，字段顺序：doing、cat、on_goal、risk、action、say。"""
+只输出一个 JSON 对象，字段顺序：doing、cat、on_goal、risk、rule、action、say。"""
 
         const val REASON_SYS = """你是「本我」App 的本地大脑。用户想打开一个被守护的 App，被拦了下来，写下了现在要用的理由。你来决定放不放行、放行几分钟。
 - 真实、具体、马上要做的事（回老师或同学的消息、查上课要用的资料、付款、导航、交作业、工作）：ok 是 true，minutes 给 5 到 15。

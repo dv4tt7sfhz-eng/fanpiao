@@ -21,11 +21,15 @@ object Classifier {
         "com.xingin.xhs" to "feed", "com.sina.weibo" to "feed", "com.zhihu.android" to "feed",
         "com.baidu.tieba" to "feed", "com.douban.frodo" to "feed", "com.ss.android.article.news" to "feed",
         "com.hupu.games" to "feed",
+        "com.twitter.android" to "feed", "com.instagram.android" to "feed", "com.instagram.barcelona" to "feed",
+        "com.reddit.frontpage" to "feed", "com.facebook.katana" to "feed", "com.tumblr" to "feed", "jp.pxv.android" to "feed",
+        "com.pinterest" to "feed",
         // 新闻
         "com.tencent.news" to "news", "com.netease.newsreader.activity" to "news",
         // 长视频
         "tv.danmaku.bili" to "video", "com.tencent.qqlive" to "video", "com.qiyi.video" to "video",
         "com.youku.phone" to "video", "com.hunantv.imgo.activity" to "video",
+        "com.google.android.youtube" to "video", "com.netflix.mediaclient" to "video",
         // 游戏
         "com.tencent.tmgp.sgame" to "game", "com.tencent.tmgp.pubgmhd" to "game", "com.tencent.jkchess" to "game",
         "com.netease.party" to "game", "com.tencent.lolm" to "game",
@@ -34,6 +38,8 @@ object Classifier {
         "com.jingdong.app.mall" to "shopping", "com.taobao.idlefish" to "shopping",
         // 聊天
         "com.tencent.mm" to "chat", "com.tencent.mobileqq" to "chat",
+        "org.telegram.messenger" to "chat", "org.telegram.messenger.web" to "chat", "org.thunderdog.challegram" to "chat",
+        "com.discord" to "chat", "com.whatsapp" to "chat", "jp.naver.line.android" to "chat",
         // 学习
         "com.youdao.dict" to "study", "com.eusoft.eudic" to "study", "com.duolingo" to "study",
         "com.jiongji.andriod.card" to "study", "com.netease.edu.ucmooc" to "study", "com.chaoxing.mobile" to "study",
@@ -44,9 +50,21 @@ object Classifier {
         "com.alibaba.android.rimet" to "tool", "com.ss.android.lark" to "tool", "cn.wps.moffice_eng" to "tool",
     )
     private val prefixCat = listOf("com.tencent.tmgp." to "game", "com.miHoYo." to "game", "com.hypergryph." to "game")
-    private val browsers = setOf(
+    val BROWSERS = setOf(
         "com.android.chrome", "com.UCMobile", "com.tencent.mtt", "com.quark.browser", "com.huawei.browser",
         "com.heytap.browser", "com.vivo.browser", "com.android.browser", "com.microsoft.emmx", "org.mozilla.firefox",
+        "com.sec.android.app.sbrowser", "com.mi.globalbrowser", "com.opera.browser", "com.opera.mini.native",
+        "com.brave.browser", "mark.via", "mark.via.gp", "com.kiwibrowser.browser", "com.duckduckgo.mobile.android",
+        "org.mozilla.focus", "com.hihonor.baidu.browser", "com.baidu.searchbox", "com.qihoo.browser", "com.oupeng.browser",
+    )
+    private val browsers get() = BROWSERS
+
+    fun isBrowser(p: String) = p in BROWSERS
+
+    /** 浏览器里的无痕 / 隐身模式（这些字只出现在浏览器自己的界面上） */
+    val INCOGNITO = listOf(
+        "无痕模式", "无痕浏览", "无痕窗口", "无痕标签", "隐身模式", "隐身窗口", "隐身标签", "隐私浏览", "私密浏览",
+        "秘密模式", "Incognito", "InPrivate", "Private browsing", "Private tab",
     )
 
     // 成人内容：强词出现一个就算；弱词要出现两个，减少误判（比如新闻里提到「扫黄」）

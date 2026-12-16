@@ -288,7 +288,17 @@ class AppStore extends ChangeNotifier {
   // ---------- 提醒（交给原生守护服务按时发通知） ----------
   Map<String, dynamic> remindJson() {
     final t = todayStr();
+    // 最近的复盘心情（今天或昨天的），给「心情不好时别靠刷」这条规则用
+    var mood = 0;
+    for (final d in [t, addDays(t, -1)]) {
+      final r = reviewOf(d);
+      if (r != null) {
+        mood = r.mood;
+        break;
+      }
+    }
     return {
+      'mood': mood,
       'reviewAt': reviewAt,
       'reviewDone': reviewOf(t) != null ? t : '',
       'retestDue': retestDue,

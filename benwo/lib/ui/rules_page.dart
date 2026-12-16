@@ -1,11 +1,14 @@
-// 自控规则（安卓）：每日额度、连续使用就休息、屏蔽页面。
-// 额度和连续使用按「类别」算：本地大脑打开时，连微信里的视频号也会算进「短视频」。
+// 脑科学锁机规则（安卓）：规则全部来自「脑科学 1000 条」，每条知识都挂在一条规则上。
+// 规则看你在用哪类 App、连续用了多久、几点了、离睡觉多久、最近拿起手机几次……所以是灵活的：
+// 同样刷抖音，下午十分钟没事，半夜就会被拦。每条规则都能开关、改数字、看它的依据。
 import 'package:material_ui/material_ui.dart';
 
+import '../core/rulebook.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'apps_picker.dart';
 import 'common.dart';
+import 'library.dart';
 
 const _limitCats = ['shortvideo', 'feed', 'video', 'game', 'shopping'];
 
@@ -17,6 +20,16 @@ class RulesPage extends StatefulWidget {
 }
 
 class _RulesPageState extends State<RulesPage> {
+  List<BrainRule> rules = [];
+
+  @override
+  void initState() {
+    super.initState();
+    RuleBook.all().then((r) {
+      if (mounted) setState(() => rules = r);
+    });
+  }
+
   Future<void> _save() async {
     await widget.store.save();
     if (mounted) setState(() {});
@@ -53,80 +66,209 @@ class _RulesPageState extends State<RulesPage> {
     await _save();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  bool _on(BrainRule r) => r.id == 'adult' ? widget.store.guard.adultBlock : widget.store.guard.ruleOn(r.id);
+
+  void _setOn(BrainRule r, bool v) {
+    if (r.id == 'adult') {
+      widget.store.guard.adultBlock = v;
+    } else {
+      widget.store.guard.setRule(r.id, 'on', v);
+    }
+    _save();
+  }
+
+  /// 规则下面的小字：这条规则要用到的你的信息
+  String? _needs(BrainRule r) {
+    final p = widget.store.profile;
+    switch (r.id) {
+      case 'night':
+      case 'windDown':
+      case 'morning':
+        return p == null ? '先在目标里填好作息（几点睡、几点起），这条规则才会生效。' : '你的作息：${p.sleep} 睡觉，${p.wake} 起床。';
+      case 'prime':
+        return p == null ? '先在目标里填好作息，这条规则才会生效。' : '你精力最好的时段：${p.focus}。';
+      case 'mood':
+        return '心情来自每天晚上的复盘（1~2 分算低落）。';
+      case 'taskFirst':
+        return '「过了时间」是指今天计划里的任务到点了还没打勾。';
+      case 'open':
+        return '守护名单在「守护」页第四步里选，现在选了 ${widget.store.guard.packages.length} 个。';
+      case 'session':
+      case 'meet':
+        return '在「今天」页点「专注做」或「见面模式」开始。';
+      case 'adult':
+        return '在「守护」页可以调灵敏度；刷推特、浏览器这类 App 时每 2 秒查一次画面，一滑动就查。';
+      case 'incognito':
+        return '只管浏览器。无痕窗口截图是一片黑，本我没法判断里面有没有色情内容。';
+      default:
+        return null;
+    }
+  }
+
+  Widget _chips(List<int> opts, int value, String Function(int) label, void Function(int) pick) => Wrap(
+      spacing: 6,
+      children: opts.map((m) => ChoiceChip(label: Text(label(m)), selected: value == m, onSelected: (_) => pick(m))).toList());
+
+  List<Widget> _extra(BrainRule r) {
     final g = widget.store.guard;
-    return Scaffold(
-      appBar: AppBar(title: const Text('自控规则')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        const Muted('给最容易停不下来的内容定规矩。到了就锁住，真有急事可以等 30 秒、写理由，临时用 2 分钟。'),
-        const H2('每日额度'),
-        const Muted('每天最多用多久。按类别算，比如抖音和快手加起来算「短视频」。'),
-        const SizedBox(height: 8),
-        ..._limitCats.map((c) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(categoryNames[c] ?? c, style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Wrap(
-                    spacing: 6,
-                    children: [0, 15, 30, 60, 90, 120]
-                        .map((m) => ChoiceChip(
-                            label: Text(m == 0 ? '不限' : '$m 分钟'),
-                            selected: (g.limits[c] ?? 0) == m,
-                            onSelected: (_) {
-                              g.limits[c] = m;
-                              _save();
-                            }))
-                        .toList()),
-              ]),
-            )),
-        const H2('连续使用就休息'),
-        const Muted('短视频、信息流、视频、游戏、购物连着刷到时间，就强制休息一会儿。大脑在连续刺激下越刷越停不下来，中间断一下最有用。'),
-        const SizedBox(height: 8),
-        const Text('连续刷多久', style: TextStyle(fontWeight: FontWeight.w700)),
-        Wrap(
-            spacing: 6,
-            children: [0, 10, 15, 20, 30, 45]
-                .map((m) => ChoiceChip(
-                    label: Text(m == 0 ? '不限' : '$m 分钟'),
-                    selected: g.contPlay == m,
-                    onSelected: (_) {
-                      g.contPlay = m;
-                      _save();
-                    }))
-                .toList()),
-        if (g.contPlay > 0) ...[
-          const SizedBox(height: 8),
-          const Text('然后休息多久', style: TextStyle(fontWeight: FontWeight.w700)),
-          Wrap(
-              spacing: 6,
-              children: [5, 10, 15, 20, 30]
-                  .map((m) => ChoiceChip(
-                      label: Text('$m 分钟'),
-                      selected: g.contRest == m,
-                      onSelected: (_) {
-                        g.contRest = m;
-                        _save();
-                      }))
-                  .toList()),
-        ],
-        const H2('屏蔽页面'),
-        const Muted('只屏蔽 App 里的某个页面，别的照常用。比如微信能聊天，但进不了视频号。'),
-        const SizedBox(height: 8),
-        ...g.pages.map((x) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('${x['label']} · 「${x['word']}」'),
-              trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: '删除',
-                  onPressed: () {
-                    g.pages.remove(x);
+    switch (r.id) {
+      case 'limit':
+        return [
+          const SizedBox(height: 6),
+          ..._limitCats.map((c) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(categoryNames[c] ?? c, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  _chips([0, 15, 30, 60, 90, 120], g.limits[c] ?? 0, (m) => m == 0 ? '不限' : '$m 分钟', (m) {
+                    g.limits[c] = m;
                     _save();
                   }),
-            )),
-        OutlinedButton(onPressed: _addPage, child: const Text('添加要屏蔽的页面')),
+                ]),
+              )),
+        ];
+      case 'rest':
+        return [
+          const SizedBox(height: 6),
+          const Text('连续刷多久', style: TextStyle(fontWeight: FontWeight.w700)),
+          _chips([0, 10, 15, 20, 30, 45], g.contPlay, (m) => m == 0 ? '不限' : '$m 分钟', (m) {
+            g.contPlay = m;
+            _save();
+          }),
+          if (g.contPlay > 0) ...[
+            const SizedBox(height: 6),
+            const Text('然后休息多久', style: TextStyle(fontWeight: FontWeight.w700)),
+            _chips([5, 10, 15, 20, 30], g.contRest, (m) => '$m 分钟', (m) {
+              g.contRest = m;
+              _save();
+            }),
+          ],
+        ];
+      case 'page':
+        return [
+          ...g.pages.map((x) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${x['label']} · 「${x['word']}」'),
+                trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: '删除',
+                    onPressed: () {
+                      g.pages.remove(x);
+                      _save();
+                    }),
+              )),
+          OutlinedButton(onPressed: _addPage, child: const Text('添加要屏蔽的页面')),
+        ];
+      default:
+        return [];
+    }
+  }
+
+  Widget _card(BrainRule r) {
+    final g = widget.store.guard;
+    final cfg = g.ruleCfg(r.id);
+    final switchable = !RuleBook.own.contains(r.id) || r.id == 'adult';
+    final on = !switchable || _on(r);
+    final needs = _needs(r);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(r.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            if (switchable) Switch(value: on, onChanged: (v) => _setOn(r, v)),
+          ]),
+          const SizedBox(height: 2),
+          Text('什么时候：${RuleBook.fill(r, cfg, r.when)}'),
+          const SizedBox(height: 2),
+          Text('会怎样：${RuleBook.fill(r, cfg, r.does)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (needs != null) ...[const SizedBox(height: 4), Muted(needs)],
+          if (on)
+            ...r.params.map((p) => Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    _chips(p.opts, RuleBook.param(r, cfg, p.k), (m) => r.id == 'night' && m == 0 ? '不锁' : '$m', (m) {
+                      g.setRule(r.id, p.k, m);
+                      _save();
+                    }),
+                  ]),
+                )),
+          ..._extra(r),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RuleTipsPage(rule: r))),
+              child: Text('依据：${r.tips.length} 条脑科学 ›'),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = rules.fold<int>(0, (a, r) => a + r.tips.length);
+    return Scaffold(
+      appBar: AppBar(title: const Text('脑科学锁机规则')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+        Muted(rules.isEmpty
+            ? '正在读取规则…'
+            : '这 ${rules.length} 条锁机规则全部来自「脑科学 1000 条」：$total 条知识，每一条都挂在一条规则上。规则拦你、提醒你的时候，会告诉你是哪条规则、依据哪条知识。'),
+        const SizedBox(height: 6),
+        const Muted('规则会看你在用哪类 App、连续用了多久、几点了、离睡觉还有多久、最近拿起手机几次。所以是灵活的：同样刷抖音，下午十分钟没事，半夜就会被拦。真有急事，大多数规则都可以等一等、写理由再用一会儿。'),
+        const SizedBox(height: 6),
+        const Muted('最重能到哪一步，还受「松紧模式」限制：宽松最多等 10 秒，正常最多写理由（深夜锁机除外），严格可以锁住。'),
+        for (final grp in RuleBook.groups) ...[
+          H2(grp),
+          ...rules.where((r) => r.group == grp).map(_card),
+        ],
       ]),
+    );
+  }
+}
+
+/// 一条规则的全部依据
+class RuleTipsPage extends StatefulWidget {
+  final BrainRule rule;
+  const RuleTipsPage({super.key, required this.rule});
+  @override
+  State<RuleTipsPage> createState() => _RuleTipsPageState();
+}
+
+class _RuleTipsPageState extends State<RuleTipsPage> {
+  List<Tip> all = [];
+
+  @override
+  void initState() {
+    super.initState();
+    Tips.all().then((a) {
+      if (mounted) setState(() => all = a);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.rule;
+    return Scaffold(
+      appBar: AppBar(title: Text(r.name)),
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        itemCount: r.tips.length + 1,
+        itemBuilder: (c, i) {
+          if (i == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Muted('这条规则有 ${r.tips.length} 条依据。规则每触发一次，拦截页上就换下一条；证据「强」的先出现，「弱」的标成「你可能不知道」，只当参考。'),
+            );
+          }
+          final n = r.tips[i - 1];
+          if (n >= all.length) return const SizedBox();
+          return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1)));
+        },
+      ),
     );
   }
 }

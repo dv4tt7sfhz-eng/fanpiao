@@ -1,12 +1,15 @@
 // 脑科学 1000 条：25 个方面，每条有原理和做法，并标了证据强弱（强 / 中 / 弱）。
+// 每一条都挂在一条锁机规则上（见 rules_page.dart），规则拦你的时候拿出来给你看。
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
+import '../core/rulebook.dart';
 import '../core/store.dart';
 import 'common.dart';
+import 'rules_page.dart';
 
 class Tip {
   final String cat, title, ev, why, how;
@@ -15,14 +18,16 @@ class Tip {
 
 class Tips {
   static List<Tip>? _all;
+
+  /// 测试时直接给内容
+  static void use(String raw) {
+    _all = (jsonDecode(raw) as List).whereType<Map>().map((m) => Tip('${m['c']}', '${m['t']}', '${m['e']}', '${m['w']}', '${m['d']}')).toList();
+  }
+
   static Future<List<Tip>> all() async {
     if (_all != null) return _all!;
     try {
-      final raw = await rootBundle.loadString('assets/tips.json');
-      _all = (jsonDecode(raw) as List)
-          .whereType<Map>()
-          .map((m) => Tip('${m['c']}', '${m['t']}', '${m['e']}', '${m['w']}', '${m['d']}'))
-          .toList();
+      use(await rootBundle.loadString('assets/tips.json'));
     } catch (_) {
       _all = [];
     }
@@ -42,7 +47,13 @@ Color evColor(String e) => e == '强' ? kGood : (e == '中' ? const Color(0xFFE0
 
 class TipView extends StatelessWidget {
   final Tip t;
-  const TipView({super.key, required this.t});
+
+  /// 第几条（1~1000）
+  final int? no;
+
+  /// 挂在哪条锁机规则上（点一下看这条规则）
+  final BrainRule? rule;
+  const TipView({super.key, required this.t, this.no, this.rule});
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -52,7 +63,7 @@ class TipView extends StatelessWidget {
             child: Text('证据${t.ev}', style: TextStyle(color: evColor(t.ev), fontSize: 12, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 8),
-          Expanded(child: Muted(t.cat)),
+          Expanded(child: Muted(no == null ? t.cat : '#$no · ${t.cat}')),
         ]),
         const SizedBox(height: 6),
         Text(t.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -60,41 +71,60 @@ class TipView extends StatelessWidget {
         Text(t.why),
         const SizedBox(height: 4),
         Text('做法：${t.how}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        if (rule != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: ActionChip(
+              avatar: const Icon(Icons.lock_clock_outlined, size: 18),
+              label: Text('用在锁机规则：${rule!.name}'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RuleTipsPage(rule: rule!))),
+            ),
+          ),
       ]);
 }
 
-/// 锁机、专注、拦截时显示的脑科学（按当下的情况挑方面，只挑证据强和中的）
+/// 锁机、专注、拦截时显示的脑科学：用这条锁机规则自己的依据（证据强的先出现）
 class LockTipCard extends StatefulWidget {
-  final List<String> cats;
-  const LockTipCard({super.key, required this.cats});
+  final String rule;
+  const LockTipCard({super.key, required this.rule});
   @override
   State<LockTipCard> createState() => _LockTipCardState();
 }
 
 class _LockTipCardState extends State<LockTipCard> {
-  List<Tip> pool = [];
+  List<Tip> all = [];
+  BrainRule? rule;
   int shift = 0;
 
   @override
   void initState() {
     super.initState();
-    Tips.all().then((a) {
-      var p = a.where((t) => widget.cats.contains(t.cat) && t.ev != '弱').toList();
-      if (p.isEmpty) p = a.where((t) => widget.cats.contains(t.cat)).toList();
-      if (mounted) setState(() => pool = p.isEmpty ? a : p);
+    Future.wait([Tips.all(), RuleBook.all()]).then((_) async {
+      final a = await Tips.all();
+      if (!mounted) return;
+      setState(() {
+        all = a;
+        rule = RuleBook.byId(widget.rule);
+      });
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (pool.isEmpty) return const SizedBox();
+    final r = rule;
+    if (r == null || r.tips.isEmpty || all.isEmpty) return const SizedBox();
     final n = DateTime.now().millisecondsSinceEpoch ~/ 600000; // 每 10 分钟自动换一条
-    final t = pool[(n + shift * 13) % pool.length];
+    final idx = r.tips[(n + shift) % r.tips.length];
+    if (idx >= all.length) return const SizedBox();
+    final t = all[idx];
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
       decoration: BoxDecoration(color: kRed.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('脑科学 · ${t.cat} · 证据${t.ev}', style: const TextStyle(color: kRed, fontSize: 13, fontWeight: FontWeight.w700)),
+        Text('脑科学规则：${r.name}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 2),
+        Text('${t.ev == '弱' ? '你可能不知道' : '依据'} · #${idx + 1} · ${t.cat} · 证据${t.ev}',
+            style: const TextStyle(color: kRed, fontSize: 13, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(t.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
@@ -162,7 +192,8 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   void initState() {
     super.initState();
-    Tips.all().then((a) {
+    Future.wait([Tips.all(), RuleBook.all()]).then((_) async {
+      final a = await Tips.all();
       if (mounted) setState(() => all = a);
     });
   }
@@ -173,9 +204,13 @@ class _LibraryPageState extends State<LibraryPage> {
     for (final t in all) {
       if (!cats.contains(t.cat)) cats.add(t.cat);
     }
-    final list = all
-        .where((t) => (cat.isEmpty || t.cat == cat) && (ev.isEmpty || t.ev == ev) && (q.isEmpty || t.title.contains(q) || t.why.contains(q) || t.how.contains(q)))
-        .toList();
+    final list = [
+      for (var i = 0; i < all.length; i++)
+        if ((cat.isEmpty || all[i].cat == cat) &&
+            (ev.isEmpty || all[i].ev == ev) &&
+            (q.isEmpty || all[i].title.contains(q) || all[i].why.contains(q) || all[i].how.contains(q) || '${i + 1}' == q))
+          i
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('脑科学 1000 条')),
       body: ListView.builder(
@@ -185,6 +220,8 @@ class _LibraryPageState extends State<LibraryPage> {
           if (i == 0) {
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Muted('每条都写了原理和做法。证据「强」= 很多研究都证实过；「中」= 有不错的研究支持；「弱」= 研究还不多，或者结论有争议，当作参考。'),
+              const SizedBox(height: 4),
+              const Muted('每一条都挂在一条锁机规则上：规则拦你的时候，会拿出它的依据给你看。点下面的「用在锁机规则」能看到那条规则。'),
               const SizedBox(height: 10),
               TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: const InputDecoration(hintText: '搜索，比如：睡眠、拖延、背单词', prefixIcon: Icon(Icons.search))),
               const SizedBox(height: 8),
@@ -207,7 +244,8 @@ class _LibraryPageState extends State<LibraryPage> {
               const SizedBox(height: 8),
             ]);
           }
-          return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: list[i - 1])));
+          final n = list[i - 1];
+          return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1, rule: RuleBook.ofTip(n))));
         },
       ),
     );

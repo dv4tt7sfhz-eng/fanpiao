@@ -173,6 +173,13 @@ class GuardConfig {
   /// 屏蔽页面：某个 App 里出现某个词，就退出那个页面 [{pkg, label, word}]
   List<Map<String, String>> pages;
 
+  /// 脑科学锁机规则的开关和数字：{规则: {on: true, wait: 15, ...}}，没写的用默认值
+  Map<String, Map<String, dynamic>> rules;
+
+  /// 重点盯防：画面查得最勤的 App（内置的 + 你自己加的）
+  bool watchBuiltIn;
+  List<String> watch;
+
   GuardConfig(
       {List<String>? packages,
       Map<String, String>? labels,
@@ -184,11 +191,20 @@ class GuardConfig {
       Map<String, int>? limits,
       this.contPlay = 0,
       this.contRest = 10,
-      List<Map<String, String>>? pages})
+      List<Map<String, String>>? pages,
+      Map<String, Map<String, dynamic>>? rules,
+      this.watchBuiltIn = true,
+      List<String>? watch})
       : packages = packages ?? [],
         labels = labels ?? {},
         limits = limits ?? {},
-        pages = pages ?? [];
+        pages = pages ?? [],
+        rules = rules ?? {},
+        watch = watch ?? [];
+
+  bool ruleOn(String id) => rules[id]?['on'] != false;
+  Map<String, dynamic> ruleCfg(String id) => rules[id] ?? const {};
+  void setRule(String id, String k, dynamic v) => (rules[id] ??= {})[k] = v;
   Map<String, dynamic> toJson() => {
         'packages': packages,
         'labels': labels,
@@ -201,6 +217,9 @@ class GuardConfig {
         'contPlay': contPlay,
         'contRest': contRest,
         'pages': pages,
+        'rules': rules,
+        'watchBuiltIn': watchBuiltIn,
+        'watch': watch,
       };
   factory GuardConfig.fromJson(Map m) => GuardConfig(
       packages: _l(m, 'packages').map((e) => '$e').toList(),
@@ -213,7 +232,12 @@ class GuardConfig {
       limits: m['limits'] is Map ? (m['limits'] as Map).map((k, v) => MapEntry('$k', v is int ? v : int.tryParse('$v') ?? 0)) : {},
       contPlay: _i(m, 'contPlay', 0),
       contRest: _i(m, 'contRest', 10),
-      pages: _l(m, 'pages').whereType<Map>().map((e) => e.map((k, v) => MapEntry('$k', '$v'))).toList());
+      pages: _l(m, 'pages').whereType<Map>().map((e) => e.map((k, v) => MapEntry('$k', '$v'))).toList(),
+      rules: m['rules'] is Map
+          ? (m['rules'] as Map).map((k, v) => MapEntry('$k', v is Map ? v.map((a, b) => MapEntry('$a', b)) : <String, dynamic>{}))
+          : {},
+      watchBuiltIn: _b(m, 'watchBuiltIn', true),
+      watch: _l(m, 'watch').map((e) => '$e').toList());
 }
 
 class WeeklyReport {

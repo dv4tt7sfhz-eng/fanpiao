@@ -1,9 +1,11 @@
 // 界面冒烟测试：在电脑上假装是一台安卓手机（360×780），把每个页面都打开一遍，点几个关键按钮，
 // 确认不会报错、不会出现文字挤出屏幕（overflow）。原生部分用假数据代替。
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:benwo/core/dates.dart';
 import 'package:benwo/core/models.dart';
+import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/core/store.dart';
 import 'package:benwo/guard/guard.dart';
@@ -45,6 +47,7 @@ Object? fakeNative(MethodCall c) {
       return {
         'platform': 'android', 'sdk': 34, 'accessibility': true, 'running': true, 'overlay': true, 'battery': false,
         'usage': true, 'notify': false, 'screenshot': true, 'brand': 'Xiaomi', 'model': 'Redmi K80', 'shielded': false,
+        'scan': {'risk': 3, 'ms': 2000, 'n1h': 42, 'alert': false, 'pkg': 'com.ss.android.ugc.aweme', 'low': false},
       };
     case 'apps':
       return jsonEncode([
@@ -65,6 +68,7 @@ Object? fakeNative(MethodCall c) {
           {'t': now - 30000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'kind': 'pass', 'level': 3, 'reason': '老师发了讲解视频', 'minutes': 10},
           {'t': now - 20000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'kind': 'limit', 'reason': '短视频今天用了 60 分钟'},
           {'t': now - 10000, 'kind': 'lockEnd', 'title': '背单词', 'reason': '有急事'},
+          {'t': now - 5000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'kind': 'rule', 'rule': 'night', 'act': 'reason', 'reason': '已经过了你定的睡觉时间 23:30。'},
         ],
         'analyses': [
           {'t': now - 3600000, 'summary': '这一小时刷了 30 分钟短视频', 'risk': 70, 'tighten': 'strict', 'advice': '先做 5 分钟任务'},
@@ -167,6 +171,11 @@ Future<void> scrollAll(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() {
+    // 直接读文件：测试里用 rootBundle 读资源，跨测试会卡住
+    RuleBook.use(File('assets/rulebook.json').readAsStringSync());
+    Tips.use(File('assets/tips.json').readAsStringSync());
+  });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     Guard.testPlatform = 'android';
@@ -212,6 +221,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('脑科学锁机规则：1000 条都挂在规则上，能开关、改数字、看依据', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final s = makeStore();
+    expect((await RuleBook.all()).fold<int>(0, (a, r) => a + r.tips.length), 1000);
+    await show(tester, RulesPage(store: s));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1000 条知识'), findsOneWidget);
+    Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Box)).first;
+    // 关掉「来回切换 App」
+    await tester.scrollUntilVisible(find.text('来回切换 App'), 300);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: card('来回切换 App'), matching: find.byType(Switch)));
+    await tester.pumpAndSettle();
+    expect(s.guard.ruleOn('switch'), false);
+    // 无限滚动：改成刷 10 分钟就等 10 秒
+    await tester.scrollUntilVisible(find.text('无限滚动要停一下'), -300);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: card('无限滚动要停一下'), matching: find.widgetWithText(ChoiceChip, '10')));
+    await tester.pumpAndSettle();
+    expect(s.guard.ruleCfg('scroll')['wait'], 10);
+    expect(find.descendant(of: card('无限滚动要停一下'), matching: find.textContaining('连续刷 10 分钟')), findsOneWidget);
+    // 看依据
+    await tester.tap(find.descendant(of: card('无限滚动要停一下'), matching: find.textContaining('条脑科学')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('这条规则有'), findsOneWidget);
+    expect(find.textContaining('#'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('大五人格：答完 50 题出结果', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
@@ -251,6 +291,8 @@ void main() {
       ..end = now - 1000;
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('时间到'), findsOneWidget);
+    await tester.ensureVisible(find.text('记下来'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('记下来'));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 300));
@@ -291,6 +333,9 @@ void main() {
     s.session = LockSession(kind: 'meet', title: '王同学', start: now, end: now + 3600000, allow: ['com.eg.android.AlipayGphone']);
     await show(tester, SessionPage(store: s));
     expect(find.text('正在和 王同学 见面'), findsOneWidget);
+    // 锁机页上的脑科学每 10 分钟换一条，长短不一样，按钮可能被挤到屏幕下面
+    await tester.ensureVisible(find.text('提前结束'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('提前结束'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.enterText(find.byType(TextField).last, '朋友临时有事');

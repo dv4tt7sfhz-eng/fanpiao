@@ -46,12 +46,15 @@ object Analyzer {
         val topText = (0 until top.length()).mapNotNull { top.optJSONObject(it) }
             .joinToString("、") { "${it.optString("label")}${it.optInt("min")}分钟" }
         val reasons = s.optJSONArray("reasons") ?: JSONArray()
+        val fired = s.optJSONObject("rules") ?: JSONObject()
+        val firedText = fired.keys().asSequence().toList().joinToString("、") { "${RuleBook.rule(ctx, it)?.name ?: it} ${fired.optInt(it)} 次" }
         val goal = st.goal()
         val user = """这是用户过去一小时的手机使用汇总（只有类别和分钟数）：
 - 各类别：${if (parts.isEmpty()) "几乎没用手机" else parts.joinToString("、")}
 - 用得最多的 App：${topText.ifEmpty { "无" }}
 - 被拦下 ${s.optInt("opens")} 次；打开理由：${if (reasons.length() == 0) "无" else (0 until reasons.length()).joinToString("；") { reasons.optString(it) }}
 - 识别到成人内容 ${s.optInt("adult")} 次
+- 触发的脑科学锁机规则：${firedText.ifEmpty { "没有" }}
 - 用户的目标：${goal.optString("title", "未设置")}；本周目标：${goal.optString("week", "无")}；今天任务完成 ${goal.optInt("todayDone")}/${goal.optInt("todayTotal")}${if (goal.optBoolean("behind")) "，有任务过了时间还没做" else ""}
 请判断这一小时的状态，并决定接下来一小时守护该放松、保持还是收紧。语气温和，不批评人。
 只输出 JSON：{"summary":"一句话总结这一小时（不超过40字）","risk":0到100的整数,"tighten":"loose或normal或strict","advice":"一句温和、具体的建议（不超过40字）"}"""

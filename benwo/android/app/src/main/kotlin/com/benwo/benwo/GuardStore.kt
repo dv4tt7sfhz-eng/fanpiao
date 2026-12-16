@@ -52,7 +52,9 @@ class GuardStore(ctx: Context) {
             .map { it.optString("word").trim() }.filter { it.isNotEmpty() }
     }
     fun restUntil(): Long = sp.getLong("restUntil", 0L)
-    fun setRest(until: Long) = sp.edit().putLong("restUntil", until).apply()
+    fun setRest(until: Long, rule: String = "rest") = sp.edit().putLong("restUntil", until).putString("restRule", rule).apply()
+    /** 这次休息是哪条规则定的（rest 连续刷 / night 深夜） */
+    fun restRule(): String = sp.getString("restRule", "rest") ?: "rest"
 
     /** 今天这个类别一共用了几分钟（按 30 秒一次的记录算） */
     fun todayCatMinutes(cat: String): Int = synchronized(lock) {
@@ -64,18 +66,60 @@ class GuardStore(ctx: Context) {
     }
 
     /** 连续刷了几分钟（短视频、信息流、视频、游戏、购物算在一起；中间断开超过 2 分钟就重新算） */
-    fun junkStreakMinutes(junk: Set<String>): Int = synchronized(lock) {
+    fun junkStreakMinutes(junk: Set<String>): Int = streakOf(junk)
+
+    /** 这几类连续用了几分钟（换着 App 用也算连续；中间断开超过 2 分钟就重新算） */
+    fun streakOf(cats: Set<String>): Int = synchronized(lock) {
         val r = arr("recent")
         var secs = 0
         var last = System.currentTimeMillis()
         for (i in r.length() - 1 downTo 0) {
             val o = r.optJSONObject(i) ?: continue
-            if (o.optString("c") !in junk || last - o.optLong("t") > 120_000L) break
+            if (o.optString("c") !in cats || last - o.optLong("t") > 120_000L) break
             secs += o.optInt("s")
             last = o.optLong("t")
         }
         secs / 60
     }
+
+    /** 连续用手机几分钟（不管用什么；中间放下超过 2 分钟就重新算） */
+    fun screenStreakMinutes(): Int = synchronized(lock) {
+        val r = arr("recent")
+        var secs = 0
+        var last = System.currentTimeMillis()
+        for (i in r.length() - 1 downTo 0) {
+            val o = r.optJSONObject(i) ?: continue
+            if (last - o.optLong("t") > 120_000L) break
+            secs += o.optInt("s")
+            last = o.optLong("t")
+        }
+        secs / 60
+    }
+
+    // ---------- 亮屏次数（拿起手机） ----------
+    fun addPickup() = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        val a = arr("pickups")
+        val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val t = a.optLong(i)
+            if (now - t < 2 * HOUR) out.put(t)
+        }
+        out.put(now)
+        sp.edit().putString("pickups", out.toString()).apply()
+    }
+
+    fun pickups(minutes: Int): Int = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        val a = arr("pickups")
+        var n = 0
+        for (i in 0 until a.length()) if (now - a.optLong(i) < minutes * 60_000L) n++
+        n
+    }
+
+    // ---------- 成人内容：识别到以后，这个 App 一段时间打不开 ----------
+    fun block(p: String, minutes: Int) = sp.edit().putLong("block_$p", System.currentTimeMillis() + minutes * 60_000L).apply()
+    fun blockedUntil(p: String): Long = sp.getLong("block_$p", 0L)
 
     /** 当前允许的最严厉程度：loose 最多「等一等」，normal 最多「写理由」，strict 可以锁住 */
     fun strictness(): String = when (mode()) {
@@ -87,6 +131,13 @@ class GuardStore(ctx: Context) {
     fun allow(p: String, minutes: Int, reason: String = "") =
         sp.edit().putLong("allow_$p", System.currentTimeMillis() + minutes * 60_000L).putString("why_$p", reason).apply()
     fun isAllowed(p: String) = sp.getLong("allow_$p", 0L) > System.currentTimeMillis()
+    /** 放行时间到了以后过了几分钟（没放行过、还在放行中、或者到期超过 2 小时：-1） */
+    fun returnedMinutes(p: String): Int {
+        val until = sp.getLong("allow_$p", 0L)
+        val now = System.currentTimeMillis()
+        if (until == 0L || now < until || now - until > 2 * HOUR) return -1
+        return ((now - until) / 60_000L).toInt()
+    }
     fun allowReason(p: String): String = if (isAllowed(p)) sp.getString("why_$p", "") ?: "" else ""
 
     // ---------- 打开次数和拦截级别 ----------
@@ -201,10 +252,12 @@ class GuardStore(ctx: Context) {
         var opens = 0
         var adult = 0
         val reasons = JSONArray()
+        val rules = JSONObject()
         val ev = arr("events")
         for (i in 0 until ev.length()) {
             val o = ev.optJSONObject(i) ?: continue
             if (now - o.optLong("t") > HOUR) continue
+            o.optString("rule").takeIf { it.isNotEmpty() && it != "open" }?.let { rules.put(it, rules.optInt(it) + 1) }
             when (o.optString("kind")) {
                 "open", "brain" -> opens++
                 "adult" -> adult++
@@ -223,7 +276,7 @@ class GuardStore(ctx: Context) {
         apps.entries.sortedByDescending { it.value }.take(3).forEach {
             top.put(JSONObject().put("label", label(it.key)).put("min", (it.value + 30) / 60).put("cat", Classifier.categoryOf(it.key)))
         }
-        JSONObject().put("cats", c).put("top", top).put("opens", opens).put("adult", adult).put("reasons", reasons).put("doings", doings)
+        JSONObject().put("cats", c).put("top", top).put("opens", opens).put("adult", adult).put("reasons", reasons).put("doings", doings).put("rules", rules)
     }
 
     // ---------- 记录 ----------

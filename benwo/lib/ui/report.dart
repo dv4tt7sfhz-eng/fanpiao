@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ai/report.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
+import '../core/rulebook.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'common.dart';
@@ -30,6 +31,7 @@ class ReportPageState extends State<ReportPage> {
     final d = await Guard.data();
     final u = Guard.android ? await Guard.usageDaily(7) : <String, dynamic>{};
     await widget.store.syncSession(d);
+    await RuleBook.all();
     if (mounted) {
       setState(() {
         data = d;
@@ -89,6 +91,7 @@ class ReportPageState extends State<ReportPage> {
           const SizedBox(height: 10),
           Muted('近7天被拦下 ${ev.where((e) => e['kind'] == 'open').length} 次，识别到成人内容 ${ev.where((e) => e['kind'] == 'adult').length} 次。'),
           ..._screen(),
+          ..._rules(ev),
           ..._brain(),
           const H2('每小时分析'),
           const Muted('守护服务开着时，每小时会把这一小时的汇总（只有类别和分钟数，没有屏幕内容）发给 AI，AI 给一句建议，并决定接下来松一点还是紧一点。'),
@@ -153,6 +156,38 @@ class ReportPageState extends State<ReportPage> {
               label: mdCn('${d['date']}'),
               ratio: (d['total'] is int ? d['total'] as int : 0) / maxDay,
               value: hm(d['total'] is int ? d['total'] as int : 0))),
+        ]),
+      ),
+    ];
+  }
+
+  /// 这周哪些脑科学规则拦了你、提醒了你
+  List<Widget> _rules(List<Map> ev) {
+    final n = <String, int>{};
+    for (final e in ev) {
+      final r = '${e['rule'] ?? ''}';
+      if (r.isNotEmpty && r != 'open') n[r] = (n[r] ?? 0) + 1;
+    }
+    if (n.isEmpty) return [];
+    final top = n.entries.toList()..sort((a, b) => b.value - a.value);
+    final max = top.first.value.toDouble();
+    return [
+      const H2('这周的脑科学规则'),
+      Box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Muted('哪些规则拦了你、提醒了你。最常触发的那条，就是你下周最值得改的地方。'),
+          const SizedBox(height: 8),
+          ...top.take(6).map((e) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${RuleBook.byId(e.key)?.name ?? e.key} · ${e.value} 次', style: const TextStyle(fontSize: 14)),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(value: e.value / max, minHeight: 8, color: kRed, backgroundColor: kRed.withValues(alpha: 0.12)),
+                  ),
+                ]),
+              )),
         ]),
       ),
     ];

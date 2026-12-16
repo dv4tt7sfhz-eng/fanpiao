@@ -1,6 +1,7 @@
 // 信息饮食「体检报告」：统计安卓端记录的用量，交给 AI 写成每周报告；没有 AI 时按规则生成。
 import '../core/dates.dart';
 import '../core/models.dart';
+import '../core/rulebook.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'llm.dart';
@@ -62,6 +63,13 @@ class Reporter {
     final ev = events(data, DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch);
     final intercepts = ev.where((e) => e['kind'] == 'open').length;
     final adult = ev.where((e) => e['kind'] == 'adult').length;
+    await RuleBook.all();
+    final fired = <String, int>{};
+    for (final e in ev) {
+      final r = '${e['rule'] ?? ''}';
+      if (r.isNotEmpty && r != 'open') fired[r] = (fired[r] ?? 0) + 1;
+    }
+    final firedText = (fired.entries.toList()..sort((a, b) => b.value - a.value)).map((e) => '${RuleBook.byId(e.key)?.name ?? e.key} ${e.value} 次').join('、');
     final perDay = List.generate(7, (i) {
       final d = addDays(t, -6 + i);
       final x = sum(data, d, d);
@@ -81,6 +89,7 @@ class Reporter {
 $perDay
 【各类别合计】${cats.isEmpty ? '没有数据' : cats}
 【拦截】被拦下 $intercepts 次；识别到成人内容 $adult 次；本地大脑判断 ${brainLog.length} 次，其中拦下 $brainStops 次
+【脑科学锁机规则】${firedText.isEmpty ? '这周没有触发' : firedText}
 【屏幕使用时间】${screen.isEmpty ? '没有数据' : screen}
 【目标情况】${_taskText(s)}
 【练习】专注 ${w['focusCount']} 次共 ${w['focusMin']} 分钟（完整做完 ${w['focusDone']} 次）；见面 ${w['meetCount']} 次共 ${w['meetMin']} 分钟；留白 ${w['blankMin']} 分钟；阅读 ${w['readMin']} 分钟；主动联系别人 ${w['talkCount']} 次

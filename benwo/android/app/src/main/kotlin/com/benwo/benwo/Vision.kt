@@ -53,6 +53,24 @@ object Vision {
     }
 
     /** 缩小成 JPEG，给本地大脑看（长边不超过 maxSide） */
+    /** 画面里有多少是纯黑的（0~1）。无痕窗口、受保护的页面截图时是一片黑 */
+    fun darkRatio(src: Bitmap): Float {
+        val w = 27
+        val h = 48
+        val b = Bitmap.createScaledBitmap(src, w, h, false)
+        val px = IntArray(w * h)
+        b.getPixels(px, 0, w, 0, 0, w, h)
+        if (b != src) b.recycle()
+        var dark = 0
+        for (c in px) {
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val bl = c and 0xFF
+            if (r < 10 && g < 10 && bl < 10) dark++
+        }
+        return dark.toFloat() / px.size
+    }
+
     fun jpeg(src: Bitmap, maxSide: Int = 768, quality: Int = 70): ByteArray {
         val s = maxSide.toFloat() / maxOf(src.width, src.height)
         val w = (src.width * minOf(1f, s)).toInt().coerceAtLeast(1)

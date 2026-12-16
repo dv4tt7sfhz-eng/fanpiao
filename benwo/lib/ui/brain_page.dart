@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
+import '../core/rulebook.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'common.dart';
@@ -45,6 +46,7 @@ class _BrainPageState extends State<BrainPage> {
     if (quiet && !busyDl && st.isNotEmpty) return;
     final d = dev.isEmpty ? await Guard.status() : dev;
     final data = quiet ? null : await Guard.data();
+    await RuleBook.all();
     if (!mounted) return;
     setState(() {
       st = s;
@@ -52,6 +54,12 @@ class _BrainPageState extends State<BrainPage> {
       if (data != null) log = (data['brainLog'] is List ? data['brainLog'] as List : []).whereType<Map>().toList().reversed.take(30).toList();
       widget.store.brainReady = s['ready'] == true;
     });
+  }
+
+  /// 大脑这次依据的脑科学规则
+  String _ruleText(Object? id) {
+    final r = id == null || '$id' == 'none' || '$id'.isEmpty ? null : RuleBook.byId('$id');
+    return r == null ? '' : '（依据规则「${r.name}」）';
   }
 
   Future<void> _set(void Function() f) async {
@@ -77,7 +85,7 @@ class _BrainPageState extends State<BrainPage> {
       final d = r['decision'] is Map ? r['decision'] as Map : {};
       testText = '用 ${r['backend']} 计算，加载用了 ${((r['loadMs'] ?? 0) / 1000).toStringAsFixed(1)} 秒，判断用了 ${((d['ms'] ?? 0) / 1000).toStringAsFixed(1)} 秒。\n'
           '例子：晚上 9 点 40 分，在抖音刷了 22 分钟，任务过了时间还没做。\n'
-          '大脑的判断：${d['doing'] ?? ''} → ${actionNames[d['action']] ?? d['action']}\n'
+          '大脑的判断：${d['doing'] ?? ''} → ${actionNames[d['action']] ?? d['action']}${_ruleText(d['rule'])}\n'
           '它说：「${d['say'] ?? ''}」';
     } catch (e) {
       testText = '没成功：${'$e'.replaceFirst('Exception: ', '')}';
@@ -98,7 +106,7 @@ class _BrainPageState extends State<BrainPage> {
         onRefresh: _refresh,
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
           const Muted('本地大脑是装在你手机里的 AI 模型（谷歌 2026 年出的 Gemma 4）。下载一次以后，不联网也能用：\n'
-              '· 每 30 秒看一眼你在做什么，决定要不要提醒你、拦住你；\n'
+              '· 每 30 秒看一眼你在做什么，按脑科学锁机规则决定要不要提醒你、拦住你（每次都要说出依据哪条规则）；\n'
               '· 你写了打开理由，由它决定放行几分钟；\n'
               '· 截图里可能有色情内容时，帮图片小模型再看一眼，免得冤枉你；\n'
               '· 没填 AI 的 API Key 时，帮你排计划、做每小时分析。\n'
@@ -152,8 +160,8 @@ class _BrainPageState extends State<BrainPage> {
             Muted(b.freq == 'max'
                 ? '不管用什么 App，每 30 秒都判断一次。最准，但更费电、手机会热。'
                 : b.freq == 'save'
-                    ? '换 App 时才判断，最多 10 分钟一次。最省电。'
-                    : '刷短视频、游戏、看视频时每 30 秒判断一次；学习、工具类 App 5 分钟一次；聊天 2 分钟一次。'),
+                    ? '换 App 时才判断，最多 10 分钟一次（重点盯防的 App 2 分钟一次）。最省电。'
+                    : '刷推特这类重点盯防的 App、短视频、游戏、视频时每 30 秒判断一次；学习、工具类 App 5 分钟一次；聊天 2 分钟一次。画面检查另外按风险更快地查，不受这里影响。'),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('让大脑看截图'),
@@ -198,7 +206,7 @@ class _BrainPageState extends State<BrainPage> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${pad2(d.hour)}:${pad2(d.minute)} · ${e['label'] ?? ''} · ${e['doing'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Muted('${actionNames[e['action']] ?? e['action']}${'${e['say'] ?? ''}'.isEmpty ? '' : '：${e['say']}'}（${((e['ms'] ?? 0) / 1000).toStringAsFixed(1)} 秒）'),
+                  Muted('${actionNames[e['action']] ?? e['action']}${_ruleText(e['rule'])}${'${e['say'] ?? ''}'.isEmpty ? '' : '：${e['say']}'}（${((e['ms'] ?? 0) / 1000).toStringAsFixed(1)} 秒）'),
                 ]),
               );
             }),

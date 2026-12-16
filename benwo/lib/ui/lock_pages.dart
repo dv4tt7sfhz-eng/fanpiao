@@ -345,7 +345,7 @@ class _SessionPageState extends State<SessionPage> {
         if (!over) ...[
           Muted(meet ? '手机已经锁住了，只留下你允许的 App。' : '别的 App 已经锁住了。想看手机的时候，先深呼吸一次，回到这件事上。'),
           const SizedBox(height: 12),
-          LockTipCard(cats: meet ? const ['社交与人际连接'] : const ['注意力与专注', '心流与刻意练习', '学习方法与记忆', '深度阅读']),
+          LockTipCard(rule: meet ? 'meet' : 'session'),
           if (!meet && Guard.android) ...[
             const H2('背景声'),
             Wrap(
