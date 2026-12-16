@@ -778,7 +778,7 @@ struct TierScoreView: View {
                 let scs = t.tiers.map { score($0, t) }
                 let best = scs.indices.max { scs[$0].all < scs[$1].all } ?? 0
                 ForEach(Array(t.tiers.enumerated()), id: \.offset) { i, x in card(x, scs[i], i == best, i) }
-                Note8(t: "营养分：蛋白够不够（70%）+ 热量离目标近不近（30%）。价钱分：在今天能花的里面，越省越高，超了往下扣。方便分：样数越少、柜子里现成的越多越高。综合 = 营养 45% + 价钱 35% + 方便 20%。")
+                Note8(t: "外圈营养、中圈价钱、里圈方便。综合 = 营养 45% + 价钱 35% + 方便 20%；超出今天能花的，价钱分会往下扣。")
             } else if loaded { Empty8(t: "现在算不出三档（还没设饭钱或计划）。") } else { Loading8() }
         }
         .task {
