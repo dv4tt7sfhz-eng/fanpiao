@@ -51,7 +51,7 @@ struct Perk10View: View {
         case .oneLine: OneLineView(h: h)
         case .crossover: ListPerk10(items: Lists10.cross, head: "跨界一下", line: "爱吃的东西不用戒，换个做法就能多吃到蛋白。", note: "宿舍没法开火的，可以照着思路去食堂、外卖里挑。")
         case .monthGoal: MonthGoalView()
-        default: EmptyView()
+        default: Perk11View(perk: perk, h: h)
         }
     }
 }

@@ -30,6 +30,8 @@ enum Perk: String, CaseIterable, Identifiable {
     case yearSheet, sickCare, moneyWhere, afterFeast, lateSnack, plating, dailyDare, softNudge, nutriDetail, halfYear, weekShop, canteenCall, statsWeek, imperfect, reverse, zeal
     // 6.14 第十批（Perks10.swift 的 meta10）
     case samePeriod, warmFood, quarter, festival, lazyWay, slowEat, postWorkout, nightMarket, conflict, idealDay, forecast, restToo, studyFood, oneLine, crossover, monthGoal
+    // 6.16 第十一批（Perks11.swift 的 meta11）
+    case checkLog, homeTaste, levelUp, snackShelf, typeLog, texture, burnEat, eventDay, tierScore, moodFood, examMode, vote, missPredict, oneGood, debate, weekendOut
     var id: String { rawValue }
     var owner: String {
         switch self {
