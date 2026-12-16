@@ -192,7 +192,9 @@ class GuardPageState extends State<GuardPage> {
     final now = ms <= 0 || pkg.isEmpty || pkg == 'com.benwo.benwo'
         ? ''
         : '；刚才在「${_label(pkg)}」里是每 ${ms % 1000 == 0 ? ms ~/ 1000 : (ms / 1000).toStringAsFixed(1)} 秒一次${sc['alert'] == true ? '（高度警觉）' : ''}';
-    return Padding(padding: const EdgeInsets.only(top: 6), child: Muted('最近一小时查了 $n 次画面$now${sc['low'] == true ? '；电量低，已经放慢' : ''}。'));
+    return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Muted('最近一小时查了 $n 次画面$now${sc['low'] == true ? '；电量低，已经放慢' : ''}${sc['hot'] == true ? '；手机有点热，已经放慢' : ''}。'));
   }
 
   /// 本地大脑
@@ -300,7 +302,7 @@ class GuardPageState extends State<GuardPage> {
         const SizedBox(height: 6),
         const Muted('图片小模型觉得有点可疑时，会进入「高度警觉」：每秒查一次；如果打开了本地大脑的「看截图」，还会请大脑再看一眼，免得冤枉你。连续两次都很像才会拦。'),
         const H2('重点盯防'),
-        const Muted('查画面的快慢跟着你在干嘛变：\n· 重点盯防的 App：每 2 秒查一次，一滑动就马上再查；\n· 画面有点可疑：每 1 秒查一次（高度警觉，持续 2 分钟）；\n· 短视频、信息流、视频：每 6 秒；\n· 聊天、购物、游戏等：每 15 秒；\n· 学习、阅读、工具、电话短信：不截图。\n电量低于 15% 又没充电时，放慢一倍（高度警觉最慢 1.5 秒）。'),
+        const Muted('查画面的快慢跟着你在干嘛变：\n· 重点盯防的 App：每 2 秒查一次，一滑动就马上再查；\n· 画面有点可疑：每 1 秒查一次（高度警觉，持续 2 分钟）；\n· 短视频、信息流、视频：每 6 秒；\n· 聊天、购物、游戏等：每 15 秒；\n· 学习、阅读、工具、电话短信：不截图。\n电量低于 15% 又没充电时，放慢一倍（高度警觉最慢 1.5 秒）；手机发热时也会放慢。'),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('内置的重点盯防名单'),

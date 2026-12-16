@@ -40,6 +40,10 @@ class AppStore extends ChangeNotifier {
   int retestDays = 60;
   int tipShift = 0;
   bool onboardDone = false;
+
+  /// 规则自动调松紧：哪天跑过、调了什么（最近 30 条）、哪天的提示看过了
+  String adaptDay = '', adaptSeen = '';
+  List<Map<String, dynamic>> adaptLog = [];
   int lastBackup = 0;
 
   /// 本地大脑是否可以用（模型已下载并打开）；由「本地大脑」页面刷新
@@ -92,6 +96,9 @@ class AppStore extends ChangeNotifier {
     retestDays = m['retestDays'] is int ? m['retestDays'] as int : 60;
     tipShift = m['tipShift'] is int ? m['tipShift'] as int : 0;
     onboardDone = m['onboardDone'] == true;
+    adaptDay = '${m['adaptDay'] ?? ''}';
+    adaptSeen = '${m['adaptSeen'] ?? ''}';
+    adaptLog = (m['adaptLog'] is List ? m['adaptLog'] as List : []).whereType<Map>().map((e) => e.map((k, v) => MapEntry('$k', v))).toList();
     lastBackup = m['lastBackup'] is int ? m['lastBackup'] as int : 0;
   }
 
@@ -118,6 +125,9 @@ class AppStore extends ChangeNotifier {
         'retestDays': retestDays,
         'tipShift': tipShift,
         'onboardDone': onboardDone,
+        'adaptDay': adaptDay,
+        'adaptSeen': adaptSeen,
+        'adaptLog': adaptLog,
         'lastBackup': lastBackup,
       };
 
@@ -285,9 +295,9 @@ class AppStore extends ChangeNotifier {
     final end = at ?? DateTime.now().millisecondsSinceEpoch;
     final hi = s.end > s.start ? s.end : s.start;
     final e = end < s.start ? s.start : (end > hi ? hi : end);
-    final mins = ((e - s.start) / 60000).round();
+    final mins = (s.focusedMs(e) / 60000).round();
     final log = FocusLog(
-        t: s.start, minutes: mins, planned: s.minutes, kind: s.kind, title: s.title, who: s.who, completed: completed, note: note, feel: feel);
+        t: s.start, minutes: mins, planned: s.cycle ? s.work * s.rounds : s.minutes, kind: s.kind, title: s.title, who: s.who, completed: completed, note: note, feel: feel);
     focusLogs.insert(0, log);
     session = null;
     return log;

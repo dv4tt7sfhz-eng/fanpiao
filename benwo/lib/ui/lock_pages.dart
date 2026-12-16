@@ -30,6 +30,9 @@ class _FocusPageState extends State<FocusPage> {
   String allowText = '只有电话、短信、闹钟';
   bool strict = false;
 
+  /// 番茄钟循环：0 = 不循环，否则一共几轮（每轮专注 25 分钟、休息 5 分钟）
+  int rounds = 0;
+
   int _defaultMinutes() {
     final m = widget.task?.min ?? 25;
     const opts = [15, 25, 45, 60, 90];
@@ -75,8 +78,19 @@ class _FocusPageState extends State<FocusPage> {
       }
     }
     final now = DateTime.now().millisecondsSinceEpoch;
+    final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
     s.session = LockSession(
-        kind: 'focus', title: title.text.trim(), taskId: widget.task?.id ?? '', who: who, start: now, end: now + minutes * 60000, allow: allow, strict: strict);
+        kind: 'focus',
+        title: title.text.trim(),
+        taskId: widget.task?.id ?? '',
+        who: who,
+        start: now,
+        end: now + total * 60000,
+        allow: allow,
+        strict: strict,
+        work: rounds > 1 ? 25 : 0,
+        rest: rounds > 1 ? 5 : 0,
+        rounds: rounds > 1 ? rounds : 0);
     await s.save();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => SessionPage(store: s)));
@@ -95,10 +109,29 @@ class _FocusPageState extends State<FocusPage> {
         Wrap(
             spacing: 8,
             children: [15, 25, 45, 60, 90]
-                .map((m) => ChoiceChip(label: Text('$m 分钟'), selected: minutes == m, onSelected: (_) => setState(() => minutes = m)))
+                .map((m) => ChoiceChip(
+                    label: Text('$m 分钟'),
+                    selected: rounds == 0 && minutes == m,
+                    onSelected: (_) => setState(() {
+                          minutes = m;
+                          rounds = 0;
+                        })))
                 .toList()),
         const SizedBox(height: 6),
         const Muted('刚开始练，25 分钟最合适；做完休息 5 分钟。'),
+        const SizedBox(height: 10),
+        const Text('或者：番茄钟循环（专注 25 分钟 + 休息 5 分钟）', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Wrap(
+            spacing: 8,
+            children: [2, 3, 4]
+                .map((n) => ChoiceChip(
+                    label: Text('$n 轮（${n * 25 + (n - 1) * 5} 分钟）'),
+                    selected: rounds == n,
+                    onSelected: (v) => setState(() => rounds = v ? n : 0)))
+                .toList()),
+        const SizedBox(height: 4),
+        const Muted('休息的 5 分钟里不锁手机，到点会提醒你回来。大脑专注一段时间后，短暂休息能恢复注意力。'),
         if (Guard.android) ...[
           const H2('专注时还能用的 App'),
           Text(allowText),
@@ -114,7 +147,7 @@ class _FocusPageState extends State<FocusPage> {
           onChanged: (v) => setState(() => strict = v),
         ),
         const SizedBox(height: 12),
-        FilledButton(onPressed: _start, child: Text('开始专注 $minutes 分钟')),
+        FilledButton(onPressed: _start, child: Text(rounds > 1 ? '开始专注（番茄钟 $rounds 轮）' : '开始专注 $minutes 分钟')),
       ]),
     );
   }
@@ -327,22 +360,39 @@ class _SessionPageState extends State<SessionPage> {
       return Scaffold(appBar: AppBar(), body: const Center(child: Text('已经结束了')));
     }
     final meet = s.kind == 'meet';
-    final left = ((s.end - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
-    final over = left <= 0;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final ph = s.cycle ? s.phase(nowMs) : null;
+    // 番茄钟：显示这一段（专注或休息）还剩多久；不循环：显示整个还剩多久
+    final left = ph != null && nowMs < s.end ? (ph.leftMs / 1000).ceil() : ((s.end - nowMs) / 1000).ceil();
+    final over = nowMs >= s.end;
     final hh = left ~/ 3600, mm = (left % 3600) ~/ 60, ss = left % 60;
     final clock = hh > 0 ? '$hh:${pad2(mm)}:${pad2(ss)}' : '${pad2(mm)}:${pad2(ss)}';
+    final resting = ph?.resting == true && !over;
     return Scaffold(
-      appBar: AppBar(title: Text(meet ? '见面中' : '专注中')),
+      appBar: AppBar(title: Text(meet ? '见面中' : (resting ? '休息中' : '专注中'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         if (meet) Text(s.title.isEmpty ? '把手机放一边，看着对方说话。' : '正在和 ${s.title} 见面', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
         if (!meet && s.title.isNotEmpty) Text(s.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+        if (ph != null && !over)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('番茄钟 第 ${ph.round}/${s.rounds} 轮 · ${resting ? '休息 ${s.rest} 分钟' : '专注 ${s.work} 分钟'}',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ),
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Text(over ? '时间到' : clock, style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, color: kRed)),
+            child: Text(over ? '时间到' : clock, style: TextStyle(fontSize: 72, fontWeight: FontWeight.w800, color: resting ? kGood : kRed)),
           ),
         ),
-        if (!over) ...[
+        if (resting) ...[
+          const Muted('休息时间，手机没有锁。起来走一走、喝口水、看看远处；别刷短视频，那不算休息。到点会提醒你回来。'),
+          const SizedBox(height: 12),
+          const LockTipCard(rule: 'studyBreak'),
+          const SizedBox(height: 24),
+          TextButton(onPressed: () => _endEarly(s), child: const Text('不做了，结束这次专注')),
+        ],
+        if (!over && !resting) ...[
           Muted(meet ? '手机已经锁住了，只留下你允许的 App。' : '别的 App 已经锁住了。想看手机的时候，先深呼吸一次，回到这件事上。'),
           const SizedBox(height: 12),
           LockTipCard(rule: meet ? 'meet' : 'session'),

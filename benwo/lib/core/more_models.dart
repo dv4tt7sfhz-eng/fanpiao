@@ -157,11 +157,51 @@ class LockSession {
   int start, end;
   List<String> allow;
   bool strict;
-  LockSession({String? id, this.kind = 'focus', this.title = '', this.taskId = '', this.who = '', required this.start, required this.end, List<String>? allow, this.strict = false})
+
+  /// 番茄钟循环：每轮专注 work 分钟、休息 rest 分钟，一共 rounds 轮（0 = 不循环）
+  int work, rest, rounds;
+  LockSession(
+      {String? id,
+      this.kind = 'focus',
+      this.title = '',
+      this.taskId = '',
+      this.who = '',
+      required this.start,
+      required this.end,
+      List<String>? allow,
+      this.strict = false,
+      this.work = 0,
+      this.rest = 0,
+      this.rounds = 0})
       : id = id ?? newId(),
         allow = allow ?? [];
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'kind': kind, 'title': title, 'taskId': taskId, 'who': who, 'start': start, 'end': end, 'allow': allow, 'strict': strict};
+
+  bool get cycle => work > 0 && rounds > 1;
+
+  /// 番茄钟现在第几轮、是不是在休息、这一段还剩多少毫秒
+  ({int round, bool resting, int leftMs}) phase(int now) {
+    final w = work * 60000, period = (work + rest) * 60000;
+    final off = (now - start).clamp(0, end - start);
+    final idx = (off ~/ period).clamp(0, rounds - 1);
+    final inP = off - idx * period;
+    final resting = inP >= w && idx < rounds - 1;
+    return (round: idx + 1, resting: resting, leftMs: resting ? period - inP : (w - inP).clamp(0, w));
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'kind': kind,
+        'title': title,
+        'taskId': taskId,
+        'who': who,
+        'start': start,
+        'end': end,
+        'allow': allow,
+        'strict': strict,
+        'work': work,
+        'rest': rest,
+        'rounds': rounds,
+      };
   factory LockSession.fromJson(Map m) => LockSession(
       id: _s(m, 'id', newId()),
       kind: _s(m, 'kind', 'focus'),
@@ -171,8 +211,21 @@ class LockSession {
       start: _i(m, 'start'),
       end: _i(m, 'end'),
       allow: _l(m, 'allow').map((e) => '$e').toList(),
-      strict: _b(m, 'strict'));
+      strict: _b(m, 'strict'),
+      work: _i(m, 'work', 0),
+      rest: _i(m, 'rest', 0),
+      rounds: _i(m, 'rounds', 0));
   int get minutes => ((end - start) / 60000).round();
+
+  /// 专注了几分钟（番茄钟不算休息的时间）
+  int focusedMs(int at) {
+    final e = at.clamp(start, end);
+    if (!cycle) return e - start;
+    final w = work * 60000, period = (work + rest) * 60000;
+    final off = e - start;
+    final full = off ~/ period;
+    return full * w + (off - full * period).clamp(0, w);
+  }
   bool get over => DateTime.now().millisecondsSinceEpoch >= end;
 }
 

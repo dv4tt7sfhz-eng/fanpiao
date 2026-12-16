@@ -3,6 +3,7 @@ import 'package:benwo/core/dates.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:benwo/core/adapt.dart';
 import 'package:benwo/core/models.dart';
 import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/core/store.dart';
@@ -128,6 +129,66 @@ void main() {
       expect(back.ruleOn('night'), true);
       expect(back.watch, ['com.twitter.android']);
       expect(back.watchBuiltIn, true);
+    });
+  });
+
+  group('规则自动调松紧', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    test('挪一档：数字大的宽松、数字小的宽松、到头了不动、深夜「不锁」不碰', () {
+      RuleBook.use(File('assets/rulebook.json').readAsStringSync());
+      RuleParam p(String rule, String k) => RuleBook.byId(rule)!.params.firstWhere((x) => x.k == k);
+      expect(RuleAdapt.step(p('scroll', 'wait'), 15, true), 20);
+      expect(RuleAdapt.step(p('scroll', 'wait'), 15, false), 10);
+      expect(RuleAdapt.step(p('scroll', 'wait'), 30, true), isNull);
+      expect(RuleAdapt.step(p('morning', 'after'), 60, true), 30, reason: '起床后的时间窗越短越宽松');
+      expect(RuleAdapt.step(p('night', 'lock'), 10, false), isNull, reason: '不会收紧成「不锁」');
+      expect(RuleAdapt.step(p('night', 'lock'), 20, false), 10);
+      expect(RuleAdapt.step(p('night', 'lock'), 0, true), isNull);
+    });
+    test('说拦错了就放松，老是绕过就收紧；一天只跑一次；固定的、成人内容不动', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      RuleBook.use(File('assets/rulebook.json').readAsStringSync());
+      final s = AppStore();
+      await s.load();
+      s.guard.setRule('compare', 'pin', true);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final events = [
+        for (var i = 0; i < 2; i++) {'t': now - i * 1000, 'kind': 'wrong', 'rule': 'scroll'},
+        for (var i = 0; i < 5; i++) {'t': now - i * 1000, 'kind': 'pass', 'rule': 'pickup'},
+        for (var i = 0; i < 3; i++) {'t': now - i * 1000, 'kind': 'wrong', 'rule': 'compare'},
+        for (var i = 0; i < 3; i++) {'t': now - i * 1000, 'kind': 'wrong', 'rule': 'adult'},
+        {'t': now - 9 * 86400000, 'kind': 'wrong', 'rule': 'night'},
+        {'t': now - 9 * 86400000, 'kind': 'wrong', 'rule': 'night'},
+      ];
+      final n = await RuleAdapt.daily(s, {'events': events});
+      expect(n, 2);
+      expect(s.guard.ruleCfg('scroll')['wait'], 20);
+      expect(s.guard.ruleCfg('scroll')['reason'], 45);
+      expect(s.guard.ruleCfg('pickup')['n'], 6);
+      expect(s.guard.ruleCfg('compare')['min'], isNull, reason: '固定了');
+      expect(s.guard.ruleCfg('adult')['block'], isNull, reason: '成人内容不自动放松');
+      expect(s.guard.ruleCfg('night')['lock'], isNull, reason: '7 天以前的不算');
+      expect(s.adaptLog.first['why'], isNotEmpty);
+      expect(await RuleAdapt.daily(s, {'events': events}), 0, reason: '一天只跑一次');
+    });
+  });
+
+  group('番茄钟', () {
+    test('第几轮、在不在休息、只算专注的时间', () {
+      const m = 60000;
+      final s = LockSession(start: 0, end: (4 * 25 + 3 * 5) * m, work: 25, rest: 5, rounds: 4);
+      expect(s.cycle, true);
+      var ph = s.phase(10 * m);
+      expect((ph.round, ph.resting, ph.leftMs), (1, false, 15 * m));
+      ph = s.phase(27 * m);
+      expect((ph.round, ph.resting, ph.leftMs), (1, true, 3 * m));
+      ph = s.phase(31 * m);
+      expect((ph.round, ph.resting), (2, false));
+      ph = s.phase(114 * m);
+      expect((ph.round, ph.resting), (4, false), reason: '最后一轮专注完就结束，不再休息');
+      expect(s.focusedMs(31 * m), 26 * m);
+      expect(s.focusedMs(s.end), 100 * m);
+      expect(LockSession(start: 0, end: 25 * m).cycle, false);
     });
   });
 

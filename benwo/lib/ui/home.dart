@@ -1,6 +1,7 @@
 // 主框架：底部五个页面（今天 / 计划 / 守护 / 成长 / 报告），「我的」在今天页右上角。第一次打开先填作息和目标。
 import 'package:material_ui/material_ui.dart';
 
+import '../core/adapt.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
@@ -60,7 +61,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Future<void> _onResume() async {
     final s = widget.store;
     if (Guard.ios) await Guard.relockIfNeeded();
-    if (Guard.android) await s.syncSession(await Guard.data());
+    if (Guard.android) {
+      final d = await Guard.data();
+      await s.syncSession(d);
+      final before = s.adaptDay;
+      await RuleAdapt.daily(s, d);
+      if (s.adaptDay != before) await s.save();
+    }
     await Guard.pushConfig(s);
     guardKey.currentState?.refresh();
     reportKey.currentState?.refresh();

@@ -69,6 +69,7 @@ class GuardService : AccessibilityService() {
     private var lastHome = 0L
     private var batteryLow = false
     private var batteryAt = 0L
+    private var hot = 0
 
     private class Cfg(
         val at: Long, val conf: JSONObject, val adult: Boolean, val nsfw: Boolean,
@@ -310,6 +311,11 @@ class GuardService : AccessibilityService() {
         var ms = when (r) { 4 -> 1000L; 3 -> 2000L; 2 -> 6000L; 1 -> 15000L; else -> return 0L }
         if (r < 4) ms = (ms * when (c.sens) { "low" -> 1.5; "high" -> 0.75; else -> 1.0 }).toLong()
         if (lowBattery()) ms = if (r >= 4) 1500L else ms * 2
+        // 手机发热时放慢，免得越查越热
+        when {
+            hot >= 4 -> ms *= 4
+            hot >= 3 -> ms = maxOf(ms * 2, 2000L)
+        }
         return ms
     }
 
@@ -317,6 +323,9 @@ class GuardService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         if (now - batteryAt > 60_000L) {
             batteryAt = now
+            hot = if (Build.VERSION.SDK_INT >= 29) try {
+                (getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus
+            } catch (_: Throwable) { 0 } else 0
             batteryLow = try {
                 val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
                 val lvl = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -505,7 +514,7 @@ class GuardService : AccessibilityService() {
         while (scanLog.isNotEmpty() && now - scanLog.first() > HOUR) scanLog.removeFirst()
         return mapOf(
             "risk" to risk, "ms" to interval, "n1h" to scanLog.size, "alert" to (now < alertUntil),
-            "pkg" to fg, "low" to lowBattery(),
+            "pkg" to fg, "low" to lowBattery(), "hot" to (hot >= 3),
         )
     }
 
@@ -519,6 +528,7 @@ class GuardService : AccessibilityService() {
             try { Notifier.tick(this) } catch (_: Throwable) {}
             lockEndNotice(st, now)
             if (lastMinute % 5 == 0L) BenwoWidget.refresh(this)
+            cycleNotice(st, now)
         }
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!pm.isInteractive) {
@@ -818,6 +828,24 @@ class GuardService : AccessibilityService() {
             st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "page").put("rule", "page").put("reason", "屏蔽了「$w」"))
         }
         return true
+    }
+
+    /** 番茄钟：一轮专注完了提醒休息，休息完了提醒回来 */
+    private fun cycleNotice(st: GuardStore, now: Long) {
+        val s = st.config().optJSONObject("session") ?: return
+        val id = s.optString("id")
+        if (id.isEmpty() || now >= s.optLong("end")) return
+        val ph = st.cyclePhase(s, now) ?: return
+        val key = "cyc_${id}_${ph.round}_${if (ph.resting) "rest" else "work"}"
+        if (!st.cooled(key, 24 * 3_600_000L)) return
+        if (!ph.resting && ph.round == 1) { st.mark(key); return }
+        st.mark(key)
+        val rounds = s.optInt("rounds")
+        if (ph.resting) {
+            Notifier.show(this, 104, "第 ${ph.round}/$rounds 轮专注完成了", "休息 ${s.optInt("rest")} 分钟：起来走一走、看看远处。别刷短视频，那不算休息。", "focus")
+        } else {
+            Notifier.show(this, 104, "回来专注：第 ${ph.round}/$rounds 轮", s.optString("title").ifEmpty { "继续刚才的事" }, "focus")
+        }
     }
 
     /** 专注 / 见面到时间了：发个通知 */

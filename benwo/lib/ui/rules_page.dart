@@ -177,6 +177,40 @@ class _RulesPageState extends State<RulesPage> {
     }
   }
 
+  /// 自动调过的记录和「固定」开关
+  List<Widget> _adaptNote(BrainRule r) {
+    final g = widget.store.guard;
+    if (!g.autoAdapt || r.params.isEmpty || RuleBook.own.contains(r.id) || r.id == 'adult' || r.id == 'incognito') return [];
+    Map<String, dynamic>? last;
+    for (final x in widget.store.adaptLog) {
+      if (x['rule'] == r.id) {
+        last = x;
+        break;
+      }
+    }
+    return [
+      if (last != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Muted('${last['date']} 自动${last['loose'] == true ? '放松' : '收紧'}：${last['change']}（${last['why']}）'),
+        ),
+      Material(
+        type: MaterialType.transparency,
+        child: CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('固定这条的数字，不自动调'),
+          value: g.ruleCfg(r.id)['pin'] == true,
+          onChanged: (v) {
+            g.setRule(r.id, 'pin', v == true);
+            _save();
+          },
+        ),
+      ),
+    ];
+  }
+
   Widget _chips(List<int> opts, int value, String Function(int) label, void Function(int) pick) => Wrap(
       spacing: 6,
       children: opts.map((m) => ChoiceChip(label: Text(label(m)), selected: value == m, onSelected: (_) => pick(m))).toList());
@@ -255,6 +289,7 @@ class _RulesPageState extends State<RulesPage> {
           const SizedBox(height: 2),
           Text('会怎样：${RuleBook.fill(r, cfg, r.does)}', style: const TextStyle(fontWeight: FontWeight.w600)),
           if (needs != null) ...[const SizedBox(height: 4), Muted(needs)],
+          ..._adaptNote(r),
           if ((fired[r.id] ?? 0) > 0 || (wrong[r.id] ?? 0) > 0)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -301,6 +336,16 @@ class _RulesPageState extends State<RulesPage> {
         const Muted('最重能到哪一步，还受「松紧模式」限制：宽松最多等 10 秒，正常最多写理由（深夜锁机除外），严格可以锁住。'),
         const SizedBox(height: 12),
         _problems(),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('让规则自动调松紧'),
+          subtitle: const Muted('每天看一次这周的情况：你说「拦错了」2 次以上，就放松一档；被拦下后写理由绕过去 5 次以上，就收紧一档。同一条 3 天内只调一次。成人内容不会自动放松。'),
+          value: widget.store.guard.autoAdapt,
+          onChanged: (v) {
+            widget.store.guard.autoAdapt = v;
+            _save();
+          },
+        ),
         for (final grp in RuleBook.groups) ...[
           H2(grp),
           ...rules.where((r) => r.group == grp).map(_card),

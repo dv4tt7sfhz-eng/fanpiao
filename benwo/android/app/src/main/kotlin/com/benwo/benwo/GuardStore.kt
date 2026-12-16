@@ -355,6 +355,25 @@ class GuardStore(ctx: Context) {
     fun markNotified(key: String) = sp.edit().putString("nt_$key", today()).apply()
 
     // ---------- 专注 / 见面 / 定时锁机 ----------
+    class Phase(val round: Int, val resting: Boolean, val segmentEnd: Long)
+
+    /** 番茄钟循环：现在第几轮、是不是在休息、这一段到什么时候。不是番茄钟就返回 null */
+    fun cyclePhase(s: JSONObject, now: Long): Phase? {
+        val work = s.optInt("work")
+        val rest = s.optInt("rest")
+        val rounds = s.optInt("rounds")
+        if (work <= 0 || rounds <= 1) return null
+        val start = s.optLong("start")
+        val w = work * 60_000L
+        val period = (work + rest) * 60_000L
+        val off = (now - start).coerceIn(0L, s.optLong("end") - start)
+        val idx = (off / period).coerceIn(0L, rounds - 1L)
+        val inP = off - idx * period
+        val resting = inP >= w && idx < rounds - 1
+        val segEnd = start + idx * period + if (resting) period else w
+        return Phase(idx.toInt() + 1, resting, segEnd)
+    }
+
     /** 现在是不是在锁机中：返回 {id, kind, title, until, allow, strict}，没有就返回 null */
     fun activeLock(): JSONObject? {
         val now = System.currentTimeMillis()
@@ -362,8 +381,14 @@ class GuardStore(ctx: Context) {
         config().optJSONObject("session")?.let { s ->
             val id = s.optString("id")
             if (id.isNotEmpty() && now < s.optLong("end") && !ended.has(id)) {
-                return JSONObject().put("id", id).put("kind", s.optString("kind", "focus")).put("title", s.optString("title"))
-                    .put("until", s.optLong("end")).put("allow", s.optJSONArray("allow") ?: JSONArray()).put("strict", s.optBoolean("strict"))
+                val ph = cyclePhase(s, now)
+                // 番茄钟的休息时间不锁；锁机页的倒计时到这一轮专注结束
+                if (ph == null || !ph.resting) {
+                    return JSONObject().put("id", id).put("kind", s.optString("kind", "focus")).put("title", s.optString("title"))
+                        .put("until", ph?.segmentEnd ?: s.optLong("end")).put("allow", s.optJSONArray("allow") ?: JSONArray())
+                        .put("strict", s.optBoolean("strict"))
+                        .put("round", ph?.round ?: 0).put("rounds", s.optInt("rounds"))
+                }
             }
         }
         val sch = config().optJSONArray("schedules") ?: return null

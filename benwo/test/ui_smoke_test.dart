@@ -264,6 +264,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('番茄钟：选 4 轮开始，显示第几轮；休息时不锁', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final s = makeStore();
+    await show(tester, FocusPage(store: s));
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '4 轮（115 分钟）'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(ChoiceChip, '4 轮（115 分钟）'));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.textContaining('开始专注'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.textContaining('开始专注'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    final x = s.session!;
+    expect((x.work, x.rest, x.rounds), (25, 5, 4));
+    expect(x.end - x.start, 115 * 60000);
+    expect(find.textContaining('番茄钟 第 1/4 轮'), findsOneWidget);
+    // 假装过了 27 分钟：第 1 轮的休息时间
+    final now = DateTime.now().millisecondsSinceEpoch;
+    x
+      ..start = now - 27 * 60000
+      ..end = x.start + 115 * 60000;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('休息中'), findsOneWidget);
+    expect(find.textContaining('手机没有锁'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('冲动冲浪：打分 → 呼吸 → 再打分 → 记下来', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
@@ -317,6 +348,8 @@ void main() {
     final s = makeStore();
     final task = s.goals.first.plan!.days.firstWhere((d) => d.date == todayStr()).tasks.last;
     await show(tester, FocusPage(store: s, task: task));
+    await tester.scrollUntilVisible(find.textContaining('开始专注'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.textContaining('开始专注'));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 300));

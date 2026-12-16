@@ -404,7 +404,7 @@ class InterceptActivity : Activity() {
     private fun pass(st: GuardStore, minutes: Int, why: String, brainSay: String) {
         st.allow(pkg, minutes, why)
         st.addEvent(JSONObject().put("p", pkg).put("label", st.label(pkg)).put("kind", "pass").put("level", level)
-            .put("reason", why).put("minutes", minutes).put("brain", brainSay))
+            .put("reason", why).put("minutes", minutes).put("brain", brainSay).put("rule", rule))
         finish()
     }
 
@@ -421,6 +421,7 @@ class InterceptActivity : Activity() {
             col.addView(text(name, 32f, red, true, 0))
             val t = l.optString("title")
             if (l.optString("kind") == "focus" && t.isNotEmpty()) col.addView(text("这次专注要做：$t", 17f, ink, true, 8))
+            if (l.optInt("rounds") > 1) col.addView(text("番茄钟 第 ${l.optInt("round")}/${l.optInt("rounds")} 轮：这一轮专注完就能休息，休息时不锁手机。", 15f, ink, false, 6))
             if (l.optString("kind") == "meet") col.addView(text(if (t.isNotEmpty()) "正在和 $t 见面。把手机放一边，看着对方说话。" else "把手机放一边，看着对方说话。", 17f, ink, false, 8))
             col.addView(text("「${appLabel(pkg)}」现在不能用。", 16f, mute))
         }

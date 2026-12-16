@@ -183,6 +183,9 @@ class GuardConfig {
   /// 你最想改的毛病（选了以后相关规则自动收紧）
   List<String> problems;
 
+  /// 让规则按这周的情况自动调松紧
+  bool autoAdapt;
+
   GuardConfig(
       {List<String>? packages,
       Map<String, String>? labels,
@@ -198,7 +201,8 @@ class GuardConfig {
       Map<String, Map<String, dynamic>>? rules,
       this.watchBuiltIn = true,
       List<String>? watch,
-      List<String>? problems})
+      List<String>? problems,
+      this.autoAdapt = true})
       : packages = packages ?? [],
         labels = labels ?? {},
         limits = limits ?? {},
@@ -226,6 +230,7 @@ class GuardConfig {
         'watchBuiltIn': watchBuiltIn,
         'watch': watch,
         'problems': problems,
+        'autoAdapt': autoAdapt,
       };
   factory GuardConfig.fromJson(Map m) => GuardConfig(
       packages: _l(m, 'packages').map((e) => '$e').toList(),
@@ -244,7 +249,8 @@ class GuardConfig {
           : {},
       watchBuiltIn: _b(m, 'watchBuiltIn', true),
       watch: _l(m, 'watch').map((e) => '$e').toList(),
-      problems: _l(m, 'problems').map((e) => '$e').toList());
+      problems: _l(m, 'problems').map((e) => '$e').toList(),
+      autoAdapt: _b(m, 'autoAdapt', true));
 }
 
 class WeeklyReport {

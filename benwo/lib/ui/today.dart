@@ -45,6 +45,38 @@ class _TodayPageState extends State<TodayPage> {
     if (mounted) setState(() => guardOn = st['accessibility'] == true);
   }
 
+  /// 规则今天自动调过：告诉你调了什么、为什么
+  Widget _adaptNotice() {
+    final s = widget.store;
+    final t = todayStr();
+    final today = s.adaptLog.where((x) => x['date'] == t).toList();
+    if (today.isEmpty || s.adaptSeen == t) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Box(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('锁机规则自动调整了', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          ...today.map((x) => Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text('「${x['name']}」${x['loose'] == true ? '放松' : '收紧'}：${x['change']}。${x['why']}。'))),
+          Row(children: [
+            TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RulesPage(store: s))).then((_) => setState(() {})),
+                child: const Text('去看规则')),
+            TextButton(
+                onPressed: () async {
+                  s.adaptSeen = t;
+                  await s.save();
+                  if (mounted) setState(() {});
+                },
+                child: const Text('知道了')),
+          ]),
+        ]),
+      ),
+    );
+  }
+
   /// 上手清单：刚开始用时一步步带着做，做完或关掉就不再出现
   Widget _onboard() {
     final s = widget.store;
@@ -294,6 +326,7 @@ class _TodayPageState extends State<TodayPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _onboard(),
+              _adaptNotice(),
               CountdownCard(store: s, onChanged: () => setState(() {})),
               if (sess != null)
                 Padding(

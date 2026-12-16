@@ -271,6 +271,23 @@ class NativeLogicTest {
     }
 
     @Test
+    fun pomodoroLocksOnlyDuringFocus() {
+        val now = System.currentTimeMillis()
+        fun cfg(start: Long) = JSONObject().put("session", JSONObject().put("id", "p1").put("kind", "focus").put("title", "背单词")
+            .put("start", start).put("end", start + 115 * 60_000L).put("allow", JSONArray()).put("strict", false)
+            .put("work", 25).put("rest", 5).put("rounds", 4)).toString()
+        st.setConfig(cfg(now - 10 * 60_000L))
+        val l = st.activeLock()
+        assertNotNull("第 1 轮专注中，要锁", l)
+        assertEquals(1, l!!.optInt("round"))
+        assertEquals(now - 10 * 60_000L + 25 * 60_000L, l.optLong("until"))
+        st.setConfig(cfg(now - 27 * 60_000L))
+        assertNull("第 1 轮的休息时间，不锁", st.activeLock())
+        st.setConfig(cfg(now - 31 * 60_000L))
+        assertEquals(2, st.activeLock()!!.optInt("round"))
+    }
+
+    @Test
     fun goalProgressIsRecomputedFromTheClock() {
         val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         val tasks = JSONArray()
