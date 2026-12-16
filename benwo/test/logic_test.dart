@@ -1,9 +1,12 @@
 // 不依赖界面的逻辑测试：大五人格计分、习惯连续天数、定时锁机的时间窗口、每日小挑战。
 import 'package:benwo/core/dates.dart';
+import 'package:benwo/core/models.dart';
+import 'package:benwo/core/store.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/data/bigfive.dart';
 import 'package:benwo/data/challenges.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('大五人格', () {
@@ -84,6 +87,38 @@ void main() {
     test('关掉就不锁', () {
       final x = LockSchedule(start: '00:00', end: '23:59', on: false);
       expect(x.activeUntil(DateTime(2026, 12, 16, 9, 0)), null);
+    });
+  });
+
+  group('备份和恢复', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    test('导出再恢复，数据一样；API Key 不会被导出', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final a = AppStore();
+      await a.load();
+      a.goals = [Goal(title: '学英语', target: '四级 500 分')];
+      a.habits = [Habit(name: '背单词', cue: '在吃完早饭后')..done.add(todayStr())];
+      a.llm = LlmConfig(apiKey: 'sk-secret-123');
+      a.growthTrait = 'E';
+      final raw = a.exportBackup();
+      expect(raw.contains('sk-secret-123'), false);
+      final b = AppStore();
+      await b.load();
+      b.llm = LlmConfig(apiKey: 'sk-mine');
+      expect(await b.importBackup(raw), isNull);
+      expect(b.goals.first.title, '学英语');
+      expect(b.habits.first.doneOn(todayStr()), true);
+      expect(b.growthTrait, 'E');
+      expect(b.llm.apiKey, 'sk-mine', reason: '恢复时保留这台手机上的 Key');
+    });
+    test('不是备份的内容会被拒绝，原来的数据不变', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final b = AppStore();
+      await b.load();
+      b.goals = [Goal(title: '原来的目标')];
+      expect(await b.importBackup('随便一段文字'), isNotNull);
+      expect(await b.importBackup('{"app":"别的App","data":{}}'), isNotNull);
+      expect(b.goals.first.title, '原来的目标');
     });
   });
 

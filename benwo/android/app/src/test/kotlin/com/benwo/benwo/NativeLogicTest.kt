@@ -169,6 +169,15 @@ class NativeLogicTest {
     }
 
     @Test
+    fun tipsMatchTheSituation() {
+        assertEquals(listOf("睡眠"), Tips.catsFor("lock", "schedule", "睡觉"))
+        assertEquals(listOf("社交与人际连接"), Tips.catsFor("lock", "meet", ""))
+        assertTrue(Tips.catsFor("rest").contains("休息、恢复与自然"))
+        assertTrue(Tips.catsFor("open").contains("手机与碎片化"))
+        assertTrue(Tips.catsFor("lock", "focus", "背单词").contains("注意力与专注"))
+    }
+
+    @Test
     fun remindersDoNotCrash() {
         st.setConfig(JSONObject().put("remind", JSONObject().put("reviewAt", "00:00").put("retestDue", "2000-01-01")
             .put("habits", JSONArray().put(JSONObject().put("id", "h1").put("name", "背单词").put("time", "00:00").put("done", false)))).toString())

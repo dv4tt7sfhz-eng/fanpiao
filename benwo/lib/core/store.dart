@@ -39,6 +39,7 @@ class AppStore extends ChangeNotifier {
   int retestDays = 60;
   int tipShift = 0;
   bool onboardDone = false;
+  int lastBackup = 0;
 
   /// 本地大脑是否可以用（模型已下载并打开）；由「本地大脑」页面刷新
   bool brainReady = false;
@@ -57,28 +58,7 @@ class AppStore extends ChangeNotifier {
     final raw = _sp!.getString(_key);
     if (raw != null) {
       try {
-        final m = jsonDecode(raw) as Map;
-        profile = m['profile'] is Map ? Profile.fromJson(m['profile'] as Map) : null;
-        goals = _list(m, 'goals', Goal.fromJson);
-        activeId = m['activeId'] as String?;
-        if (m['llm'] is Map) llm = LlmConfig.fromJson(m['llm'] as Map);
-        if (m['guard'] is Map) guard = GuardConfig.fromJson(m['guard'] as Map);
-        reports = _list(m, 'reports', WeeklyReport.fromJson);
-        notes = _list(m, 'notes', Note.fromJson);
-        habits = _list(m, 'habits', Habit.fromJson);
-        schedules = _list(m, 'schedules', LockSchedule.fromJson);
-        session = m['session'] is Map ? LockSession.fromJson(m['session'] as Map) : null;
-        focusLogs = _list(m, 'focusLogs', FocusLog.fromJson);
-        bigFive = _list(m, 'bigFive', BigFiveResult.fromJson);
-        growthTrait = '${m['growthTrait'] ?? ''}';
-        challengeLogs = _list(m, 'challengeLogs', ChallengeLog.fromJson);
-        reviews = _list(m, 'reviews', DayReview.fromJson);
-        people = _list(m, 'people', Person.fromJson);
-        if (m['brain'] is Map) brain = BrainSettings.fromJson(m['brain'] as Map);
-        reviewAt = '${m['reviewAt'] ?? '21:30'}';
-        retestDays = m['retestDays'] is int ? m['retestDays'] as int : 60;
-        tipShift = m['tipShift'] is int ? m['tipShift'] as int : 0;
-        onboardDone = m['onboardDone'] == true;
+        _fromMap(jsonDecode(raw) as Map);
       } catch (_) {
         // 数据坏了就从空白开始，不让 App 打不开
       }
@@ -88,33 +68,94 @@ class AppStore extends ChangeNotifier {
     await Guard.pushConfig(this);
   }
 
+  void _fromMap(Map m) {
+    profile = m['profile'] is Map ? Profile.fromJson(m['profile'] as Map) : null;
+    goals = _list(m, 'goals', Goal.fromJson);
+    activeId = m['activeId'] as String?;
+    llm = m['llm'] is Map ? LlmConfig.fromJson(m['llm'] as Map) : LlmConfig();
+    guard = m['guard'] is Map ? GuardConfig.fromJson(m['guard'] as Map) : GuardConfig();
+    reports = _list(m, 'reports', WeeklyReport.fromJson);
+    notes = _list(m, 'notes', Note.fromJson);
+    habits = _list(m, 'habits', Habit.fromJson);
+    schedules = _list(m, 'schedules', LockSchedule.fromJson);
+    session = m['session'] is Map ? LockSession.fromJson(m['session'] as Map) : null;
+    focusLogs = _list(m, 'focusLogs', FocusLog.fromJson);
+    bigFive = _list(m, 'bigFive', BigFiveResult.fromJson);
+    growthTrait = '${m['growthTrait'] ?? ''}';
+    challengeLogs = _list(m, 'challengeLogs', ChallengeLog.fromJson);
+    reviews = _list(m, 'reviews', DayReview.fromJson);
+    people = _list(m, 'people', Person.fromJson);
+    brain = m['brain'] is Map ? BrainSettings.fromJson(m['brain'] as Map) : BrainSettings();
+    reviewAt = '${m['reviewAt'] ?? '21:30'}';
+    retestDays = m['retestDays'] is int ? m['retestDays'] as int : 60;
+    tipShift = m['tipShift'] is int ? m['tipShift'] as int : 0;
+    onboardDone = m['onboardDone'] == true;
+    lastBackup = m['lastBackup'] is int ? m['lastBackup'] as int : 0;
+  }
+
+  Map<String, dynamic> _toMap() => {
+        'profile': profile?.toJson(),
+        'goals': goals.map((g) => g.toJson()).toList(),
+        'activeId': activeId,
+        'llm': llm.toJson(),
+        'guard': guard.toJson(),
+        'reports': reports.take(30).map((r) => r.toJson()).toList(),
+        'notes': notes.take(500).map((n) => n.toJson()).toList(),
+        'habits': habits.map((h) => h.toJson()).toList(),
+        'schedules': schedules.map((x) => x.toJson()).toList(),
+        'session': session?.toJson(),
+        'focusLogs': focusLogs.take(500).map((x) => x.toJson()).toList(),
+        'bigFive': bigFive.take(30).map((x) => x.toJson()).toList(),
+        'growthTrait': growthTrait,
+        'challengeLogs': challengeLogs.take(400).map((x) => x.toJson()).toList(),
+        'reviews': reviews.take(400).map((x) => x.toJson()).toList(),
+        'people': people.map((x) => x.toJson()).toList(),
+        'brain': brain.toJson(),
+        'reviewAt': reviewAt,
+        'retestDays': retestDays,
+        'tipShift': tipShift,
+        'onboardDone': onboardDone,
+        'lastBackup': lastBackup,
+      };
+
   Future<void> save() async {
     notifyListeners();
-    final m = {
-      'profile': profile?.toJson(),
-      'goals': goals.map((g) => g.toJson()).toList(),
-      'activeId': activeId,
-      'llm': llm.toJson(),
-      'guard': guard.toJson(),
-      'reports': reports.take(30).map((r) => r.toJson()).toList(),
-      'notes': notes.take(500).map((n) => n.toJson()).toList(),
-      'habits': habits.map((h) => h.toJson()).toList(),
-      'schedules': schedules.map((x) => x.toJson()).toList(),
-      'session': session?.toJson(),
-      'focusLogs': focusLogs.take(500).map((x) => x.toJson()).toList(),
-      'bigFive': bigFive.take(30).map((x) => x.toJson()).toList(),
-      'growthTrait': growthTrait,
-      'challengeLogs': challengeLogs.take(400).map((x) => x.toJson()).toList(),
-      'reviews': reviews.take(400).map((x) => x.toJson()).toList(),
-      'people': people.map((x) => x.toJson()).toList(),
-      'brain': brain.toJson(),
-      'reviewAt': reviewAt,
-      'retestDays': retestDays,
-      'tipShift': tipShift,
-      'onboardDone': onboardDone,
-    };
-    await _sp?.setString(_key, jsonEncode(m));
+    await _sp?.setString(_key, jsonEncode(_toMap()));
     await Guard.pushConfig(this);
+  }
+
+  // ---------- 备份和恢复 ----------
+  /// 导出备份：所有计划、打卡、复盘、测试结果……为了安全，不包含 AI 的 API Key
+  String exportBackup() {
+    final m = _toMap();
+    final l = Map<String, dynamic>.from(m['llm'] as Map)..['apiKey'] = '';
+    m['llm'] = l;
+    m['session'] = null;
+    return jsonEncode({'app': 'benwo', 'backupVersion': 2, 'exportedAt': DateTime.now().toIso8601String(), 'data': m});
+  }
+
+  /// 从备份恢复：成功返回 null，失败返回原因。现在手机上的 API Key 会保留
+  Future<String?> importBackup(String raw) async {
+    Map m;
+    try {
+      final j = jsonDecode(raw.trim());
+      if (j is! Map || j['app'] != 'benwo' || j['data'] is! Map) return '这不是「本我」的备份文件';
+      m = j['data'] as Map;
+    } catch (_) {
+      return '备份内容不完整，没法读出来';
+    }
+    final key = llm.apiKey;
+    final old = _toMap();
+    try {
+      _fromMap(m);
+      if (llm.apiKey.isEmpty) llm.apiKey = key;
+      if ((goals.isEmpty)) throw const FormatException('备份里没有目标');
+    } catch (e) {
+      _fromMap(old);
+      return '恢复失败：${'$e'.replaceFirst('FormatException: ', '')}';
+    }
+    await save();
+    return null;
   }
 
   DayPlan? dayOf(Goal g, String d) {

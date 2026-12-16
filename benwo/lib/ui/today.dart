@@ -1,4 +1,4 @@
-// 「今天」页：正在进行的专注、今天的任务（可以一键专注）、习惯打卡、今日小挑战、今天的脑科学、
+// 「今天」页：正在进行的专注、今天的任务（可以一键专注）、习惯打卡、今日小挑战、
 // 卡住时怎么办、今天有变化让 AI 调整、晚上复盘。
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +12,6 @@ import 'brain_page.dart';
 import 'common.dart';
 import 'growth.dart';
 import 'habits.dart';
-import 'library.dart';
 import 'lock_pages.dart';
 import 'me.dart';
 import 'practice.dart';
@@ -328,8 +327,6 @@ class _TodayPageState extends State<TodayPage> {
               ...habitsToday.map((h) => HabitTile(store: s, h: h)),
               const H2('今天的小挑战'),
               ChallengeCard(store: s),
-              const H2('今天的脑科学'),
-              TipOfDayCard(store: s),
               const H2('卡住时怎么办'),
               Box(
                 child: Column(

@@ -74,6 +74,7 @@ class InterceptActivity : Activity() {
     private var clock: TextView? = null
     private var thinking = false
     private var denied = false
+    private var tipShift = 0
     private val red = Color.parseColor("#FF4A1C")
     private val ink = Color.parseColor("#111111")
     private val mute = Color.parseColor("#5B5552")
@@ -159,6 +160,42 @@ class InterceptActivity : Activity() {
         addView(col)
     })
 
+    /** 脑科学 1000 条：被拦住的这一刻，看一条和当下有关的 */
+    private fun tipCard(col: LinearLayout, cats: List<String>) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(10))
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.parseColor("#FFF1EC")) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) }
+        }
+        val head = text("", 13f, red, true, 0)
+        val title = text("", 18f, ink, true, 4)
+        val why = text("", 15f, ink, false, 6)
+        val how = text("", 15f, ink, true, 6)
+        fun fill() {
+            val t = Tips.pick(this, cats, tipShift) ?: run { box.visibility = View.GONE; return }
+            head.text = "脑科学 · ${t.cat} · 证据${t.ev}"
+            title.text = t.title
+            why.text = t.why
+            how.text = "现在可以这样做：${t.how}"
+        }
+        fill()
+        box.addView(head)
+        box.addView(title)
+        box.addView(why)
+        box.addView(how)
+        box.addView(Button(this).apply {
+            text = "换一条"
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(red)
+            background = null
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END }
+            setOnClickListener { tipShift++; fill() }
+        })
+        col.addView(box)
+    }
+
     private fun places(col: LinearLayout) {
         col.addView(text("换一个去处", 20f, ink, true, 24))
         col.addView(button("回到今天的任务", true) { openApp("today") })
@@ -195,6 +232,7 @@ class InterceptActivity : Activity() {
         }, 16f, if (kind == "limit" || kind == "rest") ink else mute))
         if (kind == "brain" && say.isNotEmpty()) col.addView(text("「$say」", 19f, ink, true, 14))
         if (kind == "adult") col.addView(text("成人内容会让大脑习惯更强、更快的刺激，平常的事就越来越没意思。先离开这里，起来走一走、洗把脸。", 15f, mute, false, 12))
+        tipCard(col, Tips.catsFor(kind))
         val week = goal.optString("week")
         val next = goal.optString("nextTask")
         if (week.isNotEmpty()) col.addView(text("这周的目标：$week", 16f, ink, false, 16))
@@ -323,6 +361,7 @@ class InterceptActivity : Activity() {
         clock = text("", 56f, ink, true, 16)
         col.addView(clock)
         tickClock(l)
+        tipCard(col, Tips.catsFor(kind, l.optString("kind"), l.optString("title")))
 
         val a = l.optJSONArray("allow")
         if (a != null && a.length() > 0) {
@@ -402,6 +441,7 @@ class InterceptActivity : Activity() {
             return
         }
         GuardStore(this).endLock(l, t)
+        Noise.stop()
         Toast.makeText(this, "已经结束了。下次可以把时间定短一点。", Toast.LENGTH_LONG).show()
         finish()
     }

@@ -1,7 +1,11 @@
 package com.benwo.benwo
 
+import android.app.Activity
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -18,6 +22,7 @@ import org.json.JSONObject
 class MainActivity : FlutterActivity() {
     private var route: String? = null
     private val main = Handler(Looper.getMainLooper())
+    private var pickResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -136,9 +141,71 @@ class MainActivity : FlutterActivity() {
                 "sms" -> {
                     result.success(tryStart(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${call.arguments}"))))
                 }
+                // ---------- 备份和恢复 ----------
+                "backupSave" -> {
+                    val a = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+                    bg(result) { saveBackup("${a["name"]}", "${a["json"]}") }
+                }
+                "backupPick" -> {
+                    pickResult?.success(null)
+                    pickResult = result
+                    try {
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 42)
+                    } catch (_: Exception) {
+                        pickResult = null
+                        result.success(null)
+                    }
+                }
+                // ---------- 白噪音 ----------
+                "noise" -> {
+                    val t = "${call.arguments}"
+                    if (t == "off") Noise.stop() else Noise.start(t)
+                    result.success(Noise.type)
+                }
+                "noiseType" -> result.success(Noise.type)
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** 备份文件存到手机的「下载/本我」文件夹（安卓 10 以上不用存储权限），返回给人看的位置 */
+    private fun saveBackup(name: String, json: String): String {
+        val bytes = json.toByteArray(Charsets.UTF_8)
+        if (Build.VERSION.SDK_INT >= 29) {
+            val cv = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/本我")
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw RuntimeException("没能在「下载」文件夹里新建文件")
+            contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw RuntimeException("没能写入备份文件")
+            return "下载/本我/$name"
+        }
+        val dir = java.io.File(getExternalFilesDir(null) ?: filesDir, "backup").apply { mkdirs() }
+        val f = java.io.File(dir, name)
+        f.writeBytes(bytes)
+        return f.absolutePath
+    }
+
+    @Deprecated("系统选文件的结果")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 42) return
+        val r = pickResult ?: return
+        pickResult = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            r.success(null)
+            return
+        }
+        Thread {
+            val text = try {
+                contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            } catch (_: Exception) {
+                null
+            }
+            main.post { r.success(text) }
+        }.start()
     }
 
     private fun tryStart(i: Intent): Boolean = try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }

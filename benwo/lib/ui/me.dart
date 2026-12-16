@@ -1,10 +1,12 @@
 // 「我的」页：切换和新建目标、修改作息、AI 设置（DeepSeek / 通义千问 / 本地大脑 / 自定义）、本地大脑、提醒、隐私说明。
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/llm.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
+import '../guard/guard.dart';
 import 'brain_page.dart';
 import 'common.dart';
 import 'goal_form.dart';
@@ -14,6 +16,60 @@ class MePage extends StatelessWidget {
   final AppStore store;
   final bool page;
   const MePage({super.key, required this.store, this.page = false});
+
+  String get _fileName {
+    final d = DateTime.now();
+    return '本我备份-${d.year}${pad2(d.month)}${pad2(d.day)}-${pad2(d.hour)}${pad2(d.minute)}.json';
+  }
+
+  Future<void> _backupFile(BuildContext context) async {
+    try {
+      final where = await Guard.backupSave(_fileName, store.exportBackup());
+      store.lastBackup = DateTime.now().millisecondsSinceEpoch;
+      await store.save();
+      if (context.mounted) toast(context, '备份好了：$where');
+    } catch (e) {
+      if (context.mounted) toast(context, '备份失败：${'$e'.replaceFirst('Exception: ', '')}');
+    }
+  }
+
+  Future<bool> _confirm(BuildContext context) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('用备份覆盖现在的数据？'),
+          content: const Text('现在手机里的目标、计划、打卡等会被备份里的内容替换，不能撤销。'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('恢复')),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _restore(BuildContext context, String? raw) async {
+    if (raw == null || raw.trim().isEmpty || !context.mounted) return;
+    if (!await _confirm(context)) return;
+    final err = await store.importBackup(raw);
+    if (context.mounted) toast(context, err ?? '恢复好了。');
+  }
+
+  Future<void> _restoreFile(BuildContext context) async {
+    final raw = await Guard.backupPick();
+    if (context.mounted) await _restore(context, raw);
+  }
+
+  Future<void> _copyBackup(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: store.exportBackup()));
+    store.lastBackup = DateTime.now().millisecondsSinceEpoch;
+    await store.save();
+    if (context.mounted) toast(context, '已经复制。可以粘贴到微信「文件传输助手」或备忘录里保存。');
+  }
+
+  Future<void> _pasteRestore(BuildContext context) async {
+    final raw = (await Clipboard.getData('text/plain'))?.text;
+    if (context.mounted) await _restore(context, raw);
+  }
 
   Future<void> _delete(BuildContext context, Goal g) async {
     final ok = await showDialog<bool>(
@@ -111,6 +167,21 @@ class MePage extends StatelessWidget {
         },
       ),
       const Muted('提醒由「守护」服务发出，要在「守护」页打开通知权限。'),
+      const H2('备份和恢复'),
+      Muted(store.lastBackup == 0
+          ? '还没有备份过。所有数据只存在这台手机里，换手机、重装之前一定要先备份。'
+          : '上次备份：${DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays == 0 ? '今天' : '${DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays} 天前'}'),
+      const SizedBox(height: 8),
+      if (Guard.android) ...[
+        FilledButton.tonal(onPressed: () => _backupFile(context), child: const Text('备份到手机的「下载/本我」文件夹')),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: () => _restoreFile(context), child: const Text('从备份文件恢复')),
+      ],
+      Row(children: [
+        TextButton(onPressed: () => _copyBackup(context), child: const Text('复制备份内容')),
+        TextButton(onPressed: () => _pasteRestore(context), child: const Text('用复制的内容恢复')),
+      ]),
+      const Muted('备份里有目标、计划、打卡、习惯、复盘、人格测试、设置。为了安全，不包含 AI 的 API Key；拦截记录和用量也不在里面。'),
       const H2('隐私'),
       const Muted('计划、打卡、复盘、人格测试和用量记录都存在你的手机里。\n'
           '会发给云端 AI 的只有：你的作息和目标（排计划时）、每小时的用量汇总（只有类别和分钟数）、每周的统计数字。\n'

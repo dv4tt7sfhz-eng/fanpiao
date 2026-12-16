@@ -63,6 +63,50 @@ class TipView extends StatelessWidget {
       ]);
 }
 
+/// 锁机、专注、拦截时显示的脑科学（按当下的情况挑方面，只挑证据强和中的）
+class LockTipCard extends StatefulWidget {
+  final List<String> cats;
+  const LockTipCard({super.key, required this.cats});
+  @override
+  State<LockTipCard> createState() => _LockTipCardState();
+}
+
+class _LockTipCardState extends State<LockTipCard> {
+  List<Tip> pool = [];
+  int shift = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Tips.all().then((a) {
+      var p = a.where((t) => widget.cats.contains(t.cat) && t.ev != '弱').toList();
+      if (p.isEmpty) p = a.where((t) => widget.cats.contains(t.cat)).toList();
+      if (mounted) setState(() => pool = p.isEmpty ? a : p);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (pool.isEmpty) return const SizedBox();
+    final n = DateTime.now().millisecondsSinceEpoch ~/ 600000; // 每 10 分钟自动换一条
+    final t = pool[(n + shift * 13) % pool.length];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      decoration: BoxDecoration(color: kRed.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('脑科学 · ${t.cat} · 证据${t.ev}', style: const TextStyle(color: kRed, fontSize: 13, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text(t.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(t.why),
+        const SizedBox(height: 4),
+        Text('现在可以这样做：${t.how}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => shift++), child: const Text('换一条'))),
+      ]),
+    );
+  }
+}
+
 /// 今天页上的「今天的脑科学」
 class TipOfDayCard extends StatefulWidget {
   final AppStore store;

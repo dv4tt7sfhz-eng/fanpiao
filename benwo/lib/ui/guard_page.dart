@@ -10,6 +10,7 @@ import '../core/store.dart';
 import '../guard/guard.dart';
 import 'brain_page.dart';
 import 'common.dart';
+import 'library.dart';
 import 'lock_pages.dart';
 import 'practice.dart';
 import 'rules_page.dart';
@@ -424,6 +425,8 @@ class _FrictionPageState extends State<FrictionPage> {
         const SizedBox(height: 10),
         if ('${sum['week'] ?? ''}'.isNotEmpty) Muted('这周的目标：${sum['week']}'),
         if ('${sum['nextTask'] ?? ''}'.isNotEmpty) Muted('下一个任务：${sum['nextTask']}'),
+        const SizedBox(height: 12),
+        const LockTipCard(cats: ['手机与碎片化', '多巴胺、奖励与动机', '自控力与冲动', '注意力与专注', '无聊、走神与创造力', '环境设计']),
         const SizedBox(height: 16),
         FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('回到今天的任务')),
         const SizedBox(height: 8),

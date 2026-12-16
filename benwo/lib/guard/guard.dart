@@ -149,6 +149,26 @@ class Guard {
     }
   }
 
+  // ---------- 备份和恢复（安卓） ----------
+  /// 存到手机「下载/本我」文件夹，返回保存的位置；失败抛出原因
+  static Future<String> backupSave(String name, String json) async {
+    try {
+      return await _ch.invokeMethod<String>('backupSave', {'name': name, 'json': json}) ?? '';
+    } on PlatformException catch (e) {
+      throw Exception(e.message ?? '保存失败');
+    } on MissingPluginException {
+      throw Exception('这台手机不支持保存文件');
+    }
+  }
+
+  /// 让你选一个备份文件，返回文件内容；没选就是 null
+  static Future<String?> backupPick() => _call<String>('backupPick');
+
+  // ---------- 白噪音（安卓） ----------
+  /// type：off / white / pink / brown
+  static Future<String> noise(String type) async => await _call<String>('noise', type) ?? 'off';
+  static Future<String> noiseType() async => await _call<String>('noiseType') ?? 'off';
+
   // ---------- iOS ----------
   static Future<bool> requestAuth() async => await _call<bool>('requestAuth') ?? false;
   static Future<int> pickApps() async => await _call<int>('pickApps') ?? 0;

@@ -12,6 +12,7 @@ import '../core/store.dart';
 import '../guard/guard.dart';
 import 'apps_picker.dart';
 import 'common.dart';
+import 'library.dart';
 
 /// 开始一次专注（可以带上今天的某个任务）
 class FocusPage extends StatefulWidget {
@@ -221,6 +222,7 @@ class SessionPage extends StatefulWidget {
 class _SessionPageState extends State<SessionPage> {
   Timer? timer;
   List<AppInfo> apps = [];
+  String noise = 'off';
   int feel = 4;
   bool taskDone = true;
   final note = TextEditingController();
@@ -235,7 +237,15 @@ class _SessionPageState extends State<SessionPage> {
       Guard.listApps().then((a) {
         if (mounted) setState(() => apps = a.where((x) => widget.store.session?.allow.contains(x.pkg) == true).toList());
       });
+      Guard.noiseType().then((t) {
+        if (mounted) setState(() => noise = t);
+      });
     }
+  }
+
+  Future<void> _noise(String t) async {
+    final r = await Guard.noise(t);
+    if (mounted) setState(() => noise = r);
   }
 
   @override
@@ -277,6 +287,7 @@ class _SessionPageState extends State<SessionPage> {
     t?.cancel();
     if (ok != true) return;
     widget.store.finishSession(completed: false, note: ctl.text.trim());
+    await Guard.noise('off');
     await _unshieldIfAuto(s);
     await widget.store.save();
     if (mounted) Navigator.of(context).pop();
@@ -301,6 +312,7 @@ class _SessionPageState extends State<SessionPage> {
     if (s.kind == 'meet') {
       st.notes.insert(0, Note(t: DateTime.now().millisecondsSinceEpoch, kind: 'meet', text: [s.title, note.text.trim()].where((x) => x.isNotEmpty).join('：'), minutes: s.minutes));
     }
+    await Guard.noise('off');
     await _unshieldIfAuto(s);
     await st.save();
     if (!mounted) return;
@@ -332,6 +344,19 @@ class _SessionPageState extends State<SessionPage> {
         ),
         if (!over) ...[
           Muted(meet ? '手机已经锁住了，只留下你允许的 App。' : '别的 App 已经锁住了。想看手机的时候，先深呼吸一次，回到这件事上。'),
+          const SizedBox(height: 12),
+          LockTipCard(cats: meet ? const ['社交与人际连接'] : const ['注意力与专注', '心流与刻意练习', '学习方法与记忆', '深度阅读']),
+          if (!meet && Guard.android) ...[
+            const H2('背景声'),
+            Wrap(
+                spacing: 8,
+                children: const {'off': '不要', 'white': '白噪音', 'pink': '雨声', 'brown': '海浪'}
+                    .entries
+                    .map((e) => ChoiceChip(label: Text(e.value), selected: noise == e.key, onSelected: (_) => _noise(e.key)))
+                    .toList()),
+            const SizedBox(height: 4),
+            const Muted('有的人听着更专心，有的人反而分心，研究结论不一。试一次，觉得有用再用。音量用手机的音量键调。'),
+          ],
           if (apps.isNotEmpty) ...[
             const H2('现在可以用'),
             Wrap(spacing: 8, runSpacing: 8, children: apps.map((a) => OutlinedButton(onPressed: () => Guard.launch(a.pkg), child: Text(a.label))).toList()),
