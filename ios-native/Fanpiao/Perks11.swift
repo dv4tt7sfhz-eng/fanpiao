@@ -1015,7 +1015,7 @@ struct ExamModeView: View {
         }
         .task {
             guard let hs = await model.hist7(1) else { return }
-            let pool = hs.pool.filter { ($0.ck ?? 2) == 0 && $0.p >= 5 && $0.p / max(1, $0.k) >= 0.06 && !$0.id.hasPrefix("o_") && !$0.id.hasPrefix("c_") }.sorted { $0.p > $1.p }
+            let pool = hs.pool.filter { ($0.ck ?? 2) == 0 && $0.p >= 4 && $0.p / max(1, $0.k) >= 0.05 && !$0.id.hasPrefix("o_") && !$0.id.hasPrefix("c_") }.sorted { $0.p > $1.p }
             let gap = max(0, h.T.protein - h.eaten.p)
             var out: [Hist7.Food] = []; var sum = 0.0
             for f in pool where out.count < 5 { if sum >= gap && out.count >= 2 { break }; out.append(f); sum += f.p }
