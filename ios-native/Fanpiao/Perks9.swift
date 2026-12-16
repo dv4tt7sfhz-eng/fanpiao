@@ -50,7 +50,7 @@ struct Perk9View: View {
         case .imperfect: ImperfectView()
         case .reverse: ReverseView()
         case .zeal: ZealView()
-        default: EmptyView()
+        default: Perk10View(perk: perk, h: h)
         }
     }
 }
