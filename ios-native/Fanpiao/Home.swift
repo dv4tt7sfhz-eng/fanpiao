@@ -701,6 +701,7 @@ struct NextMealCard: View {
             .padding(.top, 10)
         }
         .padding(20)
+        .heroPhoto(m.left, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
         // 5.3 影子只算卡片的外形（以前是整张卡片连字一起算，滑动时费劲）
         .background {
             RoundedRectangle(cornerRadius: 30, style: .continuous)
@@ -741,7 +742,8 @@ struct FoodLine: View {
     var big = true
     var body: some View {
         let a = PF.amount(it)
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .center, spacing: 10) {
+            FoodIcon(id: it.id, size: big ? 40 : 32)
             VStack(alignment: .leading, spacing: 3) {
                 Text(it.n).font(.system(size: big ? 19 : 16, weight: .bold)).foregroundStyle(.white)
                 if let h = PF.hint(it.n) {

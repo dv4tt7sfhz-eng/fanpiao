@@ -54,6 +54,19 @@ struct Backdrop: View {
             // 6.5 钛与光：纯黑里飘着几团很淡的冷白光雾（玻璃卡片要有东西可以透、可以折射，不然发灰）
             ZStack {
                 Color.black
+                // 6.15 底图（ChatGPT 画的）：黑底上几团慢慢散开的冷白、钛银光，带一点拉丝纹和颗粒，
+                // 玻璃卡片下面终于有东西可以透。和光雾一起往反方向挪（比光雾多放大一点，挪的时候不露边）
+                if let bg = UIImage(named: "bgTi") {
+                    // 放进 overlay：撑满的图不会把整页撑大（6.10.2 的坑）
+                    Color.clear.overlay {
+                        Image(uiImage: bg).resizable().scaledToFill()
+                            .scaleEffect(1.12)
+                            .opacity(0.9)
+                            .modifier(MistParallax())
+                    }
+                    .clipped()
+                    .accessibilityHidden(true)
+                }
                 // 6.6 光雾在最远的一层：手机一歪往反方向挪一点（比卡片上的光动得少）
                 ZStack {
                     RadialGradient(colors: [Color(hex: 0x8e9bb0).opacity(0.22), .clear], center: UnitPoint(x: 0.1, y: -0.02), startRadius: 0, endRadius: 380)

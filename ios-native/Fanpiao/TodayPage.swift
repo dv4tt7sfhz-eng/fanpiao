@@ -1197,6 +1197,8 @@ struct ItemLine: View {
             }
             .frame(width: 22, height: 22)
             .animation(.spring(response: 0.34, dampingFraction: 0.62), value: on)
+            // 6.15 食物的 3D 小图（吃过的淡一点）
+            FoodIcon(id: item.id, size: 30).opacity(on ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 2) {
                 T(item.n, 14, .semibold, on ? hx(0x6a6a6e) : hx(0xf2eded))
                     .strikethrough(on, color: hx(0x6a6a6e))

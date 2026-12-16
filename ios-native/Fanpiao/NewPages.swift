@@ -80,6 +80,7 @@ private struct StockRow: View {
     let it: StockItem
     var body: some View {
         HStack(spacing: 12) {
+            FoodIcon(id: it.id, size: 38)
             VStack(alignment: .leading, spacing: 4) {
                 Text(it.n).font(.subheadline.weight(.bold))
                 Text(L.stockEach(unitWord(it.u), it.price, it.p)).font(.caption).foregroundStyle(Palette.ink2)

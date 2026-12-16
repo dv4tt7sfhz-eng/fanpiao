@@ -1046,7 +1046,8 @@ struct HSHero: View {
                 .padding(.top, 2)
                 VStack(spacing: compact ? 8 : 11) {
                     ForEach(f.left.prefix(compact ? 3 : 4), id: \.rowID) { it in
-                        HStack(alignment: .firstTextBaseline) {
+                        HStack(alignment: .center, spacing: 10) {
+                            FoodIcon(id: it.id, size: compact ? 30 : 36)
                             Text(it.n).font(.system(size: compact ? 15.5 : 17, weight: .bold)).lineLimit(1)
                             Spacer(minLength: 8)
                             Text(PF.amount(it).0).font(.system(size: compact ? 14.5 : 16, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
@@ -1064,6 +1065,7 @@ struct HSHero: View {
             }
             .foregroundStyle(.white)
             .padding(compact ? 18 : 20)
+            .heroPhoto(f.left, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
             .glassCard(cornerRadius: 32, tint: PS.hero.opacity(0.55))
             .id(f.id)
             .transition(.cardSwap)
@@ -1406,7 +1408,8 @@ struct HSTicket: View {
                     .buttonStyle(.press(0.97))
                     VStack(spacing: 10) {
                         ForEach(f.left.prefix(4), id: \.rowID) { it in
-                            HStack(alignment: .firstTextBaseline) {
+                            HStack(alignment: .center, spacing: 10) {
+                                FoodIcon(id: it.id, size: 36)
                                 Text(it.n).font(.system(size: 17, weight: .bold)).lineLimit(1)
                                 Spacer(minLength: 8)
                                 Text(PF.amount(it).0).font(.system(size: 15.5, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
@@ -1437,6 +1440,7 @@ struct HSTicket: View {
                 Capsule().fill(LinearGradient(colors: Look.gold ? [hx(0xb98200), hx(0xffe680), hx(0xb98200)] : [hx(0xffd27a), hx(0xff8a90), hx(0xb48cff)], startPoint: .leading, endPoint: .trailing))
                     .frame(height: 2).padding(.horizontal, 40).padding(.top, 1).opacity(0.7)
             }
+            .heroPhoto(f.left, in: TicketShape(radius: 30, notchFromBottom: stub))
             .glassIn(TicketShape(radius: 30, notchFromBottom: stub), tint: PS.hero.opacity(0.55))
             .id(f.id)
             .transition(.cardSwap)
