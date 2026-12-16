@@ -429,6 +429,10 @@ class _SessionPageState extends State<SessionPage> {
           TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: meet ? '记一句今天聊了什么（可以不写）' : '记一句收获（可以不写）')),
           const SizedBox(height: 12),
           FilledButton(onPressed: () => _finish(s), child: const Text('记下来')),
+          if (!meet) ...[
+            const SizedBox(height: 6),
+            const Muted('记下来以后，可以在「成长」页生成专注分享卡。'),
+          ],
         ],
       ]),
     );

@@ -28,6 +28,8 @@ import 'package:benwo/ui/practice.dart';
 import 'package:benwo/ui/report.dart';
 import 'package:benwo/ui/review.dart';
 import 'package:benwo/ui/rules_page.dart';
+import 'package:benwo/ui/selftest.dart';
+import 'package:benwo/ui/share_card.dart';
 import 'package:benwo/ui/today.dart';
 import 'package:benwo/ui/urge.dart';
 import 'package:flutter/services.dart';
@@ -51,6 +53,17 @@ Object? fakeNative(MethodCall c) {
         'usage': true, 'notify': false, 'screenshot': true, 'brand': 'Xiaomi', 'model': 'Redmi K80', 'shielded': false,
         'scan': {'risk': 3, 'ms': 2000, 'n1h': 42, 'alert': false, 'pkg': 'com.ss.android.ugc.aweme', 'low': false},
       };
+    case 'selfTest':
+      return jsonEncode({
+        'device': 'Xiaomi Redmi K80，安卓 15（SDK 35），运行内存约 12GB',
+        'app': '2.4.0',
+        'brandTip': '小米 / 红米：设置 → 应用设置 → 应用管理 → 本我 → 省电策略选「无限制」',
+        'items': [
+          {'id': 'accessibility', 'name': '无障碍服务「本我守护」', 'ok': true, 'detail': '在运行', 'fix': 'accessibility'},
+          {'id': 'battery', 'name': '不要省电清理', 'ok': false, 'detail': '可能会被手机在后台杀掉', 'fix': 'battery'},
+          {'id': 'brain', 'name': '本地大脑', 'ok': null, 'detail': '没打开'},
+        ],
+      });
     case 'apps':
       return jsonEncode([
         {'pkg': 'com.ss.android.ugc.aweme', 'label': '抖音', 'cat': 'shortvideo'},
@@ -214,6 +227,8 @@ void main() {
       '新目标': GoalFormPage(store: s, first: true),
       '留白': PracticePage(store: s, mode: 'blank'),
       '冲动冲浪': UrgePage(store: s),
+      '守护体检': const SelfTestPage(),
+      '专注分享卡': ShareCardPage(store: s),
       '倒数日': CountdownPage(store: s),
       '阅读': PracticePage(store: s, mode: 'read'),
     };
@@ -292,6 +307,17 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('休息中'), findsOneWidget);
     expect(find.textContaining('手机没有锁'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('守护体检：显示有几项要处理，能复制结果', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await show(tester, const SelfTestPage());
+    expect(find.text('有 1 项要处理'), findsOneWidget);
+    expect(find.text('去打开'), findsOneWidget);
+    expect(find.textContaining('Redmi K80'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

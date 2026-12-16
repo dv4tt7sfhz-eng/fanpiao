@@ -111,6 +111,11 @@ class MainActivity : FlutterActivity() {
                 }
                 // ---------- 本地大脑 ----------
                 "brainStatus" -> result.success(Brain.status(this).toString())
+                "selfTest" -> {
+                    // 守护服务的数据只在主线程里读
+                    val info = GuardService.instance?.selfInfo()
+                    bg(result) { SelfTest.run(this, info).toString() }
+                }
                 "modelDownload" -> {
                     val a = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
                     result.success(ModelManager.download(this, "${a["id"]}", "${a["src"] ?: "ms"}", a["cellular"] == true))
@@ -159,6 +164,21 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                 }
+                // ---------- 专注分享卡 ----------
+                "shareImage" -> {
+                    val a = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+                    val bytes = a["png"] as? ByteArray
+                    val name = "${a["name"] ?: "本我.png"}"
+                    if (bytes == null) result.success(null) else bg(result) {
+                        val (where, uri) = saveImage(name, bytes)
+                        if (uri != null) main.post {
+                            tryStart(Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "分享到"))
+                        }
+                        where
+                    }
+                }
                 // ---------- 白噪音 ----------
                 "noise" -> {
                     val t = "${call.arguments}"
@@ -169,6 +189,24 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** 分享卡存到相册的「本我」文件夹（安卓 10 以上不用存储权限）。返回（给人看的位置，能分享的地址） */
+    private fun saveImage(name: String, png: ByteArray): Pair<String, Uri?> {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val cv = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/本我")
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: throw RuntimeException("没能在相册里新建图片")
+            contentResolver.openOutputStream(uri)?.use { it.write(png) } ?: throw RuntimeException("没能写入图片")
+            return "相册/本我/$name" to uri
+        }
+        val dir = java.io.File(getExternalFilesDir(null) ?: filesDir, "share").apply { mkdirs() }
+        val f = java.io.File(dir, name)
+        f.writeBytes(png)
+        return f.absolutePath to null
     }
 
     /** 备份文件存到手机的「下载/本我」文件夹（安卓 10 以上不用存储权限），返回给人看的位置 */

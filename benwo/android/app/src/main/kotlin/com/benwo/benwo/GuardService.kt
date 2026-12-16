@@ -45,6 +45,7 @@ class GuardService : AccessibilityService() {
     private var lastDecidedPkg = ""
     private var lastDecideAt = 0L
     private var lastMinute = -1L
+    private var lastSampleAt = 0L
     private val nsfwHits = HashMap<String, Int>()
     private val brainCat = HashMap<String, Pair<String, Long>>()
     private val switchLog = ArrayDeque<Long>()
@@ -508,6 +509,13 @@ class GuardService : AccessibilityService() {
         return true
     }
 
+    /** 守护体检用：上次识别、上次大脑判断、最近一小时查了几次画面 */
+    fun selfInfo(): JSONObject {
+        val m = scanInfo()
+        return JSONObject().put("lastSample", lastSampleAt).put("lastDecide", lastDecideAt)
+            .put("n1h", m["n1h"] as Int).put("hot", m["hot"] as Boolean).put("low", m["low"] as Boolean)
+    }
+
     /** 给 App 看：现在多久查一次画面、最近一小时查了几次 */
     fun scanInfo(): Map<String, Any> {
         val now = System.currentTimeMillis()
@@ -523,6 +531,7 @@ class GuardService : AccessibilityService() {
     private fun sample() {
         val st = GuardStore(this)
         val now = System.currentTimeMillis()
+        lastSampleAt = now
         if (now / 60_000L != lastMinute) {
             lastMinute = now / 60_000L
             try { Notifier.tick(this) } catch (_: Throwable) {}

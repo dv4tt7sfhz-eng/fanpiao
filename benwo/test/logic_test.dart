@@ -7,6 +7,7 @@ import 'package:benwo/core/adapt.dart';
 import 'package:benwo/core/models.dart';
 import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/core/store.dart';
+import 'package:benwo/ui/share_card.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/data/bigfive.dart';
 import 'package:benwo/data/challenges.dart';
@@ -170,6 +171,23 @@ void main() {
       expect(s.guard.ruleCfg('night')['lock'], isNull, reason: '7 天以前的不算');
       expect(s.adaptLog.first['why'], isNotEmpty);
       expect(await RuleAdapt.daily(s, {'events': events}), 0, reason: '一天只跑一次');
+    });
+  });
+
+  group('专注分享卡', () {
+    test('连续专注天数：今天没专注就从昨天往回数', () {
+      final s = AppStore();
+      final t = todayStr();
+      int at(String d) => DateTime.parse('${d}T10:00:00').millisecondsSinceEpoch;
+      s.focusLogs = [
+        FocusLog(t: at(addDays(t, -1)), minutes: 25),
+        FocusLog(t: at(addDays(t, -2)), minutes: 25),
+        FocusLog(t: at(addDays(t, -4)), minutes: 25),
+        FocusLog(t: at(addDays(t, -1)), minutes: 30, kind: 'meet'),
+      ];
+      expect(focusStreak(s, t), 2);
+      s.focusLogs.add(FocusLog(t: at(t), minutes: 10));
+      expect(focusStreak(s, t), 3);
     });
   });
 

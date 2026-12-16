@@ -12,6 +12,7 @@ import 'library.dart';
 import 'lock_pages.dart';
 import 'people.dart';
 import 'practice.dart';
+import 'share_card.dart';
 import 'urge.dart';
 
 /// 今天的小挑战卡片（今天页和成长页都用）
@@ -133,6 +134,7 @@ class GrowthPage extends StatelessWidget {
       _practice(context, '找人聊天', '想刷手机的时候，换成联系一个真人。', '这周 ${w['talkCount']} 次', () => _go(context, PeoplePage(store: s))),
       _practice(context, '冲动冲浪', '想看色情内容、想刷手机的冲动上来时：不硬压、不跟着做，看着它 3 分钟退下去。', '这周 ${w['urgeCount']} 次',
           () => _go(context, UrgePage(store: s))),
+      _practice(context, '专注分享卡', '把今天和这周的专注做成一张图，存到相册、发给朋友。', '', () => _go(context, ShareCardPage(store: s))),
       const H2('成就'),
       _badges(context),
       const H2('脑科学 1000 条'),

@@ -150,6 +150,21 @@ class Guard {
     }
   }
 
+  // ---------- 专注分享卡（安卓） ----------
+  /// 存到相册「本我」文件夹，并打开分享；返回存到哪里了（失败是 null）
+  static Future<String?> shareImage(Uint8List png, String name) => _call<String>('shareImage', {'png': png, 'name': name});
+
+  // ---------- 守护体检（安卓） ----------
+  static Future<Map<String, dynamic>> selfTest() async {
+    final r = await _call<String>('selfTest');
+    if (r == null) return {};
+    try {
+      return Map<String, dynamic>.from(jsonDecode(r) as Map);
+    } catch (_) {
+      return {};
+    }
+  }
+
   // ---------- 备份和恢复（安卓） ----------
   /// 存到手机「下载/本我」文件夹，返回保存的位置；失败抛出原因
   static Future<String> backupSave(String name, String json) async {

@@ -271,6 +271,22 @@ class NativeLogicTest {
     }
 
     @Test
+    fun selfTestListsEveryCheck() {
+        book()
+        val r = SelfTest.run(ctx, null)
+        val items = r.getJSONArray("items")
+        val ids = (0 until items.length()).map { items.getJSONObject(it).getString("id") }
+        listOf("accessibility", "overlay", "battery", "usage", "notify", "screenshot", "nsfw", "rules", "brain", "config").forEach {
+            assertTrue("体检里要有 $it", it in ids)
+        }
+        assertFalse("没打开无障碍，要标出来", items.getJSONObject(ids.indexOf("accessibility")).getBoolean("ok"))
+        assertTrue(r.getString("device").isNotEmpty())
+        assertTrue(SelfTest.brandTip("Xiaomi").contains("小米"))
+        assertTrue(SelfTest.brandTip("HONOR").contains("荣耀"))
+        assertTrue(SelfTest.brandTip("vivo").contains("vivo"))
+    }
+
+    @Test
     fun pomodoroLocksOnlyDuringFocus() {
         val now = System.currentTimeMillis()
         fun cfg(start: Long) = JSONObject().put("session", JSONObject().put("id", "p1").put("kind", "focus").put("title", "背单词")

@@ -16,6 +16,7 @@ import 'library.dart';
 import 'lock_pages.dart';
 import 'practice.dart';
 import 'rules_page.dart';
+import 'selftest.dart';
 
 class GuardPage extends StatefulWidget {
   final AppStore store;
@@ -227,6 +228,11 @@ class GuardPageState extends State<GuardPage> {
     final acc = st['accessibility'] == true, overlay = st['overlay'] == true;
     final shot = st['screenshot'] == true;
     return [
+      OutlinedButton.icon(
+        icon: const Icon(Icons.health_and_safety_outlined),
+        label: const Text('守护体检：看看哪里没开好'),
+        onPressed: () => _go(const SelfTestPage()),
+      ),
       const H2('第一步：打开权限'),
       _perm('无障碍服务「本我守护」', '用来知道你正在用哪个 App、锁机、看屏幕判断你在做什么（刷推特、浏览器时每 2 秒一次）。文字和截图只在手机上判断，不会上传。', acc, () => Guard.open('accessibility')),
       _perm('显示在其他应用上层', '用来在你打开被守护的 App 时弹出拦截页。', overlay, () => Guard.open('overlay')),
