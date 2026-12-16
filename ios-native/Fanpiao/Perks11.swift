@@ -25,7 +25,7 @@ extension Perk {
         .missPredict: .init(owner: "INTP", name: "漏饭预测", sub: "按最近的记录，猜今天最可能漏哪一顿", icon: "clock.badge.questionmark", glyph: "漏"),
         .oneGood: .init(owner: "INFP", name: "只要一顿好的", sub: "状态不好的日子，只要好好吃一顿就够了", icon: "moon.circle", glyph: "一"),
         .debate: .init(owner: "ENTP", name: "饭桌辩论", sub: "夜宵该不该吃？两边的理由和靠谱的办法", icon: "bubble.left.and.bubble.right", glyph: "辩"),
-        .weekendOut: .init(owner: "ENFP", name: "周末聚会方案", sub: "火锅、烧烤、自助……开心吃又不过头", icon: "figure.socialdance", glyph: "周"),
+        .weekendOut: .init(owner: "ENFP", name: "周末聚会方案", sub: "火锅、烧烤、自助……开心吃又不过头", icon: "wineglass", glyph: "周"),
     ]
 }
 
@@ -41,7 +41,7 @@ struct Perk11View: View {
         case .typeLog: TypeLogView()
         case .texture: TextureView()
         case .burnEat: BurnEatView(h: h)
-        case .eventDay: StepsPerk11(sets: Steps11.events, head: "今天有活动", line: "活动那天最怕两件事：饿着去、散场后乱吃。提前垫一口，结束后好好吃一顿。")
+        case .eventDay: StepsPerk11(sets: Steps11.events, head: "有活动的那天", line: "活动那天最怕两件事：饿着去、散场后乱吃。提前垫一口，结束后好好吃一顿。")
         case .tierScore: TierScoreView()
         case .moodFood: MoodFoodView(h: h)
         case .examMode: ExamModeView(h: h)
@@ -79,7 +79,7 @@ struct CheckLogView: View {
     let h: HomeVM
     @Environment(AppModel.self) private var model
     struct Row: Identifiable { let id: String; let n: String; let slot: String; let qty: Double; let usual: Double; let cash: Double; let usualCash: Double
-        var odd: Bool { (usual > 0 && (qty >= usual * 2 || qty <= usual * 0.4)) || (usualCash > 0.5 && cash >= usualCash * 2.5) }
+        var odd: Bool { (usual > 0 && (qty >= usual * 1.4 || qty <= usual * 0.6)) || (usualCash > 0.5 && cash >= usualCash * 2.5) }
     }
     @State private var rows: [Row]?
     @State private var dayK: (Double, Double) = (0, 0)
@@ -104,12 +104,12 @@ struct CheckLogView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) { Cap8(t: "今天一共"); Num8(text: Fmt.n(dayK.0), unit: "千卡", glow: green8, size: 30) }
                             Spacer()
-                            VStack(alignment: .trailing, spacing: 4) { Cap8(t: "平时一天"); Num8(text: Fmt.n(dayK.1), unit: "千卡", size: 22).opacity(0.7) }
+                            VStack(alignment: .trailing, spacing: 4) { Cap8(t: "平时一天"); Num8(text: Fmt.n(dayK.1), unit: "千卡", size: 22).opacity(0.7); Text(dayK.0 < dayK.1 * 0.75 ? "今天还没吃完，晚点再看" : dayK.0 > dayK.1 * 1.3 ? "比平时多不少" : "差不多").font(.system(size: 11.5)).foregroundStyle(dayK.0 > dayK.1 * 1.3 ? orange8 : PS.ink3) }
                         }
                         .padding(16).glassCard(cornerRadius: 20)
                     }
                 }
-                Note8(t: "「平时」= 最近 30 天这样东西每次记的份数的中位数。只是提醒，不会自己改你的记录；真记错了，去那一顿里改。")
+                Note8(t: "多四成或少四成以上会亮橙点。只是提醒，不会改你的记录。")
             } else { Loading8() }
         }
         .task {
@@ -139,7 +139,7 @@ struct CheckLogView: View {
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 3) {
                 Text("\(Fmt.one(r.qty)) 份").font(.system(size: 17, weight: .light, design: .rounded)).foregroundStyle(.white).monospacedDigit()
-                if r.odd { Text(r.qty >= r.usual * 2 || r.cash >= r.usualCash * 2.5 ? "比平时多很多" : "比平时少很多").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(orange8) }
+                if r.odd { Text(r.qty >= r.usual * 1.4 || r.cash >= r.usualCash * 2.5 ? "比平时多不少" : "比平时少不少").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(orange8) }
             }
         }
         .padding(.vertical, 11)
@@ -590,6 +590,15 @@ struct TextureView: View {
             Note8(t: "选好的口感会记住。同样有蛋白，吃到喜欢的口感，才更愿意好好吃饭。")
         }
         .onAppear { shown = true }
+        .task {
+            guard LaunchArgs.has("-fpPerkDemo") else { return }
+            for k in 1..<12 {
+                try? await Task.sleep(for: .milliseconds(1700))
+                shown = false
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { sel = k % Self.all.count }
+                try? await Task.sleep(for: .milliseconds(60)); shown = true
+            }
+        }
     }
 
 }
@@ -637,17 +646,14 @@ struct BurnEatView: View {
             .padding(18).glassCard(cornerRadius: 24)
 
             VStack(alignment: .leading, spacing: 4) {
-                Cap8(t: "\(Fmt.n(back)) 千卡差不多等于").padding(.bottom, 8)
+                Cap8(t: "\(Fmt.n(back)) 千卡，任选一样").padding(.bottom, 8)
                 ForEach(Array(Self.units.enumerated()), id: \.offset) { i, u in
                     let n = back / u.k
                     HStack(spacing: 12) {
                         FoodIcon(id: u.icon, size: 34)
                         Text(u.n).font(.system(size: 15.5)).foregroundStyle(.white)
                         Spacer()
-                        HStack(spacing: 3) {
-                            ForEach(0..<min(6, Int(n.rounded(.down))), id: \.self) { _ in Capsule().fill(Color.white.opacity(0.75)).frame(width: 3, height: 12) }
-                        }
-                        Text(Fmt.one(n)).font(.system(size: 22, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit().frame(width: 52, alignment: .trailing)
+                        HStack(alignment: .firstTextBaseline, spacing: 2) { Text(Fmt.one(n)).font(.system(size: 22, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit(); Text("份").font(.system(size: 11)).foregroundStyle(PS.ink3) }.frame(width: 64, alignment: .trailing)
                     }
                     .padding(.vertical, 6)
                     .opacity(shown ? 1 : 0).offset(x: shown ? 0 : 12)
@@ -848,11 +854,15 @@ struct MoodFoodView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let pts {
                 VStack(alignment: .leading, spacing: 12) {
-                    Cap8(t: "最近 30 天：越往上心情越好，越亮蛋白吃得越够")
-                    chart(pts).frame(height: 170)
+                    Cap8(t: "最近 30 天 · 越亮蛋白吃得越够")
+                    HStack(spacing: 8) {
+                        VStack { Text("很好"); Spacer(); Text("一般"); Spacer(); Text("很差") }
+                            .font(.system(size: 10.5)).foregroundStyle(PS.ink3).frame(height: 158).padding(.vertical, 6)
+                        chart(pts).frame(height: 170)
+                    }
                 }
                 .padding(16).glassCard(cornerRadius: 22)
-                groups(pts)
+                if pts.filter({ $0.m <= 2 }).count >= 2 && pts.filter({ $0.m >= 4 }).count >= 2 { groups(pts) }
                 Text(insight(pts)).font(.system(size: 15)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 20)
                 Note8(t: "心情来自「这周」里每天点的那 5 个光点。只是看看自己的规律，不是结论；心情低的时候吃得少或多一点，都很正常。")
@@ -1001,8 +1011,8 @@ struct ExamModeView: View {
         }
         .task {
             guard let hs = await model.hist7(1) else { return }
-            picks = Array(hs.pool.filter { ($0.ck ?? 2) == 0 && $0.p >= 5 && !$0.id.hasPrefix("o_") && !$0.id.hasPrefix("c_") }
-                .sorted { $0.p / max(0.5, $0.price) > $1.p / max(0.5, $1.price) }.prefix(4))
+            picks = Array(hs.pool.filter { ($0.ck ?? 2) == 0 && $0.p >= 5 && $0.p / max(1, $0.k) >= 0.06 && !$0.id.hasPrefix("o_") && !$0.id.hasPrefix("c_") }
+                .sorted { $0.p > $1.p }.prefix(4))
             try? await Task.sleep(for: .milliseconds(100)); shown = true
         }
     }
@@ -1032,7 +1042,6 @@ struct VoteView: View {
                 ForEach(Array(opts.enumerated()), id: \.offset) { i, o in
                     let lead = o.v > 0 && o.v == top
                     HStack(spacing: 12) {
-                        Text("\(i + 1)").font(.system(size: 18, weight: .thin, design: .rounded)).foregroundStyle(PS.ink3).frame(width: 18)
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text(o.n).font(.system(size: 16, weight: lead ? .semibold : .regular)).foregroundStyle(.white)
@@ -1051,7 +1060,7 @@ struct VoteView: View {
                 }
                 HStack(spacing: 8) {
                     Field8(ph: "加一家", text: $input)
-                    Button { add() } label: { Image(systemName: "plus").foregroundStyle(.black).frame(width: 44, height: 44).background(Circle().fill(PS.done)) }.buttonStyle(.press(0.9))
+                    Button { add() } label: { Image(systemName: "plus").foregroundStyle(.white).frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.08))).overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)) }.buttonStyle(.press(0.9))
                 }
             }
 
@@ -1060,7 +1069,7 @@ struct VoteView: View {
             }
             .buttonStyle(.press(0.97))
             Button { withAnimation { for i in opts.indices { opts[i].v = 0 } }; box.save(opts) } label: { Text("清零重新投").font(.system(size: 13)).foregroundStyle(PS.ink3).frame(maxWidth: .infinity) }.buttonStyle(.plain)
-            Note8(t: "挑店的时候，有肉有菜的店大家都吃得好：比如有清汤锅底的火锅、有蒸菜的家常菜馆。")
+            Note8(t: "有肉有菜的店，大家都吃得好。")
         }
         .onAppear {
             opts = box.load()
@@ -1094,17 +1103,19 @@ struct MissPredictView: View {
     var body: some View {
         let done = Set(h.meals.filter { $0.items.contains(where: \.done) }.map(\.slot))
         let ahead = slots.filter { !done.contains($0) }
-        let pick = ahead.max { (miss[$0] ?? 0) < (miss[$1] ?? 0) }
+        let cand = ahead.max { (miss[$0] ?? 0) < (miss[$1] ?? 0) }
+        let pick = cand.flatMap { (miss[$0] ?? 0) > 0 ? $0 : nil }
+        let topAll = slots.max { (miss[$0] ?? 0) < (miss[$1] ?? 0) }.flatMap { (miss[$0] ?? 0) > 0 ? $0 : nil }
         VStack(alignment: .leading, spacing: 12) {
             if loaded {
                 if logged < 5 {
                     Head11(big: "数据还不够", line: "再记几天（至少 5 天），就能看出你最容易漏哪一顿。")
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
-                        Cap8(t: "今天最可能漏的")
-                        Text(pick.map { slotName11[$0] ?? "" } ?? "今天的都记了")
+                        Cap8(t: pick != nil ? "今天最可能漏的" : "预测")
+                        Text(pick.map { slotName11[$0] ?? "" } ?? (topAll == nil ? "最近都记得很全" : "今天应该不会漏"))
                             .font(.system(size: 44, weight: .thin)).foregroundStyle(.white).shadow(color: .white.opacity(0.4), radius: 16)
-                        Text(pick.map { "最近 \(logged) 天里，有 \(miss[$0] ?? 0) 天没记\(slotName11[$0] ?? "")（\(Fmt.n(rate($0) * 100))%）。\(tip($0))" } ?? "今天三顿都记了，预测失败，挺好。")
+                        Text(pick.map { "最近记了的 \(logged) 天里，有 \(miss[$0] ?? 0) 天没记\(slotName11[$0] ?? "")。\(tip($0))" } ?? (topAll == nil ? "最近记了的 \(logged) 天，三顿一顿没漏。" : "最容易漏的\(slotName11[topAll!] ?? "")今天已经记了。"))
                             .font(.system(size: 14.5)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 24)
@@ -1112,22 +1123,23 @@ struct MissPredictView: View {
                     HStack(alignment: .bottom, spacing: 0) {
                         ForEach(Array(slots.enumerated()), id: \.offset) { i, s in
                             let r = rate(s)
+                            let hot = s == (pick ?? topAll)
                             VStack(spacing: 8) {
                                 Text("\(Fmt.n(r * 100))%").font(.system(size: 20, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit()
                                 ZStack(alignment: .bottom) {
                                     Capsule().fill(Color.white.opacity(0.05)).frame(width: 6, height: 120)
-                                    Capsule().fill(LinearGradient(colors: [s == pick ? orange8 : .white, (s == pick ? orange8 : .white).opacity(0.2)], startPoint: .top, endPoint: .bottom))
+                                    Capsule().fill(LinearGradient(colors: [hot && pick != nil ? orange8 : .white, (hot && pick != nil ? orange8 : .white).opacity(0.2)], startPoint: .top, endPoint: .bottom))
                                         .frame(width: 6, height: max(6, 120 * CGFloat(r) * (shown ? 1 : 0)))
-                                        .shadow(color: (s == pick ? orange8 : .white).opacity(0.7), radius: 6)
+                                        .shadow(color: (hot && pick != nil ? orange8 : .white).opacity(0.7), radius: 6)
                                 }
-                                Text(slotName11[s] ?? "").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(s == pick ? .white : PS.ink3)
+                                Text(slotName11[s] ?? "").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(hot ? .white : PS.ink3)
                             }
                             .frame(maxWidth: .infinity)
                             .animation(.spring(response: 0.8, dampingFraction: 0.8).delay(Double(i) * 0.08), value: shown)
                         }
                     }
                     .padding(.vertical, 18).glassCard(cornerRadius: 22)
-                    Note8(t: "漏记 = 那天记了别的顿，就这一顿没有。一整天都没记的不算。按最近 21 天算。")
+                    Note8(t: "漏记 = 那天记了别的顿，就这一顿没有；一整天没记的不算。")
                 }
             } else { Loading8() }
         }
@@ -1169,16 +1181,19 @@ struct OneGoodView: View {
             if let best {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text(best.name.isEmpty ? (slotName11[best.slot] ?? "") : best.name).font(.system(size: 22, weight: .light)).foregroundStyle(.white)
+                        Text(slotName11[best.slot] ?? best.name).font(.system(size: 22, weight: .light)).foregroundStyle(.white)
                         Spacer()
-                        Text(slotName11[best.slot] ?? "").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(PS.ink3)
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(Fmt.n(best.sum.p)).font(.system(size: 24, weight: .thin, design: .rounded)).foregroundStyle(.white).shadow(color: red8.opacity(0.6), radius: 10)
+                            Text("g 蛋白").font(.system(size: 11)).foregroundStyle(PS.ink3)
+                        }
                     }
                     ForEach(best.items) { it in
                         HStack(spacing: 10) {
                             FoodIcon(id: it.id, size: 30)
                             Text(clean8(it.n)).font(.system(size: 15)).foregroundStyle(.white)
                             Spacer()
-                            Text(it.qtyText).font(.system(size: 13)).foregroundStyle(PS.ink2)
+                            Text("\(it.qtyText) \(it.u)").font(.system(size: 13)).foregroundStyle(PS.ink2).lineLimit(1)
                         }
                     }
                 }
@@ -1220,8 +1235,14 @@ struct DebateView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("第 \(i + 1) 题 / \(Self.all.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(PS.ink3)
+                    HStack(spacing: 6) {
+                        ForEach(0..<Self.all.count, id: \.self) { k in
+                            Capsule().fill(Color.white.opacity(k == i ? 1 : 0.18)).frame(width: k == i ? 16 : 5, height: 5)
+                                .shadow(color: .white.opacity(k == i ? 0.7 : 0), radius: 4)
+                        }
+                    }
                     Spacer()
+                    Text("\(i + 1) / \(Self.all.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(PS.ink3).monospacedDigit()
                 }
                 Text(d.q).font(.system(size: 30, weight: .thin)).foregroundStyle(.white).shadow(color: .white.opacity(0.3), radius: 14)
                 HStack(spacing: 0) {
@@ -1235,7 +1256,7 @@ struct DebateView: View {
                         .id("\(i)-\(side)")
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 18)), removal: .opacity.combined(with: .offset(x: -18))))
                 }
-                .frame(minHeight: 96, alignment: .topLeading)
+                .frame(minHeight: 72, alignment: .topLeading)
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 26)
 
@@ -1244,11 +1265,18 @@ struct DebateView: View {
                 Btn8(t: "下一题") { go(1) }
             }
             ShareLink(item: "【\(d.q)】\n正方：\(d.yes)\n反方：\(d.no)\n靠谱的办法：\(d.fix)\n（饭票的饭桌辩论）") {
-                Text("发给朋友吵一吵").font(.system(size: 13.5)).foregroundStyle(PS.ink2).frame(maxWidth: .infinity)
+                Text("发给朋友吵一吵").font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.85)).frame(maxWidth: .infinity)
             }
             Note8(t: "每题两边都有道理，「靠谱的办法」是按现在的营养学共识写的折中。")
         }
-        .onAppear { if LaunchArgs.has("-fpPerk") { side = 2 } }
+        .onAppear { if LaunchArgs.has("-fpPerk") && !LaunchArgs.has("-fpPerkDemo") { side = 2 } }
+        .task {
+            guard LaunchArgs.has("-fpPerkDemo") else { return }
+            for k in 1..<10 {
+                try? await Task.sleep(for: .milliseconds(1500))
+                if k % 3 == 0 { go(1) } else { withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { side = k % 3 } }
+            }
+        }
     }
 
     private func tab(_ t: String, _ k: Int) -> some View {
