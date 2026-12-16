@@ -146,7 +146,7 @@ class _Hero3DState extends State<Hero3D> with SingleTickerProviderStateMixin {
             height: s * 0.9,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [widget.glow.withValues(alpha: 0.16), widget.glow.withValues(alpha: 0)]),
+              gradient: RadialGradient(colors: [widget.glow.withValues(alpha: 0.0), widget.glow.withValues(alpha: 0)]),
             ),
           ),
         ),

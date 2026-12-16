@@ -123,6 +123,40 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
+  /// 底部标签栏上面的悬浮条（像 Apple Music 的迷你播放条）：正在专注就显示倒计时，否则显示下一件事
+  Widget _miniBar(AppStore s) {
+    final t = Bw.of(context);
+    final sess = s.session;
+    final g = s.active;
+    final next = g == null ? null : (s.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[]).where((k) => !k.done && !k.skip).firstOrNull;
+    if (sess == null && next == null) return const SizedBox();
+    final title = sess != null ? (sess.kind == 'meet' ? '见面中' : (sess.title.isEmpty ? '专注中' : sess.title)) : next!.title;
+    final sub = sess != null ? (sess.over ? '时间到了，点这里记一下' : '点这里看剩余时间') : '${next!.time} · ${next.min} 分钟';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+      child: Press(
+        scale: 0.98,
+        onTap: () => _push(sess != null ? SessionPage(store: s) : FocusPage(store: s, task: next)),
+        child: LiquidGlass(
+          radius: 26,
+          bend: 10,
+          padding: const EdgeInsets.fromLTRB(8, 7, 14, 7),
+          child: Row(children: [
+            const Icon3D('icon_focus', fallback: Icons.timelapse_rounded, size: 38),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Tx.callout.copyWith(color: t.ink, fontWeight: FontWeight.w600)),
+                Text(sub, maxLines: 1, style: Tx.caption.copyWith(color: t.ink2)),
+              ]),
+            ),
+            Icon(sess != null ? Icons.timelapse_rounded : Icons.play_arrow_rounded, color: t.ink, size: 28),
+          ]),
+        ),
+      ),
+    );
+  }
+
   void _roll() {
     setState(() => tab = 1);
     WidgetsBinding.instance.addPostFrameCallback((_) => planKey.currentState?.roll());
@@ -148,7 +182,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         GrowthPage(store: s),
         ReportPage(key: reportKey, store: s),
       ]),
-      bottomNavigationBar: FloatingTabBar(
+      bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+        _miniBar(s),
+        FloatingTabBar(
         index: tab,
         onTap: (i) {
           setState(() => tab = i);
@@ -163,6 +199,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           TabItem('报告', CupertinoIcons.chart_bar, CupertinoIcons.chart_bar_fill),
         ],
       ),
+      ]),
     );
   }
 }

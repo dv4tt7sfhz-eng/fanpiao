@@ -63,6 +63,8 @@ flutter:
   uses-material-design: true
 
   # 脑科学 1000 条和锁机规则（安卓原生也从安装包里直接读这两个文件）
+  shaders:
+    - shaders/liquid_glass.frag
   assets:
     - assets/tips.json
     - assets/rulebook.json

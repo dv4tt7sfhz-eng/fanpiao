@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'depth.dart';
+import 'liquid.dart';
 import 'glass.dart';
 import 'tokens.dart';
 
@@ -12,7 +13,7 @@ import 'tokens.dart';
 class AppCanvas extends StatelessWidget {
   final Widget child;
   final bool aura;
-  const AppCanvas({super.key, required this.child, this.aura = true});
+  const AppCanvas({super.key, required this.child, this.aura = false});
 
   @override
   Widget build(BuildContext context) {
@@ -263,10 +264,8 @@ class FloatingTabBar extends StatelessWidget {
       minimum: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: Glass(
+        child: LiquidGlass(
           radius: 34,
-          blur: 30,
-          grouped: false,
           padding: const EdgeInsets.all(5),
           child: SizedBox(
             height: 58,
@@ -282,15 +281,14 @@ class FloatingTabBar extends StatelessWidget {
                   bottom: 0,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: t.dark ? 0.18 : 0.9))),
+                      shape: const StadiumBorder(),
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: t.dark
-                            ? [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.06)]
-                            : [Colors.white.withValues(alpha: 0.95), const Color(0xFFFFEDE5).withValues(alpha: 0.9)],
+                            ? [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.10)]
+                            : [const Color(0x1F787880), const Color(0x1F787880)],
                       ),
-                      shadows: [BoxShadow(color: t.shadowFar, blurRadius: 14, offset: const Offset(0, 5), spreadRadius: -4)],
                     ),
                   ),
                 ),

@@ -148,7 +148,7 @@ class ReportPageState extends State<ReportPage> {
                 final m = days[i]['total'] is int ? days[i]['total'] as int : 0;
                 final isToday = i == days.length - 1;
                 final h = 120.0 * (m / maxDay).clamp(0.04, 1.0);
-                final col = isToday ? kRed : const Color(0xFFFFB79C);
+                final col = isToday ? kRed : (c.dark ? const Color(0xFF48484A) : const Color(0xFFC7C7CC));
                 return Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                   Text(m >= 60 ? '${(m / 60).toStringAsFixed(1)}h' : '${m}m', style: Tx.caption.copyWith(color: isToday ? kRed : c.ink3, fontSize: 10.5)),
                   const SizedBox(height: 4),

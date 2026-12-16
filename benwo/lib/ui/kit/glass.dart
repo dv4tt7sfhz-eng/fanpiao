@@ -43,7 +43,7 @@ class GlassEdgePainter extends CustomPainter {
   final ShapeBorder shape;
   final Color top, bottom;
   final bool sheen;
-  const GlassEdgePainter(this.shape, this.top, this.bottom, {this.sheen = true});
+  const GlassEdgePainter(this.shape, this.top, this.bottom, {this.sheen = false});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -109,7 +109,7 @@ class Glass extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: tint == null
               ? [t.glassTop, t.glassBottom]
-              : [Color.alphaBlend(tint.withValues(alpha: t.dark ? 0.22 : 0.14), t.glassTop), Color.alphaBlend(tint.withValues(alpha: t.dark ? 0.16 : 0.10), t.glassBottom)],
+              : [Color.alphaBlend(tint.withValues(alpha: t.dark ? 0.0 : 0.0), t.glassTop), Color.alphaBlend(tint.withValues(alpha: 0.0), t.glassBottom)],
         ),
       ),
       child: Padding(padding: padding, child: child),
@@ -199,7 +199,6 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = onPressed != null;
-    final light = Color.lerp(color, Colors.white, 0.28)!;
     final shape = const StadiumBorder();
     Widget content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -219,21 +218,7 @@ class PrimaryButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 22),
       decoration: ShapeDecoration(
         shape: shape,
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [light, color]),
-        shadows: on
-            ? [
-                BoxShadow(color: color.withValues(alpha: 0.38), blurRadius: 22, offset: const Offset(0, 10), spreadRadius: -6),
-                BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 1)),
-              ]
-            : const [],
-      ),
-      foregroundDecoration: ShapeDecoration(
-        shape: shape,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.center,
-          colors: [Colors.white.withValues(alpha: 0.32), Colors.white.withValues(alpha: 0)],
-        ),
+        color: color,
       ),
       child: Center(child: content),
     );
@@ -315,8 +300,8 @@ class Pill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: ShapeDecoration(
-        shape: StadiumBorder(side: BorderSide(color: filled ? Colors.transparent : t.edgeTop.withValues(alpha: t.dark ? 0.2 : 0.9))),
-        color: filled ? c.withValues(alpha: t.dark ? 0.24 : 0.12) : t.chip,
+        shape: const StadiumBorder(),
+        color: filled ? c.withValues(alpha: t.dark ? 0.2 : 0.1) : t.chip,
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 4)],
