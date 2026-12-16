@@ -117,7 +117,7 @@ class InterceptActivity : Activity() {
         thinking = false
         denied = false
         wait = when {
-            kind == "lock" || kind == "protect" -> 0
+            kind == "lock" || kind == "protect" || kind == "guard" -> 0
             blocked() -> 0
             level >= 4 -> 30
             level >= 2 -> 10
@@ -126,6 +126,8 @@ class InterceptActivity : Activity() {
         h.removeCallbacksAndMessages(null)
         if (kind == "lock" || kind == "protect") {
             buildLock()
+        } else if (kind == "guard") {
+            buildGuard()
         } else {
             build()
             if (wait > 0) countdown()
@@ -347,7 +349,7 @@ class InterceptActivity : Activity() {
 
     private fun refreshGo() {
         val b = goBtn ?: return
-        if (kind == "lock" || kind == "protect") return
+        if (kind == "lock" || kind == "protect" || kind == "guard") return
         val m = if (denied) 2 else allowMinutes[level]
         b.text = when {
             thinking -> "本地大脑正在看你的理由…"
@@ -405,6 +407,40 @@ class InterceptActivity : Activity() {
         st.allow(pkg, minutes, why)
         st.addEvent(JSONObject().put("p", pkg).put("label", st.label(pkg)).put("kind", "pass").put("level", level)
             .put("reason", why).put("minutes", minutes).put("brain", brainSay).put("rule", rule))
+        finish()
+    }
+
+    // ---------------- 设置保护：不让冲动关掉守护 ----------------
+    private fun buildGuard() {
+        val col = column()
+        col.addView(text("先别关掉守护", 32f, red, true, 0))
+        col.addView(text("你打开的设置里有「本我」：可能是要关掉无障碍、强行停止或者卸载本我。冲动的时候做的决定，冷静下来常常会后悔。", 16f, ink, false, 8))
+        tipCard(col, rule)
+        col.addView(text("先做点别的", 20f, ink, true, 24))
+        col.addView(button("冲动冲浪 3 分钟", true) { openApp("urge") })
+        col.addView(button("回到今天的任务", false) { openApp("today") })
+        col.addView(text("还是要改设置", 20f, ink, true, 28))
+        col.addView(text("等 60 秒，再输入「我确定要关掉守护」，设置会放行 5 分钟。", 14f, mute))
+        reason = EditText(this).apply { hint = "输入：我确定要关掉守护"; textSize = 16f }
+        col.addView(reason)
+        wait = 60
+        val b = button("再等 60 秒", false) { openGuard() }
+        goBtn = b
+        col.addView(b)
+        lockCountdown(b, "放行 5 分钟")
+        col.addView(text("这个保护可以在本我的「守护」页关掉（关掉也要等冷静期）。返回键 = 回到桌面。", 13f, mute, false, 16).apply { gravity = Gravity.CENTER })
+        show(col)
+    }
+
+    private fun openGuard() {
+        if (reasonText() != "我确定要关掉守护") {
+            Toast.makeText(this, "请准确输入：我确定要关掉守护", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val st = GuardStore(this)
+        st.openGuard(5)
+        st.addEvent(JSONObject().put("p", pkg).put("label", "设置").put("kind", "guardOpen").put("rule", "protect"))
+        Toast.makeText(this, "设置放行 5 分钟。", Toast.LENGTH_LONG).show()
         finish()
     }
 

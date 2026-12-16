@@ -91,7 +91,12 @@ object SelfTest {
             if (brainOn) out.put(item("decide", "本地大脑最近一次判断", ld > 0 && now - ld < 30 * 60_000L,
                 if (ld == 0L) "还没判断过" else "${(now - ld) / 60_000} 分钟前"))
         }
-        val conf = GuardStore(ctx).config()
+        val gs = GuardStore(ctx)
+        out.put(item("protect", "设置保护", if (gs.protectGuard()) true else null,
+            if (gs.protectGuard()) "打开了：去设置里关掉或卸载本我时，要等 60 秒" else "没打开（可选，在「守护」页打开）"))
+        out.put(item("admin", "防冲动卸载", if (BenwoAdmin.active(ctx)) true else null,
+            if (BenwoAdmin.active(ctx)) "打开了：卸载前要先在系统里关掉它" else "没打开（可选）"))
+        val conf = gs.config()
         out.put(item("config", "App 的设置有没有传过来", conf.length() > 0,
             if (conf.length() == 0) "还没收到：打开一次本我就会传过来" else
                 "守护名单 ${conf.optJSONArray("packages")?.length() ?: 0} 个，改过的规则 ${conf.optJSONObject("rules")?.length() ?: 0} 条"))

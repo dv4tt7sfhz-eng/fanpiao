@@ -154,6 +154,9 @@ class Guard {
   /// 存到相册「本我」文件夹，并打开分享；返回存到哪里了（失败是 null）
   static Future<String?> shareImage(Uint8List png, String name) => _call<String>('shareImage', {'png': png, 'name': name});
 
+  // ---------- 防冲动卸载（安卓，可选的设备管理） ----------
+  static Future<void> adminRequest() async => _call('adminRequest');
+
   // ---------- 守护体检（安卓） ----------
   static Future<Map<String, dynamic>> selfTest() async {
     final r = await _call<String>('selfTest');

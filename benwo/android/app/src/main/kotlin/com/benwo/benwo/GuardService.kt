@@ -112,6 +112,11 @@ class GuardService : AccessibilityService() {
             "com.miui.securitycenter", "com.huawei.systemmanager", "com.hihonor.systemmanager", "com.coloros.safecenter", "com.oplus.safecenter",
             "com.vivo.permissionmanager", "com.iqoo.secure", "com.samsung.android.lool", "com.samsung.android.sm_cn", "com.oneplus.security",
         )
+        /** 设置页面上这些字和「本我」一起出现，多半是要关掉或卸载本我 */
+        private val dangerWords = listOf(
+            "无障碍", "卸载", "强行停止", "强制停止", "结束运行", "停用", "关闭", "设备管理", "清除数据", "清除存储", "删除",
+            "Accessibility", "Uninstall", "Force stop", "Disable", "Deactivate",
+        )
         private val safeCats = RuleEngine.SAFE
         private val junkCats = RuleEngine.JUNK
         private val rank = RuleEngine.rank
@@ -223,6 +228,7 @@ class GuardService : AccessibilityService() {
                 return
             }
         }
+        if (p in settingsLike && guardHit(st)) return
         val cat = catOf(p)
         if (changed) {
             track(p, cat, now)
@@ -278,6 +284,22 @@ class GuardService : AccessibilityService() {
         prevApp = p
         while (switchLog.isNotEmpty() && now - switchLog.first() > 5 * 60_000L) switchLog.removeFirst()
         while (quickLog.isNotEmpty() && now - quickLog.first() > 20 * 60_000L) quickLog.removeFirst()
+    }
+
+    /** 设置保护打开时：设置里出现「本我」和「卸载、强行停止、无障碍……」，先拦下来 */
+    private fun guardHit(st: GuardStore): Boolean {
+        if (!st.protectGuard() || st.guardOpen() || InterceptActivity.showing) return false
+        val root = rootInActiveWindow ?: return false
+        val text = collectText(root, 4000)
+        if (!text.contains("本我") || dangerWords.none { text.contains(it, ignoreCase = true) }) return false
+        val p = root.packageName?.toString() ?: return false
+        if (st.cooled("guardEv", 60_000L)) {
+            st.mark("guardEv")
+            RuleBook.advance(this, "protect")
+            st.addEvent(JSONObject().put("p", p).put("label", "设置").put("kind", "guard").put("rule", "protect"))
+        }
+        InterceptActivity.start(this, p, 4, "guard", rule = "protect")
+        return true
     }
 
     /** 严格锁机时，设置里出现「本我」（比如要关掉无障碍、卸载本我），就先拦下 */
@@ -557,6 +579,7 @@ class GuardService : AccessibilityService() {
             InterceptActivity.startLock(this, p, l)
             return
         }
+        if (p in settingsLike && guardHit(st)) return
         if (!st.sampleOn()) return
         val text = collectText(root, 1500)
         val r0 = Classifier.classify(p, text)

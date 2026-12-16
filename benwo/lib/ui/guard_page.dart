@@ -166,6 +166,77 @@ class GuardPageState extends State<GuardPage> {
     return '脑科学锁机规则（来自 1000 条知识${off > 0 ? '，关了 $off 条' : ''}）';
   }
 
+  /// 防止冲动关掉守护：设置保护、冷静期、防冲动卸载
+  List<Widget> _antiImpulse() {
+    final s = widget.store;
+    final g = s.guard;
+    final admin = st['admin'] == true;
+    return [
+      const H2('防止冲动关掉守护'),
+      const Muted('冲动来了，很多人第一反应就是去关掉拦着自己的 App。下面三道门都是冷静的时候帮冲动的自己设的。'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('设置保护'),
+        subtitle: const Muted('去系统设置里关掉本我的无障碍、强行停止、卸载本我时，先拦下来：要等 60 秒，再输入「我确定要关掉守护」，放行 5 分钟。'),
+        value: g.protectGuard,
+        onChanged: (v) {
+          g.protectGuard = v;
+          s.save();
+          setState(() {});
+        },
+      ),
+      const SizedBox(height: 4),
+      const Text('冷静期：改松的设置要等多久才生效', style: TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      Wrap(
+          spacing: 8,
+          children: const {0: '不要', 12: '12 小时', 24: '24 小时'}
+              .entries
+              .map((e) => ChoiceChip(
+                  label: Text(e.value),
+                  selected: g.coolHours == e.key,
+                  onSelected: (_) {
+                    g.coolHours = e.key;
+                    s.save();
+                    setState(() {});
+                  }))
+              .toList()),
+      const SizedBox(height: 4),
+      const Muted('关掉规则、调高数字、关掉色情识别、从名单里删 App……这些改松的操作要等这么久才生效；改严马上生效。把冷静期改短，本身也要等。'),
+      if (s.pendingGuard.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('冷静期里还有 ${s.pendingGuard.length} 处改动', style: const TextStyle(fontWeight: FontWeight.w700, color: kRed)),
+        ...s.pendingGuard.map((p) {
+          final d = DateTime.fromMillisecondsSinceEpoch(p.at);
+          return Row(children: [
+            Expanded(child: Muted('${p.desc} · ${d.month}月${d.day}日 ${pad2(d.hour)}:${pad2(d.minute)} 生效')),
+            TextButton(
+                onPressed: () async {
+                  await s.revokePending(p);
+                  if (mounted) setState(() {});
+                },
+                child: const Text('撤回')),
+          ]);
+        }),
+      ],
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(
+            child: Muted(admin
+                ? '防冲动卸载：已打开。卸载本我之前，要先去系统设置里关掉它（那个页面也会被「设置保护」拦一下）。'
+                : '防冲动卸载（可选）：打开以后，卸载本我之前要先去系统设置里关掉它，多一道门。本我不会用它锁屏或清除数据。')),
+        if (!admin)
+          TextButton(
+              onPressed: () async {
+                await Guard.adminRequest();
+                await Future.delayed(const Duration(seconds: 2));
+                await refresh();
+              },
+              child: const Text('打开')),
+      ]),
+    ];
+  }
+
   Future<void> _addWatch() async {
     final g = widget.store.guard;
     final picked = await Navigator.of(context).push<List<String>>(MaterialPageRoute(
@@ -335,6 +406,7 @@ class GuardPageState extends State<GuardPage> {
         OutlinedButton(onPressed: _addWatch, child: Text(g.watch.isEmpty ? '自己加要重点盯防的 App' : '改自己加的（${g.watch.length} 个）')),
         _scanStatus(),
       ],
+      ..._antiImpulse(),
       const H2('第四步：要守护的 App'),
       Muted('已选 ${g.packages.length} 个。排在前面的是短视频、游戏这类最容易停不下来的 App。'),
       const SizedBox(height: 8),

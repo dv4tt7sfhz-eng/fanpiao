@@ -310,6 +310,35 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('冷静期：关掉设置保护要等，能撤回', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final s = makeStore();
+    await s.save();
+    s.guard.coolHours = 24;
+    s.guard.protectGuard = true;
+    await s.save();
+    await show(tester, Scaffold(body: GuardPage(store: s)));
+    await tester.scrollUntilVisible(find.text('设置保护'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(SwitchListTile, '设置保护'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(s.guard.protectGuard, true, reason: '关掉要等冷静期');
+    expect(s.pendingGuard.single.path, 'protectGuard');
+    await tester.scrollUntilVisible(find.text('撤回'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('关掉「设置保护」'), findsOneWidget);
+    await tester.tap(find.text('撤回'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(s.pendingGuard, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('守护体检：显示有几项要处理，能复制结果', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;

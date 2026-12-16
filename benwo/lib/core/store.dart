@@ -7,9 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/bigfive.dart';
 import '../data/challenges.dart';
 import '../guard/guard.dart';
+import 'cooldown.dart';
 import 'dates.dart';
 import 'models.dart';
 import 'more_models.dart';
+import 'rulebook.dart';
 
 class AppStore extends ChangeNotifier {
   static const _key = 'benwo.data.v1';
@@ -41,6 +43,15 @@ class AppStore extends ChangeNotifier {
   int tipShift = 0;
   bool onboardDone = false;
 
+  /// 冷静期里还没生效的改松（到点自动生效，可以撤回）
+  List<PendingChange> pendingGuard = [];
+
+  /// 上一次保存时守护设置的样子（用来看这次改松了哪里）
+  Map<String, dynamic>? _guardSnap;
+
+  /// 这次保存有几处改松被放进了冷静期（给界面提示用）
+  int justDelayed = 0;
+
   /// 规则自动调松紧：哪天跑过、调了什么（最近 30 条）、哪天的提示看过了
   String adaptDay = '', adaptSeen = '';
   List<Map<String, dynamic>> adaptLog = [];
@@ -68,6 +79,7 @@ class AppStore extends ChangeNotifier {
         // 数据坏了就从空白开始，不让 App 打不开
       }
     }
+    _guardSnap = _copy(guard.toJson());
     loaded = true;
     notifyListeners();
     await Guard.pushConfig(this);
@@ -96,6 +108,7 @@ class AppStore extends ChangeNotifier {
     retestDays = m['retestDays'] is int ? m['retestDays'] as int : 60;
     tipShift = m['tipShift'] is int ? m['tipShift'] as int : 0;
     onboardDone = m['onboardDone'] == true;
+    pendingGuard = (m['pendingGuard'] is List ? m['pendingGuard'] as List : []).whereType<Map>().map(PendingChange.fromJson).toList();
     adaptDay = '${m['adaptDay'] ?? ''}';
     adaptSeen = '${m['adaptSeen'] ?? ''}';
     adaptLog = (m['adaptLog'] is List ? m['adaptLog'] as List : []).whereType<Map>().map((e) => e.map((k, v) => MapEntry('$k', v))).toList();
@@ -125,13 +138,49 @@ class AppStore extends ChangeNotifier {
         'retestDays': retestDays,
         'tipShift': tipShift,
         'onboardDone': onboardDone,
+        'pendingGuard': pendingGuard.map((p) => p.toJson()).toList(),
         'adaptDay': adaptDay,
         'adaptSeen': adaptSeen,
         'adaptLog': adaptLog,
         'lastBackup': lastBackup,
       };
 
+  static Map<String, dynamic> _copy(Map<String, dynamic> m) => jsonDecode(jsonEncode(m)) as Map<String, dynamic>;
+
+  /// 冷静期：到点的改松先生效；这次新改松的排进去（看的是改之前的冷静期设置，所以「把冷静期改短」本身也要等）
+  Future<void> _cool() async {
+    justDelayed = 0;
+    final snap = _guardSnap;
+    if (snap == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final cur = _copy(guard.toJson());
+    for (final p in pendingGuard.where((p) => p.at <= now)) {
+      Cooldown.put(snap, p.path, p.value);
+      Cooldown.put(cur, p.path, p.value);
+    }
+    pendingGuard.removeWhere((p) => p.at <= now);
+    final hours = snap['coolHours'] is int ? snap['coolHours'] as int : 0;
+    if (hours > 0) {
+      await RuleBook.all();
+      final d = Cooldown.split(snap, cur, now + hours * 3600000);
+      for (final p in d) {
+        pendingGuard.removeWhere((x) => x.path == p.path);
+        pendingGuard.add(p);
+      }
+      justDelayed = d.length;
+    }
+    guard = GuardConfig.fromJson(cur);
+  }
+
+  /// 撤回一条还在冷静期里的改松
+  Future<void> revokePending(PendingChange p) async {
+    pendingGuard.remove(p);
+    await save();
+  }
+
   Future<void> save() async {
+    await _cool();
+    _guardSnap = _copy(guard.toJson());
     notifyListeners();
     await _sp?.setString(_key, jsonEncode(_toMap()));
     await Guard.pushConfig(this);

@@ -66,6 +66,7 @@ class MainActivity : FlutterActivity() {
                             "screenshot" to (Build.VERSION.SDK_INT >= 30),
                             "brand" to Build.BRAND,
                             "model" to Build.MODEL,
+                            "admin" to BenwoAdmin.active(this),
                             "scan" to (GuardService.instance?.scanInfo() ?: emptyMap<String, Any>()),
                         )
                     )
@@ -111,6 +112,7 @@ class MainActivity : FlutterActivity() {
                 }
                 // ---------- 本地大脑 ----------
                 "brainStatus" -> result.success(Brain.status(this).toString())
+                "adminRequest" -> result.success(tryStart(BenwoAdmin.request(this)))
                 "selfTest" -> {
                     // 守护服务的数据只在主线程里读
                     val info = GuardService.instance?.selfInfo()

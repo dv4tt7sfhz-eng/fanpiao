@@ -59,6 +59,19 @@
             android:taskAffinity="com.benwo.benwo.intercept"
             android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar"
             android:windowSoftInputMode="adjustResize"/>
+        <!-- 防冲动卸载（可选的设备管理，不用任何管理能力） -->
+        <receiver
+            android:name=".BenwoAdmin"
+            android:exported="true"
+            android:label="本我：防冲动卸载"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/benwo_admin"/>
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED"/>
+            </intent-filter>
+        </receiver>
         <!-- 桌面小组件 -->
         <receiver
             android:name=".BenwoWidget"

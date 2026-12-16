@@ -47,7 +47,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // 冷静期：刚才改松的设置没有马上生效，告诉一声
+    final n = widget.store.justDelayed;
+    if (n > 0) {
+      widget.store.justDelayed = 0;
+      final h = widget.store.guard.coolHours;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('有 $n 处改松的设置进了冷静期，${h > 0 ? '$h 小时后' : '稍后'}才生效。在「守护」页可以看到、可以撤回。'),
+        duration: const Duration(seconds: 5),
+      ));
+    }
   }
 
   @override
@@ -68,6 +79,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await RuleAdapt.daily(s, d);
       if (s.adaptDay != before) await s.save();
     }
+    // 冷静期到点的改动，现在生效
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (s.pendingGuard.any((p) => p.at <= now)) await s.save();
     await Guard.pushConfig(s);
     guardKey.currentState?.refresh();
     reportKey.currentState?.refresh();

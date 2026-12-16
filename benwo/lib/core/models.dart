@@ -186,6 +186,12 @@ class GuardConfig {
   /// 让规则按这周的情况自动调松紧
   bool autoAdapt;
 
+  /// 设置保护：去系统设置里关掉、卸载本我时先拦下
+  bool protectGuard;
+
+  /// 冷静期：改松的设置要等几小时才生效（0 = 马上生效）
+  int coolHours;
+
   GuardConfig(
       {List<String>? packages,
       Map<String, String>? labels,
@@ -202,7 +208,9 @@ class GuardConfig {
       this.watchBuiltIn = true,
       List<String>? watch,
       List<String>? problems,
-      this.autoAdapt = true})
+      this.autoAdapt = true,
+      this.protectGuard = false,
+      this.coolHours = 0})
       : packages = packages ?? [],
         labels = labels ?? {},
         limits = limits ?? {},
@@ -231,6 +239,8 @@ class GuardConfig {
         'watch': watch,
         'problems': problems,
         'autoAdapt': autoAdapt,
+        'protectGuard': protectGuard,
+        'coolHours': coolHours,
       };
   factory GuardConfig.fromJson(Map m) => GuardConfig(
       packages: _l(m, 'packages').map((e) => '$e').toList(),
@@ -250,7 +260,9 @@ class GuardConfig {
       watchBuiltIn: _b(m, 'watchBuiltIn', true),
       watch: _l(m, 'watch').map((e) => '$e').toList(),
       problems: _l(m, 'problems').map((e) => '$e').toList(),
-      autoAdapt: _b(m, 'autoAdapt', true));
+      autoAdapt: _b(m, 'autoAdapt', true),
+      protectGuard: _b(m, 'protectGuard', false),
+      coolHours: _i(m, 'coolHours', 0));
 }
 
 class WeeklyReport {

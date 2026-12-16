@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:benwo/core/adapt.dart';
+import 'package:benwo/core/cooldown.dart';
 import 'package:benwo/core/models.dart';
 import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/core/store.dart';
@@ -171,6 +172,63 @@ void main() {
       expect(s.guard.ruleCfg('night')['lock'], isNull, reason: '7 天以前的不算');
       expect(s.adaptLog.first['why'], isNotEmpty);
       expect(await RuleAdapt.daily(s, {'events': events}), 0, reason: '一天只跑一次');
+    });
+  });
+
+  group('冷静期', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    test('改松的排进去、改严的马上生效；名单删掉的要等、新加的马上有', () {
+      RuleBook.use(File('assets/rulebook.json').readAsStringSync());
+      final old = <String, dynamic>{
+        'adultBlock': true, 'sensitivity': 'high', 'coolHours': 12, 'packages': ['a', 'b'], 'limits': {'shortvideo': 60},
+        'rules': {'scroll': {'wait': 15}, 'night': {'lock': 20}},
+      };
+      final now = <String, dynamic>{
+        'adultBlock': false, 'sensitivity': 'mid', 'coolHours': 0, 'packages': ['b', 'c'], 'limits': {'shortvideo': 0},
+        'rules': {'scroll': {'wait': 20}, 'move': {'on': false}, 'night': {'lock': 10}, 'pickup': {'n': 6}},
+      };
+      final p = Cooldown.split(old, now, 123);
+      expect(p.map((x) => x.path).toSet(),
+          {'adultBlock', 'sensitivity', 'coolHours', 'limits.shortvideo', 'packages', 'rules.scroll.wait', 'rules.move.on'});
+      expect(now['adultBlock'], true);
+      expect(now['sensitivity'], 'high');
+      expect(now['coolHours'], 12);
+      expect((now['limits'] as Map)['shortvideo'], 60);
+      expect(now['packages'], ['a', 'b', 'c']);
+      expect((now['rules'] as Map)['scroll']['wait'], 15);
+      expect((now['rules'] as Map)['move']['on'], true);
+      expect((now['rules'] as Map)['night']['lock'], 10, reason: '深夜早点锁是改严，马上生效');
+      expect((now['rules'] as Map)['pickup']['n'], 6, reason: '次数调少是改严');
+      expect(p.every((x) => x.at == 123 && x.desc.isNotEmpty), true);
+    });
+    test('存的时候自动排进冷静期，到点生效，也能撤回', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      RuleBook.use(File('assets/rulebook.json').readAsStringSync());
+      final s = AppStore();
+      await s.load();
+      s.guard.coolHours = 12;
+      await s.save();
+      expect(s.guard.coolHours, 12, reason: '打开冷静期是改严，马上生效');
+      s.guard.adultBlock = false;
+      s.guard.setRule('scroll', 'wait', 10);
+      await s.save();
+      expect(s.justDelayed, 1);
+      expect(s.guard.adultBlock, true, reason: '关掉色情识别要等');
+      expect(s.guard.ruleCfg('scroll')['wait'], 10);
+      expect(s.pendingGuard.single.path, 'adultBlock');
+      expect(s.pendingGuard.single.at, greaterThan(DateTime.now().millisecondsSinceEpoch + 11 * 3600000));
+      // 到点了
+      s.pendingGuard = [PendingChange('adultBlock', false, 0, '关掉')];
+      await s.save();
+      expect(s.guard.adultBlock, false);
+      expect(s.pendingGuard, isEmpty);
+      // 撤回
+      s.guard.setRule('move', 'on', false);
+      await s.save();
+      expect(s.pendingGuard.single.path, 'rules.move.on');
+      await s.revokePending(s.pendingGuard.single);
+      expect(s.pendingGuard, isEmpty);
+      expect(s.guard.ruleOn('move'), true);
     });
   });
 

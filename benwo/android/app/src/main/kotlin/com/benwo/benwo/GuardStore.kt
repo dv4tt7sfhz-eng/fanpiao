@@ -140,6 +140,12 @@ class GuardStore(ctx: Context) {
         n
     }
 
+    // ---------- 设置保护：不让冲动关掉守护 ----------
+    fun protectGuard() = config().optBoolean("protectGuard", false)
+    /** 等了 60 秒、输入了那句话以后，设置放行几分钟 */
+    fun openGuard(minutes: Int) = sp.edit().putLong("guardOpen", System.currentTimeMillis() + minutes * 60_000L).apply()
+    fun guardOpen(): Boolean = sp.getLong("guardOpen", 0L) > System.currentTimeMillis()
+
     // ---------- 「这次拦错了」：这条规则对这个 App 停一会儿 ----------
     fun exempt(rule: String, p: String, minutes: Int) =
         sp.edit().putLong("ex_${rule}_$p", System.currentTimeMillis() + minutes * 60_000L).apply()
