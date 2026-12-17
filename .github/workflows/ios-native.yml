@@ -136,6 +136,19 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 6.18 第十三批专属功能（每型 1 个）
+          if [[ "$MSG" == *"[perks13]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            F="-fpFlatAfter 30"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx v13-warm 30 $H $N -fpMBTI ISTJ -fpPerk portionTpl $F
+            for p in portionTpl:ISTJ decide:ISFJ templates3:ESTJ dormChallenge:ESFJ pinyin:ISTP takeoutSwap:ISFP streetFood:ESTP postCard:ESFP limits:INTJ stressWeek:INFJ phaseReview:ENTJ makeChallenge:ENFJ easyBreakfast:INTP dailyLine:INFP weekFormat:ENTP dailyNew:ENFP; do
+              shotx v13-${p%%:*} 26 $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*} $F
+            done
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            [[ "$MSG" == *"[perks12]"* ]] || exit 0
+          fi
           # 6.17 第十二批专属功能（每型 1 个）
           if [[ "$MSG" == *"[perks12]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

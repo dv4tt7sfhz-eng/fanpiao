@@ -51,7 +51,7 @@ struct Perk12View: View {
         case .moodAppetite: MoodAppetiteView()
         case .mixDay: MixDayView(h: h)
         case .freeWeek: FreeWeekView()
-        default: EmptyView()
+        default: Perk13View(perk: perk, h: h)
         }
     }
 }
@@ -134,6 +134,7 @@ struct ExactRemindView: View {
     private let box = Box8<Cfg>(key: "fp.p12.exact", empty: Cfg(on: [:], min: ["b": 430, "l": 710, "d": 1060]))
     @State private var c = Cfg(on: [:], min: ["b": 430, "l": 710, "d": 1060])
     @State private var shown = false
+    @State private var ready = false
     private let order = ["b", "l", "d"]
 
     var body: some View {
@@ -152,8 +153,10 @@ struct ExactRemindView: View {
             c = box.load()
             if LaunchArgs.has("-fpPerk") && c.on.isEmpty { c.on = ["b": true, "l": true, "d": false] }
             withAnimation(.spring(response: 1.1, dampingFraction: 0.8).delay(0.15)) { shown = true }
+            // 打开页面时读出来的值不算「改了」：只有自己动了开关 / 时间才去排提醒（截图示例也不弹权限框）
+            DispatchQueue.main.async { ready = !LaunchArgs.has("-fpPerk") }
         }
-        .onChange(of: c) { _, v in box.save(v); schedule(v) }
+        .onChange(of: c) { _, v in guard ready else { return }; box.save(v); schedule(v) }
     }
 
     /// 一圈 24 小时的刻度，开着的那几个时间亮一颗光点
