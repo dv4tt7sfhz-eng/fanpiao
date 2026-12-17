@@ -5,8 +5,18 @@ on:
     branches: [main, norg-frame]
   workflow_dispatch:
 jobs:
+  # 苹果芯片和 Intel 两台同时编，哪台先排上、先编完就用哪台的（苹果芯片快一倍，但有时排不上）
+  # 苹果芯片的工件名不带后缀；Intel 的工件名后面带 -intel
   build:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            sfx: ""
+          - os: macos-15-intel
+            sfx: "-intel"
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
@@ -39,12 +49,12 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: build-log${{ matrix.sfx }}
           path: ios-native/build.log
       # 截图出问题也先把 ipa 传上去
       - uses: actions/upload-artifact@v4
         with:
-          name: fanpiao-ipa
+          name: fanpiao-ipa${{ matrix.sfx }}
           path: fanpiao-native-unsigned.ipa
           retention-days: 14
       - name: 模拟器版 + 截图
@@ -829,7 +839,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fanpiao-native
+          name: fanpiao-native${{ matrix.sfx }}
           path: |
             fanpiao-native-unsigned.ipa
             shots/*
