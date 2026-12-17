@@ -363,6 +363,15 @@ struct TiObject3DView: UIViewRepresentable {
         c.baseGlow = glow?.emission.intensity ?? 1
         c.spinner = o.childNode(withName: "spin", recursively: true)
         c.holder.addChildNode(o)
+        if TiModels.needsLoad(obj) {
+            TiModels.request(obj) { [weak c] m in
+                guard let c else { return }
+                c.holder.childNodes.forEach { $0.removeFromParentNode() }
+                c.holder.addChildNode(m)
+                c.glow = nil
+                c.spinner = m.childNode(withName: "spin", recursively: true)
+            }
+        }
         c.holder.opacity = 0
         c.holder.scale = SCNVector3(0.72, 0.72, 0.72)
         c.key = s.rootNode.childNode(withName: "key", recursively: false)
@@ -548,25 +557,31 @@ enum TiModels {
         return root
     }
 
-    /// 在后台读模型（模拟器、老手机上读 USDZ 要好几秒，不能卡住界面）：没读好之前先用代码拼的，读好了下次打开就是模型
+    /// 在后台只读这一页要的那个模型（不一次读 7 个，不和刚打开的界面抢）：没读好之前先显示代码拼的，读好了当场换上
     private static let lock = NSLock()
-    private static var loading = false
+    private static var pending: Set<String> = []
     private static func load(_ name: String) -> SCNNode? {
-        lock.lock(); let hit = cache[name]; let busy = loading; lock.unlock()
-        if let hit { return hit }
-        if !busy { preload() }
-        return nil
+        lock.lock(); defer { lock.unlock() }; return cache[name]
     }
-    static func preload() {
-        lock.lock(); if loading { lock.unlock(); return }; loading = true; lock.unlock()
-        DispatchQueue.global(qos: .utility).async {
-            for (file, _, _) in map.values {
-                guard let url = Bundle.main.url(forResource: file, withExtension: "usdz"),
-                      let sc = try? SCNScene(url: url, options: [.checkConsistency: false]) else { continue }
+    static func needsLoad(_ o: TiObj) -> Bool {
+        guard let e = map[o] else { return false }
+        return load(e.0) == nil
+    }
+    static func request(_ o: TiObj, done: @escaping (SCNNode) -> Void) {
+        guard let e = map[o] else { return }
+        let file = e.0
+        lock.lock(); let busy = pending.contains(file); pending.insert(file); lock.unlock()
+        DispatchQueue.global(qos: .userInitiated).async {
+            if !busy, let url = Bundle.main.url(forResource: file, withExtension: "usdz"),
+               let sc = try? SCNScene(url: url, options: [.checkConsistency: false]) {
                 let n = SCNNode()
                 for c in sc.rootNode.childNodes where c.camera == nil && c.light == nil { n.addChildNode(c) }
                 lock.lock(); cache[file] = n; lock.unlock()
             }
+            // 别的页面已经在读同一个：等它读完
+            var tries = 0
+            while load(file) == nil && tries < 100 { Thread.sleep(forTimeInterval: 0.1); tries += 1 }
+            DispatchQueue.main.async { if let m = node(for: o) { done(m) } }
         }
     }
 
