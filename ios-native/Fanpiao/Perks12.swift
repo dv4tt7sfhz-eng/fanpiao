@@ -352,12 +352,17 @@ struct DishScoreView: View {
         }
     }
 
+    private func sub(_ r: Row) -> String {
+        let a = "吃过 \(r.times) 次"
+        return r.gpy > 0 ? a + " · " + Fmt.one(r.gpy) + " g/元" : a
+    }
+
     private func line(_ r: Row, rank: Int) -> some View {
         HStack(spacing: 10) {
             FoodIcon(id: r.id, size: 30)
             VStack(alignment: .leading, spacing: 3) {
                 Text(r.n).font(.system(size: 15, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-                Text("吃过 \(r.times) 次" + (r.gpy > 0 ? " · \(Fmt.one(r.gpy)) g/元" : "")).font(.system(size: 11.5)).foregroundStyle(PS.ink3)
+                Text(sub(r)).font(.system(size: 11.5)).foregroundStyle(PS.ink3)
             }
             Spacer(minLength: 4)
             Stars12(v: score[r.id] ?? 0, size: 8) { v in score[r.id] = v == 0 ? nil : v; box.save(score); Tap8.go() }
@@ -616,48 +621,74 @@ private struct WeatherLight12: View {
     var body: some View {
         TimelineView(.animation) { tl in
             Canvas { ctx, size in
-                let t = tl.date.timeIntervalSinceReferenceDate
-                switch w {
-                case "下雨":
-                    for i in 0..<46 {
-                        let seed = Double(i) * 12.9898
-                        let x = (sin(seed) * 0.5 + 0.5) * size.width
-                        let sp = 120 + (sin(seed * 3.1) * 0.5 + 0.5) * 140
-                        let y = (t * sp + Double(i) * 37).truncatingRemainder(dividingBy: Double(size.height) + 40) - 20
-                        var p = Path(); p.move(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x - 3, y: y + 16))
-                        ctx.stroke(p, with: .color(.white.opacity(0.12 + 0.18 * (sin(seed * 7) * 0.5 + 0.5))), lineWidth: 1)
-                    }
-                case "降温":
-                    for i in 0..<34 {
-                        let seed = Double(i) * 78.233
-                        let x = (sin(seed) * 0.5 + 0.5) * size.width + sin(t * 0.6 + seed) * 12
-                        let y = (t * (14 + Double(i % 5) * 4) + Double(i) * 29).truncatingRemainder(dividingBy: Double(size.height) + 10) - 5
-                        let r = 1.2 + Double(i % 3) * 0.7
-                        ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.35)))
-                    }
-                case "很热":
-                    for i in 0..<7 {
-                        let y = size.height * (0.15 + Double(i) * 0.11)
-                        var p = Path()
-                        for k in 0...40 {
-                            let x = size.width * Double(k) / 40
-                            let yy = y + sin(Double(k) * 0.5 + t * 2 + Double(i)) * 3
-                            if k == 0 { p.move(to: CGPoint(x: x, y: yy)) } else { p.addLine(to: CGPoint(x: x, y: yy)) }
-                        }
-                        ctx.stroke(p, with: .color(.white.opacity(0.05 + 0.03 * Double(i % 3))), lineWidth: 6)
-                    }
-                    let g = Gradient(colors: [Color.white.opacity(0.22), .clear])
-                    ctx.fill(Path(ellipseIn: CGRect(x: size.width * 0.62, y: -60, width: 200, height: 200)), with: .radialGradient(g, center: CGPoint(x: size.width * 0.62 + 100, y: 40), startRadius: 0, endRadius: 100))
-                default:
-                    for i in 0..<4 {
-                        let cx = size.width * (0.2 + 0.25 * Double(i)) + sin(t * 0.25 + Double(i)) * 30
-                        let g = Gradient(colors: [Color.white.opacity(0.09), .clear])
-                        ctx.fill(Path(ellipseIn: CGRect(x: cx - 120, y: size.height * 0.3 - 80, width: 240, height: 160)), with: .radialGradient(g, center: CGPoint(x: cx, y: size.height * 0.3), startRadius: 0, endRadius: 120))
-                    }
-                }
+                WeatherLight12.draw(&ctx, Double(size.width), Double(size.height), tl.date.timeIntervalSinceReferenceDate, w)
             }
         }
         .allowsHitTesting(false)
+    }
+
+    static func draw(_ ctx: inout GraphicsContext, _ W: Double, _ H: Double, _ t: Double, _ w: String) {
+        switch w {
+        case "下雨": rain(&ctx, W, H, t)
+        case "降温": snow(&ctx, W, H, t)
+        case "很热": heat(&ctx, W, H, t)
+        default: mist(&ctx, W, H, t)
+        }
+    }
+
+    private static func rain(_ ctx: inout GraphicsContext, _ W: Double, _ H: Double, _ t: Double) {
+        for i in 0..<46 {
+            let seed: Double = Double(i) * 12.9898
+            let x: Double = (sin(seed) * 0.5 + 0.5) * W
+            let sp: Double = 120 + (sin(seed * 3.1) * 0.5 + 0.5) * 140
+            let raw: Double = t * sp + Double(i) * 37
+            let y: Double = raw.truncatingRemainder(dividingBy: H + 40) - 20
+            var p = Path()
+            p.move(to: CGPoint(x: x, y: y))
+            p.addLine(to: CGPoint(x: x - 3, y: y + 16))
+            let a: Double = 0.12 + 0.18 * (sin(seed * 7) * 0.5 + 0.5)
+            ctx.stroke(p, with: .color(Color.white.opacity(a)), lineWidth: 1)
+        }
+    }
+
+    private static func snow(_ ctx: inout GraphicsContext, _ W: Double, _ H: Double, _ t: Double) {
+        for i in 0..<34 {
+            let seed: Double = Double(i) * 78.233
+            let x: Double = (sin(seed) * 0.5 + 0.5) * W + sin(t * 0.6 + seed) * 12
+            let sp: Double = 14 + Double(i % 5) * 4
+            let raw: Double = t * sp + Double(i) * 29
+            let y: Double = raw.truncatingRemainder(dividingBy: H + 10) - 5
+            let r: Double = 1.2 + Double(i % 3) * 0.7
+            ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(Color.white.opacity(0.35)))
+        }
+    }
+
+    private static func heat(_ ctx: inout GraphicsContext, _ W: Double, _ H: Double, _ t: Double) {
+        for i in 0..<7 {
+            let y: Double = H * (0.15 + Double(i) * 0.11)
+            var p = Path()
+            for k in 0...40 {
+                let x: Double = W * Double(k) / 40
+                let yy: Double = y + sin(Double(k) * 0.5 + t * 2 + Double(i)) * 3
+                if k == 0 { p.move(to: CGPoint(x: x, y: yy)) } else { p.addLine(to: CGPoint(x: x, y: yy)) }
+            }
+            let a: Double = 0.05 + 0.03 * Double(i % 3)
+            ctx.stroke(p, with: .color(Color.white.opacity(a)), lineWidth: 6)
+        }
+        let g = Gradient(colors: [Color.white.opacity(0.22), Color.clear])
+        let cx: Double = W * 0.62
+        ctx.fill(Path(ellipseIn: CGRect(x: cx, y: -60, width: 200, height: 200)),
+                 with: .radialGradient(g, center: CGPoint(x: cx + 100, y: 40), startRadius: 0, endRadius: 100))
+    }
+
+    private static func mist(_ ctx: inout GraphicsContext, _ W: Double, _ H: Double, _ t: Double) {
+        for i in 0..<4 {
+            let cx: Double = W * (0.2 + 0.25 * Double(i)) + sin(t * 0.25 + Double(i)) * 30
+            let cy: Double = H * 0.3
+            let g = Gradient(colors: [Color.white.opacity(0.09), Color.clear])
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - 120, y: cy - 80, width: 240, height: 160)),
+                     with: .radialGradient(g, center: CGPoint(x: cx, y: cy), startRadius: 0, endRadius: 120))
+        }
     }
 }
 
@@ -949,17 +980,20 @@ struct SoloMealView: View {
 private struct CrowdCurve12: View {
     let peaks: [Double]
     @State private var on = false
+    static func curve(_ peaks: [Double], _ W: Double, _ H: Double) -> Path {
+        var p = Path()
+        for i in 0...120 {
+            let x: Double = 6 + 16 * Double(i) / 120
+            var v: Double = 0
+            for c in peaks { let z: Double = (x - c) / 0.45; v += exp(-z * z) }
+            let pt = CGPoint(x: W * Double(i) / 120, y: H - 14 - v * (H - 24))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p
+    }
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, hgt = g.size.height
-            let f: (Double) -> Double = { x in peaks.reduce(0) { $0 + exp(-pow((x - $1) / 0.45, 2)) } }
-            let path = Path { p in
-                for i in 0...120 {
-                    let x = 6 + 16 * Double(i) / 120
-                    let pt = CGPoint(x: w * CGFloat(i) / 120, y: hgt - 14 - CGFloat(f(x)) * (hgt - 24))
-                    if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-                }
-            }
+            let path = CrowdCurve12.curve(peaks, Double(g.size.width), Double(g.size.height))
             ZStack(alignment: .bottomLeading) {
                 path.trim(from: 0, to: on ? 1 : 0).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, lineCap: .round)).shadow(color: .white.opacity(0.6), radius: 4)
                 HStack {
@@ -1201,19 +1235,22 @@ struct LateFixView: View {
 /// 一天的精神曲线：睡得越晚，下午那个坑越深
 private struct EnergyCurve12: View {
     let dip: Double
+    static func curve(_ dip: Double, _ W: Double, _ H: Double) -> Path {
+        var p = Path()
+        for i in 0...100 {
+            let x: Double = Double(i) / 100
+            let base: Double = 0.55 + 0.25 * sin(x * Double.pi)
+            let z: Double = (x - 0.55) / 0.12
+            let d: Double = (0.12 + dip * 0.07) * exp(-z * z)
+            let y: Double = base - d - (dip * 0.04) * x
+            let pt = CGPoint(x: W * x, y: H * (1 - y))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p
+    }
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, hgt = g.size.height
-            let path = Path { p in
-                for i in 0...100 {
-                    let x = Double(i) / 100
-                    let base = 0.55 + 0.25 * sin(x * .pi)
-                    let d = (0.12 + dip * 0.07) * exp(-pow((x - 0.55) / 0.12, 2))
-                    let y = base - d - (dip * 0.04) * x
-                    let pt = CGPoint(x: w * CGFloat(x), y: hgt * CGFloat(1 - y))
-                    if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-                }
-            }
+            let path = EnergyCurve12.curve(dip, Double(g.size.width), Double(g.size.height))
             path.stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, lineCap: .round)).shadow(color: .white.opacity(0.6), radius: 5)
                 .animation(.spring(response: 0.8, dampingFraction: 0.85), value: dip)
         }
@@ -1268,12 +1305,15 @@ struct MoodAppetiteView: View {
 /// 每张卡顶上一团光：不同的卡，光的样子不一样（下沉、躁动、暗、飘、慢慢亮）
 private struct MoodGlow12: View {
     let i: Int
+    static func pulse(_ i: Int, _ t: Double) -> Double { 0.5 + 0.5 * sin(t * (i == 1 ? 2.4 : 0.9)) }
+    static func dx(_ i: Int, _ t: Double) -> Double { i == 3 ? 30 * sin(t * 0.4) : (i == 1 ? 3 * sin(t * 7) : 0) }
+    static func dy(_ i: Int, _ t: Double) -> Double { i == 0 ? 10 * sin(t * 0.5) + 8 : (i == 3 ? 14 * sin(t * 0.7) : 0) }
     var body: some View {
         TimelineView(.animation) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            let pulse = 0.5 + 0.5 * sin(t * (i == 1 ? 2.4 : 0.9))
-            let dy = i == 0 ? 10 * sin(t * 0.5) + 8 : i == 3 ? 14 * sin(t * 0.7) : 0
-            let dx = i == 3 ? 30 * sin(t * 0.4) : i == 1 ? 3 * sin(t * 7) : 0
+            let t: Double = tl.date.timeIntervalSinceReferenceDate
+            let pulse: Double = MoodGlow12.pulse(i, t)
+            let dx: Double = MoodGlow12.dx(i, t)
+            let dy: Double = MoodGlow12.dy(i, t)
             ZStack {
                 Circle().fill(RadialGradient(colors: [Color.white.opacity(i == 2 ? 0.25 : 0.55), .clear], center: .center, startRadius: 0, endRadius: 60))
                     .frame(width: 120, height: 120).blur(radius: 6)
@@ -1371,9 +1411,11 @@ struct MixDayView: View {
                     used.insert(f.id); d.append(Pick(slot: s, f: f, q: f.p >= 15 ? 1 : (f.p >= 6 ? 2 : 1)))
                 }
             }
-            let pp = d.reduce(0) { $0 + $1.f.p * $1.q }, cc = d.reduce(0) { $0 + $1.f.price * $1.q }
-            let kinds = Set(d.map { where12($0.f) }).count
-            let sc = -abs(pp - h.T.protein) - max(0, cc - h.budget) * 4 + Double(kinds) * 8
+            var pp: Double = 0, cc: Double = 0
+            for x in d { pp += x.f.p * x.q; cc += x.f.price * x.q }
+            let kinds: Double = Double(Set(d.map { where12($0.f) }).count)
+            let over: Double = max(0, cc - h.budget)
+            let sc: Double = -abs(pp - h.T.protein) - over * 4 + kinds * 8
             if sc > bestScore { bestScore = sc; best = d }
         }
         Tap8.go()
