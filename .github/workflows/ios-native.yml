@@ -136,6 +136,19 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 6.18 心情和胃口：一次打开，连拍 8 张看五张卡的光（录屏文件太大，常常写不完）
+          if [[ "$MSG" == *"[moodseq]"* ]]; then
+            xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true
+            perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app $H -fpHour 12.7 -fpEaten b -fpMBTI INFP -fpPerk moodAppetite -fpPerkDemo -fpFlatAfter 30 >/dev/null || true
+            sleep 18
+            for k in 1 2 3 4 5 6 7 8; do xcrun simctl io "$DEV" screenshot "../shots/ms-$k.png" >/dev/null; sleep 2.1; done
+            xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true
+            perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app $H -fpHour 12.7 -fpEaten b -fpMBTI ISFP -fpPerk weatherPick -fpFlatAfter 30 >/dev/null || true
+            sleep 18
+            for k in 1 2 3; do xcrun simctl io "$DEV" screenshot "../shots/ws-$k.png" >/dev/null; sleep 0.4; done
+            ls -la ../shots
+            exit 0
+          fi
           # 6.18 第十三批专属功能（每型 1 个）
           if [[ "$MSG" == *"[perks13]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"
