@@ -236,13 +236,13 @@ struct LeftoverView: View {
     @State private var list: [Item] = []
     @State private var name = ""
 
-    private var open: [Item] { list.filter { $0.state == 0 } }
+    private var open: [Item] { list.filter { $0.state == 0 }.sorted { a, b in tip(a.n).2 && !tip(b.n).2 } }
     private var savedThisMonth: Int { list.filter { $0.state == 1 && $0.d.hasPrefix(String(AppModel.today.prefix(7))) }.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Head12(big: open.isEmpty ? "冰箱里没有剩的" : "明天先吃这 \(open.count) 样",
-                   line: savedThisMonth > 0 ? "这个月已经有 \(savedThisMonth) 份没浪费。照顾好自己，也是照顾好粮食。" : "吃不完的打包回来记一下，明天会先提醒你吃它。")
+                   line: savedThisMonth > 0 ? "这个月已经把 \(savedThisMonth) 份剩饭吃掉了，一点没浪费。" : "吃不完的打包回来记一下，明天会先提醒你吃它。")
             ForEach(open) { it in card(it) }
             VStack(alignment: .leading, spacing: 10) {
                 Cap8(t: "这一顿剩了什么")
@@ -417,7 +417,7 @@ struct ClubFeastView: View {
                 Spacer()
                 Text("一共约 ¥\(Fmt.n(head * Double(people)))").font(.system(size: 13)).foregroundStyle(blue8).monospacedDigit()
             }
-            part("荤菜", meat, "一半选蒸、炖、烤的，别全是炸的", red8)
+            part("荤菜", meat, "一半选蒸、炖、烤的，别全是炸的", .white)
             part("素菜", veg, "至少一个绿叶菜，一个凉菜", .white)
             part("主食", staple, "米饭、面、饼按 5 个人一份", .white)
             if soup > 0 { part("汤", soup, "先喝一碗，后面吃得更慢", .white) }
@@ -494,16 +494,31 @@ struct CombosView: View {
         }
         .task {
             guard let hs = await model.hist7(30) else { combos = []; return }
+            // 整顿一模一样的算一种组合，两样经常一起出现的也算（一顿里任意两样）
             var cnt: [String: Int] = [:], last: [String: [Hist7.Item]] = [:]
             for d in hs.days {
                 for s in slots12 {
-                    let its = d.items.filter { $0.slot == s }
+                    var its: [Hist7.Item] = []
+                    for it in d.items where it.slot == s && !its.contains(where: { $0.id == it.id }) { its.append(it) }
                     guard its.count >= 2 else { continue }
-                    let k = Set(its.map(\.id)).sorted().joined(separator: "+")
+                    let k = its.map(\.id).sorted().joined(separator: "+")
                     cnt[k, default: 0] += 1; last[k] = its
+                    if its.count > 2 {
+                        for a in 0..<its.count { for b in (a + 1)..<its.count {
+                            let pk = [its[a].id, its[b].id].sorted().joined(separator: "+")
+                            if pk != k { cnt[pk, default: 0] += 1; last[pk] = [its[a], its[b]] }
+                        } }
+                    }
                 }
             }
-            combos = cnt.filter { $0.value >= 2 }.sorted { $0.value > $1.value }.prefix(5).map { Combo(id: $0.key, items: last[$0.key] ?? [], times: $0.value) }
+            var picked: [Combo] = []
+            for (k, v) in cnt.filter({ $0.value >= 2 }).sorted(by: { $0.value != $1.value ? $0.value > $1.value : $0.key.count > $1.key.count }) {
+                let ids = Set(k.split(separator: "+").map(String.init))
+                if picked.contains(where: { Set($0.id.split(separator: "+").map(String.init)).isSuperset(of: ids) && $0.times >= v }) { continue }
+                picked.append(Combo(id: k, items: last[k] ?? [], times: v))
+                if picked.count >= 4 { break }
+            }
+            combos = picked
         }
     }
 
@@ -557,7 +572,7 @@ struct WeatherPickView: View {
 
     private var keys: [String] {
         switch w {
-        case .rain: return ["汤", "面", "粥", "馄饨", "饺", "牛奶", "鸡蛋", "红薯", "包子", "米饭"]
+        case .rain: return ["汤", "面条", "挂面", "牛肉面", "粥", "馄饨", "饺", "鸡蛋", "牛奶", "红薯", "包子", "玉米"]
         case .cold: return ["汤", "牛", "羊", "鸡腿", "红薯", "玉米", "燕麦", "豆浆", "饺", "粥"]
         case .hot: return ["酸奶", "黄瓜", "番茄", "西瓜", "香蕉", "苹果", "即食鸡胸", "荞麦", "豆腐", "牛奶"]
         case .humid: return ["绿豆", "粥", "豆腐", "黄瓜", "番茄", "鸡胸", "鱼", "荞麦", "苹果", "酸奶"]
@@ -573,9 +588,12 @@ struct WeatherPickView: View {
     }
     private var picks: [Hist7.Food] {
         var out: [Hist7.Food] = []
-        for k in keys { for f in pool where f.n.contains(k) && !out.contains(f) { out.append(f) } }
+        for k in keys { for f in pool where WeatherPickView.core(f.n).contains(k) && !out.contains(f) { out.append(f) } }
         return Array(out.prefix(6))
     }
+
+    /// 名字去掉括号里的说明（「水煮蛋（外面买）」里的「面」不算面）
+    static func core(_ n: String) -> String { n.components(separatedBy: CharacterSet(charactersIn: "（(")).first ?? n }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -640,17 +658,20 @@ private struct WeatherLight12: View {
     }
 
     private static func rain(_ ctx: inout GraphicsContext, _ W: Double, _ H: Double, _ t: Double) {
-        for i in 0..<46 {
+        for i in 0..<40 {
             let seed: Double = Double(i) * 12.9898
+            let near: Double = sin(seed * 7) * 0.5 + 0.5          // 0 远 … 1 近：近的更长、更亮、更快
             let x: Double = (sin(seed) * 0.5 + 0.5) * W
-            let sp: Double = 120 + (sin(seed * 3.1) * 0.5 + 0.5) * 140
-            let raw: Double = t * sp + Double(i) * 37
-            let y: Double = raw.truncatingRemainder(dividingBy: H + 40) - 20
+            let sp: Double = 180 + near * 260
+            let len: Double = 18 + near * 34
+            let raw: Double = t * sp + Double(i) * 53
+            let y: Double = raw.truncatingRemainder(dividingBy: H + 80) - 40
             var p = Path()
             p.move(to: CGPoint(x: x, y: y))
-            p.addLine(to: CGPoint(x: x - 3, y: y + 16))
-            let a: Double = 0.12 + 0.18 * (sin(seed * 7) * 0.5 + 0.5)
-            ctx.stroke(p, with: .color(Color.white.opacity(a)), lineWidth: 1)
+            p.addLine(to: CGPoint(x: x - len * 0.12, y: y + len))
+            let a: Double = 0.18 + 0.5 * near
+            let g = Gradient(colors: [Color.white.opacity(0), Color.white.opacity(a)])
+            ctx.stroke(p, with: .linearGradient(g, startPoint: CGPoint(x: x, y: y), endPoint: CGPoint(x: x - len * 0.12, y: y + len)), lineWidth: 0.8 + near * 0.8)
         }
     }
 
@@ -756,8 +777,8 @@ struct RepeatLastView: View {
 
     private func stat(_ v: String, _ u: String, _ c: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(v).font(.system(size: 26, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit().shadow(color: c.opacity(0.6), radius: 10)
-            Text(u).font(.system(size: 11)).foregroundStyle(PS.ink3)
+            Text(v).font(.system(size: 26, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit().shadow(color: c.opacity(0.9), radius: 12)
+            Text(u).font(.system(size: 11, weight: .medium)).foregroundStyle(c)
         }
     }
 
@@ -934,7 +955,7 @@ struct SoloMealView: View {
             .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 24)
             VStack(alignment: .leading, spacing: 12) {
                 Cap8(t: "食堂人少的时候")
-                CrowdCurve12(peaks: [12.0, 17.75]).frame(height: 84)
+                CrowdCurve12(peaks: [12.0, 17.75], quiet: [(lunch - 1.25, lunch - 0.75), (lunch + 0.9, lunch + 1.4), (dinner - 1.1, dinner - 0.6), (dinner + 1, dinner + 1.5)]).frame(height: 96)
                 HStack(spacing: 12) {
                     window("午饭", "\(hm(lunch - 0.75)) 前", "或 \(hm(lunch + 0.9)) 后")
                     window("晚饭", "\(hm(dinner - 0.6)) 前", "或 \(hm(dinner + 1)) 后")
@@ -982,7 +1003,15 @@ struct SoloMealView: View {
 /// 一天里食堂人多人少：一条光的曲线，人越多越亮越高
 private struct CrowdCurve12: View {
     let peaks: [Double]
+    /// 人少的时段（几点到几点），画成一竖条淡光
+    var quiet: [(Double, Double)] = []
     @State private var on = false
+    /// 曲线下面的一层淡光
+    static func area(_ peaks: [Double], _ W: Double, _ H: Double) -> Path {
+        var p = curve(peaks, W, H)
+        p.addLine(to: CGPoint(x: W, y: H - 14)); p.addLine(to: CGPoint(x: 0, y: H - 14)); p.closeSubpath()
+        return p
+    }
     static func curve(_ peaks: [Double], _ W: Double, _ H: Double) -> Path {
         var p = Path()
         for i in 0...120 {
@@ -998,6 +1027,14 @@ private struct CrowdCurve12: View {
         GeometryReader { g in
             let path = CrowdCurve12.curve(peaks, Double(g.size.width), Double(g.size.height))
             ZStack(alignment: .bottomLeading) {
+                ForEach(quiet.indices, id: \.self) { k in
+                    let a: Double = (quiet[k].0 - 6) / 16, b: Double = (quiet[k].1 - 6) / 16
+                    Rectangle().fill(LinearGradient(colors: [Color.white.opacity(0.0), Color.white.opacity(on ? 0.12 : 0)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: max(2, g.size.width * CGFloat(b - a)), height: g.size.height - 14)
+                        .offset(x: g.size.width * CGFloat(a), y: -14)
+                }
+                CrowdCurve12.area(peaks, Double(g.size.width), Double(g.size.height))
+                    .fill(LinearGradient(colors: [Color.white.opacity(0.14), .clear], startPoint: .top, endPoint: .bottom)).opacity(on ? 1 : 0)
                 path.trim(from: 0, to: on ? 1 : 0).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, lineCap: .round)).shadow(color: .white.opacity(0.6), radius: 4)
                 HStack {
                     ForEach(["6点", "10点", "14点", "18点", "22点"], id: \.self) { t in
@@ -1024,10 +1061,17 @@ struct AthleteView: View {
     private var total: Double { h.T.protein }
     private var parts: [(String, Double, String)] {
         let per = total / 4
-        if train {
-            return [("早餐", per * 0.9, "起床后一小时内"), ("午餐", per * 1.1, "练前 2–3 小时，碳水多一点"), ("练后", per, "练完 1–2 小时内"), ("晚餐", per, "睡前 2 小时吃完")]
+        let raw: [(String, Double, String)] = train
+            ? [("早餐", per * 0.9, "起床后 1 小时内"), ("午餐", per * 1.1, "练前 2–3 小时"), ("练后", per, "练完 2 小时内"), ("晚餐", per, "睡前 2 小时")]
+            : [("早餐", per, "起床后 1 小时内"), ("午餐", per * 1.1, "正常吃"), ("加餐", per * 0.8, "下午 3–4 点"), ("晚餐", per * 1.1, "睡前 2 小时")]
+        // 前三顿取整，最后一顿补齐，四个数加起来正好等于目标
+        var out: [(String, Double, String)] = []
+        var used: Double = 0
+        for (i, x) in raw.enumerated() {
+            let v: Double = i < raw.count - 1 ? x.1.rounded() : (total.rounded() - used)
+            used += v; out.append((x.0, v, x.2))
         }
-        return [("早餐", per, "起床后一小时内"), ("午餐", per * 1.1, "正常吃"), ("加餐", per * 0.8, "下午 3–4 点"), ("晚餐", per * 1.1, "睡前 2 小时吃完")]
+        return out
     }
     private var cheap: [Hist7.Food] {
         Array(pool.filter { $0.p >= 6 && $0.price > 0 }.sorted { $0.p / $0.price > $1.p / $1.price }.prefix(4))
@@ -1084,7 +1128,7 @@ struct AthleteView: View {
                 .animation(.spring(response: 0.8, dampingFraction: 0.8).delay(Double(i) * 0.08), value: shown)
                 .animation(.spring(response: 0.6, dampingFraction: 0.85), value: train)
             Text(x.0).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
-            Text(x.2).font(.system(size: 10)).foregroundStyle(PS.ink3).multilineTextAlignment(.center).lineLimit(3).frame(height: 38, alignment: .top)
+            Text(x.2).font(.system(size: 10)).foregroundStyle(PS.ink3).multilineTextAlignment(.center).lineLimit(2).frame(height: 28, alignment: .top)
         }
         .frame(maxWidth: .infinity)
     }
@@ -1144,9 +1188,9 @@ struct GroupBuyView: View {
         return VStack(alignment: .leading, spacing: 14) {
             Text(b.n).font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
             HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 4) { Cap8(t: "每人出"); Num8(text: "¥\(Fmt.n(c.0))", glow: blue8, size: 40) }
+                VStack(alignment: .leading, spacing: 4) { Cap8(t: "每人出"); Num8(text: "¥\(Fmt.n(c.0))", glow: blue8, size: 40).shadow(color: blue8.opacity(0.5), radius: 10) }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 4) { Cap8(t: "每人省下"); Num8(text: "¥\(Fmt.n(c.2))", glow: blue8, size: 28) }
+                VStack(alignment: .trailing, spacing: 4) { Cap8(t: "每人省下"); Text("¥\(Fmt.n(c.2))").font(.system(size: 28, weight: .light, design: .rounded)).foregroundStyle(blue8).shadow(color: blue8.opacity(0.7), radius: 10) }
             }
             HStack(spacing: 4) {
                 ForEach(0..<b.people, id: \.self) { _ in Capsule().fill(blue8.opacity(0.85)).frame(height: 5).shadow(color: blue8.opacity(0.6), radius: 3) }
@@ -1207,7 +1251,15 @@ struct LateFixView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) { ForEach(names.indices, id: \.self) { i in Chip8(t: names[i], on: slept == i) { withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { slept = i } } } }
                 }
-                EnergyCurve12(dip: Double(slept)).frame(height: 90)
+                VStack(spacing: 4) {
+                    EnergyCurve12(dip: Double(slept)).frame(height: 84)
+                    HStack {
+                        ForEach(["起床", "中午", "下午", "晚上"], id: \.self) { t in
+                            Text(t).font(.system(size: 9.5)).foregroundStyle(PS.ink3)
+                            if t != "晚上" { Spacer() }
+                        }
+                    }
+                }
                 Text(slept >= 3 ? "今天精神会在下午 2–4 点最低，那时候别安排要动脑的事。" : "下午 2–3 点会有一个小低谷，正常。").font(.system(size: 13)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .padding(16).glassCard(cornerRadius: 22)
@@ -1288,7 +1340,7 @@ struct MoodAppetiteView: View {
             .animation(.spring(response: 0.4, dampingFraction: 0.8), value: page)
             Note8(t: "左右滑看下一张。这里不记任何东西，只是想让你知道：心情会影响胃口，这不是你的错。")
         }
-        .onAppear { if LaunchArgs.has("-fpPerkDemo") { Task { for i in 1..<cards.count { try? await Task.sleep(for: .seconds(4)); withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) { page = i } } } } }
+        .onAppear { if LaunchArgs.has("-fpPerkDemo") { Task { for k in 1..<(cards.count * 2) { try? await Task.sleep(for: .seconds(3.2)); withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) { page = k % cards.count } } } } }
     }
 
     private func card(_ i: Int) -> some View {
@@ -1305,28 +1357,63 @@ struct MoodAppetiteView: View {
     }
 }
 
-/// 每张卡顶上一团光：不同的卡，光的样子不一样（下沉、躁动、暗、飘、慢慢亮）
+/// 每张卡顶上一种光，跟着卡的意思动：
+/// 0 难过吃不下：一颗光慢慢往下沉、变暗，又浮上来
+/// 1 压力想吃甜：一圈小光点绕着中心急促地转
+/// 2 没睡好更饿：光被一片暗影慢慢遮住一半（像月食）
+/// 3 无聊嘴馋：一颗光到处飘，后面拖着淡淡的尾巴
+/// 4 吃多了不自责：光从中心一圈圈慢慢放开
 private struct MoodGlow12: View {
     let i: Int
-    static func pulse(_ i: Int, _ t: Double) -> Double { 0.5 + 0.5 * sin(t * (i == 1 ? 2.4 : 0.9)) }
-    static func dx(_ i: Int, _ t: Double) -> Double { i == 3 ? 30 * sin(t * 0.4) : (i == 1 ? 3 * sin(t * 7) : 0) }
-    static func dy(_ i: Int, _ t: Double) -> Double { i == 0 ? 10 * sin(t * 0.5) + 8 : (i == 3 ? 14 * sin(t * 0.7) : 0) }
     var body: some View {
         TimelineView(.animation) { tl in
-            let t: Double = tl.date.timeIntervalSinceReferenceDate
-            let pulse: Double = MoodGlow12.pulse(i, t)
-            let dx: Double = MoodGlow12.dx(i, t)
-            let dy: Double = MoodGlow12.dy(i, t)
-            ZStack {
-                Circle().fill(RadialGradient(colors: [Color.white.opacity(i == 2 ? 0.25 : 0.55), .clear], center: .center, startRadius: 0, endRadius: 60))
-                    .frame(width: 120, height: 120).blur(radius: 6)
-                Circle().fill(Color.white.opacity(i == 2 ? 0.5 : 0.95)).frame(width: 14 + 6 * pulse, height: 14 + 6 * pulse)
-                    .shadow(color: .white.opacity(0.9), radius: 10 + 8 * pulse)
-                if i == 4 {
-                    Circle().stroke(Color.white.opacity(0.3 * (1 - pulse)), lineWidth: 1).frame(width: 40 + 60 * pulse, height: 40 + 60 * pulse)
-                }
+            Canvas { ctx, size in
+                MoodGlow12.draw(&ctx, Double(size.width), Double(size.height), tl.date.timeIntervalSinceReferenceDate, i)
             }
-            .offset(x: dx, y: dy)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private static func dot(_ ctx: inout GraphicsContext, _ x: Double, _ y: Double, _ r: Double, _ a: Double) {
+        let g = Gradient(colors: [Color.white.opacity(a * 0.5), Color.white.opacity(0)])
+        ctx.fill(Path(ellipseIn: CGRect(x: x - r * 5, y: y - r * 5, width: r * 10, height: r * 10)),
+                 with: .radialGradient(g, center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r * 5))
+        ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(Color.white.opacity(a)))
+    }
+
+    static func draw(_ ctx: inout GraphicsContext, _ W: Double, _ H: Double, _ t: Double, _ i: Int) {
+        let cx: Double = W / 2, cy: Double = H / 2
+        switch i {
+        case 0:
+            let k: Double = sin(t * 0.55) * 0.5 + 0.5
+            dot(&ctx, cx, cy - 18 + k * 36, 7, 0.95 - k * 0.55)
+        case 1:
+            for j in 0..<9 {
+                let ang: Double = t * 2.6 + Double(j) / 9 * 2 * Double.pi
+                let rr: Double = 30 + 6 * sin(t * 9 + Double(j))
+                dot(&ctx, cx + cos(ang) * rr, cy + sin(ang) * rr, 2.2, 0.75)
+            }
+            dot(&ctx, cx, cy, 4, 0.9)
+        case 2:
+            dot(&ctx, cx, cy, 11, 0.9)
+            let k: Double = sin(t * 0.4) * 0.5 + 0.5
+            let ox: Double = cx - 26 + k * 30
+            ctx.fill(Path(ellipseIn: CGRect(x: ox - 13, y: cy - 13, width: 26, height: 26)), with: .color(Color(white: 0.07)))
+        case 3:
+            for j in 0..<14 {
+                let tt: Double = t - Double(j) * 0.07
+                let x: Double = cx + sin(tt * 0.9) * 70 + sin(tt * 2.1) * 12
+                let y: Double = cy + cos(tt * 1.3) * 22
+                let a: Double = j == 0 ? 0.95 : 0.35 * (1 - Double(j) / 14)
+                dot(&ctx, x, y, j == 0 ? 5 : 2.5, a)
+            }
+        default:
+            for j in 0..<3 {
+                let ph: Double = (t * 0.35 + Double(j) / 3).truncatingRemainder(dividingBy: 1)
+                let r: Double = 8 + ph * 52
+                ctx.stroke(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(Color.white.opacity(0.45 * (1 - ph))), lineWidth: 1)
+            }
+            dot(&ctx, cx, cy, 6, 0.95)
         }
     }
 }
@@ -1435,20 +1522,22 @@ struct FreeWeekView: View {
     @State private var glow = false
 
     private var dayN: Int {
-        guard !start.isEmpty, let a = Self.f.date(from: start), let b = Self.f.date(from: AppModel.today) else { return 0 }
+        guard !start.isEmpty, let a = Self.f.date(from: start), let b = Self.f.date(from: today) else { return 0 }
         return (Calendar.current.dateComponents([.day], from: a, to: b).day ?? 0) + 1
     }
     private static let f: DateFormatter = { let x = DateFormatter(); x.dateFormat = "yyyy-MM-dd"; x.locale = Locale(identifier: "en_US_POSIX"); return x }()
+    /// 用引擎自己的「今天」（截图示例数据时引擎的日期和手机不一样）
+    private var today: String { days.last?.d ?? AppModel.today }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if start.isEmpty || dayN > 7 || dayN < 1 { intro } else { running }
         }
         .task {
-            if LaunchArgs.has("-fpPerk") && start.isEmpty {
-                start = Self.f.string(from: Calendar.current.date(byAdding: .day, value: -3, to: Self.f.date(from: AppModel.today) ?? Date()) ?? Date())
-            }
             days = (await model.hist7(7))?.days ?? []
+            if LaunchArgs.has("-fpPerk") {
+                start = Self.f.string(from: Calendar.current.date(byAdding: .day, value: -3, to: Self.f.date(from: today) ?? Date()) ?? Date())
+            }
         }
         .onAppear { withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) { glow = true } }
     }
@@ -1459,7 +1548,7 @@ struct FreeWeekView: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 26)
             Text(dayN > 7 ? "自由周结束了" : "给自己放一周假").font(.system(size: 28, weight: .thin)).foregroundStyle(.white)
             Text(dayN > 7 ? "这一周你照样好好吃了饭。想再来一周，随时开始。" : "这一页 7 天里不出现任何数字：不看克数、不看千卡、不看钱，只看你好好吃了几顿。").font(.system(size: 14.5)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true)
-            Btn8(t: dayN > 7 ? "再来一周" : "开始自由周") { withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { start = AppModel.today } }
+            Btn8(t: dayN > 7 ? "再来一周" : "开始自由周") { withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { start = today } }
         }
         .padding(20).glassCard(cornerRadius: 26)
     }

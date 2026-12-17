@@ -293,7 +293,7 @@ struct Templates3View: View {
             }
             .padding(16).glassCard(cornerRadius: 22)
             .id(pick).transition(.opacity)
-            Note8(t: "按你现在 \(Fmt.n(w)) 公斤算的标准量，只是参考。真的要换目标，在「我的 → 目标」里改，排餐会跟着变。")
+            Note8(t: "按你现在 \(Fmt.n(w)) 公斤算的标准量，只是参考。真的要换目标，去「我的」页面里的「目标」改，排餐会跟着变。")
         }
     }
 }
@@ -347,7 +347,7 @@ struct DormChallengeView: View {
         return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(p).font(.system(size: 14, weight: .medium)).foregroundStyle(.white).lineLimit(1)
-                Text("\(m.count)/\(s.goal)").font(.system(size: 10.5)).foregroundStyle(m.count >= s.goal ? .white : PS.ink3)
+                Text("\(m.count) 天").font(.system(size: 10.5)).foregroundStyle(m.count >= s.goal ? .white : PS.ink3)
             }
             .frame(width: 58, alignment: .leading)
             ForEach(0..<7, id: \.self) { d in
@@ -442,7 +442,7 @@ struct PinyinLogView: View {
         .task {
             let ps = await pool13(model)
             pool = ps.map { ($0, initials($0.n)) }
-            if LaunchArgs.has("-fpPerk") { q = "jd" } else { focus = true }
+            if LaunchArgs.has("-fpPerk") { q = "jx" } else { focus = true }
         }
     }
 
@@ -465,7 +465,7 @@ struct TakeoutSwapView: View {
     struct Sw: Identifiable { let id: String; let from: String; let to: String; let why: String; let p0: Int; let p1: Int }
     private let all: [Sw] = [
         Sw(id: "hmj", from: "黄焖鸡米饭（大份）", to: "黄焖鸡米饭（小份）+ 加一份青菜", why: "鸡肉一样多，少半碗饭和半勺油，饱腹感差不多。", p0: 32, p1: 30),
-        Sw(id: "mlt", from: "麻辣烫多放丸子", to: "麻辣烫：鸡胸、豆腐、蛋 + 蔬菜，汤少喝", why: "丸子多是淀粉和肥肉，换成鸡胸豆腐，蛋白翻一倍。", p0: 18, p1: 38),
+        Sw(id: "mlt", from: "麻辣烫多放丸子", to: "麻辣烫改夹鸡胸、豆腐、蛋和蔬菜，汤少喝", why: "丸子多是淀粉和肥肉，换成鸡胸豆腐，蛋白翻一倍。", p0: 18, p1: 38),
         Sw(id: "bf", from: "炸鸡汉堡套餐", to: "烤鸡腿堡 + 无糖可乐，薯条换玉米杯", why: "同一家店，少一半油，饮料不加糖，还是那个味。", p0: 25, p1: 28),
         Sw(id: "ln", from: "牛肉面（只吃面）", to: "牛肉面 + 加肉 + 一个卤蛋", why: "多 4 块钱，蛋白从 15 克到 35 克，下午不饿。", p0: 15, p1: 35),
         Sw(id: "ky", from: "螺蛳粉 + 炸蛋", to: "螺蛳粉 + 卤蛋 + 加青菜", why: "炸蛋换卤蛋，味道照样重，油少一大截。", p0: 14, p1: 16),
@@ -490,7 +490,7 @@ struct TakeoutSwapView: View {
                         Spacer(minLength: 4)
                         VStack(alignment: .trailing, spacing: 2) {
                             Text("\(s.p1)g").font(.system(size: 18, weight: .light, design: .rounded)).foregroundStyle(.white).shadow(color: red8.opacity(0.6), radius: 8)
-                            Text("原来 \(s.p0)g").font(.system(size: 10.5)).foregroundStyle(PS.ink3)
+                            Text("原来 \(s.p0)g").font(.system(size: 12)).foregroundStyle(PS.ink3)
                         }
                     }
                     if open == s.id { Text(s.why).font(.system(size: 13.5)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true).transition(.opacity.combined(with: .move(edge: .top))) }
@@ -568,7 +568,7 @@ struct PostCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PostCard13(h: h, style: style).frame(height: 440).clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            PostCard13(h: h, style: style).frame(height: 400).clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
                 .id(style).transition(.opacity.combined(with: .scale(scale: 0.97)))
@@ -590,7 +590,7 @@ struct PostCardView: View {
     }
 
     @MainActor private func render() {
-        let r = ImageRenderer(content: PostCard13(h: h, style: style).frame(width: 360, height: 440))
+        let r = ImageRenderer(content: PostCard13(h: h, style: style).frame(width: 360, height: 400))
         r.scale = 3
         if let u = r.uiImage { img = Image(uiImage: u) }
     }
@@ -618,18 +618,19 @@ private struct PostCard13: View {
     }
 
     private var glow: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            ZStack {
-                ForEach(Array(shown.prefix(6).enumerated()), id: \.offset) { i, it in
-                    FoodIcon(id: it.id, size: 64).offset(x: PostCard13.ox(i), y: PostCard13.oy(i))
+        VStack(alignment: .leading, spacing: 20) {
+            Text("今天好好吃饭了").font(.system(size: 26, weight: .thin)).foregroundStyle(.white).padding(.top, 40)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 18) {
+                ForEach(Array(shown.prefix(9).enumerated()), id: \.offset) { _, it in
+                    VStack(spacing: 6) {
+                        FoodIcon(id: it.id, size: 62).shadow(color: .white.opacity(0.18), radius: 14)
+                        Text(clean8(it.n)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    }
                 }
-                Circle().fill(Color.white).frame(width: 12, height: 12).shadow(color: .white, radius: 18)
             }
-            .frame(height: 240)
-            Text("今天好好吃饭了").font(.system(size: 24, weight: .thin)).foregroundStyle(.white)
             Spacer()
         }
+        .padding(.horizontal, 24)
     }
 
     private var list: some View {
@@ -719,7 +720,7 @@ struct StressWeekView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ZStack {
                     Circle().stroke(Color.white.opacity(on ? 0.5 : 0.15), lineWidth: 1).frame(width: 70, height: 70).scaleEffect(breathe ? 1.12 : 0.94)
-                    Image(systemName: "shield.lefthalf.filled").font(.system(size: 26, weight: .light)).foregroundStyle(.white).shadow(color: .white.opacity(on ? 0.8 : 0.2), radius: 12)
+                    Circle().fill(Color.white.opacity(on ? 0.95 : 0.4)).frame(width: 10, height: 10).shadow(color: .white.opacity(on ? 0.9 : 0.2), radius: breathe ? 16 : 6)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 10)
                 Text(on ? "这周你在被保护着" : "最近压力大吗").font(.system(size: 26, weight: .thin)).foregroundStyle(.white)
@@ -769,12 +770,17 @@ struct PhaseReviewView: View {
     struct M { let n: String; let a: Double; let b: Double; let unit: String; let higherBetter: Bool }
     @State private var ms: [M]?
     @State private var shown = false
+    @State private var hasBefore = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let ms {
                 let better = ms.filter { $0.higherBetter ? $0.b > $0.a * 1.03 : $0.b < $0.a * 0.97 }.count
-                Head13(big: "\(better) / \(ms.count) 项变好了", line: "最近 4 周（右）和之前 4 周（左）比。")
+                if hasBefore {
+                    Head13(big: "\(better) / \(ms.count) 项变好了", line: "最近 4 周（右）和之前 4 周（左）比。")
+                } else {
+                    Head13(big: "这是你的第一个阶段", line: "之前 4 周还没有记录，先看最近 4 周的样子。再过 4 周，这里会帮你比一比。")
+                }
                 ForEach(Array(ms.enumerated()), id: \.offset) { i, m in card(m, i) }
                 Note8(t: "没记的那天不算进平均。四周是一个阶段，阶段结束看一次就够，不用天天看。")
             } else { Loading8() }
@@ -782,6 +788,7 @@ struct PhaseReviewView: View {
         .task {
             guard let hs = await model.hist7(56) else { ms = []; return }
             let a = Array(hs.days.prefix(28)), b = Array(hs.days.suffix(28))
+            hasBefore = a.contains { !$0.items.isEmpty }
             let goal: Double = h.T.protein * 0.95
             let m1 = metric("吃够蛋白的天数", a, b, "天", true) { (d: Hist7.Day) -> Double in Self.pOf(d) >= goal ? 1 : 0 }
             let m2 = metric("平均每天蛋白", a, b, "g", true, avg: true) { (d: Hist7.Day) -> Double in Self.pOf(d) }
@@ -812,12 +819,11 @@ struct PhaseReviewView: View {
             HStack {
                 Text(m.n).font(.system(size: 15, weight: .medium)).foregroundStyle(.white)
                 Spacer()
-                Image(systemName: good ? "arrow.up.right" : "arrow.down.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(good ? .white : orange8)
+                if hasBefore { Text(good ? "变好了" : "退了一点").font(.system(size: 11.5, weight: .medium)).foregroundStyle(good ? .white : PS.ink3) }
             }
-            HStack(alignment: .bottom, spacing: 14) {
-                bar(m.a, top, c.opacity(0.35), "之前", m.unit, i)
-                bar(m.b, top, c, "最近", m.unit, i)
-                Spacer()
+            HStack(alignment: .bottom, spacing: 0) {
+                if hasBefore { bar(m.a, top, c.opacity(0.35), "之前", m.unit, i).frame(maxWidth: .infinity) }
+                bar(m.b, top, c, "最近", m.unit, i).frame(maxWidth: .infinity)
             }
             .frame(height: 110)
         }
@@ -973,7 +979,7 @@ struct DailyLineView: View {
         "吃完这顿，就是新的开始。",
         "身体一直在陪着你，谢谢它。",
         "今天能坐下来好好吃一顿，就很好了。",
-        "你的价值不在秤上。",
+        "你值得被好好喂饱。",
         "累了就休息，饿了就吃饭，这不是偷懒。",
     ]
     private var saved: [String] { savedRaw.isEmpty ? [] : savedRaw.components(separatedBy: "\n") }
@@ -982,7 +988,11 @@ struct DailyLineView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(spacing: 26) {
-                Circle().fill(Color.white).frame(width: 10, height: 10).shadow(color: .white.opacity(0.9), radius: glow ? 24 : 8)
+                ZStack {
+                    Circle().fill(RadialGradient(colors: [Color.white.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: 46)).frame(width: 92, height: 92).scaleEffect(glow ? 1.1 : 0.85)
+                    Circle().fill(Color.white).frame(width: 14, height: 14).shadow(color: .white.opacity(0.9), radius: glow ? 22 : 10)
+                }
+                .frame(height: 60)
                 Text(line).font(.system(size: 24, weight: .thin)).foregroundStyle(.white).multilineTextAlignment(.center).lineSpacing(6)
                     .fixedSize(horizontal: false, vertical: true).id(idx).transition(.opacity.combined(with: .offset(y: 6)))
                 HStack(spacing: 22) {
