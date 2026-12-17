@@ -548,14 +548,26 @@ enum TiModels {
         return root
     }
 
+    /// 在后台读模型（模拟器、老手机上读 USDZ 要好几秒，不能卡住界面）：没读好之前先用代码拼的，读好了下次打开就是模型
+    private static let lock = NSLock()
+    private static var loading = false
     private static func load(_ name: String) -> SCNNode? {
-        if let n = cache[name] { return n }
-        guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
-              let sc = try? SCNScene(url: url, options: [.checkConsistency: false]) else { return nil }
-        let n = SCNNode()
-        for c in sc.rootNode.childNodes where c.camera == nil && c.light == nil { n.addChildNode(c) }
-        cache[name] = n
-        return n
+        lock.lock(); let hit = cache[name]; let busy = loading; lock.unlock()
+        if let hit { return hit }
+        if !busy { preload() }
+        return nil
+    }
+    static func preload() {
+        lock.lock(); if loading { lock.unlock(); return }; loading = true; lock.unlock()
+        DispatchQueue.global(qos: .utility).async {
+            for (file, _, _) in map.values {
+                guard let url = Bundle.main.url(forResource: file, withExtension: "usdz"),
+                      let sc = try? SCNScene(url: url, options: [.checkConsistency: false]) else { continue }
+                let n = SCNNode()
+                for c in sc.rootNode.childNodes where c.camera == nil && c.light == nil { n.addChildNode(c) }
+                lock.lock(); cache[file] = n; lock.unlock()
+            }
+        }
     }
 
     /// 自己按每个零件的顶点框算总的包围盒（扁平化以后 boundingBox 会是 0，见 5.9 的坑）
