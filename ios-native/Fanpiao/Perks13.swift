@@ -76,6 +76,7 @@ private struct FoodRow13: View {
     let n: String
     let sub: String
     var right = ""
+    var rc: Color = .white
     var body: some View {
         HStack(spacing: 12) {
             FoodIcon(id: id, size: 32)
@@ -84,7 +85,7 @@ private struct FoodRow13: View {
                 if !sub.isEmpty { Text(sub).font(.system(size: 12)).foregroundStyle(PS.ink3).lineLimit(2) }
             }
             Spacer(minLength: 6)
-            if !right.isEmpty { Text(right).font(.system(size: 14, weight: .light, design: .rounded)).foregroundStyle(.white).monospacedDigit() }
+            if !right.isEmpty { Text(right).font(.system(size: 14, weight: .light, design: .rounded)).foregroundStyle(rc).monospacedDigit() }
         }
         .frame(minHeight: 52)
     }
@@ -216,7 +217,11 @@ struct DecideView: View {
                         .opacity(flipped ? 1 : 0)
                     }
                     .frame(height: 230)
-                    Text("\(Fmt.n(meal.sum.p))g 蛋白 · ¥\(Fmt.yuan(meal.sum.cost))").font(.system(size: 13)).foregroundStyle(PS.ink3).monospacedDigit()
+                    HStack(spacing: 14) {
+                        Text("\(Fmt.n(meal.sum.p))g 蛋白").foregroundStyle(red8)
+                        Text("¥\(Fmt.yuan(meal.sum.cost))").foregroundStyle(blue8)
+                    }
+                    .font(.system(size: 13.5, weight: .medium)).monospacedDigit()
                 }
                 .frame(maxWidth: .infinity).padding(20).glassCard(cornerRadius: 26)
                 Text(reason).font(.system(size: 14.5)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
@@ -313,7 +318,7 @@ struct DormChallengeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(doneAll ? "全宿舍都做到了" : "这周全宿舍都吃够 \(s.goal) 天").font(.system(size: 26, weight: .thin)).foregroundStyle(.white)
                     .shadow(color: .white.opacity(doneAll ? 0.6 : 0.2), radius: doneAll ? 20 : 10)
-                Text("谁今天蛋白吃够了，就点亮他那一格。一起完成更有劲。").font(.system(size: 14)).foregroundStyle(PS.ink2)
+                Text("谁今天蛋白吃够了，就点亮那一格。一起完成更有劲。").font(.system(size: 14)).foregroundStyle(PS.ink2)
                 Stepper("目标 \(s.goal) 天", value: $s.goal, in: 3...7).font(.system(size: 14)).foregroundStyle(.white).padding(.top, 4)
             }
             .padding(18).glassCard(cornerRadius: 24)
@@ -619,7 +624,8 @@ private struct PostCard13: View {
 
     private var glow: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("今天好好吃饭了").font(.system(size: 26, weight: .thin)).foregroundStyle(.white).padding(.top, 40)
+            Spacer(minLength: 30)
+            Text("今天好好吃饭了").font(.system(size: 26, weight: .thin)).foregroundStyle(.white)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 18) {
                 ForEach(Array(shown.prefix(9).enumerated()), id: \.offset) { _, it in
                     VStack(spacing: 6) {
@@ -691,7 +697,7 @@ struct LimitsView: View {
 
     private func row(_ n: String, _ u: String, _ v: Double, _ lim: Binding<Double>, _ r: ClosedRange<Double>, _ step: Double) -> some View {
         let over = v > lim.wrappedValue
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
                 Text(n).font(.system(size: 15, weight: .medium)).foregroundStyle(.white)
                 Spacer()
@@ -821,11 +827,20 @@ struct PhaseReviewView: View {
                 Spacer()
                 if hasBefore { Text(good ? "变好了" : "退了一点").font(.system(size: 11.5, weight: .medium)).foregroundStyle(good ? .white : PS.ink3) }
             }
-            HStack(alignment: .bottom, spacing: 0) {
-                if hasBefore { bar(m.a, top, c.opacity(0.35), "之前", m.unit, i).frame(maxWidth: .infinity) }
-                bar(m.b, top, c, "最近", m.unit, i).frame(maxWidth: .infinity)
+            if hasBefore {
+                HStack(alignment: .bottom, spacing: 0) {
+                    bar(m.a, top, c.opacity(0.35), "之前", m.unit, i).frame(maxWidth: .infinity)
+                    bar(m.b, top, c, "最近", m.unit, i).frame(maxWidth: .infinity)
+                }
+                .frame(height: 110)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(m.unit == "元" ? Fmt.yuan(m.b) : Fmt.n(m.b)).font(.system(size: 44, weight: .thin, design: .rounded)).foregroundStyle(.white).monospacedDigit().shadow(color: c.opacity(0.7), radius: 14)
+                    Text(m.unit).font(.system(size: 14, weight: .medium)).foregroundStyle(c)
+                    Spacer()
+                    Text("最近 4 周").font(.system(size: 12)).foregroundStyle(PS.ink3)
+                }
             }
-            .frame(height: 110)
         }
         .padding(16).glassCard(cornerRadius: 20)
     }
@@ -934,7 +949,8 @@ struct EasyBreakfastView: View {
                 Text("\(t) 套").font(.system(size: 17, weight: .medium)).foregroundStyle(.white)
                 if now { Text("今天").font(.system(size: 11, weight: .semibold)).foregroundStyle(.black).padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(PS.done)) }
                 Spacer()
-                Text("\(Fmt.n(p))g · ¥\(Fmt.yuan(c))").font(.system(size: 13)).foregroundStyle(PS.ink2).monospacedDigit()
+                Text("\(Fmt.n(p))g").font(.system(size: 13, weight: .medium)).foregroundStyle(red8).monospacedDigit()
+                Text("¥\(Fmt.yuan(c))").font(.system(size: 13, weight: .medium)).foregroundStyle(blue8).monospacedDigit()
                 Button { withAnimation { editing = editing == k ? -1 : k } } label: { Text(editing == k ? "好了" : "改").font(.system(size: 13)).foregroundStyle(.white).padding(.horizontal, 10).frame(height: 28).background(Capsule().fill(Color.white.opacity(0.08))) }.buttonStyle(.plain)
             }
             ForEach(ids, id: \.self) { id in FoodRow13(id: id, n: food(id)?.n ?? id, sub: food(id)?.u ?? "") }
@@ -993,7 +1009,7 @@ struct DailyLineView: View {
                     Circle().fill(Color.white).frame(width: 14, height: 14).shadow(color: .white.opacity(0.9), radius: glow ? 22 : 10)
                 }
                 .frame(height: 60)
-                Text(line).font(.system(size: 24, weight: .thin)).foregroundStyle(.white).multilineTextAlignment(.center).lineSpacing(6)
+                Text(line).font(.system(size: 22, weight: .thin)).foregroundStyle(.white).multilineTextAlignment(.center).lineSpacing(6)
                     .fixedSize(horizontal: false, vertical: true).id(idx).transition(.opacity.combined(with: .offset(y: 6)))
                 HStack(spacing: 22) {
                     Button { withAnimation(.easeInOut(duration: 0.6)) { idx += 1 } } label: { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 17, weight: .light)).foregroundStyle(PS.ink2).frame(width: 44, height: 44) }.buttonStyle(.press(0.9))
@@ -1098,14 +1114,19 @@ struct DailyNewView: View {
                         .rotation3DEffect(.degrees(flip ? 0 : -180), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
                         .shadow(color: .white.opacity(0.25), radius: 24)
                     Text(clean8(f.n)).font(.system(size: 30, weight: .thin)).foregroundStyle(.white)
-                    Text("\(f.u) · \(Fmt.one(f.p))g 蛋白 · ¥\(Fmt.yuan(f.price))").font(.system(size: 13)).foregroundStyle(PS.ink3)
+                    HStack(spacing: 10) {
+                        Text(f.u).foregroundStyle(PS.ink3)
+                        Text("\(Fmt.one(f.p))g 蛋白").foregroundStyle(red8)
+                        Text("¥\(Fmt.yuan(f.price))").foregroundStyle(blue8)
+                    }
+                    .font(.system(size: 13, weight: .medium))
                     Text("最近 2 周你都没吃过它。").font(.system(size: 14)).foregroundStyle(PS.ink2)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 26).glassCard(cornerRadius: 28)
                 if !alt.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Cap8(t: "也很久没吃了")
-                        ForEach(alt, id: \.id) { a in FoodRow13(id: a.id, n: a.n, sub: a.u, right: "\(Fmt.one(a.p))g") }
+                        ForEach(alt, id: \.id) { a in FoodRow13(id: a.id, n: a.n, sub: a.u, right: "\(Fmt.one(a.p))g", rc: red8) }
                     }
                     .padding(16).glassCard(cornerRadius: 22)
                 }

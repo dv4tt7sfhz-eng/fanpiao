@@ -598,7 +598,10 @@ struct WeatherPickView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack(alignment: .bottomLeading) {
-                WeatherLight12(w: w.rawValue).frame(height: 170).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                WeatherLight12(w: w.rawValue).frame(height: 170)
+                    // 字下面压暗一点，光不从字上穿过去
+                    .mask(LinearGradient(colors: [.white, .white, .white.opacity(0.15)], startPoint: .top, endPoint: .bottom))
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 VStack(alignment: .leading, spacing: 6) {
                     Text("今天\(w.rawValue)").font(.system(size: 30, weight: .thin)).foregroundStyle(.white)
                     Text(line).font(.system(size: 14)).foregroundStyle(PS.ink2).fixedSize(horizontal: false, vertical: true)
@@ -943,7 +946,8 @@ struct SoloMealView: View {
 
     private var lunch: Double { Route.times.l }
     private var dinner: Double { Route.times.d }
-    private func hm(_ h: Double) -> String { let m = Int((h * 60).rounded()); return String(format: "%d:%02d", m / 60, m % 60) }
+    /// 取整到 5 分钟（12:54 → 12:55），读起来像人说的
+    private func hm(_ h: Double) -> String { let m = Int((h * 12).rounded()) * 5; return String(format: "%d:%02d", m / 60, m % 60) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -954,7 +958,11 @@ struct SoloMealView: View {
             }
             .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard(cornerRadius: 24)
             VStack(alignment: .leading, spacing: 12) {
-                Cap8(t: "食堂人少的时候")
+                HStack {
+                    Cap8(t: "食堂几点人多")
+                    Spacer()
+                    HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.3)).frame(width: 10, height: 10); Text("人少，去这时").font(.system(size: 11)).foregroundStyle(PS.ink3) }
+                }
                 CrowdCurve12(peaks: [12.0, 17.75], quiet: [(lunch - 1.25, lunch - 0.75), (lunch + 0.9, lunch + 1.4), (dinner - 1.1, dinner - 0.6), (dinner + 1, dinner + 1.5)]).frame(height: 96)
                 HStack(spacing: 12) {
                     window("午饭", "\(hm(lunch - 0.75)) 前", "或 \(hm(lunch + 0.9)) 后")
@@ -1029,7 +1037,7 @@ private struct CrowdCurve12: View {
             ZStack(alignment: .bottomLeading) {
                 ForEach(quiet.indices, id: \.self) { k in
                     let a: Double = (quiet[k].0 - 6) / 16, b: Double = (quiet[k].1 - 6) / 16
-                    Rectangle().fill(LinearGradient(colors: [Color.white.opacity(0.0), Color.white.opacity(on ? 0.12 : 0)], startPoint: .top, endPoint: .bottom))
+                    RoundedRectangle(cornerRadius: 3).fill(LinearGradient(colors: [Color.white.opacity(on ? 0.06 : 0), Color.white.opacity(on ? 0.3 : 0)], startPoint: .top, endPoint: .bottom))
                         .frame(width: max(2, g.size.width * CGFloat(b - a)), height: g.size.height - 14)
                         .offset(x: g.size.width * CGFloat(a), y: -14)
                 }
