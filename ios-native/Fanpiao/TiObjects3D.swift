@@ -136,6 +136,8 @@ enum TiObjBuild {
 
     /// 搭一个物件。返回（整个物件，点一下要亮一下的那个材质）
     static func make(_ o: TiObj, bars: [Double], mine: Int?, symbol: String? = nil) -> (SCNNode, SCNMaterial?) {
+        // 6.16 GPT 在 Blender 里建的模型（带贴图），有就用，没有就用下面代码拼的
+        if let m = TiModels.node(for: o) { return (m, nil) }
         let root = SCNNode()
         var glow: SCNMaterial?
         let red = Ti.proUI, cyan = UIColor(red: 0.39, green: 0.82, blue: 1, alpha: 1), cool = UIColor(red: 0.88, green: 0.92, blue: 1, alpha: 1)
@@ -512,5 +514,63 @@ struct TiObjectHeader: View {
         .frame(height: height)
         .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
+    }
+}
+
+
+// MARK: - 6.16 GPT 建模（Blender 脚本 → USDZ，带贴图）
+enum TiModels {
+    /// 物件 → 模型文件名、摆放角度（绕 x 转多少：平放的东西要立起来朝着镜头）
+    private static let map: [TiObj: (String, Float, Float)] = [
+        .push: ("ti_push", 0.18, 0.3), .diff: ("ti_diff", 0.75, 0), .settings: ("ti_settings", 1.15, 0),
+        .value: ("ti_value", 1.1, 0), .water: ("ti_water", 0.25, 0), .stock: ("ti_stock", 0.2, -0.5),
+        .style: ("ti_pane", 1.05, 0.3),
+    ]
+    private static var cache: [String: SCNNode] = [:]
+
+    static func node(for o: TiObj) -> SCNNode? {
+        guard let e = map[o], let base = load(e.0) else { return nil }
+        let tilt = e.1, yaw = e.2
+        let holder = SCNNode()
+        let m = base.clone()
+        // 摆正：放大到和原来的物件一样大（最长边 1.9），中心放到原点
+        let (mn, mx) = bounds(m)
+        let size = max(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z)
+        guard size > 0 else { return nil }
+        let k = 1.9 / size
+        m.scale = SCNVector3(k, k, k)
+        m.position = SCNVector3(-(mn.x + mx.x) / 2 * k, -(mn.y + mx.y) / 2 * k, -(mn.z + mx.z) / 2 * k)
+        holder.addChildNode(m)
+        let root = SCNNode()
+        holder.eulerAngles = SCNVector3(tilt, yaw, 0)
+        if o == .settings { holder.name = "spin" }
+        root.addChildNode(holder)
+        return root
+    }
+
+    private static func load(_ name: String) -> SCNNode? {
+        if let n = cache[name] { return n }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
+              let sc = try? SCNScene(url: url, options: [.checkConsistency: false]) else { return nil }
+        let n = SCNNode()
+        for c in sc.rootNode.childNodes where c.camera == nil && c.light == nil { n.addChildNode(c) }
+        cache[name] = n
+        return n
+    }
+
+    /// 自己按每个零件的顶点框算总的包围盒（扁平化以后 boundingBox 会是 0，见 5.9 的坑）
+    private static func bounds(_ root: SCNNode) -> (SCNVector3, SCNVector3) {
+        var mn = SCNVector3(Float.greatestFiniteMagnitude, .greatestFiniteMagnitude, .greatestFiniteMagnitude)
+        var mx = SCNVector3(-Float.greatestFiniteMagnitude, -.greatestFiniteMagnitude, -.greatestFiniteMagnitude)
+        root.enumerateHierarchy { n, _ in
+            guard n.geometry != nil else { return }
+            let (a, b) = n.boundingBox
+            for x in [a.x, b.x] { for y in [a.y, b.y] { for z in [a.z, b.z] {
+                let p = root.convertPosition(SCNVector3(x, y, z), from: n)
+                mn = SCNVector3(min(mn.x, p.x), min(mn.y, p.y), min(mn.z, p.z))
+                mx = SCNVector3(max(mx.x, p.x), max(mx.y, p.y), max(mx.z, p.z))
+            } } }
+        }
+        return mn.x > mx.x ? (SCNVector3Zero, SCNVector3Zero) : (mn, mx)
     }
 }
