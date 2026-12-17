@@ -50,7 +50,7 @@ struct Perk11View: View {
         case .oneGood: OneGoodView(h: h)
         case .debate: DebateView()
         case .weekendOut: StepsPerk11(sets: Steps11.weekend, head: "周末出去吃", line: "和朋友吃饭是开心的事。不用补偿，也不用饿一天，第二天正常吃就好。")
-        default: EmptyView()
+        default: Perk12View(perk: perk, h: h)
         }
     }
 }

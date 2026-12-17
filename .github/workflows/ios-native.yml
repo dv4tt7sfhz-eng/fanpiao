@@ -136,6 +136,26 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 6.17 第十二批专属功能（每型 1 个）
+          if [[ "$MSG" == *"[perks12]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            F="-fpFlatAfter 30"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx y-warm 30 $H $N -fpMBTI ISTJ -fpPerk exactRemind $F
+            for p in exactRemind:ISTJ leftover:ISFJ dishScore:ESTJ clubFeast:ESFJ combos:ISTP weatherPick:ISFP repeatLast:ESTP mukbang:ESFP filterLib:INTJ soloMeal:INFJ athlete:ENTJ groupBuy:ENFJ lateFix:INTP moodAppetite:INFP mixDay:ENTP freeWeek:ENFP; do
+              shotx y-${p%%:*} 30 $H $N -fpMBTI ${p##*:} -fpPerk ${p%%:*} $F
+            done
+            shotx y-weatherHot 30 $H $N -fpMBTI ISFP -fpPerk weatherPick -fpWeather hot $F
+            rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; sleep 1
+              xcrun simctl io "$DEV" recordVideo --codec=h264 --force "../shots/$n.mp4" & R=$!; sleep 1
+              perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"
+              sleep "$t"; kill -INT $R; ( sleep 60; kill -9 $R 2>/dev/null ) & W=$!; wait $R || true; kill $W 2>/dev/null || true; }
+            rec yv-mood 60 $H $N -fpMBTI INFP -fpPerk moodAppetite -fpPerkDemo $F
+            rec yv-weather 45 $H $N -fpMBTI ISFP -fpPerk weatherPick $F
+            xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            [[ "$MSG" == *"[perks11]"* ]] || exit 0
+          fi
           # 6.16 第十一批专属功能（每型 1 个）
           if [[ "$MSG" == *"[perks11]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"
