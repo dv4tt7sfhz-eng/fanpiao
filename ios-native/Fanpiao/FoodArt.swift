@@ -102,3 +102,30 @@ extension View {
         self.background { HeroPhoto(id: FoodArt.hero(items), shape: shape) }
     }
 }
+
+// MARK: - 6.17 首页卡片底图（GPT 画的）：压在卡片底色上、字下面，只在右下角露出来，左上放字的地方保持暗
+struct CardArt: View {
+    let name: String
+    let r: CGFloat
+    var strength: Double = 0.85
+    var body: some View {
+        if let ui = UIImage(named: name) {
+            let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
+            Color.clear
+                .overlay { Image(uiImage: ui).resizable().scaledToFill() }
+                .clipShape(shape)
+                .mask(LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0), .init(color: .black.opacity(0.7), location: 0.55), .init(color: .black, location: 1)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .opacity(strength)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+extension View {
+    /// 放在 .glassCard 前面：图就在卡片底色之上、内容之下（钛银、黑金两种界面都看得到）
+    func cardArt(_ name: String?, r: CGFloat, strength: Double = 0.85) -> some View {
+        self.background { if let name { CardArt(name: name, r: r, strength: strength) } }
+    }
+}

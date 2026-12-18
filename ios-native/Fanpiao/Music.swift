@@ -183,6 +183,7 @@ struct MusicPill: View {
                     .onTapGesture { if hubOn { hub.toggle() } else { box.toggle(hour: model.hour) } }
             }
             .padding(.leading, 6).padding(.trailing, 8).frame(height: 44)
+            .cardArt("card_music", r: 22)
             .glassCard(cornerRadius: 22, interactive: true)
         }
         .buttonStyle(.press(0.97))

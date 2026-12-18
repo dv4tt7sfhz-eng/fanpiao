@@ -700,6 +700,7 @@ struct HSTile<C: View>: View {
     let color: Color
     var plus: (() -> Void)? = nil
     var height: CGFloat = 172
+    var art: String? = nil
     @ViewBuilder var content: C
 
     var body: some View {
@@ -717,6 +718,7 @@ struct HSTile<C: View>: View {
         .padding(14)
         .frame(height: height)
         .frame(maxWidth: .infinity)
+        .cardArt(art, r: 26)
         .glassCard(cornerRadius: 26)
         .overlay(alignment: .topTrailing) {
             if let plus {
@@ -877,6 +879,7 @@ struct HSNote: View {
         .padding(16).padding(.top, 6)
         .frame(height: height)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .cardArt("card_note", r: 8, strength: 0.7)
         .background(LinearGradient(colors: [hx(0x6a4526), hx(0x3d2513)], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .top) {
@@ -1087,6 +1090,7 @@ struct HSDone: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .cardArt("card_done", r: 30)
         .glassCard(cornerRadius: 30, tint: PS.done.opacity(0.2))
     }
 }
@@ -1132,6 +1136,7 @@ struct HSIssues: View {
             .font(.system(size: 13, weight: .bold)).foregroundStyle(soft ? PS.ink2 : PS.warn)
             .padding(.horizontal, 14).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .cardArt("card_tip", r: 18)
             .glassCard(cornerRadius: 18, tint: PS.warn.opacity(0.1))
         }
     }
@@ -1297,7 +1302,7 @@ struct HSBentoHome: View {
             HSAte(D: D)
             HSIssues(D: D)
             HStack(spacing: 12) {
-                HSTile(icon: "bolt.fill", title: "蛋白", color: PS.pro) {
+                HSTile(icon: "bolt.fill", title: "蛋白", color: PS.pro, art: "card_protein") {
                     ZStack {
                         HSRing(frac: D.d.proteinFrac, color: PS.pro, line: 10)
                         VStack(spacing: -2) {
@@ -1317,7 +1322,7 @@ struct HSBentoHome: View {
                         .frame(maxWidth: .infinity).padding(.top, 8)
                 }
                 if let x = D.x {
-                    HSTile(icon: "drop.fill", title: "喝水", color: DrinksRow.blue, plus: act.water) {
+                    HSTile(icon: "drop.fill", title: "喝水", color: DrinksRow.blue, plus: act.water, art: "card_water") {
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(Fmt.n(x.water.ml)).font(.num(30, .black))
                                 .contentTransition(.numericText(value: x.water.ml))
@@ -1337,7 +1342,7 @@ struct HSBentoHome: View {
             HStack(spacing: 12) {
                 HSNote(D: D, act: act)
                 if let x = D.x {
-                    HSTile(icon: "cup.and.saucer.fill", title: "咖啡因", color: DrinksRow.brown, plus: { act.drinks(1) }) {
+                    HSTile(icon: "cup.and.saucer.fill", title: "咖啡因", color: DrinksRow.brown, plus: { act.drinks(1) }, art: "card_caffeine") {
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(Fmt.n(x.caf.mg)).font(.num(30, .black)).foregroundStyle(x.caf.mg >= x.caf.max ? PS.warn : Color.white)
                                 .contentTransition(.numericText(value: x.caf.mg))
