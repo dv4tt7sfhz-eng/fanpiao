@@ -125,8 +125,12 @@ class _Hero3DState extends State<Hero3D> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
+    final ren = renderFor(widget.asset);
     final sci = scifiFor(widget.asset);
-    final img = sci == ''
+    final img = ren != null
+        ? Image.asset(ren, width: s, height: s, fit: BoxFit.contain, filterQuality: FilterQuality.medium, gaplessPlayback: true,
+            errorBuilder: (_, _, _) => widget.fallback ?? GlassOrb(size: s * 0.78, fill: null))
+        : sci == ''
         ? (widget.fallback ?? GlassOrb(size: s * 0.78, fill: null))
         : sci != null
             ? ScifiArt(sci, width: s, height: s)
@@ -179,6 +183,14 @@ class _Hero3DState extends State<Hero3D> with SingleTickerProviderStateMixin {
 }
 
 String asset3d(String name) => 'assets/3d/$name.webp';
+
+/// 2.8 真 3D：Blender 建模 + 生成的贴图（钛金属、石头、摄影棚反光）渲染出来的物体（assets/render/名字.webp，透明底）
+String? renderFor(String old) {
+  if (old.startsWith('today_orb_')) return 'assets/render/orb_${old.substring(10)}.webp';
+  const m = {'blank_stones': 'stones', 'read_book': 'book', 'meet_bubbles': 'bubbles', 'urge_wave': 'wave'};
+  final r = m[old];
+  return r == null ? null : 'assets/render/$r.webp';
+}
 
 /// 2.7 科幻钛银：生成的大图（assets/scifi/名字.webp，黑底、下方渐隐到黑）
 String scifi(String name) => 'assets/scifi/$name.webp';

@@ -8,6 +8,7 @@
 补充（原话）：「图片我不只是要生成科幻的还要一些大自然的啊励志的图片然后图片额度随便用」
 补充（原话）：「我要再加一些看真实的图片就是看起来像相机拍的」
 补充（原话）：「因为你考代码实现的颜色始终没有扩散模型的质感好你现在能贴图的贴图去掉代码上色的味道不要怕生图额度不够（1分钱一张随便生」
+补充（原话）：「然后生成一些3d的东西并且贴图在模型上然后渲染」
 
 ## 已定方案
 - 深空黑底；主色从橙色换成钛银：按钮、数字、边框用拉丝金属般的银灰渐变
@@ -23,6 +24,7 @@
 | 12-18 18:35 | Duet | 从 `benwo` 分支（2.6.0，commit 0140e41）开出 `benwo-scifi`；注意：GitHub 上最新是 2.6.0，电脑上的 2.6.1 和 12 张图没推上来 |
 | 12-18 19:00 | Duet | 生成 19 张图放进 `benwo/assets/scifi/`；全 App 改成钛银深色；每页顶部大图；「卡住了？」和成长练习改成大图卡片；今天页加每日励志图；`flutter analyze` 无问题，原有 38 个测试全过；效果图在 `docs/scifi-preview/`，等用户确认 |
 | 12-18 19:30 | Duet | 2.7.1「生图质感」：再生成 18 张（6 张相机感真实照片、钛金属/烟熏玻璃/深空/分享卡 4 张材质、空球+满球、发光专注环、3 张 3×4 图标/徽章拼图）；代码渐变全部换成贴图：主按钮和勾选框铺拉丝钛金属照片、深色卡片垫烟熏玻璃、页面背景换深空图、进度球=空球+满球按比例露出、专注环换钛银发光环、38 个图标徽章换成生成的立体图（`assets/scifi/icons/`，深浅色都用）、拿到的徽章不再代码调色、分享卡底图换成弯曲钛金属板；「卡住了？」和成长练习换成真实照片；每日一句加跑步、书桌两张。analyze 无问题、38 个测试全过；效果图 `docs/scifi-preview/v271_*.jpg`，等用户确认 |
+| 12-18 19:50 | Duet | 2.8「真 3D」：用 Ubuntu 官方源装的 Blender 4.0.2（后台 Python 脚本，Cycles CPU）建模渲染 15 张透明底 3D 图：今天页进度球 0~10 档（玻璃球 + 钛环 + 按比例升高的发光液态银）、叠石（贴生成的玄武岩石头纹理）、摊开的书（钛金属封面贴拉丝钛照片）、两个对话气泡（钛 + 玻璃）、液态银波浪丝带；反光全部来自生成的摄影棚全景图。放在 `benwo/assets/render/`，`Hero3D` 先查 `renderFor()` 再走旧逻辑。效果图 `docs/scifi-preview/v28_*.jpg`，等用户确认 |
 
 ## 注意
 - 签名文件（`benwo/android/key.properties` + 签名文件）不在仓库里。Duet 这边打不出能覆盖安装的正式包；正式包需要在用户电脑上用原签名打。
@@ -78,3 +80,16 @@
 | icons/*.webp | 3 张拼图切出的 24 个图标 + 14 个徽章（透明底，256px） | `Icon3D`、成就徽章 |
 
 提示词风格：真实照片用「Real candid photograph, not CGI … full-frame camera, 35mm f/1.8, natural light, film grain, slightly desaturated cool silver grade, deep shadows, subject in upper half, bottom third dark」；材质用「Seamless full-frame macro photograph of …」；图标拼图用「sheet of 12 … grid of 3 columns and 4 rows … brushed titanium and polished silver, faint cool blue glow, pure black background」，切图脚本思路：每格按最亮通道去黑底 + 外部漫水填充保留内部暗部，裁边居中成方形。
+
+## 2.8 真 3D 渲染（Blender）
+- 工具：Blender 4.0.2（`apt install blender`，Ubuntu 24.04 官方源）。没有降噪器，所以用 160 采样 + 840px 渲染再缩到 640 去噪点。
+- 脚本：`benwo/tools/blender/render.py`（建模+材质+灯光+渲染），`post.py`（按透明边裁成正方形、留 6% 边、缩 640、存 webp）。
+  - 用法：`SAMPLES=160 RES=840 blender -b -P render.py -- orb|stones|book|bubbles|wave <输出目录>`；进度球可用 `LEVELS=0,5,10` 只渲几档。
+  - 贴图默认读脚本旁边的 `textures/`（也可用环境变量 `TEX` 指定）。
+- 贴图（生成的，放在 `benwo/tools/blender/textures/`）：
+  - `tex_titan.jpg`：拉丝钛金属（2.7.1 那张），盒式投影贴在钛环、书封面、气泡上，同时当凹凸
+  - `tex_stone.jpg`：深灰玄武岩石头纹理（提示词「Seamless tileable texture, flat top-down macro photograph of the surface of a smooth dark grey basalt river stone …」）
+  - `env_studio.jpg`：摄影棚全景（黑墙 + 三块白色柔光箱 + 一块淡蓝轮廓光），当世界环境，只给反光用；穿过玻璃看到的是深色（Light Path → Is Glossy Ray 切换），所以玻璃球在深色 App 里不发白
+- 材质：玻璃（全透射 IOR 1.45）、钛（金属 + 拉丝贴图）、液态银（镜面金属 + 冷蓝自发光，朝上的液面更亮）、石头（石头贴图 + 凹凸 + 清漆）、书页（波纹条纹）
+- 输出 `benwo/assets/render/`：`orb_00`~`orb_10`、`stones`、`book`、`bubbles`、`wave`（640×640 透明 webp）
+- 代码：`lib/ui/kit/depth.dart` 新增 `renderFor()`：`today_orb_XX→orb_XX`、`blank_stones→stones`、`read_book→book`、`meet_bubbles→bubbles`、`urge_wave→wave`
