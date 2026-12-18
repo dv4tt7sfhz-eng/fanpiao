@@ -101,7 +101,7 @@ class _FocusPageState extends State<FocusPage> {
     if (widget.store.session != null) return SessionPage(store: widget.store);
     final c = Bw.of(context);
     final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
-    return Scaffold(
+    return Tinted(color: Ac.pink, child: Scaffold(
       appBar: AppBar(title: const Text('专注')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
         Center(
@@ -181,7 +181,7 @@ class _FocusPageState extends State<FocusPage> {
         const SizedBox(height: 18),
         PrimaryButton(rounds > 1 ? '开始专注（番茄钟 $rounds 轮）' : '开始专注 $minutes 分钟', icon: Icons.play_arrow_rounded, onPressed: _start),
       ]),
-    );
+    ));
   }
 }
 
@@ -244,7 +244,7 @@ class _MeetPageState extends State<MeetPage> {
     final s = widget.store;
     final week = s.weekStats();
     final c = Bw.of(context);
-    return Scaffold(
+    return Tinted(color: Ac.green, child: Scaffold(
       appBar: AppBar(title: const Text('见面模式')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
         const Center(child: Hero3D('meet_bubbles', size: 200, fallback: GlassToken(icon: Icons.forum_rounded, size: 110))),
@@ -254,7 +254,7 @@ class _MeetPageState extends State<MeetPage> {
               textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink2)),
         ),
         const SizedBox(height: 10),
-        Center(child: Pill('这周见面 ${week['meetCount']} 次 · 一共 ${week['meetMin']} 分钟', icon: Icons.favorite_rounded, color: kRed, filled: true)),
+        Center(child: Pill('这周见面 ${week['meetCount']} 次 · 一共 ${week['meetMin']} 分钟', icon: Icons.favorite_rounded, color: Ac.pink, filled: true)),
         const SectionLabel('和谁见面'),
         TextField(controller: who, decoration: const InputDecoration(hintText: '名字（可以不写）')),
         if (s.people.isNotEmpty) ...[
@@ -284,7 +284,7 @@ class _MeetPageState extends State<MeetPage> {
         const SizedBox(height: 10),
         Text('小技巧：把手机扣在桌上或放进包里；多问对方的事，认真听完再说。', textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink3)),
       ]),
-    );
+    ));
   }
 }
 
@@ -411,7 +411,7 @@ class _SessionPageState extends State<SessionPage> {
   Widget build(BuildContext context) {
     final s = widget.store.session;
     if (s == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Text('已经结束了')));
+      return Tinted(color: Ac.pink, child: Scaffold(appBar: AppBar(), body: const Center(child: Text('已经结束了'))));
     }
     final meet = s.kind == 'meet';
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -422,7 +422,7 @@ class _SessionPageState extends State<SessionPage> {
     final hh = left ~/ 3600, mm = (left % 3600) ~/ 60, ss = left % 60;
     final clock = hh > 0 ? '$hh:${pad2(mm)}:${pad2(ss)}' : '${pad2(mm)}:${pad2(ss)}';
     final resting = ph?.resting == true && !over;
-    return Scaffold(
+    return Tinted(color: Ac.pink, child: Scaffold(
       appBar: AppBar(title: Text(meet ? '见面中' : (resting ? '休息中' : '专注中'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         if (meet) Text(s.title.isEmpty ? '把手机放一边，看着对方说话。' : '正在和 ${s.title} 见面', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
@@ -438,7 +438,7 @@ class _SessionPageState extends State<SessionPage> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: FocusRing(
               size: 280,
-              color: resting ? kGood : kRed,
+              color: resting ? kGood : Ac.pink,
               progress: over ? 1 : _progress(s, nowMs, ph),
               center: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(over ? '时间到' : clock, style: Tx.number(over ? 40 : 52, color: resting ? kGood : Bw.of(context).ink)),
@@ -497,7 +497,7 @@ class _SessionPageState extends State<SessionPage> {
           ],
         ],
       ]),
-    );
+    ));
   }
 }
 
@@ -518,7 +518,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
-    return Scaffold(
+    return Tinted(color: Ac.pink, child: Scaffold(
       appBar: AppBar(title: const Text('定时锁机')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         const Muted('到了设定的时间，手机自动锁住，只留下你允许的 App 和电话、短信、闹钟。最常用的是「睡觉」：睡前 1 小时不碰手机，睡得更好，第二天注意力也更好。'),
@@ -549,7 +549,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
           OutlinedButton(onPressed: () => _edit(LockSchedule(name: '我的锁机时间', start: '14:00', end: '16:00'), isNew: true), child: const Text('自定义')),
         ]),
       ]),
-    );
+    ));
   }
 }
 
@@ -606,7 +606,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
   @override
   Widget build(BuildContext context) {
     const dn = ['一', '二', '三', '四', '五', '六', '日'];
-    return Scaffold(
+    return Tinted(color: Ac.pink, child: Scaffold(
       appBar: AppBar(title: Text(widget.isNew ? '添加定时锁机' : '修改定时锁机'), actions: [
         if (!widget.isNew)
           IconButton(
@@ -659,6 +659,6 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
         const SizedBox(height: 12),
         FilledButton(onPressed: _save, child: const Text('保存')),
       ]),
-    );
+    ));
   }
 }

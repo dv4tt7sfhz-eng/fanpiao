@@ -25,7 +25,7 @@ class CountdownCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Box(
         child: Row(children: [
-          const Icon(Icons.event_outlined, color: kRed),
+          const Icon(Icons.event_outlined, color: Ac.yellow),
           const SizedBox(width: 10),
           Expanded(
             child: list.isEmpty
@@ -90,7 +90,7 @@ class _CountdownPageState extends State<CountdownPage> {
     final t = todayStr();
     final s = widget.store;
     final list = [...s.countdowns]..sort((a, b) => a.date.compareTo(b.date));
-    return Scaffold(
+    return Tinted(color: Ac.yellow, child: Scaffold(
       appBar: AppBar(title: const Text('倒数日')),
       floatingActionButton: FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add), label: const Text('添加')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 90), children: [
@@ -112,6 +112,6 @@ class _CountdownPageState extends State<CountdownPage> {
               ),
             )),
       ]),
-    );
+    ));
   }
 }

@@ -10,6 +10,9 @@
 补充（原话）：「因为你考代码实现的颜色始终没有扩散模型的质感好你现在能贴图的贴图去掉代码上色的味道不要怕生图额度不够（1分钱一张随便生」
 补充（原话）：「然后生成一些3d的东西并且贴图在模型上然后渲染」
 补充（原话）：「整体配色苹果一些然后去点ai味」
+补充（原话）：「整体配色苹果你这个太单调了」
+补充（原话）：「立体的模型都要会动」
+补充（原话）：「我很不满意的是你的所以建模都是冷冰冰的ai味你完全可以贴图的时把所以有建模都写实搞的像3d电影般立体」
 
 ## 已定方案
 - 深空黑底；主色从橙色换成钛银：按钮、数字、边框用拉丝金属般的银灰渐变
@@ -28,6 +31,7 @@
 | 12-18 19:50 | Duet | 2.8「真 3D」：用 Ubuntu 官方源装的 Blender 4.0.2（后台 Python 脚本，Cycles CPU）建模渲染 15 张透明底 3D 图：今天页进度球 0~10 档（玻璃球 + 钛环 + 按比例升高的发光液态银）、叠石（贴生成的玄武岩石头纹理）、摊开的书（钛金属封面贴拉丝钛照片）、两个对话气泡（钛 + 玻璃）、液态银波浪丝带；反光全部来自生成的摄影棚全景图。放在 `benwo/assets/render/`，`Hero3D` 先查 `renderFor()` 再走旧逻辑。效果图 `docs/scifi-preview/v28_*.jpg`，等用户确认 |
 | 12-18 21:40 | Duet | 2.9「苹果配色、去 AI 味」：深色改成苹果系统色（纯黑底、卡片 #1C1C1E、分割线 #38383A、次要字 #98989F），去掉卡片烟熏玻璃纹理、深空背景、按钮和圆点的蓝色发光、文字发光；38 个图标和环/球贴图去掉大部分颜色；6 张页面大图（今天、计划、守护、成长、报告、我的）换成 Blender 渲染的「苹果官网产品图」：黑底 + 黑色镜面地面 + 一个钛金属物体（球和底座、台阶、挂锁、石头和银色嫩芽、沙漏、钛板），不发光；其余生成图去掉蓝光；进度球液体和波浪从蓝光改成中性白银，3D 图重渲染。analyze 无问题、38 个测试全过；效果图 `docs/scifi-preview/v29_*.jpg`，等用户确认 |
 
+| 12-18 23:40 | Duet | 2.9.1「苹果多色 + 会动 + 写实」：每页一个苹果强调色（今天橙、计划蓝、守护绿、成长薄荷、报告紫、我的粉），按钮和勾选框也用这一页的颜色，不再铺钛金属；所有 3D 模型用新脚本 `tools/blender/real.py` 按 3D 电影风格重做成写实场景（木桌、陶瓷、玻璃、植物、烛火、暖光、景深），而且全部会动（20 张循环动图 webp）；删掉 14 张没用到的旧图，素材总共只多约 1.2MB。analyze 无问题、38 个测试全过、15 页截图过；效果图 `docs/scifi-preview/v291_00|01.jpg`，录屏 `v291_pages.mp4`（4 个页面）、`v291_models.mp4`（16 个模型合集），等用户确认 |
 ## 注意
 - 签名文件（`benwo/android/key.properties` + 签名文件）不在仓库里。Duet 这边打不出能覆盖安装的正式包；正式包需要在用户电脑上用原签名打。
 - 生图网站：绘境 huijing.monvqu.xyz（gpt-image-2.5，约 $0.01/张），不充值。
@@ -104,3 +108,15 @@
 - `kit/page.dart`：深色下不画深空背景（纯黑）；`cover` 支持 `'render/xxx'` 这种路径。
 - 图片：`assets/scifi/today|plan|guard|growth|report|self.webp` 已换成 Blender 产品图（1200×1040）；blank/brain/focus/lock/meet/night/read/urge/share_bg/bg_space 去色；`assets/scifi/icons/*`、ring_*、orb_*、tex_titan 只留 12% 颜色。
 - Blender：`tools/blender/render.py` 新增 `cover_today|plan|guard|growth|report|self`（`SAMPLES=192 blender -b -P render.py -- cover_today 输出目录`，出 1200×1040 黑底 png，再存 webp）；封面模式不用全景图反光（会在地面留一个亮圈），只用面光；液体自发光改中性白，钛的颜色和玻璃不再偏蓝，`textures/env_studio.jpg` 去色。
+
+
+## 2.9.1 苹果多色 + 模型会动 + 3D 电影写实
+
+- 配色（`kit/tokens.dart`）：新增 `Ac`（苹果系统强调色：红 #FF453A、橙 #FF9F0A、黄 #FFD60A、绿 #30D158、薄荷 #63E6E2、青 #64D2FF、蓝 #0A84FF、靛 #5E5CE6、紫 #BF5AF2、粉 #FF375F）和 `PageTint`。每页一个主色：今天=橙、计划=蓝、守护=绿、成长=薄荷、报告=紫、我的=粉；子页面用 `Tinted` 包起来继承颜色。`Icon3D` 变成苹果设置里那种彩色圆角方块（`kIconTint`），报告柱状图、成长五项性格条、今天的百分比都按功能上色。不加发光。
+- 写实 3D（`tools/blender/real.py`，替代 2.8/2.9 的 `render.py` 用于新图；旧脚本留着）：
+  - 真材质：生成的无缝贴图 `textures/tex_wood|tex_linen|tex_terracotta|tex_moss|tex_soil.jpg` + 室内全景 `env_room.jpg`（暖色窗光，强度 0.35，转 200°）。陶瓷（釉面 + 饱和度 ×1.35）、玻璃/液体（`shadow_clear`：阴影光线直接穿过，里面不发黑）、纸（横线 + 书口条纹）、烛火（渐变自发光）、金属。
+  - 电影灯光：`cine_lights` 暖色主光 + 轮廓光 + 补光，相机浅景深（f/2.8~5.6），Filmic High Contrast，曝光 -0.35。
+  - 场景（全部会动）：今天=橙色马克杯咖啡起涟漪；计划=蓝色亚麻笔记本翻页；守护=玻璃罩里的绿植叶子摆动；成长=薄荷色花盆里嫩芽长高；报告=胡桃木沙漏紫沙流下；我的=粉色花瓶尤加利枝摇；专注=红烛台烛火跳动；夜晚=月亮灯呼吸 + 蓝色窗光；大脑=靛蓝底座牛顿摆；进度球=玻璃罐里橙汁晃动（0/2/4/6/8/10 六档）；留白=苔藓上叠石；阅读=橙布面书翻页；找人聊天=托盘上两杯咖啡；冲动冲浪=青釉碗水波（透明底 + 桌面版 `art_wave` 给「卡住了？」卡片）。
+  - 用法：`SAMPLES=64 FRAMES=14 blender -b -P real.py -- cover_today 输出目录`（`PREVIEW=1` 出一帧小图）。每个场景返回 `anim(t,k)`，`loop` 首尾相接、`pingpong` 来回。
+  - 后期：`python3 tools/blender/anim_post.py scene 帧目录 out.webp [宽 高] [--loop]`（缩小 + 电影暗角）；透明底模型 `obj 帧目录 out.webp 360 [--loop]`。都出 110ms/帧的循环动图 webp，`Image.asset` 直接播放。
+- 代码：`PrimaryButton` 默认填这一页的 `PageTint` 颜色（黄、薄荷这类亮色配黑字），今天/习惯/计划的勾选圆点也一样；`kTitanImage`、`kGlassImage` 和 `tex_titan`、`tex_glass` 删掉。`renderFor` 的 `meet_bubbles→meet`；进度球只留双数档；删掉没用到的 `render/bubbles`、`orb_01/03/05/07/09`、`scifi/ring_dim|ring_glow|blank|read|meet|lock`；「卡住了？」冲动冲浪卡片 `scifi/urge.webp` 换成桌面版水波碗（`art_wave`）；`shots_test.dart` 支持 `SHOTS_ANIM=N` 连拍 N 帧做录屏。

@@ -60,7 +60,7 @@ class _ChallengeCardState extends State<ChallengeCard> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${tr.short} · 第${c.level}级', style: Tx.footnote.copyWith(color: kRed, fontWeight: FontWeight.w700)),
+              Text('${tr.short} · 第${c.level}级', style: Tx.footnote.copyWith(color: Ac.mint, fontWeight: FontWeight.w700)),
               Text('已完成 ${s.challengesDone} 个', style: Tx.caption.copyWith(color: cc.ink3)),
             ]),
           ),
@@ -155,6 +155,7 @@ class GrowthPage extends StatelessWidget {
     Widget practice(String img, String title, String sub, String stat, Widget page) =>
         Expanded(child: ImageCard(image: img, title: title, sub: sub, badge: stat, height: 196, onTap: () => _go(context, page)));
     return TabPage(
+      accent: Ac.mint,
       overline: '发展你不擅长的那一面',
       title: '成长',
       cover: 'growth',
@@ -166,7 +167,7 @@ class GrowthPage extends StatelessWidget {
               Text('每天一点点，\n大脑会慢慢改变。', style: Tx.title3.copyWith(color: c.ink, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               Wrap(spacing: 6, runSpacing: 6, children: [
-                Pill('成就 $got/${list.length}', icon: Icons.emoji_events_rounded, color: kRed, filled: true),
+                Pill('成就 $got/${list.length}', icon: Icons.emoji_events_rounded, color: Ac.mint, filled: true),
                 Pill('小挑战 ${s.challengesDone}', icon: Icons.bolt_rounded),
               ]),
             ]),
@@ -188,10 +189,10 @@ class GrowthPage extends StatelessWidget {
             onTap: () => _go(context, BigFiveResultPage(store: s)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               ...bfOrder.map((k) => BarRow(
-                  label: bfTraits[k]!.name, ratio: (r.scores[k] ?? 0) / 100, value: '${r.scores[k] ?? 0}', color: k == s.trait ? kRed : kNeutral)),
+                  label: bfTraits[k]!.name, ratio: (r.scores[k] ?? 0) / 100, value: '${r.scores[k] ?? 0}', color: kTraitColor[k] ?? Ac.mint)),
               const SizedBox(height: 10),
               Row(children: [
-                Pill('正在练：${bfTraits[s.trait]?.short ?? ''}', icon: Icons.fitness_center_rounded, color: kRed, filled: true),
+                Pill('正在练：${bfTraits[s.trait]?.short ?? ''}', icon: Icons.fitness_center_rounded, color: Ac.mint, filled: true),
                 const Spacer(),
                 Icon(Icons.chevron_right_rounded, color: c.ink3),
               ]),
@@ -260,7 +261,7 @@ class GrowthPage extends StatelessWidget {
             scifiIcon(x.$4),
             width: 72,
             height: 72,
-            errorBuilder: (_, _, _) => GlassToken(icon: x.$5, size: 62, color: x.$3 ? kRed : kNeutral),
+            errorBuilder: (_, _, _) => GlassToken(icon: x.$5, size: 62, color: x.$3 ? Ac.mint : kNeutral),
           );
           // 2.7.1：徽章是生成的钛银立体图，拿到的原样显示（不再用代码调色），没拿到的变灰变淡
           if (!x.$3) {

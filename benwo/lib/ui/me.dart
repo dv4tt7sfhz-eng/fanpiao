@@ -79,7 +79,7 @@ class MePage extends StatelessWidget {
         content: Text('「${g.title}」的计划和打卡记录都会删掉，不能恢复。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除', style: TextStyle(color: kRed))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除', style: TextStyle(color: Ac.red))),
         ],
       ),
     );
@@ -92,10 +92,10 @@ class MePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (page) {
-      return Scaffold(
+      return Tinted(color: Ac.pink, child: Scaffold(
         appBar: AppBar(title: const Text('我的')),
         body: ListenableBuilder(listenable: store, builder: (c, _) => _list(c, 8)),
-      );
+      ));
     }
     return _list(context, MediaQuery.of(context).padding.top + 12);
   }
@@ -105,7 +105,7 @@ class MePage extends StatelessWidget {
     final a = store.active;
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     final days = store.lastBackup == 0 ? -1 : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays;
-    return ListView(padding: EdgeInsets.fromLTRB(20, top, 20, 40), children: [
+    return Tinted(color: Ac.pink, child: ListView(padding: EdgeInsets.fromLTRB(20, top, 20, 40), children: [
       if (!page) Text('我的', style: Tx.largeTitle.copyWith(color: c.ink)),
       const Padding(
         padding: EdgeInsets.only(top: 4, bottom: 4),
@@ -114,7 +114,7 @@ class MePage extends StatelessWidget {
       const SectionLabel('我的目标', top: 18),
       GroupList(children: [
         ...store.goals.map((g) => GroupRow(
-              leading: Icon(g.id == a?.id ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: kRed),
+              leading: Icon(g.id == a?.id ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: Ac.pink),
               title: g.title,
               subtitle: g.target.isEmpty ? '每周 ${g.days} 天，每天 ${g.minutes} 分钟' : g.target,
               trailing: IconButton(icon: Icon(Icons.delete_outline_rounded, color: c.ink3), tooltip: '删除', onPressed: () => _delete(context, g)),
@@ -124,7 +124,7 @@ class MePage extends StatelessWidget {
               },
             )),
         GroupRow(
-          leading: const Icon(Icons.add_circle_rounded, color: kRed),
+          leading: const Icon(Icons.add_circle_rounded, color: Ac.pink),
           title: '新目标',
           onTap: () => go(GoalFormPage(store: store)),
         ),
@@ -186,7 +186,7 @@ class MePage extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(
               days < 0 ? '还没有备份过。所有数据只存在这台手机里，换手机、重装之前一定要先备份。' : '上次备份：${days == 0 ? '今天' : '$days 天前'}',
-              style: Tx.callout.copyWith(color: days < 0 ? kRed : c.ink)),
+              style: Tx.callout.copyWith(color: days < 0 ? Ac.red : c.ink)),
           const SizedBox(height: 12),
           if (Guard.android) ...[
             PrimaryButton('备份到手机的「下载/本我」文件夹', icon: Icons.download_rounded, onPressed: () => _backupFile(context)),
@@ -210,7 +210,7 @@ class MePage extends StatelessWidget {
             '本地大脑的模型下载好以后，判断都在手机里完成，不需要联网。',
             style: Tx.footnote.copyWith(color: c.ink2, height: 1.6)),
       ),
-    ]);
+    ]));
   }
 }
 

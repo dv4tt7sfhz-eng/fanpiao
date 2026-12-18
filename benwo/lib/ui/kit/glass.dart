@@ -110,7 +110,7 @@ class Glass extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: tint == null
               ? [t.glassTop, t.glassBottom]
-              : [Color.alphaBlend(tint.withValues(alpha: t.dark ? 0.0 : 0.0), t.glassTop), Color.alphaBlend(tint.withValues(alpha: 0.0), t.glassBottom)],
+              : [Color.alphaBlend(tint.withValues(alpha: t.dark ? 0.22 : 0.12), t.glassTop), Color.alphaBlend(tint.withValues(alpha: t.dark ? 0.07 : 0.04), t.glassBottom)],
         ),
       ),
       child: Padding(padding: padding, child: child),
@@ -200,8 +200,9 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = onPressed != null;
-    final titan = color == kRed;
-    final fg = titan || color.computeLuminance() > 0.5 ? kOnAccent : Colors.white;
+    // 2.9.1 苹果式实心按钮：默认用这一页的主色（今天橙、计划蓝…），不再铺钛金属贴图
+    final fill = color == kRed ? PageTint.of(context) : color;
+    final fg = fill.computeLuminance() > 0.55 ? Colors.black : Colors.white;
     final shape = const StadiumBorder();
     Widget content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -221,15 +222,8 @@ class PrimaryButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 22),
       decoration: ShapeDecoration(
         shape: shape,
-        color: titan ? null : color,
-        gradient: titan ? kTitanGradient : null,
-        image: titan ? kTitanImage : null,
+        color: fill,
       ),
-      foregroundDecoration: titan
-          ? ShapeDecoration(
-              shape: const StadiumBorder(side: BorderSide(color: Color(0x33FFFFFF), width: 0.5)),
-            )
-          : null,
       child: Center(child: content),
     );
     if (!on) b = Opacity(opacity: 0.45, child: b);
@@ -249,7 +243,7 @@ class GlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = color ?? kRed;
+    final fg = color ?? PageTint.of(context);
     Widget b = SizedBox(
       height: height,
       child: Glass(

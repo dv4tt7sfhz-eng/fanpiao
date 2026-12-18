@@ -137,7 +137,7 @@ class _TodayPageState extends State<TodayPage> {
               ...steps.map(
                 (x) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(x.$3 ? Icons.check_circle : Icons.radio_button_unchecked, color: x.$3 ? kGood : kRed),
+                  leading: Icon(x.$3 ? Icons.check_circle : Icons.radio_button_unchecked, color: x.$3 ? kGood : Ac.orange),
                   title: Text(
                     x.$1,
                     style: TextStyle(fontWeight: FontWeight.w700, decoration: x.$3 ? TextDecoration.lineThrough : null),
@@ -211,7 +211,7 @@ class _TodayPageState extends State<TodayPage> {
               Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.title2.copyWith(color: c.ink)),
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 6, children: [
-                if (hasDeadline) Pill('离截止 ${daysBetween(t, g.deadline)} 天', icon: Icons.flag_rounded, color: kRed, filled: true),
+                if (hasDeadline) Pill('离截止 ${daysBetween(t, g.deadline)} 天', icon: Icons.flag_rounded, color: Ac.orange, filled: true),
               ]),
               if (w != null) ...[
                 const SizedBox(height: 8),
@@ -219,8 +219,8 @@ class _TodayPageState extends State<TodayPage> {
               ],
               const SizedBox(height: 10),
               Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Text(total == 0 ? '休' : '${(ratio * 100).round()}', style: Tx.number(46, color: c.ink)),
-                if (total > 0) Text('%', style: Tx.number(22, color: c.ink2, weight: FontWeight.w600)),
+                Text(total == 0 ? '休' : '${(ratio * 100).round()}', style: Tx.number(46, color: Ac.orange)),
+                if (total > 0) Text('%', style: Tx.number(22, color: Ac.orange.withValues(alpha: 0.75), weight: FontWeight.w600)),
                 const SizedBox(width: 8),
                 Flexible(child: Text(total == 0 ? '今天休息' : '今天完成 $done/$total', style: Tx.footnote.copyWith(color: c.ink2))),
               ]),
@@ -236,10 +236,10 @@ class _TodayPageState extends State<TodayPage> {
     final c = Bw.of(context);
     final s = widget.store;
     return Glass(
-      tint: kRed,
+      tint: Ac.orange,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Pill(k.time, icon: Icons.schedule_rounded, color: kRed, filled: true),
+          Pill(k.time, icon: Icons.schedule_rounded, color: Ac.orange, filled: true),
           const SizedBox(width: 6),
           Pill('${k.min} 分钟'),
         ]),
@@ -299,11 +299,10 @@ class _TodayPageState extends State<TodayPage> {
                       margin: const EdgeInsets.only(right: 12, left: 4),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: k.done ? kTitanGradient : null,
-                        image: k.done ? kTitanImage : null,
+                        color: k.done ? PageTint.of(context) : null,
                         border: k.done ? null : Border.all(color: c.ink3, width: 1.6),
                       ),
-                      child: k.done ? const Icon(Icons.check_rounded, size: 18, color: kOnAccent) : null,
+                      child: k.done ? const Icon(Icons.check_rounded, size: 18, color: Colors.white) : null,
                     ),
                   ),
                 ),
@@ -407,6 +406,7 @@ class _TodayPageState extends State<TodayPage> {
     final reviewed = s.reviewOf(t) != null;
     final next = tasks.where((k) => !k.done && !k.skip).firstOrNull;
     return TabPage(
+      accent: Ac.orange,
       overline: '${mdCn(t)} ${weekdayCn(t)}',
       title: '今天',
       cover: 'today',
@@ -421,7 +421,7 @@ class _TodayPageState extends State<TodayPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: R.gap),
             child: Glass(
-              tint: kRed,
+              tint: Ac.orange,
               onTap: () => _push(SessionPage(store: s)),
               child: Row(children: [
                 Icon3D('icon_focus', fallback: Icons.timelapse_rounded, size: 42),
@@ -487,7 +487,7 @@ class _TodayPageState extends State<TodayPage> {
         ),
         const SizedBox(height: 12),
         PrimaryButton(busy ? 'AI 正在调整…' : '让 AI 调整今天', icon: Icons.auto_awesome_rounded, onPressed: busy ? null : () => _adjust(g)),
-        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
+        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: Ac.orange)),
         if (!evening || reviewed) ...[
           const SizedBox(height: 12),
           GlassButton(reviewed ? '看看今天的复盘' : '今天的复盘', icon: Icons.edit_note_rounded, onPressed: () => _push(DayReviewPage(store: s))),

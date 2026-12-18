@@ -294,7 +294,7 @@ class _RulesPageState extends State<RulesPage> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text('近 7 天触发 ${fired[r.id] ?? 0} 次${(wrong[r.id] ?? 0) > 0 ? '，你说拦错了 ${wrong[r.id]} 次' : ''}',
-                  style: const TextStyle(color: kRed, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(color: Ac.indigo, fontWeight: FontWeight.w600)),
             ),
           if (on)
             ...r.params.map((p) => Padding(
@@ -324,7 +324,7 @@ class _RulesPageState extends State<RulesPage> {
   @override
   Widget build(BuildContext context) {
     final total = rules.fold<int>(0, (a, r) => a + r.tips.length);
-    return Scaffold(
+    return Tinted(color: Ac.indigo, child: Scaffold(
       appBar: AppBar(title: const Text('脑科学锁机规则')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         Muted(rules.isEmpty
@@ -351,7 +351,7 @@ class _RulesPageState extends State<RulesPage> {
           ...rules.where((r) => r.group == grp).map(_card),
         ],
       ]),
-    );
+    ));
   }
 }
 
@@ -377,7 +377,7 @@ class _RuleTipsPageState extends State<RuleTipsPage> {
   @override
   Widget build(BuildContext context) {
     final r = widget.rule;
-    return Scaffold(
+    return Tinted(color: Ac.indigo, child: Scaffold(
       appBar: AppBar(title: Text(r.name)),
       body: ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
@@ -394,6 +394,6 @@ class _RuleTipsPageState extends State<RuleTipsPage> {
           return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1)));
         },
       ),
-    );
+    ));
   }
 }

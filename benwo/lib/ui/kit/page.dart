@@ -9,6 +9,34 @@ import 'liquid.dart';
 import 'glass.dart';
 import 'tokens.dart';
 
+/// 给一页套上它的苹果系统色：小标签、选中的胶囊、进度条、单选、文字按钮都跟着变
+class Tinted extends StatelessWidget {
+  final Color color;
+  final Widget child;
+  const Tinted({super.key, required this.color, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final th = Theme.of(context);
+    final dark = th.brightness == Brightness.dark;
+    return PageTint(
+      color: color,
+      child: Theme(
+        data: th.copyWith(
+          colorScheme: th.colorScheme.copyWith(primary: color, onPrimary: Colors.white, secondary: color),
+          chipTheme: th.chipTheme.copyWith(selectedColor: color.withValues(alpha: dark ? 0.3 : 0.16), checkmarkColor: color),
+          progressIndicatorTheme: th.progressIndicatorTheme.copyWith(color: color),
+          sliderTheme: th.sliderTheme.copyWith(activeTrackColor: color, overlayColor: color.withValues(alpha: 0.1)),
+          radioTheme: RadioThemeData(fillColor: WidgetStatePropertyAll(color)),
+          textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: color)),
+          textSelectionTheme: th.textSelectionTheme.copyWith(cursorColor: color),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// 画布：上下渐变的暖白底 + 角落里几团很虚的光晕（GPT 渲染的背景图；没到时代码画）。手机一歪，背景慢慢挪。
 class AppCanvas extends StatelessWidget {
   final Widget child;
@@ -86,7 +114,8 @@ class TabPage extends StatefulWidget {
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
   final String? cover; // 顶部大图（assets/scifi/名字.webp），标题压在图上，图往下渐隐到黑
-  const TabPage({super.key, required this.title, this.overline, this.actions = const [], this.hero, required this.children, this.onRefresh, this.cover});
+  final Color accent; // 这一页的苹果系统色（Ac.orange 等）
+  const TabPage({super.key, required this.title, this.overline, this.actions = const [], this.hero, required this.children, this.onRefresh, this.cover, this.accent = Ac.blue});
 
   @override
   State<TabPage> createState() => _TabPageState();
@@ -122,7 +151,7 @@ class _TabPageState extends State<TabPage> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (widget.overline != null)
-              Text(widget.overline!, style: Tx.footnote.copyWith(color: onImage ? const Color(0xFFB0B0B5) : t.ink2, fontWeight: FontWeight.w600, letterSpacing: 0.6, shadows: shadow)),
+              Text(widget.overline!, style: Tx.footnote.copyWith(color: onImage ? Color.lerp(widget.accent, Colors.white, 0.15) : widget.accent, fontWeight: FontWeight.w600, letterSpacing: 0.6, shadows: shadow)),
             Text(widget.title, style: Tx.largeTitle.copyWith(color: t.ink, shadows: shadow)),
           ]),
         ),
@@ -179,8 +208,8 @@ class _TabPageState extends State<TabPage> {
         ],
       );
     }
-    if (widget.onRefresh != null) list = RefreshIndicator.adaptive(onRefresh: widget.onRefresh!, color: kRed, child: list);
-    return Stack(children: [
+    if (widget.onRefresh != null) list = RefreshIndicator.adaptive(onRefresh: widget.onRefresh!, color: widget.accent, child: list);
+    return Tinted(color: widget.accent, child: Stack(children: [
       list,
       Positioned(
         top: 0,
@@ -209,7 +238,7 @@ class _TabPageState extends State<TabPage> {
           ),
         ),
       ),
-    ]);
+    ]));
   }
 }
 

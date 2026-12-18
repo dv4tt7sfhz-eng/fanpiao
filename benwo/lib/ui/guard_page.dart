@@ -82,7 +82,7 @@ class GuardPageState extends State<GuardPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(ok ? Icons.check_circle_rounded : Icons.error_rounded, color: ok ? kGood : kRed, size: 24),
+          child: Icon(ok ? Icons.check_circle_rounded : Icons.error_rounded, color: ok ? kGood : Ac.red, size: 24),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -125,6 +125,7 @@ class GuardPageState extends State<GuardPage> {
   Widget build(BuildContext context) {
     final on = _on;
     return TabPage(
+      accent: Ac.green,
       overline: on ? '正在守护' : '守护还没打开',
       title: '守护',
       cover: 'guard',
@@ -158,7 +159,7 @@ class GuardPageState extends State<GuardPage> {
       const SizedBox(height: 12),
       Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
         if (Guard.android) Pill('守护 ${g.packages.length} 个 App', icon: Icons.apps_rounded),
-        if (on && ms > 0) Pill('每 ${ms % 1000 == 0 ? ms ~/ 1000 : (ms / 1000).toStringAsFixed(1)} 秒看一眼', icon: Icons.visibility_rounded, color: kRed, filled: true),
+        if (on && ms > 0) Pill('每 ${ms % 1000 == 0 ? ms ~/ 1000 : (ms / 1000).toStringAsFixed(1)} 秒看一眼', icon: Icons.visibility_rounded, color: Ac.green, filled: true),
         if (widget.store.brain.enabled) const Pill('本地大脑开着', icon: Icons.memory_rounded, color: kGood, filled: true),
       ]),
     ]);
@@ -197,10 +198,10 @@ class GuardPageState extends State<GuardPage> {
         Padding(
           padding: const EdgeInsets.only(bottom: R.gap),
           child: Glass(
-            tint: kRed,
+            tint: Ac.green,
             onTap: () => _go(SessionPage(store: s)),
             child: Row(children: [
-              const Icon(Icons.timelapse_rounded, color: kRed),
+              const Icon(Icons.timelapse_rounded, color: Ac.green),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -272,7 +273,7 @@ class GuardPageState extends State<GuardPage> {
                   style: Tx.footnote.copyWith(color: c.ink2)),
               if (s.pendingGuard.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text('冷静期里还有 ${s.pendingGuard.length} 处改动', style: Tx.callout.copyWith(fontWeight: FontWeight.w700, color: kRed)),
+                Text('冷静期里还有 ${s.pendingGuard.length} 处改动', style: Tx.callout.copyWith(fontWeight: FontWeight.w700, color: Ac.green)),
                 ...s.pendingGuard.map((p) {
                   final d = DateTime.fromMillisecondsSinceEpoch(p.at);
                   return Row(children: [
@@ -688,7 +689,7 @@ class _FrictionPageState extends State<FrictionPage> {
   @override
   Widget build(BuildContext context) {
     final sum = widget.store.goalSummary();
-    return Scaffold(
+    return Tinted(color: Ac.green, child: Scaffold(
       appBar: AppBar(title: Text('等一下 · 第$level级')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         Text(level >= 4 ? '这一阵先锁住了' : '真的要现在打开吗？', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
@@ -725,6 +726,6 @@ class _FrictionPageState extends State<FrictionPage> {
           child: Text(wait > 0 ? '再等 $wait 秒' : (level >= 4 ? '紧急使用 $minutes 分钟' : '继续使用 $minutes 分钟')),
         ),
       ]),
-    );
+    ));
   }
 }

@@ -59,13 +59,13 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final bad = items.where((x) => x['ok'] == false).length;
-    return Scaffold(
+    return Tinted(color: Ac.mint, child: Scaffold(
       appBar: AppBar(title: const Text('守护体检'), actions: [IconButton(onPressed: busy ? null : _run, icon: const Icon(Icons.refresh), tooltip: '再查一次')]),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         if (busy) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
         if (!busy && items.isEmpty) const Muted('这台手机查不了（只有安卓可以）。'),
         if (!busy && items.isNotEmpty) ...[
-          Text(bad == 0 ? '都正常' : '有 $bad 项要处理', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: bad == 0 ? kGood : kRed)),
+          Text(bad == 0 ? '都正常' : '有 $bad 项要处理', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: bad == 0 ? kGood : Ac.mint)),
           const SizedBox(height: 4),
           Muted('${r['device'] ?? ''} · 本我 ${r['app'] ?? ''}'),
           const SizedBox(height: 12),
@@ -77,7 +77,7 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
               child: Box(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Icon(ok == true ? Icons.check_circle : ok == false ? Icons.error : Icons.remove_circle_outline,
-                      color: ok == true ? kGood : ok == false ? kRed : kNeutral),
+                      color: ok == true ? kGood : ok == false ? Ac.mint : kNeutral),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -107,6 +107,6 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
           const Muted('体检不读屏幕内容，也不联网；复制的结果里只有上面这些对错和手机型号。'),
         ],
       ]),
-    );
+    ));
   }
 }

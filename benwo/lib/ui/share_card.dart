@@ -91,7 +91,7 @@ class _ShareCardPageState extends State<ShareCardPage> {
             Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF9198A1))),
           ]),
         );
-    return Scaffold(
+    return Tinted(color: Ac.orange, child: Scaffold(
       appBar: AppBar(title: const Text('专注分享卡')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         RepaintBoundary(
@@ -152,6 +152,6 @@ class _ShareCardPageState extends State<ShareCardPage> {
         const SizedBox(height: 8),
         const Muted('告诉身边的人、让进步被看见，更容易坚持。不过别只为了晒，专注本身才是目的。'),
       ]),
-    );
+    ));
   }
 }

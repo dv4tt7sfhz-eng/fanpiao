@@ -184,10 +184,14 @@ class _Hero3DState extends State<Hero3D> with SingleTickerProviderStateMixin {
 
 String asset3d(String name) => 'assets/3d/$name.webp';
 
-/// 2.8 真 3D：Blender 建模 + 生成的贴图（钛金属、石头、摄影棚反光）渲染出来的物体（assets/render/名字.webp，透明底）
+/// 2.8 真 3D → 2.9.1 写实会动：Blender 建模 + 真材质贴图（木头、陶瓷、玻璃、苔藓）渲染的循环动图（assets/render/名字.webp，透明底）
 String? renderFor(String old) {
-  if (old.startsWith('today_orb_')) return 'assets/render/orb_${old.substring(10)}.webp';
-  const m = {'blank_stones': 'stones', 'read_book': 'book', 'meet_bubbles': 'bubbles', 'urge_wave': 'wave'};
+  if (old.startsWith('today_orb_')) {
+    // 2.9.1 会动的进度球只渲染了 0、2、4、6、8、10 六档（省安装包），单数往下取
+    final n = int.tryParse(old.substring(10)) ?? 0;
+    return 'assets/render/orb_${((n.clamp(0, 10) ~/ 2) * 2).toString().padLeft(2, '0')}.webp';
+  }
+  const m = {'blank_stones': 'stones', 'read_book': 'book', 'meet_bubbles': 'meet', 'urge_wave': 'wave'};
   final r = m[old];
   return r == null ? null : 'assets/render/$r.webp';
 }
@@ -204,10 +208,6 @@ String? scifiFor(String old) {
   return const {
     'plan_steps': 'plan',
     'report_hourglass': 'report',
-    'urge_wave': 'urge',
-    'blank_stones': 'blank',
-    'read_book': 'read',
-    'meet_bubbles': 'meet',
     'night_moon': 'night',
     'brain': 'brain',
   }[old];
@@ -241,19 +241,60 @@ class Icon3D extends StatelessWidget {
   final IconData fallback;
   final double size;
   final Color color;
-  const Icon3D(this.name, {super.key, required this.fallback, this.size = 44, this.color = kRed});
+  final bool tile; // 2.9.1：像 iPhone「设置」那样，图标放在一块彩色圆角方块上
+  const Icon3D(this.name, {super.key, required this.fallback, this.size = 44, this.color = kRed, this.tile = true});
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-        scifiIcon(name),
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.medium,
-        gaplessPlayback: true,
-        errorBuilder: (_, _, _) => GlassToken(icon: fallback, size: size, color: color),
-      );
+  Widget build(BuildContext context) {
+    final c = color != kRed ? color : (kIconTint[name] ?? PageTint.of(context));
+    final img = Image.asset(
+      scifiIcon(name),
+      width: tile ? size * 0.82 : size,
+      height: tile ? size * 0.82 : size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => Icon(fallback, color: Colors.white, size: size * 0.55),
+    );
+    if (!tile) return img;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(size * 0.26)),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(c, Colors.white, 0.14)!, Color.lerp(c, Colors.black, 0.12)!]),
+      ),
+      child: img,
+    );
+  }
 }
+
+/// 每个图标默认的底色（和 iPhone 设置里差不多的配法）
+const kIconTint = {
+  'icon_apps': Ac.blue,
+  'icon_book': Ac.orange,
+  'icon_brain': Ac.pink,
+  'icon_bubbles': Ac.green,
+  'icon_calendar': Ac.red,
+  'icon_chip': Ac.indigo,
+  'icon_clock': Ac.indigo,
+  'icon_cups': Ac.brown,
+  'icon_focus': Ac.red,
+  'icon_habit': Ac.green,
+  'icon_hourglass': Ac.purple,
+  'icon_idea': Ac.yellow,
+  'icon_lock': Ac.blue,
+  'icon_moon': Ac.indigo,
+  'icon_pulse': Ac.red,
+  'icon_review': Ac.orange,
+  'icon_share': Ac.blue,
+  'icon_shield': Ac.green,
+  'icon_star': Ac.yellow,
+  'icon_stones': Ac.mint,
+  'icon_target': Ac.red,
+  'icon_wave': Ac.cyan,
+};
 
 /// 生成的钛银图标、徽章：assets/scifi/icons/名字.webp
 String scifiIcon(String name) => 'assets/scifi/icons/$name.webp';

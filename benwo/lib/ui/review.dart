@@ -48,7 +48,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
     final habitsToday = s.habits.where((h) => !h.archived && h.on(t)).toList();
     final focus = s.focusLogs.where((f) => ymd(DateTime.fromMillisecondsSinceEpoch(f.t)) == t && f.kind == 'focus').fold(0, (a, f) => a + f.minutes);
     final ch = s.challengeLogOf(t);
-    return Scaffold(
+    return Tinted(color: Ac.orange, child: Scaffold(
       appBar: AppBar(title: const Text('今天的复盘')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         Box(
@@ -79,7 +79,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
               child: Muted('${mdCn(x.date)} · ${moodNames[x.mood.clamp(1, 5)]}${x.did.isEmpty ? '' : ' · 做成：${x.did}'}${x.stuck.isEmpty ? '' : ' · 卡住：${x.stuck}'}'),
             )),
       ]),
-    );
+    ));
   }
 }
 
@@ -142,7 +142,7 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
       ));
     }
     final past = s.notes.where((n) => n.kind == 'goalReview').take(5).toList();
-    return Scaffold(
+    return Tinted(color: Ac.orange, child: Scaffold(
       appBar: AppBar(title: const Text('目标复盘')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         Text(g.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
@@ -158,7 +158,7 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
         TextField(controller: text, maxLines: 4, decoration: const InputDecoration(hintText: '这周做得好的、卡住的、想怎么调整。比如：晚上总是太累，想把背单词挪到早上。')),
         const SizedBox(height: 12),
         FilledButton(onPressed: busy ? null : _adjust, child: Text(busy ? 'AI 正在调整…' : '让 AI 按复盘调整接下来的安排')),
-        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
+        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: Ac.orange)),
         if (past.isNotEmpty) ...[
           const H2('以前的复盘'),
           ...past.map((n) {
@@ -167,6 +167,6 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
           }),
         ],
       ]),
-    );
+    ));
   }
 }

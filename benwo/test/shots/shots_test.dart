@@ -136,6 +136,18 @@ void main() {
         final data = await img.toByteData(format: ui.ImageByteFormat.png);
         File('$_out/${e.key}${tall ? '_tall' : ''}.png').writeAsBytesSync(data!.buffer.asUint8List());
       });
+      // 2.9.1 录动图：SHOTS_ANIM=帧数，每 110 毫秒截一张（会动的 3D 图要真等它解码下一帧）
+      final anim = int.tryParse(_env['SHOTS_ANIM'] ?? '') ?? 0;
+      for (var f = 0; f < anim; f++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 110)));
+        await tester.pump(const Duration(milliseconds: 110));
+        await tester.runAsync(() async {
+          final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final img = await b.toImage(pixelRatio: 1.5);
+          final data = await img.toByteData(format: ui.ImageByteFormat.png);
+          File('$_out/${e.key}_a${f.toString().padLeft(2, '0')}.png').writeAsBytesSync(data!.buffer.asUint8List());
+        });
+      }
       debugPrint('截好：${e.key}');
     }
     await tester.pumpWidget(const SizedBox());

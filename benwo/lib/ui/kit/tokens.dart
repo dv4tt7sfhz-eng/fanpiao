@@ -14,11 +14,7 @@ const kTitanGradient = LinearGradient(
   colors: [Color(0xFFFFFFFF), Color(0xFFD5DAE0), Color(0xFF9CA3AC), Color(0xFFE4E8EC)],
   stops: [0, 0.38, 0.72, 1],
 );
-/// 2.7.1 生图质感：真的拉丝钛金属照片（扩散模型生成），按钮、勾选框、时间线的点都铺这张图，不再用代码渐变
-const kTitanImage = DecorationImage(image: AssetImage('assets/scifi/tex_titan.webp'), fit: BoxFit.cover, alignment: Alignment(0, -0.62));
-/// 深色玻璃卡片底下垫的一层烟熏玻璃质感（生成图）
-const kGlassImage = DecorationImage(image: AssetImage('assets/scifi/tex_glass.webp'), fit: BoxFit.cover, opacity: 0.55);
-const kGood = Color(0xFF2E9D5B); // 点缀绿：完成、营养
+const kGood = Color(0xFF30D158); // 苹果系统绿：完成、营养
 const kNeutral = Color(0xFF9AA0A6);
 
 /// 一套颜色和材质（浅色、深色各一套），挂在 Theme 上：Bw.of(context)
@@ -103,6 +99,35 @@ class Bw extends ThemeExtension<Bw> {
 
   @override
   Bw lerp(Bw? other, double t) => t < 0.5 || other == null ? this : other;
+}
+
+/// 2.9.1 苹果系统色（深色模式那一套，和 iPhone 自带 App 一样）。
+/// 每个页面一个颜色：今天橙、计划蓝、守护绿、成长薄荷、报告紫、我的粉；子页面也各有一个。
+class Ac {
+  static const red = Color(0xFFFF453A);
+  static const orange = Color(0xFFFF9F0A);
+  static const yellow = Color(0xFFFFD60A);
+  static const green = Color(0xFF30D158);
+  static const mint = Color(0xFF63E6E2);
+  static const teal = Color(0xFF40CBE0);
+  static const cyan = Color(0xFF64D2FF);
+  static const blue = Color(0xFF0A84FF);
+  static const indigo = Color(0xFF5E5CE6);
+  static const purple = Color(0xFFBF5AF2);
+  static const pink = Color(0xFFFF375F);
+  static const brown = Color(0xFFAC8E68);
+}
+
+/// 大五人格每一项的颜色（像「健康」App 每类数据一个颜色）
+const kTraitColor = {'O': Ac.purple, 'C': Ac.blue, 'E': Ac.orange, 'A': Ac.green, 'S': Ac.mint};
+
+/// 当前页面的颜色：TabPage / 子页面放一层，里面的按钮、小标签、图标底块自动跟着变
+class PageTint extends InheritedWidget {
+  final Color color;
+  const PageTint({super.key, required this.color, required super.child});
+  static Color of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<PageTint>()?.color ?? Ac.blue;
+  @override
+  bool updateShouldNotify(PageTint old) => old.color != color;
 }
 
 /// 圆角和间距

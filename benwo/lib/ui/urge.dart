@@ -96,7 +96,7 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
     final c = Bw.of(context);
     final past = widget.store.notes.where((n) => n.kind == 'urge').toList();
     final mm = (left ~/ 60).toString(), ss = (left % 60).toString().padLeft(2, '0');
-    return Scaffold(
+    return Tinted(color: Ac.cyan, child: Scaffold(
       appBar: AppBar(title: const Text('冲动冲浪 3 分钟')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
         if (!running) ...[
@@ -189,6 +189,6 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
           ),
         ],
       ]),
-    );
+    ));
   }
 }

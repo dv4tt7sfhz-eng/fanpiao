@@ -38,11 +38,10 @@ class HabitTile extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: done ? kTitanGradient : null,
-                image: done ? kTitanImage : null,
+                color: done ? PageTint.of(context) : null,
                 border: done ? null : Border.all(color: c.ink3, width: 1.6),
               ),
-              child: done ? const Icon(Icons.check_rounded, size: 20, color: kOnAccent) : null,
+              child: done ? const Icon(Icons.check_rounded, size: 20, color: Colors.white) : null,
             ),
           ),
         ),
@@ -53,14 +52,14 @@ class HabitTile extends StatelessWidget {
                 style: Tx.headline.copyWith(color: done ? c.ink3 : c.ink, decoration: done ? TextDecoration.lineThrough : null)),
             if (h.cue.isNotEmpty) Text(h.cue, style: Tx.footnote.copyWith(color: c.ink2)),
             if (!done && h.tiny.isNotEmpty) Text('最小版本：${h.tiny}', style: Tx.footnote.copyWith(color: c.ink2)),
-            if (warn) Text('昨天漏了，今天一定做一下最小版本，不要连断两次。', style: Tx.footnote.copyWith(color: kRed)),
+            if (warn) Text('昨天漏了，今天一定做一下最小版本，不要连断两次。', style: Tx.footnote.copyWith(color: Ac.orange)),
           ]),
         ),
         const SizedBox(width: 8),
         Column(children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.local_fire_department_rounded, size: 16, color: streak > 0 ? kRed : c.ink3),
-            Text('$streak', style: Tx.number(20, color: streak > 0 ? kRed : c.ink3)),
+            Icon(Icons.local_fire_department_rounded, size: 16, color: streak > 0 ? Ac.orange : c.ink3),
+            Text('$streak', style: Tx.number(20, color: streak > 0 ? Ac.orange : c.ink3)),
           ]),
           Text('连续天', style: Tx.caption.copyWith(color: c.ink3)),
         ]),
@@ -81,7 +80,7 @@ class HabitsPage extends StatelessWidget {
       builder: (context, _) {
         final t = todayStr();
         final list = store.habits.where((h) => !h.archived).toList();
-        return Scaffold(
+        return Tinted(color: Ac.orange, child: Scaffold(
           appBar: AppBar(title: const Text('习惯')),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HabitEditPage(store: store))),
@@ -103,7 +102,7 @@ class HabitsPage extends StatelessWidget {
             if (list.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('还没有习惯。点右下角添加一个。'))),
             ...list.map((h) => _card(context, h, t)),
           ]),
-        );
+        ));
       },
     );
   }
@@ -134,9 +133,9 @@ class HabitsPage extends StatelessWidget {
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: done ? kRed : (on ? kRed.withValues(alpha: 0.12) : Colors.transparent),
+                  color: done ? Ac.orange : (on ? Ac.orange.withValues(alpha: 0.12) : Colors.transparent),
                   borderRadius: BorderRadius.circular(4),
-                  border: d == t ? Border.all(color: kRed, width: 2) : null,
+                  border: d == t ? Border.all(color: Ac.orange, width: 2) : null,
                 ),
               );
             }),
@@ -199,7 +198,7 @@ class _HabitEditPageState extends State<HabitEditPage> {
   @override
   Widget build(BuildContext context) {
     const dn = ['一', '二', '三', '四', '五', '六', '日'];
-    return Scaffold(
+    return Tinted(color: Ac.orange, child: Scaffold(
       appBar: AppBar(title: Text(widget.habit == null ? '新习惯' : '修改习惯'), actions: [
         if (widget.habit != null)
           IconButton(
@@ -258,6 +257,6 @@ class _HabitEditPageState extends State<HabitEditPage> {
         const SizedBox(height: 20),
         FilledButton(onPressed: _save, child: const Text('保存')),
       ]),
-    );
+    ));
   }
 }

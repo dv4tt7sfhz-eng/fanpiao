@@ -100,7 +100,7 @@ class _BrainPageState extends State<BrainPage> {
     final ram = st['ram'] is int ? st['ram'] as int : 0;
     final rec = '${st['recommended'] ?? ''}';
     final err = '${st['lastError'] ?? ''}';
-    return Scaffold(
+    return Tinted(color: Ac.indigo, child: Scaffold(
       appBar: AppBar(title: const Text('本地大脑')),
       body: RefreshIndicator(
         onRefresh: _refresh,
@@ -187,9 +187,9 @@ class _BrainPageState extends State<BrainPage> {
                 '最严能到哪一档，由「守护」页的松紧模式决定。你没选进守护名单的 App，大脑只会提醒，不会拦。'),
             const H2('试一试'),
             FilledButton(onPressed: testing || st['ready'] != true ? null : _test, child: Text(testing ? '正在加载和判断，第一次可能要等 10~60 秒…' : '用一个例子测试')),
-            if (testing) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
+            if (testing) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: Ac.indigo)),
             if (testText.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Box(child: Text(testText))),
-            if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('上次出错：$err', style: const TextStyle(color: kRed))),
+            if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('上次出错：$err', style: const TextStyle(color: Ac.indigo))),
             if ('${st['broken'] ?? ''}'.isNotEmpty || st['gpuBroken'] == true)
               TextButton(
                   onPressed: () async {
@@ -213,7 +213,7 @@ class _BrainPageState extends State<BrainPage> {
           ],
         ]),
       ),
-    );
+    ));
   }
 
   Widget _model(Map m, String rec) {
@@ -230,16 +230,16 @@ class _BrainPageState extends State<BrainPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${m['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-            if (rec == id) const Text('推荐', style: TextStyle(color: kRed, fontWeight: FontWeight.w700)),
+            if (rec == id) const Text('推荐', style: TextStyle(color: Ac.indigo, fontWeight: FontWeight.w700)),
           ]),
           Muted('${m['desc']}  大小约 $gb GB。'),
           if (downloading) ...[
             const SizedBox(height: 8),
-            LinearProgressIndicator(value: got / total, color: kRed, backgroundColor: kRed.withValues(alpha: 0.12)),
+            LinearProgressIndicator(value: got / total, color: Ac.indigo, backgroundColor: Ac.indigo.withValues(alpha: 0.12)),
             const SizedBox(height: 4),
             Muted('${(got / 1e9).toStringAsFixed(2)} / ${(total / 1e9).toStringAsFixed(2)} GB${m['paused'] != null ? ' · ${m['paused']}' : ''}'),
           ],
-          if (m['error'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${m['error']}', style: const TextStyle(color: kRed))),
+          if (m['error'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${m['error']}', style: const TextStyle(color: Ac.indigo))),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (m['downloaded'] == true && !using) FilledButton(onPressed: () => _set(() => b.model = id), child: const Text('用这个')),

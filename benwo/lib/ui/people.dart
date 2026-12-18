@@ -39,7 +39,7 @@ class PeoplePage extends StatelessWidget {
                   store.people.removeWhere((x) => x.id == p.id);
                   Navigator.pop(c, true);
                 },
-                child: const Text('删除', style: TextStyle(color: kRed))),
+                child: const Text('删除', style: TextStyle(color: Ac.green))),
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('保存')),
         ],
@@ -65,7 +65,7 @@ class PeoplePage extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final talks = store.weekStats()['talkCount'] ?? 0;
-        return Scaffold(
+        return Tinted(color: Ac.green, child: Scaffold(
           appBar: AppBar(title: const Text('找人聊天')),
           floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(context), icon: const Icon(Icons.person_add), label: const Text('添加')),
           body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 100), children: [
@@ -116,7 +116,7 @@ class PeoplePage extends StatelessWidget {
             const H2('不知道说什么？'),
             const Text('· 「最近在忙什么？」\n· 「我刚看到一个东西，想起了你……」\n· 「这周有空一起吃个饭吗？」\n· 认真听，多问一句「然后呢？」'),
           ]),
-        );
+        ));
       },
     );
   }

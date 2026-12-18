@@ -45,7 +45,7 @@ class _AppsPickerPageState extends State<AppsPickerPage> {
         final sx = sel.contains(x.pkg) ? 0 : 1, sy = sel.contains(y.pkg) ? 0 : 1;
         return sx != sy ? sx - sy : x.label.compareTo(y.label);
       });
-    return Scaffold(
+    return Tinted(color: Ac.green, child: Scaffold(
       appBar: AppBar(title: Text(widget.title), actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(sel.toList()), child: Text('好了（${sel.length}）')),
       ]),
@@ -63,7 +63,7 @@ class _AppsPickerPageState extends State<AppsPickerPage> {
               subtitle: Muted(categoryNames[a.category] ?? '其他'),
             )),
       ]),
-    );
+    ));
   }
 }
 

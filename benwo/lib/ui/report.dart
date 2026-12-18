@@ -89,7 +89,7 @@ class ReportPageState extends State<ReportPage> {
         Text(title, style: Tx.headline.copyWith(color: c.ink)),
         bar('营养', st.good, kGood),
         bar('中性', st.neutral, kNeutral),
-        bar('垃圾', st.junk, kRed),
+        bar('垃圾', st.junk, Ac.red),
       ]),
     );
   }
@@ -120,7 +120,7 @@ class ReportPageState extends State<ReportPage> {
               const SizedBox(height: 10),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 Pill('营养 ${today.good}分', color: kGood, filled: true),
-                Pill('垃圾 ${today.junk}分', color: kRed, filled: true),
+                Pill('垃圾 ${today.junk}分', color: Ac.red, filled: true),
               ]),
             ],
           ]),
@@ -146,9 +146,9 @@ class ReportPageState extends State<ReportPage> {
                 final m = days[i]['total'] is int ? days[i]['total'] as int : 0;
                 final isToday = i == days.length - 1;
                 final h = 120.0 * (m / maxDay).clamp(0.04, 1.0);
-                final col = isToday ? kRed : (c.dark ? const Color(0xFF48484A) : const Color(0xFFC7C7CC));
+                final col = isToday ? Ac.purple : Color.alphaBlend(Ac.purple.withValues(alpha: 0.42), c.dark ? const Color(0xFF1C1C1E) : Colors.white);
                 return Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  Text(m >= 60 ? '${(m / 60).toStringAsFixed(1)}h' : '${m}m', style: Tx.caption.copyWith(color: isToday ? kRed : c.ink3, fontSize: 10.5)),
+                  Text(m >= 60 ? '${(m / 60).toStringAsFixed(1)}h' : '${m}m', style: Tx.caption.copyWith(color: isToday ? Ac.purple : c.ink3, fontSize: 10.5)),
                   const SizedBox(height: 4),
                   Container(
                     width: 22,
@@ -156,8 +156,7 @@ class ReportPageState extends State<ReportPage> {
                     decoration: ShapeDecoration(
                       shape: const StadiumBorder(),
                       gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(col, Colors.white, 0.35)!, col]),
-                      shadows: [BoxShadow(color: col.withValues(alpha: isToday ? 0.45 : 0.25), blurRadius: 10, offset: const Offset(0, 5), spreadRadius: -2)],
-                    ),
+                                          ),
                     foregroundDecoration: ShapeDecoration(
                       shape: const StadiumBorder(),
                       gradient: LinearGradient(colors: [Colors.white.withValues(alpha: 0.45), Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0)], stops: const [0, 0.35, 1]),
@@ -183,6 +182,7 @@ class ReportPageState extends State<ReportPage> {
     final ev = Reporter.events(data, DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch);
     final r = widget.store.reports.isEmpty ? null : widget.store.reports.first;
     return TabPage(
+      accent: Ac.purple,
       overline: '信息饮食',
       title: '报告',
       cover: 'report',
@@ -228,7 +228,7 @@ class ReportPageState extends State<ReportPage> {
               padding: const EdgeInsets.only(top: 10),
               child: Glass(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${pad2(d.hour)}:${pad2(d.minute)} · ${tight[a['tighten']] ?? '保持'}', style: Tx.callout.copyWith(color: kRed, fontWeight: FontWeight.w700)),
+                  Text('${pad2(d.hour)}:${pad2(d.minute)} · ${tight[a['tighten']] ?? '保持'}', style: Tx.callout.copyWith(color: Ac.purple, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text('${a['summary'] ?? ''}', style: Tx.callout.copyWith(color: c.ink)),
                   if ('${a['advice'] ?? ''}'.isNotEmpty) Text('建议：${a['advice']}', style: Tx.footnote.copyWith(color: c.ink2)),
@@ -240,7 +240,7 @@ class ReportPageState extends State<ReportPage> {
         ..._practice(),
         const H2('每周体检报告'),
         PrimaryButton(busy ? 'AI 正在写报告…' : '生成本周体检报告', icon: Icons.auto_awesome_rounded, onPressed: busy ? null : _weekly),
-        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
+        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: Ac.purple)),
         if (r != null) _reportCard(r),
       ],
     );
@@ -274,7 +274,7 @@ class ReportPageState extends State<ReportPage> {
               label: '${a['label']}'.length > 5 ? '${'${a['label']}'.substring(0, 5)}…' : '${a['label']}',
               ratio: (a['min'] is int ? a['min'] as int : 0) / maxApp,
               value: '${a['min']}分',
-              color: dietOf('${a['cat']}') == 'junk' ? kRed : (dietOf('${a['cat']}') == 'good' ? kGood : kNeutral))),
+              color: dietOf('${a['cat']}') == 'junk' ? Ac.red : (dietOf('${a['cat']}') == 'good' ? kGood : kNeutral))),
           const SizedBox(height: 10),
           const Text('近7天', style: TextStyle(fontWeight: FontWeight.w700)),
           ...days.map((d) => BarRow(
@@ -309,7 +309,7 @@ class ReportPageState extends State<ReportPage> {
                   const SizedBox(height: 4),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(value: e.value / max, minHeight: 8, color: kRed, backgroundColor: kRed.withValues(alpha: 0.12)),
+                    child: LinearProgressIndicator(value: e.value / max, minHeight: 8, color: Ac.purple, backgroundColor: Ac.purple.withValues(alpha: 0.12)),
                   ),
                 ]),
               )),
@@ -377,7 +377,7 @@ class ReportPageState extends State<ReportPage> {
       child: Box(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${r.score}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, color: kRed, height: 1)),
+            Text('${r.score}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, color: Ac.purple, height: 1)),
             const SizedBox(width: 8),
             Expanded(child: Muted('${d.month}月${d.day}日生成')),
           ]),

@@ -119,12 +119,12 @@ class _LockTipCardState extends State<LockTipCard> {
     final t = all[idx];
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-      decoration: BoxDecoration(color: kRed.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: Ac.orange.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('脑科学规则：${r.name}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
         const SizedBox(height: 2),
         Text('${t.ev == '弱' ? '你可能不知道' : '依据'} · #${idx + 1} · ${t.cat} · 证据${t.ev}',
-            style: const TextStyle(color: kRed, fontSize: 13, fontWeight: FontWeight.w700)),
+            style: const TextStyle(color: Ac.orange, fontSize: 13, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(t.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
@@ -211,7 +211,7 @@ class _LibraryPageState extends State<LibraryPage> {
             (q.isEmpty || all[i].title.contains(q) || all[i].why.contains(q) || all[i].how.contains(q) || '${i + 1}' == q))
           i
     ];
-    return Scaffold(
+    return Tinted(color: Ac.orange, child: Scaffold(
       appBar: AppBar(title: const Text('脑科学 1000 条')),
       body: ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
@@ -248,6 +248,6 @@ class _LibraryPageState extends State<LibraryPage> {
           return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1, rule: RuleBook.ofTip(n))));
         },
       ),
-    );
+    ));
   }
 }

@@ -49,6 +49,7 @@ class PlanPageState extends State<PlanPage> {
     final start = p?.start ?? t;
     final phaseNow = _phaseIndex(p, n);
     return TabPage(
+      accent: Ac.blue,
       overline: total > 0 ? '第 $n 周 · 共 $total 周' : null,
       title: '计划',
       cover: 'plan',
@@ -73,15 +74,15 @@ class PlanPageState extends State<PlanPage> {
         if (p?.by == 'tpl')
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Glass(tint: kRed, child: Text('这份计划是内置模板，填好 AI 设置后点「排接下来3天」就会换成 AI 的安排。', style: Tx.footnote.copyWith(color: c.ink))),
+            child: Glass(tint: Ac.blue, child: Text('这份计划是内置模板，填好 AI 设置后点「排接下来3天」就会换成 AI 的安排。', style: Tx.footnote.copyWith(color: c.ink))),
           ),
         const SectionLabel('本周目标', top: 22),
         Glass(
-          tint: kRed,
+          tint: Ac.blue,
           child: w == null
               ? Text('还没有每周的长期安排。点下面的「排接下来3天」，AI 会顺便补上。', style: Tx.callout.copyWith(color: c.ink2))
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Pill(w.when.isEmpty ? '第$n周' : w.when, icon: Icons.flag_rounded, color: kRed, filled: true),
+                  Pill(w.when.isEmpty ? '第$n周' : w.when, icon: Icons.flag_rounded, color: Ac.blue, filled: true),
                   const SizedBox(height: 10),
                   Text(w.target, style: Tx.title3.copyWith(color: c.ink, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
@@ -106,7 +107,7 @@ class PlanPageState extends State<PlanPage> {
             TextField(controller: extra, maxLines: 2, decoration: const InputDecoration(hintText: '想补充什么（可以不填），比如：单词太多了背不完')),
             const SizedBox(height: 12),
             PrimaryButton(busy ? 'AI 正在排…' : '排接下来3天', icon: Icons.auto_awesome_rounded, onPressed: busy ? null : roll),
-            if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
+            if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: Ac.blue)),
           ]),
         ),
         const SizedBox(height: R.gap),
@@ -163,7 +164,7 @@ class PlanPageState extends State<PlanPage> {
           child: DecoratedBox(
             decoration: ShapeDecoration(
               shape: const StadiumBorder(),
-              gradient: const LinearGradient(colors: [kRedLight, kRed]),
+              gradient: const LinearGradient(colors: [Color(0xFF64B5FF), Ac.blue]),
             ),
           ),
         ),
@@ -198,15 +199,13 @@ class PlanPageState extends State<PlanPage> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: now || past ? kTitanGradient : null,
-                image: now || past ? kTitanImage : null,
-                color: now || past ? null : c.fill,
+                color: now || past ? PageTint.of(context) : c.fill,
               ),
               child: past
-                  ? const Icon(Icons.check_rounded, size: 17, color: kOnAccent)
-                  : Text('${i + 1}', style: Tx.number(14, color: now ? kOnAccent : c.ink2)),
+                  ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+                  : Text('${i + 1}', style: Tx.number(14, color: now ? Colors.white : c.ink2)),
             ),
-            if (!last) Expanded(child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 4), color: past ? kRed.withValues(alpha: 0.5) : c.hairline)),
+            if (!last) Expanded(child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 4), color: past ? Ac.blue.withValues(alpha: 0.5) : c.hairline)),
           ]),
         ),
         const SizedBox(width: 12),
@@ -214,7 +213,7 @@ class PlanPageState extends State<PlanPage> {
           child: Padding(
             padding: const EdgeInsets.only(bottom: 16, top: 4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(x.when, style: Tx.caption.copyWith(color: now ? kRed : c.ink2)),
+              Text(x.when, style: Tx.caption.copyWith(color: now ? Ac.blue : c.ink2)),
               Text(x.name, style: Tx.headline.copyWith(color: c.ink)),
               if (x.focus.isNotEmpty) Text(x.focus, style: Tx.footnote.copyWith(color: c.ink2)),
             ]),
@@ -230,14 +229,14 @@ class PlanPageState extends State<PlanPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       padding: const EdgeInsets.all(12),
-      decoration: now ? ShapeDecoration(shape: squircle(18), color: kRed.withValues(alpha: c.dark ? 0.18 : 0.08)) : null,
+      decoration: now ? ShapeDecoration(shape: squircle(18), color: Ac.blue.withValues(alpha: c.dark ? 0.18 : 0.08)) : null,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
           width: 92,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(x.when.isEmpty ? '第${i + 1}周' : x.when, style: Tx.callout.copyWith(color: now ? kRed : c.ink, fontWeight: FontWeight.w700)),
+            Text(x.when.isEmpty ? '第${i + 1}周' : x.when, style: Tx.callout.copyWith(color: now ? Ac.blue : c.ink, fontWeight: FontWeight.w700)),
             if (i < 26) Text('${mdCn(ws)}–${mdCn(addDays(ws, 6))}', style: Tx.caption.copyWith(color: c.ink3)),
-            if (now) const Padding(padding: EdgeInsets.only(top: 4), child: Pill('本周', color: kRed, filled: true)),
+            if (now) const Padding(padding: EdgeInsets.only(top: 4), child: Pill('本周', color: Ac.blue, filled: true)),
           ]),
         ),
         Expanded(
@@ -255,12 +254,12 @@ class PlanPageState extends State<PlanPage> {
     final c = Bw.of(context);
     final today = d.date == t;
     return Glass(
-      tint: today ? kRed : null,
+      tint: today ? Ac.blue : null,
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Text('${mdCn(d.date)} ${weekdayCn(d.date)}', style: Tx.headline.copyWith(color: c.ink)),
-          if (today) ...[const SizedBox(width: 8), const Pill('今天', color: kRed, filled: true)],
+          if (today) ...[const SizedBox(width: 8), const Pill('今天', color: Ac.blue, filled: true)],
           const Spacer(),
           Text('${d.tasks.where((k) => k.done).length}/${d.tasks.length}', style: Tx.number(14, color: c.ink3, weight: FontWeight.w600)),
         ]),

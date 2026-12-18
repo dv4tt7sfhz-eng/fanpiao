@@ -111,7 +111,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
     final body = ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
       if (widget.first) ...[
         const SizedBox(height: 12),
-        const Text('本我', style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: kRed, height: 1.05)),
+        const Text('本我', style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: Ac.blue, height: 1.05)),
         const SizedBox(height: 8),
         const Muted('在碎片化的时代，帮你守住注意力、一步步达成目标。先告诉我你的作息和目标，AI 会把它拆成每天能做的小任务。'),
       ],
@@ -144,12 +144,12 @@ class _GoalFormPageState extends State<GoalFormPage> {
         onPressed: busyAi ? null : _submit,
         child: Text(widget.profileOnly ? '保存作息' : (busyAi ? 'AI 正在排计划…' : '让 AI 生成计划')),
       ),
-      if (busyAi) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: kRed)),
+      if (busyAi) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: Ac.blue)),
       if (status.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Muted(status)),
     ]);
-    return Scaffold(
+    return Tinted(color: Ac.blue, child: Scaffold(
       appBar: widget.first ? null : AppBar(title: Text(widget.profileOnly ? '我的作息' : '新目标')),
       body: SafeArea(child: body),
-    );
+    ));
   }
 }
