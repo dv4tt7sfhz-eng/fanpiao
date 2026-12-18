@@ -13,6 +13,8 @@ import UIKit
 
 enum TiObj: String {
     case week, me, perks, diff, style, push, water, stock, value, settings
+    /// 6.24 自建科幻模型的页面：段位、成就、AI 设置、备份、健康
+    case level, badges, ai, backup, health
     /// 6.9.2 别的页面：一枚钛金属徽章，正面一个发光的图标（评审：挤出来的立体字像 PPT 艺术字）
     case token
 
@@ -65,6 +67,11 @@ enum TiObj: String {
             case "囤": return .stock
             case "¥": return .value
             case "设": return .settings
+            case "Lv": return .level
+            case "章": return .badges
+            case "AI": return .ai
+            case "备": return .backup
+            case "健": return .health
             default: return nil
             }
         default: return nil
@@ -255,7 +262,7 @@ enum TiObjBuild {
             let top = node(torus(0.4, 0.03), lm, SCNVector3(0, -0.5 + 4 * 0.13 + 0.06, 0))
             root.addChildNode(top)
             root.eulerAngles = SCNVector3(0.5, 0, 0)
-        case .token:
+        case .token, .level, .badges, .ai, .backup, .health:
             // 钛金属徽章：一圈倒角的钛边、正面一块深色玻璃，上面一个发光的白色图标，外面一圈细细的光
             let disc = node(cyl(0.84, 0.14), ti(0.62)); disc.eulerAngles.x = .pi / 2
             root.addChildNode(disc)
@@ -536,6 +543,9 @@ enum TiModels {
         .style: ("ti_pane", 1.05, 0.3),
         // 6.22 科幻模型：我的 = 陀螺仪，专属功能 = 发光芯片
         .me: ("ti_gyro", 0.3, 0.5), .perks: ("ti_chip", 0.95, 0.55),
+        // 6.24 我自己在 Blender 建的（拉丝钛、滚花、六边形网格、磨砂玻璃贴图）
+        .week: ("ti_holo", 0.25, 0.35), .level: ("ti_reactor", 0.1, 0.4), .badges: ("ti_portal", 0.05, 0.35),
+        .ai: ("ti_orb", 0.2, 0.3), .backup: ("ti_cube", 0.35, 0.6), .health: ("ti_capsule", 0.1, 0.3),
     ]
     private static var cache: [String: SCNNode] = [:]
 

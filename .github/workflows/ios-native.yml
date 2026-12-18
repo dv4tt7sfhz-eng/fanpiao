@@ -110,6 +110,16 @@ jobs:
           H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
           # 5.5 首页四种样式：提交说明里有 [lab] 时只拍这些（快）
           MSG=$(git log -1 --pretty=%B)
+          # 6.24 自建科幻模型：这周全息柱、段位反应堆、成就门环、AI 光球、备份立方、健康胶囊
+          if [[ "$MSG" == *"[m3d2]"* ]]; then
+            F="-fpFlatAfter 30"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx n-week 34 $H -fpTab 1 -fpHour 20 -fpEaten b,l,s,d $F
+            for r in level badges aiset backup health; do shotx n-$r 26 $H -fpRoute $r $F; done
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.22 场景里的物件换成 Blender 模型（签筒、电锅、转盘桌）+ 科幻模型（我的、专属功能）
           if [[ "$MSG" == *"[m3d]"* ]]; then
             F="-fpFlatAfter 30"
