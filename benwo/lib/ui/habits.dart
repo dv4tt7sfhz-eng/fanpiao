@@ -41,7 +41,6 @@ class HabitTile extends StatelessWidget {
                 gradient: done ? kTitanGradient : null,
                 image: done ? kTitanImage : null,
                 border: done ? null : Border.all(color: c.ink3, width: 1.6),
-                boxShadow: done ? [BoxShadow(color: kGlow.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))] : null,
               ),
               child: done ? const Icon(Icons.check_rounded, size: 20, color: kOnAccent) : null,
             ),

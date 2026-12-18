@@ -135,7 +135,7 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
                       // 生成的玻璃球：吸气时球里的光往上涨，呼气时落下
                       GlassOrb(size: size * 0.82, fill: 0.15 + 0.7 * k),
                       Text(inhale ? '吸气' : '呼气',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, shadows: [Shadow(color: kRed.withValues(alpha: 0.6), blurRadius: 12)])),
+                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
                     ]),
                   ),
                 );

@@ -105,7 +105,6 @@ class Glass extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: shape,
         // 深色下垫一层生成的烟熏玻璃图，卡片有真实材质的颗粒和反光
-        image: t.dark ? kGlassImage : null,
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -225,12 +224,10 @@ class PrimaryButton extends StatelessWidget {
         color: titan ? null : color,
         gradient: titan ? kTitanGradient : null,
         image: titan ? kTitanImage : null,
-        shadows: titan ? [BoxShadow(color: kGlow.withValues(alpha: 0.22), blurRadius: 22, offset: const Offset(0, 6), spreadRadius: -6)] : null,
       ),
       foregroundDecoration: titan
           ? ShapeDecoration(
-              shape: const StadiumBorder(side: BorderSide(color: Color(0x99FFFFFF), width: 0.8)),
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: [Colors.white.withValues(alpha: 0.35), Colors.white.withValues(alpha: 0)]),
+              shape: const StadiumBorder(side: BorderSide(color: Color(0x33FFFFFF), width: 0.5)),
             )
           : null,
       child: Center(child: content),

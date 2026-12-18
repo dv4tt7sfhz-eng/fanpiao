@@ -285,7 +285,7 @@ class GlassToken extends StatelessWidget {
       foregroundDecoration: ShapeDecoration(
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(size * 0.32),
-          side: BorderSide(color: (t.dark ? const Color(0xFFDCE3EA) : Colors.white).withValues(alpha: t.dark ? 0.28 : 0.85), width: 0.8),
+          side: BorderSide(color: (t.dark ? const Color(0xFFE5E5EA) : Colors.white).withValues(alpha: t.dark ? 0.28 : 0.85), width: 0.8),
         ),
       ),
       child: Icon(icon, size: size * 0.5, color: t.dark ? Color.lerp(color, Colors.white, 0.25) : color),

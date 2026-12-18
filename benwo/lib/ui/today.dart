@@ -302,7 +302,6 @@ class _TodayPageState extends State<TodayPage> {
                         gradient: k.done ? kTitanGradient : null,
                         image: k.done ? kTitanImage : null,
                         border: k.done ? null : Border.all(color: c.ink3, width: 1.6),
-                        boxShadow: k.done ? [BoxShadow(color: kGlow.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))] : null,
                       ),
                       child: k.done ? const Icon(Icons.check_rounded, size: 18, color: kOnAccent) : null,
                     ),

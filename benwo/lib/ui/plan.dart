@@ -164,7 +164,6 @@ class PlanPageState extends State<PlanPage> {
             decoration: ShapeDecoration(
               shape: const StadiumBorder(),
               gradient: const LinearGradient(colors: [kRedLight, kRed]),
-              shadows: [BoxShadow(color: kRed.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 2))],
             ),
           ),
         ),
@@ -202,7 +201,6 @@ class PlanPageState extends State<PlanPage> {
                 gradient: now || past ? kTitanGradient : null,
                 image: now || past ? kTitanImage : null,
                 color: now || past ? null : c.fill,
-                boxShadow: now ? [BoxShadow(color: kGlow.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 3))] : null,
               ),
               child: past
                   ? const Icon(Icons.check_rounded, size: 17, color: kOnAccent)

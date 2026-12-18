@@ -54,7 +54,7 @@ class ImageCard extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: ShapeDecoration(
-                  shape: const StadiumBorder(side: BorderSide(color: Color(0x40DCE3EA), width: 0.6)),
+                  shape: const StadiumBorder(side: BorderSide(color: Color(0x40E5E5EA), width: 0.6)),
                   color: const Color(0x99000000),
                 ),
                 child: Text(badge!, style: Tx.caption.copyWith(color: kRed)),

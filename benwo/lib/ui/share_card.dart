@@ -110,7 +110,7 @@ class _ShareCardPageState extends State<ShareCardPage> {
                 colorFilter: ColorFilter.mode(Color(0x8C000000), BlendMode.srcATop),
               ),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0x4DDCE3EA), width: 0.8),
+              border: Border.all(color: const Color(0x4DE5E5EA), width: 0.8),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -129,7 +129,7 @@ class _ShareCardPageState extends State<ShareCardPage> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0x14DCE3EA), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0x22DCE3EA), width: 0.6)),
+                  decoration: BoxDecoration(color: const Color(0x14E5E5EA), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0x22E5E5EA), width: 0.6)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('脑科学 #$tipNo', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kRed)),
                     const SizedBox(height: 2),

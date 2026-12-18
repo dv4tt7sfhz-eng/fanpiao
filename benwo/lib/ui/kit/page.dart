@@ -23,7 +23,7 @@ class AppCanvas extends StatelessWidget {
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [t.canvasTop, t.canvasBottom]),
       ),
       child: Stack(fit: StackFit.expand, children: [
-        if (aura)
+        if (aura && !t.dark)
           Positioned.fill(
             child: IgnorePointer(
               child: Parallax(
@@ -122,7 +122,7 @@ class _TabPageState extends State<TabPage> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (widget.overline != null)
-              Text(widget.overline!, style: Tx.footnote.copyWith(color: onImage ? const Color(0xFFC9D0D8) : t.ink2, fontWeight: FontWeight.w600, letterSpacing: 0.6, shadows: shadow)),
+              Text(widget.overline!, style: Tx.footnote.copyWith(color: onImage ? const Color(0xFFB0B0B5) : t.ink2, fontWeight: FontWeight.w600, letterSpacing: 0.6, shadows: shadow)),
             Text(widget.title, style: Tx.largeTitle.copyWith(color: t.ink, shadows: shadow)),
           ]),
         ),
@@ -157,7 +157,7 @@ class _TabPageState extends State<TabPage> {
                   depth: 6,
                   child: Transform.scale(
                     scale: 1.05,
-                    child: Image.asset(scifi(cover), fit: BoxFit.cover, alignment: const Alignment(0, -0.55), filterQuality: FilterQuality.medium, gaplessPlayback: true),
+                    child: Image.asset(cover.contains('/') ? 'assets/$cover.webp' : scifi(cover), fit: BoxFit.cover, alignment: const Alignment(0, -0.55), filterQuality: FilterQuality.medium, gaplessPlayback: true),
                   ),
                 ),
               ),

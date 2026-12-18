@@ -41,14 +41,14 @@ def reset():
     w = bpy.data.worlds.new('W'); sc.world = w; w.use_nodes = True
     nt = w.node_tree; nt.nodes.clear()
     out = nt.nodes.new('ShaderNodeOutputWorld')
-    bg = nt.nodes.new('ShaderNodeBackground'); bg.inputs['Strength'].default_value = float(os.environ.get('ENVS', '1.2'))
+    bg = nt.nodes.new('ShaderNodeBackground'); bg.inputs['Strength'].default_value = float(os.environ.get('ENVS', '0' if os.environ.get('COVER') else '1.2'))
     if os.path.exists(ENV):
         env = nt.nodes.new('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(ENV)
         nt.links.new(env.outputs['Color'], bg.inputs['Color'])
     else:
         bg.inputs['Color'].default_value = (0.05, 0.055, 0.065, 1)
     # 只有「反光」看得到摄影棚；穿过玻璃看到的是深色（App 是深色底）
-    dark = nt.nodes.new('ShaderNodeBackground'); dark.inputs['Color'].default_value = (0.012, 0.014, 0.02, 1)
+    dark = nt.nodes.new('ShaderNodeBackground'); dark.inputs['Color'].default_value = (0.0, 0.0, 0.0, 1) if os.environ.get('COVER') else (0.012, 0.012, 0.013, 1)
     lp = nt.nodes.new('ShaderNodeLightPath')
     mix = nt.nodes.new('ShaderNodeMixShader')
     nt.links.new(lp.outputs['Is Glossy Ray'], mix.inputs['Fac'])
@@ -68,8 +68,8 @@ def area(name, loc, size, energy, color=(1, 1, 1), target=(0, 0, 0)):
 
 def studio(scale=1.0):
     area('key', (-3 * scale, -3 * scale, 4 * scale), 3 * scale, 700 * scale * scale)
-    area('fill', (4 * scale, -2 * scale, 1.5 * scale), 2 * scale, 250 * scale * scale, (0.85, 0.92, 1.0))
-    area('rim', (0.5 * scale, 4 * scale, 3 * scale), 2.5 * scale, 600 * scale * scale, (0.7, 0.82, 1.0))
+    area('fill', (4 * scale, -2 * scale, 1.5 * scale), 2 * scale, 250 * scale * scale)
+    area('rim', (0.5 * scale, 4 * scale, 3 * scale), 2.5 * scale, 600 * scale * scale)
     area('top', (0, 0, 6 * scale), 4 * scale, 300 * scale * scale)
 
 
@@ -105,18 +105,18 @@ def mat_titan(scale=1.0, dark=1.0):
     tx.projection = 'BOX'; tx.projection_blend = 0.3
     nt.links.new(tc.outputs['Object'], mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'], tx.inputs['Vector'])
     mul = nt.nodes.new('ShaderNodeMixRGB'); mul.blend_type = 'MULTIPLY'; mul.inputs['Fac'].default_value = 1.0
-    mul.inputs['Color2'].default_value = (0.9 * dark, 0.92 * dark, 0.96 * dark, 1)
+    mul.inputs['Color2'].default_value = (0.92 * dark, 0.92 * dark, 0.93 * dark, 1)
     nt.links.new(tx.outputs['Color'], mul.inputs['Color1'])
     nt.links.new(mul.outputs['Color'], p.inputs['Base Color'])
     p.inputs['Metallic'].default_value = 1.0
     p.inputs['Roughness'].default_value = 0.34
     # 拉丝纹理也做一点凹凸
-    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.08
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.03 if os.environ.get('COVER') else 0.08
     nt.links.new(tx.outputs['Color'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], p.inputs['Normal'])
     return m
 
 
-def mat_glass(rough=0.02, tint=(0.94, 0.97, 1.0)):
+def mat_glass(rough=0.02, tint=(0.97, 0.97, 0.98)):
     m, nt, p = node_mat('glass')
     p.inputs['Base Color'].default_value = (*tint, 1)
     set_in(p, ['Transmission Weight', 'Transmission'], 1.0)
@@ -130,14 +130,14 @@ def mat_liquid(glow=1.6, top=0.0):
     if top > 0:
         # 液面（朝上的面）发光更亮，侧面更像镜面水银
         geo = nt.nodes.new('ShaderNodeNewGeometry'); sep = nt.nodes.new('ShaderNodeSeparateXYZ')
-        mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 0.85; mr.inputs['From Max'].default_value = 1.0
+        mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 0.9; mr.inputs['From Max'].default_value = 1.0
         mr.inputs['To Min'].default_value = glow; mr.inputs['To Max'].default_value = glow + top
         nt.links.new(geo.outputs['Normal'], sep.inputs['Vector']); nt.links.new(sep.outputs['Z'], mr.inputs['Value'])
         nt.links.new(mr.outputs['Result'], p.inputs['Emission Strength'])
-    p.inputs['Base Color'].default_value = (0.8, 0.85, 0.93, 1)
+    p.inputs['Base Color'].default_value = (0.86, 0.87, 0.9, 1)
     p.inputs['Metallic'].default_value = 1.0
     p.inputs['Roughness'].default_value = 0.06
-    set_in(p, ['Emission Color', 'Emission'], (0.55, 0.72, 1.0, 1))
+    set_in(p, ['Emission Color', 'Emission'], (0.93, 0.95, 1.0, 1))
     set_in(p, ['Emission Strength'], glow)
     set_in(p, ['Coat Weight', 'Clearcoat'], 0.6)
     return m
@@ -216,7 +216,7 @@ def build_orb(fill):
         except Exception:
             pass
         cut.hide_render = True; cut.hide_viewport = True
-        link(liq, mat_liquid(0.3 + 0.4 * fill, top=2.2))
+        link(liq, mat_liquid(0.12 + 0.2 * fill, top=1.2))
     else:
         # 空的时候底部一点很弱的光
         bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.25, location=(0, 0, -0.86))
@@ -342,6 +342,148 @@ def frame(margin=1.12, elev=14, azim=-90, lens=70):
     studio(max(1.0, rad / 1.2))
 
 
+# ---------- 2.8 封面：像苹果官网产品图，一个物体 + 黑色镜面地面，不发光 ----------
+
+FLOOR_R = 1.5
+
+
+def floor():
+    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
+    f = bpy.context.object
+    m, nt, p = node_mat('floor')
+    p.inputs['Base Color'].default_value = (0.0, 0.0, 0.0, 1)
+    p.inputs['Roughness'].default_value = 0.18
+    # 反光从物体脚下往外慢慢变黑，和黑背景接上，看不到地平线
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    ln = nt.nodes.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'
+    mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value = FLOOR_R * 0.5; mr.inputs['From Max'].default_value = FLOOR_R * 1.6
+    mr.inputs['To Min'].default_value = 0.3; mr.inputs['To Max'].default_value = 0.0
+    nt.links.new(tc.outputs['Object'], ln.inputs[0]); nt.links.new(ln.outputs['Value'], mr.inputs['Value'])
+    for n in ('Specular IOR Level', 'Specular'):
+        if n in p.inputs:
+            nt.links.new(mr.outputs['Result'], p.inputs[n]); break
+    link(f, m)
+
+
+def mat_polish():
+    m, nt, p = node_mat('polish')
+    p.inputs['Base Color'].default_value = (0.9, 0.9, 0.91, 1)
+    p.inputs['Metallic'].default_value = 1.0
+    p.inputs['Roughness'].default_value = 0.08
+    return m
+
+
+def cover_today():
+    bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=0.62, depth=0.22, location=(0, 0, 0.11))
+    c = bpy.context.object; bv = c.modifiers.new('bv', 'BEVEL'); bv.width = 0.03; bv.segments = 6; smooth(c); link(c, mat_titan(0.25))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=128, ring_count=64, radius=0.55, location=(0, 0, 0.22 + 0.55))
+    sp = bpy.context.object; smooth(sp); link(sp, mat_polish())
+
+
+def cover_plan():
+    t = mat_titan(0.25)
+    for i in range(5):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(-1.0 + i * 0.5, 0, (i + 1) * 0.16))
+        o = bpy.context.object; o.scale = (0.5, 1.2, (i + 1) * 0.32)
+        bv = o.modifiers.new('bv', 'BEVEL'); bv.width = 0.02; bv.segments = 4; link(o, t)
+
+
+def cover_guard():
+    t = mat_titan(0.25)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.55)); b = bpy.context.object; b.scale = (1.1, 0.42, 0.9)
+    bv = b.modifiers.new('bv', 'BEVEL'); bv.width = 0.14; bv.segments = 10; smooth(b); link(b, t)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.36, minor_radius=0.075, major_segments=96, minor_segments=24, location=(0, 0, 1.0), rotation=(math.radians(90), 0, 0))
+    sh = bpy.context.object; smooth(sh)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.75)); cut = bpy.context.object; cut.scale = (1.2, 1.2, 0.5); cut.hide_render = True
+    bo = sh.modifiers.new('b', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cut
+    link(sh, mat_polish())
+    for x in (-0.36, 0.36):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.075, depth=0.25, location=(x, 0, 1.0 - 0.06))
+        l = bpy.context.object; smooth(l); link(l, mat_polish())
+    # 锁孔
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.07, depth=0.05, location=(0, -0.215, 0.6), rotation=(math.radians(90), 0, 0))
+    k = bpy.context.object; m, nt, p = node_mat('hole'); p.inputs['Base Color'].default_value = (0.01, 0.01, 0.01, 1); link(k, m)
+
+
+def cover_growth():
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=1.0, location=(0, 0, 0.32))
+    st = bpy.context.object; st.scale = (0.95, 0.8, 0.34); smooth(st)
+    tx = bpy.data.textures.new('n', 'CLOUDS'); tx.noise_scale = 0.9
+    d = st.modifiers.new('d', 'DISPLACE'); d.texture = tx; d.strength = 0.05; link(st, mat_stone())
+    t = mat_polish()
+    bpy.ops.curve.primitive_bezier_curve_add(location=(0, 0, 0))
+    cu = bpy.context.object; sp = cu.data.splines[0]
+    pts = [(0.05, 0, 0.6), (-0.02, 0, 1.25)]
+    for bp, co in zip(sp.bezier_points, pts):
+        bp.co = co; bp.handle_left_type = bp.handle_right_type = 'AUTO'
+    cu.data.bevel_depth = 0.025; cu.data.bevel_resolution = 6
+    cu.data.materials.append(t)
+    for sgn in (1, -1):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.3, location=(sgn * 0.27, 0, 1.25 + (0.05 if sgn > 0 else 0)))
+        lf = bpy.context.object; lf.scale = (1.0, 0.5, 0.12); lf.rotation_euler = (0, math.radians(-sgn * 28), math.radians(sgn * 10)); smooth(lf); link(lf, t)
+
+
+def cover_report():
+    import bmesh
+    t = mat_titan(0.25)
+    for z in (0.06, 1.94):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=0.62, depth=0.12, location=(0, 0, z))
+        c = bpy.context.object; bv = c.modifiers.new('bv', 'BEVEL'); bv.width = 0.02; bv.segments = 4; smooth(c); link(c, t)
+    for a in range(3):
+        ang = a * 2 * math.pi / 3 + 0.5
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.035, depth=1.8, location=(0.56 * math.cos(ang), 0.56 * math.sin(ang), 1.0))
+        r = bpy.context.object; smooth(r); link(r, t)
+    # 玻璃：车削出来的沙漏形
+    me = bpy.data.meshes.new('g'); o = bpy.data.objects.new('g', me); bpy.context.collection.objects.link(o)
+    bm = bmesh.new(); prof = []
+    for i in range(41):
+        z = 0.12 + i / 40 * 1.76; u = (z - 1.0) / 0.88
+        prof.append((0.06 + 0.4 * abs(u) ** 0.8, z))
+    rings = []
+    for (r, z) in prof:
+        rings.append([bm.verts.new((r * math.cos(k * 2 * math.pi / 64), r * math.sin(k * 2 * math.pi / 64), z)) for k in range(64)])
+    for i in range(len(rings) - 1):
+        for k in range(64):
+            bm.faces.new((rings[i][k], rings[i][(k + 1) % 64], rings[i + 1][(k + 1) % 64], rings[i + 1][k]))
+    bm.to_mesh(me); bm.free(); smooth(o)
+    so = o.modifiers.new('s', 'SOLIDIFY'); so.thickness = 0.02
+    link(o, mat_glass())
+    # 下面一堆银沙，上面剩一点
+    bpy.ops.mesh.primitive_cone_add(vertices=96, radius1=0.38, radius2=0.02, depth=0.32, location=(0, 0, 0.28))
+    sd = bpy.context.object; smooth(sd); link(sd, mat_liquid(0.05))
+    bpy.ops.mesh.primitive_cone_add(vertices=96, radius1=0.02, radius2=0.22, depth=0.25, location=(0, 0, 1.22))
+    sd2 = bpy.context.object; smooth(sd2); link(sd2, mat_liquid(0.05))
+
+
+def cover_self():
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 1.0)); o = bpy.context.object; o.scale = (0.9, 0.18, 2.0)
+    bv = o.modifiers.new('bv', 'BEVEL'); bv.width = 0.04; bv.segments = 6; link(o, mat_titan(0.25))
+
+
+def render_cover(name):
+    sc = bpy.context.scene
+    sc.render.film_transparent = False
+    sc.render.resolution_x = int(os.environ.get('CW', '1200')); sc.render.resolution_y = int(os.environ.get('CH', '1040'))
+    global FLOOR_R
+    pts = []
+    for o in sc.objects:
+        if o.type in ('MESH', 'CURVE') and not o.hide_render and o.name != 'Plane':
+            pts += [o.matrix_world @ Vector(c) for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), 0)); hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    ctr = (lo + hi) / 2; rad = (hi - lo).length / 2
+    FLOOR_R = max(hi.x - lo.x, hi.y - lo.y, 1.0)
+    floor()
+    lens = 85
+    w, h = sc.render.resolution_x, sc.render.resolution_y
+    fov_v = 2 * math.atan(36 / 2 / lens * min(1.0, h / w))
+    fov_h = 2 * math.atan(36 / 2 / lens * min(1.0, w / h))
+    need = max((hi.z) / 2 / math.tan(fov_v / 2), (hi.x - lo.x) / 2 / math.tan(fov_h / 2))
+    camera(Vector((ctr.x, ctr.y, hi.z * 0.62)), need * 2.0, 8, -90, lens)
+    studio(max(1.0, rad / 1.2))
+    render('cover_' + name)
+
+
 if __name__ == '__main__':
     if WHAT == 'orb':
         levels = [int(x) for x in os.environ.get('LEVELS', '0,1,2,3,4,5,6,7,8,9,10').split(',')]
@@ -349,6 +491,10 @@ if __name__ == '__main__':
             reset(); build_orb(lv / 10.0)
             camera((0, 0, 0), 5.0, 16, -90, 70); studio()
             render('orb_%02d' % lv)
+    elif WHAT.startswith('cover_'):
+        os.environ['COVER'] = '1'
+        reset(); globals()[WHAT]()
+        render_cover(WHAT[6:])
     else:
         reset()
         {'stones': build_stones, 'book': build_book, 'bubbles': build_bubbles, 'wave': build_wave}[WHAT]()

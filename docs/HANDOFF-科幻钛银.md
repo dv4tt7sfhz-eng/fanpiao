@@ -9,6 +9,7 @@
 补充（原话）：「我要再加一些看真实的图片就是看起来像相机拍的」
 补充（原话）：「因为你考代码实现的颜色始终没有扩散模型的质感好你现在能贴图的贴图去掉代码上色的味道不要怕生图额度不够（1分钱一张随便生」
 补充（原话）：「然后生成一些3d的东西并且贴图在模型上然后渲染」
+补充（原话）：「整体配色苹果一些然后去点ai味」
 
 ## 已定方案
 - 深空黑底；主色从橙色换成钛银：按钮、数字、边框用拉丝金属般的银灰渐变
@@ -25,6 +26,7 @@
 | 12-18 19:00 | Duet | 生成 19 张图放进 `benwo/assets/scifi/`；全 App 改成钛银深色；每页顶部大图；「卡住了？」和成长练习改成大图卡片；今天页加每日励志图；`flutter analyze` 无问题，原有 38 个测试全过；效果图在 `docs/scifi-preview/`，等用户确认 |
 | 12-18 19:30 | Duet | 2.7.1「生图质感」：再生成 18 张（6 张相机感真实照片、钛金属/烟熏玻璃/深空/分享卡 4 张材质、空球+满球、发光专注环、3 张 3×4 图标/徽章拼图）；代码渐变全部换成贴图：主按钮和勾选框铺拉丝钛金属照片、深色卡片垫烟熏玻璃、页面背景换深空图、进度球=空球+满球按比例露出、专注环换钛银发光环、38 个图标徽章换成生成的立体图（`assets/scifi/icons/`，深浅色都用）、拿到的徽章不再代码调色、分享卡底图换成弯曲钛金属板；「卡住了？」和成长练习换成真实照片；每日一句加跑步、书桌两张。analyze 无问题、38 个测试全过；效果图 `docs/scifi-preview/v271_*.jpg`，等用户确认 |
 | 12-18 19:50 | Duet | 2.8「真 3D」：用 Ubuntu 官方源装的 Blender 4.0.2（后台 Python 脚本，Cycles CPU）建模渲染 15 张透明底 3D 图：今天页进度球 0~10 档（玻璃球 + 钛环 + 按比例升高的发光液态银）、叠石（贴生成的玄武岩石头纹理）、摊开的书（钛金属封面贴拉丝钛照片）、两个对话气泡（钛 + 玻璃）、液态银波浪丝带；反光全部来自生成的摄影棚全景图。放在 `benwo/assets/render/`，`Hero3D` 先查 `renderFor()` 再走旧逻辑。效果图 `docs/scifi-preview/v28_*.jpg`，等用户确认 |
+| 12-18 21:40 | Duet | 2.9「苹果配色、去 AI 味」：深色改成苹果系统色（纯黑底、卡片 #1C1C1E、分割线 #38383A、次要字 #98989F），去掉卡片烟熏玻璃纹理、深空背景、按钮和圆点的蓝色发光、文字发光；38 个图标和环/球贴图去掉大部分颜色；6 张页面大图（今天、计划、守护、成长、报告、我的）换成 Blender 渲染的「苹果官网产品图」：黑底 + 黑色镜面地面 + 一个钛金属物体（球和底座、台阶、挂锁、石头和银色嫩芽、沙漏、钛板），不发光；其余生成图去掉蓝光；进度球液体和波浪从蓝光改成中性白银，3D 图重渲染。analyze 无问题、38 个测试全过；效果图 `docs/scifi-preview/v29_*.jpg`，等用户确认 |
 
 ## 注意
 - 签名文件（`benwo/android/key.properties` + 签名文件）不在仓库里。Duet 这边打不出能覆盖安装的正式包；正式包需要在用户电脑上用原签名打。
@@ -93,3 +95,12 @@
 - 材质：玻璃（全透射 IOR 1.45）、钛（金属 + 拉丝贴图）、液态银（镜面金属 + 冷蓝自发光，朝上的液面更亮）、石头（石头贴图 + 凹凸 + 清漆）、书页（波纹条纹）
 - 输出 `benwo/assets/render/`：`orb_00`~`orb_10`、`stones`、`book`、`bubbles`、`wave`（640×640 透明 webp）
 - 代码：`lib/ui/kit/depth.dart` 新增 `renderFor()`：`today_orb_XX→orb_XX`、`blank_stones→stones`、`read_book→book`、`meet_bubbles→bubbles`、`urge_wave→wave`
+
+
+## 2.9 苹果配色、去 AI 味
+
+- 颜色：`kit/tokens.dart` 深色 = 苹果系统深色（canvas #000000、glass #1C1C1E、hairline #38383A、ink2 #98989F、ink3 #48484A）；`kGlow` 改灰 #98989F，原来用它的发光阴影全删了。
+- `kit/glass.dart`：卡片不再垫 `kGlassImage`；主按钮去掉发光和白色高光渐变，只留钛金属贴图和 0.5 像素描边。
+- `kit/page.dart`：深色下不画深空背景（纯黑）；`cover` 支持 `'render/xxx'` 这种路径。
+- 图片：`assets/scifi/today|plan|guard|growth|report|self.webp` 已换成 Blender 产品图（1200×1040）；blank/brain/focus/lock/meet/night/read/urge/share_bg/bg_space 去色；`assets/scifi/icons/*`、ring_*、orb_*、tex_titan 只留 12% 颜色。
+- Blender：`tools/blender/render.py` 新增 `cover_today|plan|guard|growth|report|self`（`SAMPLES=192 blender -b -P render.py -- cover_today 输出目录`，出 1200×1040 黑底 png，再存 webp）；封面模式不用全景图反光（会在地面留一个亮圈），只用面光；液体自发光改中性白，钛的颜色和玻璃不再偏蓝，`textures/env_studio.jpg` 去色。
