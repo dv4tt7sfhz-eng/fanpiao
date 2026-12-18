@@ -749,7 +749,7 @@ struct AllPerks: View {
     let d: DayPlan
 
     var body: some View {
-        SheetFrame(title: "专属功能") {
+        SheetFrame(title: "专属功能", bg: "bg_perks") {
             EmblemHeader(kind: .perks, height: 150)
             // 6.19 学 Norg 的计划库：16 种人格的大图卡横着滑，点进去整页大图开头（PerksGallery.swift）
             PerksGallery(h: h, d: d)

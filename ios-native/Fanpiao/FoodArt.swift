@@ -271,3 +271,41 @@ struct PhotoTallCard: View {
         .contentShape(shape)
     }
 }
+
+// MARK: - 6.21 页面顶上的科幻底图、空状态小图（GPT 画的，之前一直没装进来）
+
+/// 页面最上面一张很暗的科幻底图（东西都在图的上三分之一），往下淡进黑底；3D 物件浮在它前面
+struct PageTopArt: View {
+    let name: String
+    var body: some View {
+        if let ui = UIImage(named: name) {
+            GeometryReader { g in
+                let w = g.size.width
+                Image(uiImage: ui).resizable().scaledToFill()
+                    .frame(width: w, height: w * 1.1, alignment: .top)
+                    .clipped()
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.45), .init(color: .clear, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .opacity(0.95)
+            }
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// 空状态的 3D 小图（黑底正方形，边缘淡掉融进页面）
+struct EmptyArt: View {
+    let name: String
+    var size: CGFloat = 132
+    var body: some View {
+        if let ui = UIImage(named: name) {
+            Image(uiImage: ui).resizable().scaledToFill()
+                .frame(width: size, height: size)
+                .mask(RadialGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.52), .init(color: .clear, location: 0.72)],
+                                     center: .center, startRadius: 0, endRadius: size * 0.72))
+                .accessibilityHidden(true)
+        }
+    }
+}

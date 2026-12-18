@@ -5,6 +5,8 @@ import Charts
 
 struct SheetFrame<Content: View>: View {
     let title: String
+    /// 6.21 页面最上面垫一张科幻底图（PageBG 里的 bg_*）
+    var bg: String? = nil
     @ViewBuilder var content: Content
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -16,7 +18,12 @@ struct SheetFrame<Content: View>: View {
                     .padding(.bottom, 30)
                     .modifier(DepthAppear())
             }
-            .background(Backdrop(accent: Accent.of(model.accent)))
+            .background {
+                ZStack(alignment: .top) {
+                    Backdrop(accent: Accent.of(model.accent))
+                    if let bg { PageTopArt(name: bg) }
+                }
+            }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.done) { dismiss() } } }
@@ -256,7 +263,7 @@ struct SettingsSheet: View {
 
     var body: some View {
         let accent = Accent.of(model.accent)
-        SheetFrame(title: L.setTitle) {
+        SheetFrame(title: L.setTitle, bg: "bg_settings") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "设", height: 150)
             // 5.2：新版 / 旧版界面
@@ -442,7 +449,7 @@ struct NoticeSheet: View {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "铃", height: 150)
             VStack(spacing: 10) {
-                Image(systemName: "bell.slash").font(.system(size: 34)).foregroundStyle(Palette.ink3)
+                EmptyArt(name: "empty_push")
                 Text(L.noticeEmpty).font(.headline)
                 Text(L.noticeSub).font(.caption).foregroundStyle(Palette.ink2).multilineTextAlignment(.center)
             }

@@ -23,7 +23,7 @@ struct StockSheet: View {
 
     var body: some View {
         let items = (vm?.items ?? []).filter { filter == 0 || $0.low || $0.soon }
-        SheetFrame(title: L.stockTitle) {
+        SheetFrame(title: L.stockTitle, bg: "bg_stock") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "囤", height: 150)
             HStack(alignment: .bottom) {
@@ -51,7 +51,7 @@ struct StockSheet: View {
 
             if vm != nil && items.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: "shippingbox").font(.system(size: 30)).foregroundStyle(Palette.ink3)
+                    EmptyArt(name: "empty_stock")
                     Text(L.stockEmpty).font(.headline)
                     Text(L.stockEmptySub).font(.caption).foregroundStyle(Palette.ink2).multilineTextAlignment(.center)
                 }
@@ -258,7 +258,7 @@ struct ValueSheet: View {
         let list = mode == 0
             ? all.filter { $0.p >= 1 }.sorted { $0.gpy > $1.gpy }
             : all.filter { $0.k > 0 }.sorted { $0.kpy > $1.kpy }
-        SheetFrame(title: L.valueTitle) {
+        SheetFrame(title: L.valueTitle, bg: "bg_value") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "¥", height: 150)
             Text(L.valueSub).font(.subheadline).foregroundStyle(Palette.ink2)

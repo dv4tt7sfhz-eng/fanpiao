@@ -25,6 +25,7 @@ struct WeekPage: View {
                 Text("这周").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
                 // 6.0 金黄立体标志（照着 Msats 教练页：从整屏黄色拉出来）
                 EmblemHeader(kind: .week, height: 170, bars: weekBars)
+                    .background(alignment: .top) { PageTopArt(name: "bg_week").frame(height: 420).padding(.horizontal, -16).offset(y: -90) }
                 summary
                 // 5.4 今天的心情、打卡
                 TodayCheckCard()

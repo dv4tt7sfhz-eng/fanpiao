@@ -282,9 +282,19 @@ struct HerDaysSheet: View {
                                     .shadow(color: .white.opacity(0.6), radius: 8)
                                 Spacer(minLength: 0)
                                 Text(t.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).multilineTextAlignment(.leading).lineLimit(3)
-                                Text("30 秒").font(.system(size: 11)).foregroundStyle(PS.ink3)
+                                    .shadow(color: .black.opacity(0.7), radius: 6)
+                                Text("30 秒").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
                             }
                             .padding(14).frame(width: 150, height: 150, alignment: .leading)
+                            // 6.21 每张卡垫一张封面照片（上面压暗放字）
+                            .background {
+                                ZStack {
+                                    PhotoFill(name: ["cover_water", "cover_pms_hunger", "cover_pms_acne", "cover_iron", "cover_calcium", "cover_night"][min(i, 5)], alignment: .center)
+                                    LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .black.opacity(0.1), location: 0.35), .init(color: .black.opacity(0.8), location: 1)],
+                                                   startPoint: .top, endPoint: .bottom)
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            }
                             .glassCard(cornerRadius: 20, interactive: true)
                         }
                         .buttonStyle(.press(0.96))

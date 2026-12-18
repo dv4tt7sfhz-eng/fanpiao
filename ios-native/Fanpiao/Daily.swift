@@ -290,7 +290,7 @@ struct DrinksSheet: View {
     private var x: DailyVM? { model.home?.x }
 
     var body: some View {
-        SheetFrame(title: "喝的和补剂") {
+        SheetFrame(title: "喝的和补剂", bg: "bg_drinks") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "水", height: 150)
             Picker("", selection: $tab) {

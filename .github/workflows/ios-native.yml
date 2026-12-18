@@ -110,6 +110,24 @@ jobs:
           H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
           # 5.5 首页四种样式：提交说明里有 [lab] 时只拍这些（快）
           MSG=$(git log -1 --pretty=%B)
+          # 6.21 已经画好的图装进来：页面顶上的科幻底图、空状态小图、30 秒小科普封面
+          if [[ "$MSG" == *"[pbg]"* ]]; then
+            F="-fpFlatAfter 30"
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx bg-perks 34 $H -fpMBTI ISTJ -fpPerks $F
+            shotx bg-stock 24 $H -fpRoute stock $F
+            shotx bg-stock0 24 -fpNoSplash -fpDemo -fpRoute stock $F
+            shotx bg-value 24 $H -fpRoute value $F
+            shotx bg-settings 24 $H -fpRoute settings $F
+            shotx bg-push 24 $H -fpRoute pushPreview $F
+            shotx bg-drinks 24 $H -fpHour 15.2 -fpEaten b,l -fpRoute drinks $F
+            shotx bg-week 24 $H -fpTab 1 -fpHour 20 -fpEaten b,l,s,d $F
+            shotx bg-notice 24 $H -fpRoute notice $F
+            shotx bg-her 26 $H -fpRoute herDays $F
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.20 写实照片：欢迎页（每次都拍 0-welcome）、下一顿场景照、记一笔、三套模板、学堂
           if [[ "$MSG" == *"[photo]"* ]]; then
             shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
