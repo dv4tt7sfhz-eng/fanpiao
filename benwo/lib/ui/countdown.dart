@@ -96,7 +96,18 @@ class _CountdownPageState extends State<CountdownPage> {
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 90), children: [
         const Muted('越接近终点，人越愿意努力。最近的一个倒数日也会显示在桌面小组件上；目标的截止日期会自动算进去。'),
         const SizedBox(height: 10),
-        if (list.isEmpty) const Muted('还没有倒数日。'),
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 36),
+            child: Column(children: [
+              // 2.9.3：空的时候放一个写实台历，不只是一行字
+              Image.asset(scifiIcon('icon_calendar'), width: 150, height: 150, filterQuality: FilterQuality.medium),
+              const SizedBox(height: 14),
+              Text('还没有倒数日', style: Tx.headline),
+              const SizedBox(height: 4),
+              const Muted('考试、比赛、回家的日子，点右下角「添加」。'),
+            ]),
+          ),
         ...list.map((c) => ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700)),

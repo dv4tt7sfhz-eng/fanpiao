@@ -306,11 +306,13 @@ def m_flame():
     nt = m.node_tree; nt.nodes.remove(nt.nodes['Principled BSDF'])
     tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Generated'], sep.inputs['Vector'])
     cr = nt.nodes.new('ShaderNodeValToRGB'); r = cr.color_ramp
-    r.elements[0].position = 0.0; r.elements[0].color = (0.25, 0.35, 1.0, 1)
-    r.elements[1].position = 0.75; r.elements[1].color = (1.0, 0.42, 0.1, 1)
-    e2 = r.elements.new(0.25); e2.color = (1.0, 0.85, 0.5, 1)
+    # 2.9.3：火苗以前太亮，Filmic 压成一团白；现在降亮度、颜色更饱和，能看出蓝底、黄心、橙尖
+    r.elements[0].position = 0.0; r.elements[0].color = (0.15, 0.3, 1.0, 1)
+    r.elements[1].position = 0.8; r.elements[1].color = (1.0, 0.3, 0.04, 1)
+    e2 = r.elements.new(0.18); e2.color = (1.0, 0.62, 0.18, 1)
+    e3 = r.elements.new(0.45); e3.color = (1.0, 0.8, 0.35, 1)
     nt.links.new(sep.outputs['Z'], cr.inputs['Fac'])
-    e = nt.nodes.new('ShaderNodeEmission'); e.inputs['Strength'].default_value = 9
+    e = nt.nodes.new('ShaderNodeEmission'); e.inputs['Strength'].default_value = 3.2
     nt.links.new(cr.outputs['Color'], e.inputs['Color'])
     lw = nt.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.35
     tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader')
@@ -672,11 +674,20 @@ def candle(loc=(0, 0, 0), holder_col=AC['red'], h=0.7):
     hold = revolve('holder', [(0.0, 0.0), (0.3, 0.0), (0.34, 0.05), (0.35, 0.3), (0.36, 0.32)], loc=loc, solid=0.03); link(hold, m_ceramic(holder_col, 0.12))
     wax = cyl('wax', 0.27, h, (loc[0], loc[1], loc[2] + 0.04 + h / 2), 64, 0.02)
     m, nt, p = m_plain((0.95, 0.9, 0.8), 0.45, sss=0.6, name='wax'); setp(p, 'Subsurface Radius', (1.0, 0.6, 0.3)); link(wax, m)
+    # 2.9.3：点着的蜡烛上半截被火苗照透，发暖光（用高度渐变的自发光假装透光）
+    tc = nt.nodes.new('ShaderNodeTexCoord'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Generated'], sp.inputs['Vector'])
+    gr = nt.nodes.new('ShaderNodeValToRGB'); g = gr.color_ramp
+    g.elements[0].position = 0.5; g.elements[0].color = (0, 0, 0, 1)
+    g.elements[1].position = 1.0; g.elements[1].color = (1.0, 0.42, 0.12, 1)
+    nt.links.new(sp.outputs['Z'], gr.inputs['Fac'])
+    ec = p.inputs.get('Emission Color') or p.inputs.get('Emission')
+    nt.links.new(gr.outputs['Color'], ec); setp(p, 'Emission Strength', 2.2)
     top = loc[2] + 0.04 + h
     wick = cyl('wick', 0.008, 0.09, (loc[0], loc[1], top + 0.03), 8); link(wick, m_plain((0.05, 0.04, 0.03), 0.8)[0])
     fl = blob('flame', 0.05, (loc[0], loc[1], top + 0.14), (1, 1, 2.6), sub=3)
     fm, fe = m_flame(); link(fl, fm)
     lt = point('flamelight', (loc[0], loc[1], top + 0.16), 60, (1.0, 0.55, 0.22), 0.04)
+    # 2.9.3：蜡烛顶上一圈被火苗照透的暖光（真蜡烛点着时上半截会发亮）
     return fl, fe, lt, top
 
 
@@ -693,7 +704,7 @@ def scene_focus():
         fl.scale = (sx, sx, 2.6 * (1 + 0.1 * math.sin(2 * math.pi * t * 2 + 1)))
         fl.location.x = 0.008 * math.sin(2 * math.pi * t * 2)
         e = 0.85 + 0.15 * math.sin(2 * math.pi * t * 3)
-        fe.inputs['Strength'].default_value = 9 * e; lt.data.energy = 60 * e
+        fe.inputs['Strength'].default_value = 6 * e; lt.data.energy = 60 * e
         place_cam(4 * math.sin(2 * math.pi * t), 0)
     return anim
 

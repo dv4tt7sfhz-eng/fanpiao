@@ -30,6 +30,9 @@ class Tinted extends StatelessWidget {
           radioTheme: RadioThemeData(fillColor: WidgetStatePropertyAll(color)),
           textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: color)),
           textSelectionTheme: th.textSelectionTheme.copyWith(cursorColor: color),
+          // 2.9.3：右下角「添加」按钮也用这一页的颜色（黄、薄荷这类亮色配黑字）
+          floatingActionButtonTheme: th.floatingActionButtonTheme.copyWith(
+              backgroundColor: color, foregroundColor: color.computeLuminance() > 0.55 ? Colors.black : Colors.white),
         ),
         child: child,
       ),

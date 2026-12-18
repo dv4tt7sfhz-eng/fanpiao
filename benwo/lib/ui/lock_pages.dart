@@ -104,16 +104,23 @@ class _FocusPageState extends State<FocusPage> {
     return Tinted(color: Ac.pink, child: Scaffold(
       appBar: AppBar(title: const Text('专注')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
+        // 2.9.3：圆环里是会动的写实烛台（和其它页的 3D 主视觉统一），时长写在圆环下面
         Center(
           child: FocusRing(
             progress: 0,
-            size: 250,
-            center: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('$total', style: Tx.number(60, color: c.ink)),
-              Text(rounds > 1 ? '分钟 · $rounds 轮' : '分钟', style: Tx.footnote.copyWith(color: c.ink2)),
-            ]),
+            size: 230,
+            center: ClipOval(
+              child: Image.asset(scifi('focus'), width: 176, height: 176, fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+            ),
           ),
         ),
+        const SizedBox(height: 10),
+        Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text('$total', style: Tx.number(48, color: c.ink)),
+          const SizedBox(width: 6),
+          Text(rounds > 1 ? '分钟 · $rounds 轮' : '分钟', style: Tx.footnote.copyWith(color: c.ink2)),
+        ]),
+        const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Text('一次只做一件事。大脑在任务之间切换时，每切一次都要花时间重新进入状态；关掉干扰，专注一段时间，效率最高。',
