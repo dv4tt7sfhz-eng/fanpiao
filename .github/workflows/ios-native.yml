@@ -121,7 +121,7 @@ jobs:
             shotx m-me 30 $H -fpTab 2 $F
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
             ls -la ../shots
-            exit 0
+            [[ "$MSG" == *"[pbg]"* || "$MSG" == *"[photo]"* ]] || exit 0
           fi
           # 6.21 已经画好的图装进来：页面顶上的科幻底图、空状态小图、30 秒小科普封面
           if [[ "$MSG" == *"[pbg]"* ]]; then
@@ -139,7 +139,7 @@ jobs:
             shotx bg-her 26 $H -fpRoute herDays $F
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
             ls -la ../shots
-            exit 0
+            [[ "$MSG" == *"[photo]"* ]] || exit 0
           fi
           # 6.20 写实照片：欢迎页（每次都拍 0-welcome）、下一顿场景照、记一笔、三套模板、学堂
           if [[ "$MSG" == *"[photo]"* ]]; then

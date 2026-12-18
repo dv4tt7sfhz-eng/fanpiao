@@ -138,7 +138,7 @@ extension View {
 // MARK: - 6.20 写实照片（绘境 gpt-image 画的，暗调电影感）：只穿插在几个地方，大部分还是科幻风
 
 /// 首页「下一顿」卡：这一顿的场景照（早餐 / 午餐 / 晚餐），加餐还是用 6.15 的单样食物照
-enum MealScene {
+enum MealPhotoScene {
     static func name(slot: String, mode: String) -> String? {
         switch slot {
         case "b": return "ph_breakfast"
@@ -183,7 +183,7 @@ extension View {
     /// 下一顿卡片：有场景照就垫场景照，没有（加餐）就垫单样食物照
     @ViewBuilder
     func mealScene<S: Shape>(_ meal: Meal, left: [MealItem], in shape: S) -> some View {
-        if let n = MealScene.name(slot: meal.slot, mode: meal.mode), UIImage(named: n) != nil {
+        if let n = MealPhotoScene.name(slot: meal.slot, mode: meal.mode), UIImage(named: n) != nil {
             self.background { MealScenePhoto(name: n, shape: shape) }
         } else {
             self.heroPhoto(left, in: shape)
