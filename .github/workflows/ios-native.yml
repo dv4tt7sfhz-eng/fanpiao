@@ -110,6 +110,22 @@ jobs:
           H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
           # 5.5 首页四种样式：提交说明里有 [lab] 时只拍这些（快）
           MSG=$(git log -1 --pretty=%B)
+          # 6.20 写实照片：欢迎页（每次都拍 0-welcome）、下一顿场景照、记一笔、三套模板、学堂
+          if [[ "$MSG" == *"[photo]"* ]]; then
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx ph-b1 30 $H -fpHour 7.6 -fpHomeV 1
+            shotx ph-l1 22 $H -fpHour 11.6 -fpEaten b -fpHomeV 1
+            shotx ph-d1 22 $H -fpHour 17.6 -fpEaten b,l,s -fpHomeV 1
+            shotx ph-l2 22 $H -fpHour 11.6 -fpEaten b -fpHomeV 2
+            shotx ph-d2 22 $H -fpHour 17.6 -fpEaten b,l,s -fpHomeV 2
+            shotx ph-l0 22 $H -fpHour 11.6 -fpEaten b -fpHomeV 0
+            shotx ph-rec 24 $H -fpHour 11.6 -fpEaten b -fpRecord
+            shotx ph-tpl 26 $H -fpHour 12.7 -fpEaten b -fpMBTI ESTJ -fpPerk templates3 -fpFlatAfter 30
+            shotx ph-school 24 $H -fpRoute school -fpFlatAfter 30
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.19 专属功能页学 Norg：人格大图卡横着滑 + 点进去整页大图
           if [[ "$MSG" == *"[pgal]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"

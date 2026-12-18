@@ -34,8 +34,16 @@ struct SheetFrame<Content: View>: View {
 struct SchoolSheet: View {
     var body: some View {
         SheetFrame(title: Lore.schoolTitle) {
-            // 6.1.3 每个功能页顶上都有自己的金色立体标志
-            EmblemHeader(kind: .perks, glyph: "学", height: 150)
+            // 6.20 顶上换成一张写实照片头图（鸡蛋、牛奶、鸡胸、米饭和一本空白笔记本）
+            PhotoBleedCard(photo: "ph_school", height: 200) {
+                VStack(alignment: .leading, spacing: 8) {
+                    PhotoPill(text: "\(Lore.articles.count) 篇 · 几分钟看完")
+                    Text(Lore.schoolTitle).font(.system(size: 32, weight: .black)).foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                    PhotoDashLine(text: "吃饭的小常识，不是医疗建议")
+                }
+                .frame(maxWidth: 210, alignment: .leading)
+            }
             Text(Lore.schoolSub).font(.subheadline).foregroundStyle(Palette.ink2)
             ForEach(Lore.articles) { a in
                 NavigationLink(value: a) { ArticleRow(a: a) }
@@ -452,25 +460,23 @@ struct WelcomeView: View {
 
     var body: some View {
         ZStack {
-            // 6.1.1 黑金：纯黑底 + 很淡的金光，顶上是金色立体的 fanpiao 标志（饭票红还是原来的样子）
-            Color(hex: Look.gold ? 0x000000 : 0x0c0a0b).ignoresSafeArea()
-            RadialGradient(colors: [Look.gold ? hx(0xfec500).opacity(0.14) : Color(hex: 0x5a1a20).opacity(0.9), .clear],
-                           center: UnitPoint(x: 0.5, y: 0.25), startRadius: 0, endRadius: 360)
+            Color.black.ignoresSafeArea()
+            // 6.20 整页一张写实照片（晚上的食堂窗口），上下压暗放字和按钮（学 Norg 的计划详情页）
+            PhotoFill(name: "ph_welcome", alignment: .center).ignoresSafeArea()
+            LinearGradient(stops: [.init(color: .black.opacity(0.75), location: 0), .init(color: .clear, location: 0.28),
+                                   .init(color: .clear, location: 0.42), .init(color: .black.opacity(0.85), location: 0.68), .init(color: .black, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 18) {
-                Spacer()
-                if Look.gold {
-                    EmblemHeader(kind: .launch, height: 200)
-                    T(L.brand, 34, .heavy, .white, track: -1)
-                } else {
-                    HStack(spacing: 8) {
-                        NI.logoSplash().frame(width: 34, height: 37)
-                        T(L.brand, 34, .heavy, .white, track: -1)
-                    }
+                HStack(spacing: 8) {
+                    NI.logoSplash().frame(width: 28, height: 31)
+                    T(L.brand, 26, .heavy, .white, track: -1)
                 }
-                Text(L.welcomeTitle).font(.system(size: 36, weight: .heavy)).foregroundStyle(.white)
-                Text(L.welcomeSub).foregroundStyle(Palette.ink2)
+                .padding(.top, 8)
                 Spacer()
+                Text(L.welcomeTitle).font(.system(size: 40, weight: .black)).foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 12)
+                Text(L.welcomeSub).foregroundStyle(.white.opacity(0.75))
                 GlassGroup(spacing: 12) {
                     VStack(spacing: 12) {
                         Button { form = true } label: {

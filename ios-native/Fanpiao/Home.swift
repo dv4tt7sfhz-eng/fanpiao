@@ -701,7 +701,7 @@ struct NextMealCard: View {
             .padding(.top, 10)
         }
         .padding(20)
-        .heroPhoto(m.left, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .mealScene(m.meal, left: m.left, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
         // 5.3 影子只算卡片的外形（以前是整张卡片连字一起算，滑动时费劲）
         .background {
             RoundedRectangle(cornerRadius: 30, style: .continuous)
@@ -1191,7 +1191,23 @@ struct RecordSheet: View {
                     }
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
-                tile("camera.fill", "拍一下", "拍下这顿饭，AI 帮你估算热量和蛋白") { dismiss(); model.route = .snap }
+                // 6.20 学 Norg「拍照识别这一餐」：照片从右边进来的大卡
+                Button { dismiss(); model.route = .snap } label: {
+                    PhotoBleedCard(photo: "ph_record", height: 168, radius: 22) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("拍一下").font(.system(size: 13, weight: .bold)).foregroundStyle(.white.opacity(0.75))
+                            Text("拍照记这一顿").font(.system(size: 24, weight: .black)).foregroundStyle(.white)
+                            Text("AI 帮你估算热量和蛋白").font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
+                            Spacer(minLength: 0)
+                            Label("拍照", systemImage: "camera.fill")
+                                .font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
+                                .padding(.horizontal, 18).padding(.vertical, 10)
+                                .background(.white, in: Capsule())
+                        }
+                        .frame(maxWidth: 200, alignment: .leading)
+                    }
+                }
+                .buttonStyle(.press(0.97))
                 searchField
                 if !q.isEmpty {
                     VStack(spacing: 0) {

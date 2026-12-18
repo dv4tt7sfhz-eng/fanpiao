@@ -265,16 +265,21 @@ struct Templates3View: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 0) {
-                ForEach(names.indices, id: \.self) { i in
-                    Button { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { pick = i } } label: {
-                        Text(names[i]).font(.system(size: 15, weight: pick == i ? .semibold : .regular)).foregroundStyle(pick == i ? .black : .white)
-                            .frame(maxWidth: .infinity).frame(height: 38)
-                            .background { if pick == i { Capsule().fill(PS.done) } }
-                    }.buttonStyle(.plain)
+            // 6.20 学 Norg「热门计划」：三张竖版照片卡，点一张就看那一套
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(names.indices, id: \.self) { i in
+                        Button { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { pick = i } } label: {
+                            PhotoTallCard(photo: ["ph_tpl_bulk", "ph_tpl_cut", "ph_tpl_save"][i], tag: "标准模板",
+                                          title: names[i], line: ["蛋白吃够，多吃一点", "少吃一点，保住肌肉", "每天省 ¥6–10"][i],
+                                          w: 150, selected: pick == i)
+                        }
+                        .buttonStyle(.press(0.97))
+                    }
                 }
+                .padding(.horizontal, 2).padding(.vertical, 2)
             }
-            .padding(4).background(Capsule().fill(Color.white.opacity(0.06)))
+            .scrollClipDisabled()
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     HStack(alignment: .firstTextBaseline) {

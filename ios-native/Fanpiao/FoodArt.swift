@@ -134,3 +134,140 @@ extension View {
         self.background { if let name { CardArt(name: name, r: r, strength: strength) } }
     }
 }
+
+// MARK: - 6.20 写实照片（绘境 gpt-image 画的，暗调电影感）：只穿插在几个地方，大部分还是科幻风
+
+/// 首页「下一顿」卡：这一顿的场景照（早餐 / 午餐 / 晚餐），加餐还是用 6.15 的单样食物照
+enum MealScene {
+    static func name(slot: String, mode: String) -> String? {
+        switch slot {
+        case "b": return "ph_breakfast"
+        case "l": return mode == "cook" ? "ph_dinner" : "ph_lunch"
+        case "d": return mode == "out" ? "ph_lunch" : "ph_dinner"
+        default: return nil
+        }
+    }
+}
+
+/// 场景照铺在卡片上半截、贴右边（照片左边本来就是暗的，放标题正好），往下、往左慢慢淡掉
+struct MealScenePhoto<S: Shape>: View {
+    let name: String
+    let shape: S
+    @Environment(\.accessibilityReduceTransparency) private var reduceT
+
+    var body: some View {
+        if let img = UIImage(named: name), !reduceT {
+            GeometryReader { g in
+                let w = g.size.width, h = g.size.height
+                let bh = min(h * 0.72, w * 0.5625 * 1.12)
+                Image(uiImage: img)
+                    .resizable().scaledToFill()
+                    .frame(width: w, height: bh, alignment: .trailing)
+                    .clipped()
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.5), .init(color: .clear, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .mask(LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .black, location: 0.55)],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .opacity(0.92)
+                    .frame(width: w, height: h, alignment: .top)
+            }
+            .clipShape(shape)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+            .id(name)
+        }
+    }
+}
+
+extension View {
+    /// 下一顿卡片：有场景照就垫场景照，没有（加餐）就垫单样食物照
+    @ViewBuilder
+    func mealScene<S: Shape>(_ meal: Meal, left: [MealItem], in shape: S) -> some View {
+        if let n = MealScene.name(slot: meal.slot, mode: meal.mode), UIImage(named: n) != nil {
+            self.background { MealScenePhoto(name: n, shape: shape) }
+        } else {
+            self.heroPhoto(left, in: shape)
+        }
+    }
+}
+
+/// 照片铺满（按指定的对齐方式贴边）
+struct PhotoFill: View {
+    let name: String
+    var alignment: Alignment = .center
+    var body: some View {
+        if let ui = UIImage(named: name) {
+            GeometryReader { g in
+                Image(uiImage: ui).resizable().scaledToFill()
+                    .frame(width: g.size.width, height: g.size.height, alignment: alignment)
+                    .clipped()
+            }
+            .accessibilityHidden(true)
+        } else {
+            Color.black
+        }
+    }
+}
+
+/// Norg「记一餐」那种卡：照片从右边进来、往左慢慢变黑，左边放字
+struct PhotoBleedCard<Content: View>: View {
+    let photo: String
+    var height: CGFloat = 196
+    var radius: CGFloat = 26
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        ZStack(alignment: .leading) {
+            Color.black
+            PhotoFill(name: photo, alignment: .trailing)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.5), location: 0.32), .init(color: .black, location: 0.62)],
+                                     startPoint: .leading, endPoint: .trailing))
+            LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: .black.opacity(0.55), location: 1)], startPoint: .top, endPoint: .bottom)
+            content.padding(18)
+        }
+        .frame(height: height)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.1), lineWidth: 1))
+        .contentShape(shape)
+    }
+}
+
+/// Norg「热门计划」那种竖版大照片卡：标签 + 两行大字 + 短横线
+struct PhotoTallCard: View {
+    let photo: String
+    let tag: String
+    let title: String
+    let line: String
+    var w: CGFloat = 150
+    var selected = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            PhotoFill(name: photo, alignment: .bottom)
+            LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .clear, location: 0.45),
+                                   .init(color: .clear, location: 0.7), .init(color: .black.opacity(0.75), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 8) {
+                PhotoPill(text: tag)
+                Text(title).font(.system(size: 30, weight: .black)).foregroundStyle(.white)
+                    .lineLimit(2).minimumScaleFactor(0.7)
+                    .shadow(color: .black.opacity(0.5), radius: 8)
+                Spacer(minLength: 0)
+                PhotoDashLine(text: line)
+            }
+            .padding(12)
+        }
+        .frame(width: w, height: w * 4 / 3)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(selected ? Color.white : Color.white.opacity(0.08), lineWidth: selected ? 2.5 : 1))
+        .overlay(alignment: .topTrailing) {
+            if selected {
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white, .black.opacity(0.4)).padding(10)
+            }
+        }
+        .contentShape(shape)
+    }
+}

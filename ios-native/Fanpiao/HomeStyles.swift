@@ -1068,7 +1068,7 @@ struct HSHero: View {
             }
             .foregroundStyle(.white)
             .padding(compact ? 18 : 20)
-            .heroPhoto(f.left, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+            .mealScene(f.meal, left: f.left, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
             .glassCard(cornerRadius: 32, tint: PS.hero.opacity(0.55))
             .id(f.id)
             .transition(.cardSwap)
@@ -1445,7 +1445,7 @@ struct HSTicket: View {
                 Capsule().fill(LinearGradient(colors: Look.gold ? [hx(0xb98200), hx(0xffe680), hx(0xb98200)] : [hx(0xffd27a), hx(0xff8a90), hx(0xb48cff)], startPoint: .leading, endPoint: .trailing))
                     .frame(height: 2).padding(.horizontal, 40).padding(.top, 1).opacity(0.7)
             }
-            .heroPhoto(f.left, in: TicketShape(radius: 30, notchFromBottom: stub))
+            .mealScene(f.meal, left: f.left, in: TicketShape(radius: 30, notchFromBottom: stub))
             .glassIn(TicketShape(radius: 30, notchFromBottom: stub), tint: PS.hero.opacity(0.55))
             .id(f.id)
             .transition(.cardSwap)
