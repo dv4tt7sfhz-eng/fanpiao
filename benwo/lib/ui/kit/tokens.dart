@@ -1,9 +1,19 @@
 // 设计系统的「数值」：颜色、玻璃、阴影、圆角、字号、动效。所有页面从这里取，改一处全 App 跟着变。
-// 风格：高级 Apple 质感——暖白画布、磨砂玻璃卡片、柔和的影棚光、立体的 3D 主视觉。
+// 风格（2.7 科幻钛银）：深空黑画布、深色玻璃卡片 + 极细银色描边、钛银主色、一点点冷光点缀、每页顶部一张生成大图。
 import 'package:material_ui/material_ui.dart';
 
-const kRed = Color(0xFFFF4A1C); // 主色：暖橙红
-const kRedLight = Color(0xFFFF7A4D); // 主色渐变的亮端
+const kRed = Color(0xFFD5DAE0); // 主色：钛银（名字沿用 kRed，改一处全 App 跟着变）
+const kRedLight = Color(0xFFFFFFFF); // 主色渐变的亮端：白银
+const kTitanDark = Color(0xFF8A919A); // 钛银渐变的暗端（拉丝金属的阴影面）
+const kOnAccent = Color(0xFF0B0C0F); // 放在钛银底上的字和图标：深色
+const kGlow = Color(0xFF8EC5FF); // 唯一的冷光点缀：淡淡的冰蓝
+/// 拉丝钛银渐变：按钮、勾选框、大数字都用它
+const kTitanGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFFFFFFFF), Color(0xFFD5DAE0), Color(0xFF9CA3AC), Color(0xFFE4E8EC)],
+  stops: [0, 0.38, 0.72, 1],
+);
 const kGood = Color(0xFF2E9D5B); // 点缀绿：完成、营养
 const kNeutral = Color(0xFF9AA0A6);
 
@@ -57,19 +67,19 @@ class Bw extends ThemeExtension<Bw> {
     chip: Color(0x14787880),
   );
 
-  // 深色：纯黑底 + #1C1C1E 卡片（和 Apple Music 一样）
+  // 深色（科幻钛银）：深空黑底 + 半透明深色玻璃卡片 + 上亮下暗的极细银色描边
   static const darkSet = Bw(
     dark: true,
-    canvasTop: Color(0xFF000000),
+    canvasTop: Color(0xFF07080C),
     canvasBottom: Color(0xFF000000),
-    ink: Color(0xFFFFFFFF),
-    ink2: Color(0xFF8E8E93),
-    ink3: Color(0xFF48484A),
-    hairline: Color(0x26545458),
-    glassTop: Color(0xFF1C1C1E),
-    glassBottom: Color(0xFF1C1C1E),
-    edgeTop: Color(0x14FFFFFF),
-    edgeBottom: Color(0x05FFFFFF),
+    ink: Color(0xFFF2F4F7),
+    ink2: Color(0xFF9198A1),
+    ink3: Color(0xFF4A4F57),
+    hairline: Color(0x22C8D0DA),
+    glassTop: Color(0xD9181A20),
+    glassBottom: Color(0xE00C0D11),
+    edgeTop: Color(0x4DDCE3EA),
+    edgeBottom: Color(0x0FDCE3EA),
     shadowFar: Color(0x00000000),
     shadowNear: Color(0x00000000),
     fill: Color(0x3D767680),

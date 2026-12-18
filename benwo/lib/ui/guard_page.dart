@@ -127,6 +127,7 @@ class GuardPageState extends State<GuardPage> {
     return TabPage(
       overline: on ? '正在守护' : '守护还没打开',
       title: '守护',
+      cover: 'guard',
       actions: [if (Guard.android) GlassCircle(icon: Icons.health_and_safety_rounded, tooltip: '守护体检', onTap: () => _go(const SelfTestPage()))],
       onRefresh: refresh,
       hero: _hero(on),
@@ -146,10 +147,7 @@ class GuardPageState extends State<GuardPage> {
     final sc = st['scan'];
     final ms = sc is Map && sc['ms'] is int ? sc['ms'] as int : 0;
     return Column(children: [
-      Center(
-        child: Hero3D(on ? 'guard_on' : 'guard_off',
-            size: 220, glow: on ? kRed : const Color(0xFF9AA0A6), fallback: GlassToken(icon: Icons.shield_rounded, size: 120, color: on ? kRed : kNeutral)),
-      ),
+      const SizedBox(height: 4),
       Text(on ? '我在旁边看着' : '还没开始守护', style: Tx.title2.copyWith(color: c.ink)),
       const SizedBox(height: 6),
       Padding(

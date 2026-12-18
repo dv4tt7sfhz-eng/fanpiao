@@ -107,7 +107,11 @@ class MePage extends StatelessWidget {
     final days = store.lastBackup == 0 ? -1 : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays;
     return ListView(padding: EdgeInsets.fromLTRB(20, top, 20, 40), children: [
       if (!page) Text('我的', style: Tx.largeTitle.copyWith(color: c.ink)),
-      const SectionLabel('我的目标', top: 8),
+      const Padding(
+        padding: EdgeInsets.only(top: 4, bottom: 4),
+        child: ImageCard(image: 'self', title: '做回真正的自己', sub: '目标、作息、习惯，都在这里', height: 180, alignment: Alignment(0, -0.35)),
+      ),
+      const SectionLabel('我的目标', top: 18),
       GroupList(children: [
         ...store.goals.map((g) => GroupRow(
               leading: Icon(g.id == a?.id ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: kRed),

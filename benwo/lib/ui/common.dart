@@ -20,9 +20,10 @@ ThemeData buildTheme(Brightness b) {
   final t = dark ? Bw.darkSet : Bw.light;
   final scheme = ColorScheme.fromSeed(seedColor: kRed, brightness: b).copyWith(
     primary: kRed,
-    onPrimary: Colors.white,
-    secondaryContainer: dark ? const Color(0xFF4A2618) : const Color(0xFFFFE6DC),
-    onSecondaryContainer: dark ? const Color(0xFFFFB79C) : const Color(0xFFC2330E),
+    onPrimary: kOnAccent,
+    secondary: kGlow,
+    secondaryContainer: dark ? const Color(0xFF1E232B) : const Color(0xFFE6EAEF),
+    onSecondaryContainer: dark ? const Color(0xFFDDE3EA) : const Color(0xFF2B3138),
     surface: t.canvasTop,
     onSurface: t.ink,
     onSurfaceVariant: t.ink2,
@@ -32,7 +33,7 @@ ThemeData buildTheme(Brightness b) {
     surfaceContainerLow: t.canvasTop,
     surfaceContainer: t.canvasTop,
     surfaceContainerHigh: t.canvasTop,
-    surfaceContainerHighest: dark ? const Color(0xFF2A201C) : const Color(0xFFF6ECE7),
+    surfaceContainerHighest: dark ? const Color(0xFF1B1E24) : const Color(0xFFE9ECF0),
   );
   const pill = StadiumBorder();
   final field = OutlineInputBorder(borderRadius: BorderRadius.circular(R.field), borderSide: BorderSide.none);
@@ -76,6 +77,7 @@ ThemeData buildTheme(Brightness b) {
       iconTheme: IconThemeData(color: t.ink),
       actionsIconTheme: const IconThemeData(color: kRed),
     ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: kRed, foregroundColor: kOnAccent, elevation: 0, shape: StadiumBorder()),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 50),

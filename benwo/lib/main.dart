@@ -20,8 +20,10 @@ class BenwoApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: '本我',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
+        // 科幻钛银风格只有深色：不跟随系统，始终是深空黑
+        theme: buildTheme(Brightness.dark),
         darkTheme: buildTheme(Brightness.dark),
+        themeMode: ThemeMode.dark,
         home: ListenableBuilder(listenable: store, builder: (_, _) => HomeShell(store: store)),
       );
 }

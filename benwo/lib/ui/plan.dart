@@ -51,12 +51,11 @@ class PlanPageState extends State<PlanPage> {
     return TabPage(
       overline: total > 0 ? '第 $n 周 · 共 $total 周' : null,
       title: '计划',
+      cover: 'plan',
       actions: [GlassCircle(icon: Icons.insights_rounded, tooltip: '目标复盘', onTap: () => _push(GoalReviewPage(store: s, goal: g)))],
       hero: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Row(children: [
-          const Hero3D('plan_steps', size: 150, fallback: GlassToken(icon: Icons.stairs_rounded, size: 96)),
-          const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.title2.copyWith(color: c.ink)),
@@ -200,13 +199,13 @@ class PlanPageState extends State<PlanPage> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: now || past ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kRedLight, kRed]) : null,
+                gradient: now || past ? kTitanGradient : null,
                 color: now || past ? null : c.fill,
-                boxShadow: now ? [BoxShadow(color: kRed.withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 3))] : null,
+                boxShadow: now ? [BoxShadow(color: kGlow.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 3))] : null,
               ),
               child: past
-                  ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
-                  : Text('${i + 1}', style: Tx.number(14, color: now ? Colors.white : c.ink2)),
+                  ? const Icon(Icons.check_rounded, size: 17, color: kOnAccent)
+                  : Text('${i + 1}', style: Tx.number(14, color: now ? kOnAccent : c.ink2)),
             ),
             if (!last) Expanded(child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 4), color: past ? kRed.withValues(alpha: 0.5) : c.hairline)),
           ]),

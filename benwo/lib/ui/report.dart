@@ -103,8 +103,6 @@ class ReportPageState extends State<ReportPage> {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(children: [
-        const Hero3D('report_hourglass', size: 150, fallback: GlassToken(icon: Icons.hourglass_bottom_rounded, size: 96)),
-        const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(total == null ? '今天' : '今天用了手机', style: Tx.footnote.copyWith(color: c.ink2, fontWeight: FontWeight.w600)),
@@ -187,6 +185,7 @@ class ReportPageState extends State<ReportPage> {
     return TabPage(
       overline: '信息饮食',
       title: '报告',
+      cover: 'report',
       onRefresh: refresh,
       hero: _hero(today),
       children: [

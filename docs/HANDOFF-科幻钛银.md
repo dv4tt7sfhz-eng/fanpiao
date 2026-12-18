@@ -5,6 +5,7 @@
 
 ## 用户要的风格（原话）
 「科幻风格苹果的高级设计感钛、银，然后里面像这个一样整个软件都要贴图，生图模型在浏览器里面」
+补充（原话）：「图片我不只是要生成科幻的还要一些大自然的啊励志的图片然后图片额度随便用」
 
 ## 已定方案
 - 深空黑底；主色从橙色换成钛银：按钮、数字、边框用拉丝金属般的银灰渐变
@@ -18,12 +19,44 @@
 | 时间（北京） | 谁 | 做了什么 |
 |---|---|---|
 | 12-18 18:35 | Duet | 从 `benwo` 分支（2.6.0，commit 0140e41）开出 `benwo-scifi`；注意：GitHub 上最新是 2.6.0，电脑上的 2.6.1 和 12 张图没推上来 |
+| 12-18 19:00 | Duet | 生成 19 张图放进 `benwo/assets/scifi/`；全 App 改成钛银深色；每页顶部大图；「卡住了？」和成长练习改成大图卡片；今天页加每日励志图；`flutter analyze` 无问题，原有 38 个测试全过；效果图在 `docs/scifi-preview/`，等用户确认 |
 
 ## 注意
 - 签名文件（`benwo/android/key.properties` + 签名文件）不在仓库里。Duet 这边打不出能覆盖安装的正式包；正式包需要在用户电脑上用原签名打。
 - 生图网站：绘境 huijing.monvqu.xyz（gpt-image-2.5，约 $0.01/张），不充值。
 
+## 图片清单（`benwo/assets/scifi/*.webp`，810 宽，3:4，黑底、下方渐隐到黑）
+| 文件 | 内容 | 用在哪 |
+|---|---|---|
+| today | 钛金属球，中心发光 | 今天页顶部 |
+| plan | 悬空的钛金属台阶 | 计划页顶部 |
+| guard | 六边形玻璃护罩 | 守护页顶部 |
+| growth | 鹅卵石上长出的银色嫩芽 | 成长页顶部 |
+| report | 带光环的沙漏 | 报告页顶部 |
+| urge | 液态银浪 | 「卡住了？」冲动冲浪、冲动冲浪页 |
+| blank | 叠起来的石头 | 「卡住了？」留白、留白页、成长练习 |
+| read | 钛金属书 | 「卡住了？」读10分钟、阅读页、成长练习 |
+| meet | 两颗球之间一根暖色光线 | 「卡住了？」找人聊天、见面页、成长练习 |
+| night | 海上的钛金属新月 | 成长练习「见面模式」 |
+| focus / brain / lock | 钛金属环 / 钛金属大脑 / 金库门 | 备用（Hero3D 映射里 focus、brain 已接上） |
+| self | 黑色方碑 | 「我的」页顶部卡片 |
+| n_hiker / n_snow / n_forest / n_ocean / n_milkyway | 云上登山者 / 雪山 / 雾中松林 / 月光海浪 / 峡谷银河 | 今天页「今日一句」，每天换一张 |
+
+生图提示词（绘境 gpt-image-2.5，1K 3:4）：
+- 科幻：Cinematic sci-fi concept art for a premium mobile app header. <主体>. Deep space black background, Apple-style minimalist premium industrial design, studio rim light, one faint cool blue accent glow, fine metallic grain, shallow depth of field, subject in the upper half, bottom third fades to pure black empty space. No text, no letters, no logos, no people. Vertical composition.
+- 大自然：Cinematic motivational nature photograph for a premium mobile app header. <主体>. Moody desaturated color grade with titanium silver and deep blue-black tones, high contrast, Apple wallpaper quality, ultra detailed, subject in the upper half, bottom third fades into deep dark shadow. No text, no letters, no logos. Vertical composition.
+
+## 代码改动要点
+- `kit/tokens.dart`：`kRed` 现在是钛银 `0xFFD5DAE0`（名字没改，全 App 跟着变）；新增 `kOnAccent`（钛银底上的深色字）、`kGlow`（唯一的冰蓝冷光）、`kTitanGradient`（拉丝钛银渐变）；深色 `darkSet` 改成深空黑 + 半透明深色玻璃 + 银色描边
+- `main.dart`：`themeMode: ThemeMode.dark`，不再跟随系统
+- `kit/glass.dart`：`PrimaryButton` 改成白银渐变胶囊、深色字
+- `kit/page.dart`：`TabPage` 新增 `cover` 参数（顶部大图 + 渐隐 + 标题压在图上）
+- `kit/art.dart`（新）：`ImageCard` 大图卡片、`DailyQuote` 每日励志图
+- `kit/depth.dart`：`scifiFor()` 把旧橙色 3D 图映射到新图；`Icon3D` 深色下统一用钛银玻璃片；`GlassOrb` 改银色
+- 勾选框（today / plan / habits）改钛银渐变 + 深色对勾；成就徽章去橙变钛银；分享卡改深色
+- 截图：`SHOTS=1 flutter test test/shots/shots_test.dart`（没有思源黑体时自动用文泉驿正黑；默认深色）
+
 ## 下一步
-1. 生成大图，放到 `benwo/assets/scifi/`
-2. 改 `benwo/lib/ui/kit/tokens.dart` 等设计文件
-3. 截手机尺寸效果图给用户确认
+1. 等用户看效果图（`docs/scifi-preview/`）确认
+2. 用户说可以后：合到 `benwo` 分支；版本号升到 2.7.0
+3. 正式 APK 要在用户电脑上用原签名打（Duet 这边没有签名文件）

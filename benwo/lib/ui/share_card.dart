@@ -88,7 +88,7 @@ class _ShareCardPageState extends State<ShareCardPage> {
     Widget stat(String n, String label) => Expanded(
           child: Column(children: [
             Text(n, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: kRed)),
-            Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF5B5552))),
+            Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF9198A1))),
           ]),
         );
     return Scaffold(
@@ -98,15 +98,20 @@ class _ShareCardPageState extends State<ShareCardPage> {
           key: key,
           child: Container(
             padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFEDE7E3))),
+            // 科幻钛银：深空黑卡片 + 极细银边（存到相册里也是这个样子）
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A1D23), Color(0xFF07080B)]),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0x4DDCE3EA), width: 0.8),
+            ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 const Text('本我', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kRed)),
                 const Spacer(),
-                Text('${now.month}月${now.day}日 ${weekdayCn(t)}', style: const TextStyle(fontSize: 14, color: Color(0xFF5B5552))),
+                Text('${now.month}月${now.day}日 ${weekdayCn(t)}', style: const TextStyle(fontSize: 14, color: Color(0xFF9198A1))),
               ]),
               const SizedBox(height: 4),
-              Text(g == null ? '摆脱碎片化，守住注意力' : '在为「${g.title}」努力', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF111111))),
+              Text(g == null ? '摆脱碎片化，守住注意力' : '在为「${g.title}」努力', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFFF2F4F7))),
               const SizedBox(height: 18),
               Row(children: [stat('$todayMin', '今天专注（分钟）'), stat('$todayN', '今天专注（次）')]),
               const SizedBox(height: 12),
@@ -116,18 +121,18 @@ class _ShareCardPageState extends State<ShareCardPage> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF1EC), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: const Color(0x14DCE3EA), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0x22DCE3EA), width: 0.6)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('脑科学 #$tipNo', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kRed)),
                     const SizedBox(height: 2),
-                    Text(tip!.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF111111))),
+                    Text(tip!.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFF2F4F7))),
                     const SizedBox(height: 2),
-                    Text(tip!.how, style: const TextStyle(fontSize: 13, color: Color(0xFF111111))),
+                    Text(tip!.how, style: const TextStyle(fontSize: 13, color: Color(0xFFF2F4F7))),
                   ]),
                 ),
               ],
               const SizedBox(height: 14),
-              const Text('一次只做一件事。', style: TextStyle(fontSize: 13, color: Color(0xFF5B5552))),
+              const Text('一次只做一件事。', style: TextStyle(fontSize: 13, color: Color(0xFF9198A1))),
             ]),
           ),
         ),

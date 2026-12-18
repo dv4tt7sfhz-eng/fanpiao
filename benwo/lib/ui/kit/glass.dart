@@ -186,7 +186,7 @@ class _PressState extends State<Press> with SingleTickerProviderStateMixin {
   }
 }
 
-/// 主按钮：橙色立体胶囊（上亮下深的渐变 + 顶部一条高光 + 带颜色的投影）
+/// 主按钮：白银钛金属胶囊（拉丝渐变 + 顶部一条高光 + 淡淡的冷光投影），字是深色
 class PrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -199,17 +199,19 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = onPressed != null;
+    final titan = color == kRed;
+    final fg = titan || color.computeLuminance() > 0.5 ? kOnAccent : Colors.white;
     final shape = const StadiumBorder();
     Widget content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon != null) ...[Icon(icon, color: Colors.white, size: 20), const SizedBox(width: 8)],
+        if (icon != null) ...[Icon(icon, color: fg, size: 20), const SizedBox(width: 8)],
         Flexible(
           child: Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 0.2)),
+              style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
         ),
       ],
     );
@@ -218,8 +220,16 @@ class PrimaryButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 22),
       decoration: ShapeDecoration(
         shape: shape,
-        color: color,
+        color: titan ? null : color,
+        gradient: titan ? kTitanGradient : null,
+        shadows: titan ? [BoxShadow(color: kGlow.withValues(alpha: 0.22), blurRadius: 22, offset: const Offset(0, 6), spreadRadius: -6)] : null,
       ),
+      foregroundDecoration: titan
+          ? ShapeDecoration(
+              shape: const StadiumBorder(side: BorderSide(color: Color(0x99FFFFFF), width: 0.8)),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.center, colors: [Colors.white.withValues(alpha: 0.35), Colors.white.withValues(alpha: 0)]),
+            )
+          : null,
       child: Center(child: content),
     );
     if (!on) b = Opacity(opacity: 0.45, child: b);

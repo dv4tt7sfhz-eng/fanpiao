@@ -5,3 +5,4 @@ export 'page.dart';
 export 'tokens.dart';
 export 'ring.dart';
 export 'liquid.dart';
+export 'art.dart';

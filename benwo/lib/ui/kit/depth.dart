@@ -126,7 +126,12 @@ class _Hero3DState extends State<Hero3D> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    final img = Image.asset(
+    final sci = scifiFor(widget.asset);
+    final img = sci == ''
+        ? (widget.fallback ?? GlassOrb(size: s * 0.78, fill: null))
+        : sci != null
+            ? ScifiArt(sci, width: s, height: s)
+            : Image.asset(
       asset3d(widget.asset),
       width: s,
       height: s,
@@ -176,6 +181,48 @@ class _Hero3DState extends State<Hero3D> with SingleTickerProviderStateMixin {
 
 String asset3d(String name) => 'assets/3d/$name.webp';
 
+/// 2.7 科幻钛银：生成的大图（assets/scifi/名字.webp，黑底、下方渐隐到黑）
+String scifi(String name) => 'assets/scifi/$name.webp';
+
+/// 旧的橙色 3D 图 → 新的钛银大图。返回 '' 表示不用图、用代码画的替身（比如「今天」的进度球）
+String? scifiFor(String old) {
+  if (old.startsWith('today_orb')) return '';
+  if (old.startsWith('growth_')) return 'growth';
+  if (old.startsWith('guard_')) return 'guard';
+  if (old.startsWith('focus_ring')) return 'focus';
+  return const {
+    'plan_steps': 'plan',
+    'report_hourglass': 'report',
+    'urge_wave': 'urge',
+    'blank_stones': 'blank',
+    'read_book': 'read',
+    'meet_bubbles': 'meet',
+    'night_moon': 'night',
+    'brain': 'brain',
+  }[old];
+}
+
+/// 一张科幻大图，四周柔和地融进黑色背景（用在页面中间的主视觉、卡片里）
+class ScifiArt extends StatelessWidget {
+  final String name;
+  final double? width, height;
+  final Alignment alignment;
+  final bool fade;
+  const ScifiArt(this.name, {super.key, this.width, this.height, this.alignment = const Alignment(0, -0.45), this.fade = true});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget img = Image.asset(scifi(name),
+        width: width, height: height, fit: BoxFit.cover, alignment: alignment, filterQuality: FilterQuality.medium, gaplessPlayback: true);
+    if (!fade) return img;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => const RadialGradient(radius: 0.62, colors: [Colors.white, Colors.white, Colors.transparent], stops: [0, 0.55, 1]).createShader(r),
+      child: img,
+    );
+  }
+}
+
 /// 小 3D 图标（入口用）：assets/3d/icons/名字.webp；图还没有时用玻璃圆片 + 线条图标
 class Icon3D extends StatelessWidget {
   final String name;
@@ -185,7 +232,10 @@ class Icon3D extends StatelessWidget {
   const Icon3D(this.name, {super.key, required this.fallback, this.size = 44, this.color = kRed});
 
   @override
-  Widget build(BuildContext context) => Image.asset(
+  Widget build(BuildContext context) => Bw.of(context).dark
+      // 科幻钛银：旧的 3D 图标是橙色的，深色下统一用钛银玻璃片 + 线条图标
+      ? GlassToken(icon: fallback, size: size, color: color)
+      : Image.asset(
         'assets/3d/icons/$name.webp',
         width: size,
         height: size,
@@ -213,17 +263,19 @@ class GlassToken extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color.lerp(color, Colors.white, t.dark ? 0.15 : 0.82)!, Color.lerp(color, Colors.white, t.dark ? 0.35 : 0.64)!],
+          colors: t.dark
+              ? [Color.alphaBlend(color.withValues(alpha: 0.20), const Color(0xFF1A1D23)), Color.alphaBlend(color.withValues(alpha: 0.06), const Color(0xFF0B0C10))]
+              : [Color.lerp(color, Colors.white, 0.82)!, Color.lerp(color, Colors.white, 0.64)!],
         ),
-        shadows: [BoxShadow(color: color.withValues(alpha: 0.22), blurRadius: 12, offset: const Offset(0, 5), spreadRadius: -3)],
+        shadows: [BoxShadow(color: (t.dark ? Colors.black : color).withValues(alpha: t.dark ? 0.5 : 0.22), blurRadius: 12, offset: const Offset(0, 5), spreadRadius: -3)],
       ),
       foregroundDecoration: ShapeDecoration(
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(size * 0.32),
-          side: BorderSide(color: Colors.white.withValues(alpha: t.dark ? 0.25 : 0.85), width: 1),
+          side: BorderSide(color: (t.dark ? const Color(0xFFDCE3EA) : Colors.white).withValues(alpha: t.dark ? 0.28 : 0.85), width: 0.8),
         ),
       ),
-      child: Icon(icon, size: size * 0.5, color: t.dark ? Colors.white : color),
+      child: Icon(icon, size: size * 0.5, color: t.dark ? Color.lerp(color, Colors.white, 0.25) : color),
     );
   }
 }
@@ -261,8 +313,8 @@ class _OrbPainter extends CustomPainter {
       Paint()
         ..shader = ui.Gradient.radial(c.translate(-r * 0.3, -r * 0.35), r * 1.25, [
           Colors.white.withValues(alpha: dark ? 0.18 : 0.75),
-          const Color(0xFFFFE2D6).withValues(alpha: dark ? 0.10 : 0.35),
-          const Color(0xFFFFB79C).withValues(alpha: dark ? 0.12 : 0.28),
+          const Color(0xFFE4EAF0).withValues(alpha: dark ? 0.10 : 0.35),
+          const Color(0xFF8EC5FF).withValues(alpha: dark ? 0.08 : 0.2),
         ], [0, 0.7, 1]),
     );
     // 液体 / 发光内核
@@ -273,16 +325,16 @@ class _OrbPainter extends CustomPainter {
       canvas.drawCircle(
         c.translate(0, r * 0.05),
         r * 0.62,
-        Paint()..shader = ui.Gradient.radial(c.translate(0, r * 0.05), r * 0.62, [const Color(0xFFFF8A5C), kRed.withValues(alpha: 0.85), kRed.withValues(alpha: 0)], [0, 0.55, 1]),
+        Paint()..shader = ui.Gradient.radial(c.translate(0, r * 0.05), r * 0.62, [const Color(0xFFFFFFFF), kRed.withValues(alpha: 0.85), kRed.withValues(alpha: 0)], [0, 0.55, 1]),
       );
     } else {
       final top = size.height * (0.94 - 0.88 * lvl.clamp(0.0, 1.0));
       final liquid = Rect.fromLTRB(0, top, size.width, size.height);
       canvas.drawRect(
         liquid,
-        Paint()..shader = ui.Gradient.linear(liquid.topCenter, liquid.bottomCenter, [const Color(0xFFFF7A4D), kRed, const Color(0xFFD93A12)], [0, 0.4, 1]),
+        Paint()..shader = ui.Gradient.linear(liquid.topCenter, liquid.bottomCenter, [const Color(0xFFF4F6F8), kRed, kTitanDark], [0, 0.4, 1]),
       );
-      canvas.drawOval(Rect.fromLTRB(r * 0.08, top - r * 0.06, size.width - r * 0.08, top + r * 0.06), Paint()..color = const Color(0xFFFFA07A));
+      canvas.drawOval(Rect.fromLTRB(r * 0.08, top - r * 0.06, size.width - r * 0.08, top + r * 0.06), Paint()..color = const Color(0xFFFFFFFF));
     }
     canvas.restore();
     // 高光和边缘

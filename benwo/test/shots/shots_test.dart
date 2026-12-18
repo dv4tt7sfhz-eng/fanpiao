@@ -33,7 +33,16 @@ import '../ui_smoke_test.dart' show ch, fakeNative, makeStore;
 final _env = Platform.environment;
 final _out = _env['SHOTS_DIR'] ?? '/tmp/benwo_shots';
 final _fonts = _env['SHOTS_FONTS'] ?? '/home/claude/shots/fonts';
-const _icons = '/home/claude/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+final _icons = [
+  '/home/claude/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  '/opt/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+].firstWhere((f) => File(f).existsSync(), orElse: () => '');
+// 没有思源黑体时用系统里的文泉驿正黑（云端机器上有）
+List<String> _cjk() {
+  final sc = ['$_fonts/NotoSansSC-Regular.otf', '$_fonts/NotoSansSC-Bold.otf'];
+  if (sc.every((f) => File(f).existsSync())) return sc;
+  return ['/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'];
+}
 
 Future<void> _loadFont(String family, List<String> files) async {
   final l = FontLoader(family);
@@ -68,7 +77,7 @@ void main() {
     if (skip) return;
     RuleBook.use(File('assets/rulebook.json').readAsStringSync());
     Tips.use(File('assets/tips.json').readAsStringSync());
-    final sc = ['$_fonts/NotoSansSC-Regular.otf', '$_fonts/NotoSansSC-Bold.otf'];
+    final sc = _cjk();
     for (final fam in ['Roboto', 'NotoSansSC', '.SF Pro Text', '.SF UI Text', '.SF Pro Display', 'FlutterTest']) {
       await _loadFont(fam, sc);
     }
@@ -110,7 +119,7 @@ void main() {
     for (final e in pages.entries.where((e) => only == null || only.any((o) => e.key.startsWith(o)))) {
       await tester.pumpWidget(RepaintBoundary(
         key: key,
-        child: MaterialApp(debugShowCheckedModeBanner: false, theme: withFont(buildTheme(_env['SHOTS_DARK'] == '1' ? Brightness.dark : Brightness.light)), home: e.value),
+        child: MaterialApp(debugShowCheckedModeBanner: false, theme: withFont(buildTheme(_env['SHOTS_LIGHT'] == '1' ? Brightness.light : Brightness.dark)), home: e.value),
       ));
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 300));
@@ -125,7 +134,7 @@ void main() {
         final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         final img = await b.toImage(pixelRatio: 3.0);
         final data = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('$_out/${e.key}${tall ? '_tall' : ''}${_env['SHOTS_DARK'] == '1' ? '_dark' : ''}.png').writeAsBytesSync(data!.buffer.asUint8List());
+        File('$_out/${e.key}${tall ? '_tall' : ''}.png').writeAsBytesSync(data!.buffer.asUint8List());
       });
       debugPrint('截好：${e.key}');
     }

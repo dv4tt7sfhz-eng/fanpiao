@@ -65,10 +65,11 @@ class _AuraPainter extends CustomPainter {
         );
     final w = size.width, h = size.height;
     final k = dark ? 0.5 : 1.0;
-    blob(Offset(w * 0.95, h * 0.06), w * 0.75, kRed, 0.16 * k);
-    blob(Offset(w * 0.05, h * 0.42), w * 0.6, const Color(0xFFFFB08A), 0.22 * k);
-    blob(Offset(w * 0.9, h * 0.78), w * 0.7, kRed, 0.10 * k);
-    blob(Offset(w * 0.2, h * 0.98), w * 0.55, const Color(0xFFFFD2BF), 0.30 * k);
+    // 深空：右上一点冷光、左下一点钛银反光，都很淡
+    blob(Offset(w * 0.95, h * 0.06), w * 0.75, kGlow, 0.10 * k);
+    blob(Offset(w * 0.05, h * 0.42), w * 0.6, kRed, 0.06 * k);
+    blob(Offset(w * 0.9, h * 0.78), w * 0.7, kGlow, 0.05 * k);
+    blob(Offset(w * 0.2, h * 0.98), w * 0.55, kRed, 0.08 * k);
   }
 
   @override
@@ -83,7 +84,8 @@ class TabPage extends StatefulWidget {
   final Widget? hero;
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
-  const TabPage({super.key, required this.title, this.overline, this.actions = const [], this.hero, required this.children, this.onRefresh});
+  final String? cover; // 顶部大图（assets/scifi/名字.webp），标题压在图上，图往下渐隐到黑
+  const TabPage({super.key, required this.title, this.overline, this.actions = const [], this.hero, required this.children, this.onRefresh, this.cover});
 
   @override
   State<TabPage> createState() => _TabPageState();
@@ -97,7 +99,7 @@ class _TabPageState extends State<TabPage> {
   void initState() {
     super.initState();
     sc.addListener(() {
-      final b = sc.hasClients && sc.offset > 46;
+      final b = sc.hasClients && sc.offset > (widget.cover == null ? 46 : 250);
       if (b != bar) setState(() => bar = b);
     });
   }
@@ -112,25 +114,70 @@ class _TabPageState extends State<TabPage> {
   Widget build(BuildContext context) {
     final t = Bw.of(context);
     final pad = MediaQuery.paddingOf(context);
-    Widget list = ListView(
-      controller: sc,
-      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-      padding: EdgeInsets.fromLTRB(R.page, pad.top + 14, R.page, pad.bottom + 32),
-      children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (widget.overline != null)
-                Text(widget.overline!, style: Tx.footnote.copyWith(color: t.ink2, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
-              Text(widget.title, style: Tx.largeTitle.copyWith(color: t.ink)),
+    final cover = widget.cover;
+    Widget header({bool onImage = false}) {
+      final shadow = onImage ? const [Shadow(color: Color(0xAA000000), blurRadius: 14)] : null;
+      return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (widget.overline != null)
+              Text(widget.overline!, style: Tx.footnote.copyWith(color: onImage ? const Color(0xFFC9D0D8) : t.ink2, fontWeight: FontWeight.w600, letterSpacing: 0.6, shadows: shadow)),
+            Text(widget.title, style: Tx.largeTitle.copyWith(color: t.ink, shadows: shadow)),
+          ]),
+        ),
+        for (final a in widget.actions) Padding(padding: const EdgeInsets.only(left: 10, bottom: 2), child: a),
+      ]);
+    }
+
+    Widget list;
+    if (cover == null) {
+      list = ListView(
+        controller: sc,
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        padding: EdgeInsets.fromLTRB(R.page, pad.top + 14, R.page, pad.bottom + 32),
+        children: [
+          header(),
+          if (widget.hero != null) widget.hero!,
+          ...widget.children,
+        ],
+      );
+    } else {
+      final h = pad.top + 300;
+      list = ListView(
+        controller: sc,
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        padding: EdgeInsets.only(bottom: pad.bottom + 32),
+        children: [
+          SizedBox(
+            height: h,
+            child: Stack(fit: StackFit.expand, children: [
+              ClipRect(
+                child: Parallax(
+                  depth: 6,
+                  child: Transform.scale(
+                    scale: 1.05,
+                    child: Image.asset(scifi(cover), fit: BoxFit.cover, alignment: const Alignment(0, -0.55), filterQuality: FilterQuality.medium, gaplessPlayback: true),
+                  ),
+                ),
+              ),
+              // 上面压暗一点（状态栏看得清），下面渐隐进画布
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [const Color(0x99000000), const Color(0x00000000), t.canvasTop.withValues(alpha: 0.55), t.canvasTop],
+                    stops: const [0, 0.28, 0.72, 1],
+                  ),
+                ),
+              ),
+              Positioned(left: R.page, right: R.page, bottom: 4, child: header(onImage: true)),
             ]),
           ),
-          for (final a in widget.actions) Padding(padding: const EdgeInsets.only(left: 10, bottom: 2), child: a),
-        ]),
-        if (widget.hero != null) widget.hero!,
-        ...widget.children,
-      ],
-    );
+          for (final w in [?widget.hero, ...widget.children]) Padding(padding: const EdgeInsets.symmetric(horizontal: R.page), child: w),
+        ],
+      );
+    }
     if (widget.onRefresh != null) list = RefreshIndicator.adaptive(onRefresh: widget.onRefresh!, color: kRed, child: list);
     return Stack(children: [
       list,

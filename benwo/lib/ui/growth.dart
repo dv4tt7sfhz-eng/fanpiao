@@ -151,32 +151,16 @@ class GrowthPage extends StatelessWidget {
     final due = s.retestDue;
     final list = _achievements();
     final got = list.where((x) => x.$3).length;
-    final stage = got >= 9 ? 3 : (got >= 4 ? 2 : 1);
-    Widget practice(String icon, IconData fb, String title, String sub, String stat, Widget page) => Expanded(
-          child: Glass(
-            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-            onTap: () => _go(context, page),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Icon3D(icon, fallback: fb, size: 44),
-                const SizedBox(width: 6),
-                Expanded(child: Text(stat, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: Tx.caption.copyWith(color: kRed))),
-              ]),
-              const SizedBox(height: 10),
-              Text(title, style: Tx.headline.copyWith(color: c.ink)),
-              const SizedBox(height: 2),
-              Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.caption.copyWith(color: c.ink2, height: 1.35)),
-            ]),
-          ),
-        );
+    // 四个练习做成大图卡片（科幻钛银），右上角是这周的数据
+    Widget practice(String img, String title, String sub, String stat, Widget page) =>
+        Expanded(child: ImageCard(image: img, title: title, sub: sub, badge: stat, height: 196, onTap: () => _go(context, page)));
     return TabPage(
       overline: '发展你不擅长的那一面',
       title: '成长',
+      cover: 'growth',
       hero: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Row(children: [
-          Hero3D('growth_$stage', size: 160, glow: kGood, fallback: const GlassToken(icon: Icons.spa_rounded, size: 100, color: kGood)),
-          const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('每天一点点，\n大脑会慢慢改变。', style: Tx.title3.copyWith(color: c.ink, fontWeight: FontWeight.w700)),
@@ -223,15 +207,15 @@ class GrowthPage extends StatelessWidget {
         ChallengeCard(store: s),
         const SectionLabel('大脑练习'),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          practice('icon_stones', Icons.spa_rounded, '留白时间', '练「无聊耐受」：什么都不做，让大脑自己转一转。', '这周 ${w['blankMin']} 分', PracticePage(store: s, mode: 'blank')),
+          practice('blank', '留白时间', '练「无聊耐受」：什么都不做，让大脑自己转一转。', '这周 ${w['blankMin']} 分', PracticePage(store: s, mode: 'blank')),
           const SizedBox(width: R.gap),
-          practice('icon_book', Icons.menu_book_rounded, '阅读阶梯', '练「深度阅读」：从短文到整本书。现在第 $ladder 级。', '这周 ${w['readMin']} 分', PracticePage(store: s, mode: 'read')),
+          practice('read', '阅读阶梯', '练「深度阅读」：从短文到整本书。现在第 $ladder 级。', '这周 ${w['readMin']} 分', PracticePage(store: s, mode: 'read')),
         ]),
         const SizedBox(height: R.gap),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          practice('icon_cups', Icons.coffee_rounded, '见面模式', '练「线下社交」：和人见面时把手机锁起来。', '这周 ${w['meetMin']} 分', MeetPage(store: s)),
+          practice('night', '见面模式', '练「线下社交」：和人见面时把手机锁起来。', '这周 ${w['meetMin']} 分', MeetPage(store: s)),
           const SizedBox(width: R.gap),
-          practice('icon_bubbles', Icons.forum_rounded, '找人聊天', '想刷手机的时候，换成联系一个真人。', '这周 ${w['talkCount']} 次', PeoplePage(store: s)),
+          practice('meet', '找人聊天', '想刷手机的时候，换成联系一个真人。', '这周 ${w['talkCount']} 次', PeoplePage(store: s)),
         ]),
         const SizedBox(height: R.gap),
         GroupList(children: [
@@ -278,7 +262,18 @@ class GrowthPage extends StatelessWidget {
             height: 72,
             errorBuilder: (_, _, _) => GlassToken(icon: x.$5, size: 62, color: x.$3 ? kRed : kNeutral),
           );
-          if (!x.$3) {
+          if (x.$3) {
+            // 科幻钛银：拿到的徽章也去掉橙色，变成亮一点的钛银（带一丝冷光）
+            img = ColorFiltered(
+              colorFilter: const ColorFilter.matrix([
+                0.36, 0.42, 0.14, 0, 8, //
+                0.37, 0.43, 0.14, 0, 12, //
+                0.39, 0.45, 0.15, 0, 22, //
+                0, 0, 0, 1, 0,
+              ]),
+              child: img,
+            );
+          } else {
             img = Opacity(
               opacity: 0.45,
               child: ColorFiltered(

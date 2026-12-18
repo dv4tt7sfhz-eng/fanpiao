@@ -299,11 +299,11 @@ class _TodayPageState extends State<TodayPage> {
                       margin: const EdgeInsets.only(right: 12, left: 4),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: k.done ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kRedLight, kRed]) : null,
+                        gradient: k.done ? kTitanGradient : null,
                         border: k.done ? null : Border.all(color: c.ink3, width: 1.6),
-                        boxShadow: k.done ? [BoxShadow(color: kRed.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3))] : null,
+                        boxShadow: k.done ? [BoxShadow(color: kGlow.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))] : null,
                       ),
-                      child: k.done ? const Icon(Icons.check_rounded, size: 18, color: Colors.white) : null,
+                      child: k.done ? const Icon(Icons.check_rounded, size: 18, color: kOnAccent) : null,
                     ),
                   ),
                 ),
@@ -358,33 +358,20 @@ class _TodayPageState extends State<TodayPage> {
   Widget _stuck(Plan? p) {
     final c = Bw.of(context);
     final s = widget.store;
-    Widget tile(String icon, IconData fb, String title, String sub, Widget page) => Expanded(
-          child: Glass(
-            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-            onTap: () => _push(page),
-            child: Row(children: [
-              Icon3D(icon, fallback: fb, size: 46),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Tx.callout.copyWith(color: c.ink, fontWeight: FontWeight.w700)),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: Tx.caption.copyWith(color: c.ink2)),
-                ]),
-              ),
-            ]),
-          ),
-        );
+    // 四个去处做成大图卡片（科幻钛银）
+    Widget tile(String img, String title, String sub, Widget page) =>
+        Expanded(child: ImageCard(image: img, title: title, sub: sub, height: 168, onTap: () => _push(page)));
     return Column(children: [
       Row(children: [
-        tile('icon_wave', Icons.waves_rounded, '冲动冲浪', '看着它退下去', UrgePage(store: s)),
+        tile('urge', '冲动冲浪', '看着它退下去', UrgePage(store: s)),
         const SizedBox(width: R.gap),
-        tile('icon_stones', Icons.spa_rounded, '留白1分钟', '什么都不做', PracticePage(store: s, mode: 'blank')),
+        tile('blank', '留白1分钟', '什么都不做', PracticePage(store: s, mode: 'blank')),
       ]),
       const SizedBox(height: R.gap),
       Row(children: [
-        tile('icon_book', Icons.menu_book_rounded, '读10分钟', '换个慢节奏', PracticePage(store: s, mode: 'read')),
+        tile('read', '读10分钟', '换个慢节奏', PracticePage(store: s, mode: 'read')),
         const SizedBox(width: R.gap),
-        tile('icon_bubbles', Icons.forum_rounded, '找人聊天', '联系一个真人', PeoplePage(store: s)),
+        tile('meet', '找人聊天', '联系一个真人', PeoplePage(store: s)),
       ]),
       const SizedBox(height: R.gap),
       Glass(
@@ -422,10 +409,12 @@ class _TodayPageState extends State<TodayPage> {
     return TabPage(
       overline: '${mdCn(t)} ${weekdayCn(t)}',
       title: '今天',
+      cover: 'today',
       actions: [GlassCircle(icon: Icons.person_rounded, tooltip: '我的', onTap: () => _push(MePage(store: s, page: true)))],
       hero: _hero(g, t, done, tasks.length),
       children: [
         const SizedBox(height: 14),
+        Padding(padding: const EdgeInsets.only(bottom: R.gap), child: DailyQuote(day: DateTime.now())),
         _onboard(),
         _adaptNotice(),
         if (sess != null)
