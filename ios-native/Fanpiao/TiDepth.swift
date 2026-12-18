@@ -14,6 +14,7 @@ struct TiGlass: ViewModifier {
     let tint: Color?
     @Environment(\.tiPressed) private var pressed
     @Environment(\.tiInFall) private var inFall
+    @Environment(\.warmUI) private var warm
     @Environment(\.accessibilityReduceMotion) private var reduce
     @AppStorage(Depth.key) private var depthPref = true
     /// 6.9.6 滑出屏幕的卡片不跟着陀螺仪重画（专属功能列表有 100 多行，以前每一行每秒都重画 30 次）
@@ -28,14 +29,15 @@ struct TiGlass: ViewModifier {
                     // 玻璃本身 + 影子。不会动的部分单独算影子：光在动的时候不用一帧帧重算影子
                     ZStack {
                         // 6.5.3 不用系统的磨砂材质（卡片在玻璃底栏下面时，系统会把底栏变成浅色），用半透明的深灰 + 一层很淡的白
-                        shape.fill(Color(hex: 0x1c1c1e).opacity(0.82))
-                        shape.fill(Color.white.opacity(0.025))
+                        // 6.26 暖色首页：暖近黑的卡片
+                        shape.fill(warm ? Warm.card.opacity(0.94) : Color(hex: 0x1c1c1e).opacity(0.82))
+                        shape.fill((warm ? Color(hex: 0xffe3c2) : Color.white).opacity(0.025))
                         if let tint { shape.fill(tint.opacity(0.22)) }
                     }
                     .compositingGroup()
                     // 按下去：影子收短、贴近桌面
                     .shadow(color: .black.opacity(pressed ? 0.4 : 0.55), radius: pressed ? 6 : 18, x: 0, y: pressed ? 3 : 12)
-                    TiGlassLight(r: r, live: live && onScreen, pressed: pressed)
+                    TiGlassLight(r: r, live: live && onScreen, pressed: pressed, warm: warm)
                 }
                 // 光和影子比卡片的缩放快一拍（按钮的弹簧是 0.16 秒）：光先动
                 .animation(.spring(response: 0.1, dampingFraction: 0.95), value: pressed)
@@ -57,6 +59,7 @@ private struct TiGlassLight: View {
     let r: CGFloat
     let live: Bool
     let pressed: Bool
+    var warm = false
     @State private var m = Tilt.shared
 
     var body: some View {
@@ -66,27 +69,29 @@ private struct TiGlassLight: View {
         let az = -124.0 + roll * 75 + pitch * 22
         let a = az * Double.pi / 180
         let dx = cos(a), dy = sin(a)
-        let k = pressed ? 0.5 : 1.0
+        let k = (pressed ? 0.5 : 1.0) * (warm ? 0.6 : 1.0)
+        // 6.26 暖色首页：光是暖白，弱一点（不要钛银那种冷白切面）
+        let lc: Color = warm ? Color(hex: 0xffe1bd) : .white
         ZStack {
             // 朝光的那一半亮一点
-            shape.fill(LinearGradient(colors: [.white.opacity(0.07 * k), .white.opacity(0)],
+            shape.fill(LinearGradient(colors: [lc.opacity(0.07 * k), lc.opacity(0)],
                                       startPoint: UnitPoint(x: 0.5 + 0.5 * dx, y: 0.5 + 0.5 * dy), endPoint: .center))
             // 切面亮线：朝光的地方最亮，往两边淡下去，对面再亮一点点（玻璃里折回来的光）
             shape.strokeBorder(AngularGradient(gradient: Gradient(stops: [
-                .init(color: .white.opacity(0.7 * k), location: 0),
-                .init(color: .white.opacity(0.08 * k), location: 0.25),
-                .init(color: .white.opacity(0.035), location: 0.4),
-                .init(color: .white.opacity(0.17 * k), location: 0.5),
-                .init(color: .white.opacity(0.035), location: 0.6),
-                .init(color: .white.opacity(0.08 * k), location: 0.75),
-                .init(color: .white.opacity(0.7 * k), location: 1),
+                .init(color: lc.opacity(0.7 * k), location: 0),
+                .init(color: lc.opacity(0.08 * k), location: 0.25),
+                .init(color: lc.opacity(0.035), location: 0.4),
+                .init(color: lc.opacity(0.17 * k), location: 0.5),
+                .init(color: lc.opacity(0.035), location: 0.6),
+                .init(color: lc.opacity(0.08 * k), location: 0.75),
+                .init(color: lc.opacity(0.7 * k), location: 1),
             ]), center: .center, angle: .degrees(az)), lineWidth: 1)
             // 上沿一团柔光，跟着光左右滑（小胶囊、矮卡片上不放）
             if live && r >= 14 {
                 GeometryReader { g in
                     let w = g.size.width
                     if g.size.height > 70 {
-                        EllipticalGradient(colors: [.white.opacity(0.16 * k), .white.opacity(0)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+                        EllipticalGradient(colors: [lc.opacity(0.16 * k), lc.opacity(0)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
                             .frame(width: w * 0.72, height: 36)
                             .position(x: w * CGFloat(0.5 + 0.45 * dx), y: 1)
                             .blendMode(.plusLighter)

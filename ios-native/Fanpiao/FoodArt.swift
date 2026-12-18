@@ -108,8 +108,10 @@ struct CardArt: View {
     let name: String
     let r: CGFloat
     var strength: Double = 1
+    /// 6.26 暖色首页不画这些科幻底图
+    @Environment(\.warmUI) private var warm
     var body: some View {
-        if let ui = UIImage(named: name) {
+        if !warm, let ui = UIImage(named: name) {
             let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
             // 6.18.4 图贴着右下角铺（又宽又矮的卡片不会把右下角的钛币、水波裁掉），提亮一点，左上只压暗一半
             GeometryReader { g in
@@ -183,11 +185,7 @@ extension View {
     /// 下一顿卡片：有场景照就垫场景照，没有（加餐）就垫单样食物照
     @ViewBuilder
     func mealScene<S: Shape>(_ meal: Meal, left: [MealItem], in shape: S) -> some View {
-        if let n = MealPhotoScene.name(slot: meal.slot, mode: meal.mode), UIImage(named: n) != nil {
-            self.background { MealScenePhoto(name: n, shape: shape) }
-        } else {
-            self.heroPhoto(left, in: shape)
-        }
+        self.modifier(MealSceneBG(meal: meal, left: left, shape: shape))
     }
 }
 
@@ -306,6 +304,23 @@ struct EmptyArt: View {
                 .mask(RadialGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.52), .init(color: .clear, location: 0.72)],
                                      center: .center, startRadius: 0, endRadius: size * 0.72))
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+/// 下一顿卡片的照片：6.26 暖色首页整张铺满（不再只贴右上一角）；其他地方还是原来的
+struct MealSceneBG<S: Shape>: ViewModifier {
+    let meal: Meal
+    let left: [MealItem]
+    let shape: S
+    @Environment(\.warmUI) private var warm
+    func body(content: Content) -> some View {
+        if warm, UIImage(named: Warm.meal(meal.slot)) != nil {
+            content.background { WarmPhoto(name: Warm.meal(meal.slot), alignment: .top, dark: 0.9).clipShape(shape) }
+        } else if let n = MealPhotoScene.name(slot: meal.slot, mode: meal.mode), UIImage(named: n) != nil {
+            content.background { MealScenePhoto(name: n, shape: shape) }
+        } else {
+            content.heroPhoto(left, in: shape)
         }
     }
 }

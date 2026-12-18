@@ -186,7 +186,9 @@ struct HomeStyled: View {
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .softEdges()
-        .background(HSBG(style: style).depthParallax(18))
+        .background { if Warm.on { WarmBG() } else { HSBG(style: style).depthParallax(18) } }
+        // 6.26 首页暖色：只给首页的内容和底打开（弹出来的页面不受影响）
+        .environment(\.warmUI, Warm.on)
         // 6.1 ISFP 夜晚暖光：晚上 9 点以后整页偏暖、不刺眼
         .overlay {
             if Perk.warmNight.on, model.hour >= 21 || model.hour < 5 {
@@ -520,6 +522,7 @@ struct HSBG: View {
 struct HSTop: View {
     let h: HomeVM
     let act: HSAct
+    @Environment(\.warmUI) private var warm
     var body: some View {
         HStack(spacing: 8) {
             if Look.ti {
@@ -538,7 +541,8 @@ struct HSTop: View {
             // 6.6 文档说不做「断了就清零」的火焰连续打卡：只说这周记了几天（周一重新数，不会因为漏一天清零）
             if let w = h.week, w > 0 {
                 Label("这周记了 \(Fmt.n(w)) 天", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 13, weight: .heavy)).foregroundStyle(PS.done)
+                    .font(.system(size: 13, weight: .heavy)).foregroundStyle(warm ? Warm.ink : PS.done)
+                    .labelStyle(WarmIconLabel(color: warm ? Warm.amber : nil))
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.horizontal, 12).frame(height: 40)
                     .glassCapsule(interactive: false)
@@ -810,10 +814,54 @@ struct HSNote: View {
     let act: HSAct
     var height: CGFloat = 172
     @State private var i = 0
+    @Environment(\.warmUI) private var warm
     var body: some View {
         let ls = D.quiet ? [CatTalk.Line(text: D.quietLine)] : D.lines
         let l: CatTalk.Line? = ls.isEmpty ? nil : ls[i % ls.count]
-        if Look.ti { tiNote(l) } else { paperNote(l) }
+        if warm { warmNote(l) } else if Look.ti { tiNote(l) } else { paperNote(l) }
+    }
+
+    /// 6.26 暖色首页：台灯下摊开的本子（整张照片），一句话写在下面暗的地方
+    private func warmNote(_ l: CatTalk.Line?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Circle().fill(Warm.amber).frame(width: 6, height: 6).shadow(color: Warm.amber.opacity(0.8), radius: 4)
+                Text("饭票说").font(.system(size: 12.5, weight: .heavy)).foregroundStyle(Warm.ink)
+            }
+            .shadow(color: .black.opacity(0.6), radius: 6)
+            .frame(height: 22)
+            Spacer(minLength: 0)
+            Text(l?.text ?? "").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Warm.ink)
+                .lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                .shadow(color: .black.opacity(0.5), radius: 6)
+                .id(l?.text ?? "")
+                .transition(.opacity.combined(with: .offset(y: 6)))
+            HStack(spacing: 6) {
+                if let l, let g = l.go, !l.goText.isEmpty {
+                    Button { act.cat(g) } label: {
+                        Text(l.goText).font(.system(size: 12, weight: .heavy)).foregroundStyle(Warm.onAmber)
+                            .padding(.horizontal, 10).frame(height: 26)
+                            .background(Warm.amber, in: Capsule())
+                    }
+                    .buttonStyle(.press(0.92))
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 11, weight: .bold)).foregroundStyle(Warm.ink3)
+            }
+            .padding(.top, 2)
+        }
+        .padding(14)
+        .frame(height: height)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .warmPhoto("hm_note", r: 26, alignment: .top, dark: 0.92)
+        .glassCard(cornerRadius: 26)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            CatTip().invalidate(reason: .actionPerformed)
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { i += 1 }
+        }
+        .sensoryFeedback(.selection, trigger: i)
+        .popoverTip(D.catTip)
     }
 
     /// 6.5.4 钛与光：一张玻璃便签（白字，左上一点光球），不再是牛皮纸
@@ -905,27 +953,33 @@ struct HSEatButton: View {
     var height: CGFloat = 54
     var size: CGFloat = 18
     let tap: () -> Void
+    @Environment(\.warmUI) private var warm
     var body: some View {
+        // 6.26 暖色首页：「吃了」是琥珀黄，记好了翻成鼠尾草绿
+        let front = warm ? Warm.amber : Color.white
+        let frontInk = warm ? Warm.onAmber : hx(0x1a0608)
+        let back = warm ? Warm.done : PS.done
+        let backInk = warm ? Warm.onDone : (Look.gold ? Color.black : hx(0x10260a))
         Button(action: tap) {
             if Depth.on {
                 // 6.1.3 立体：按下「吃了」，按钮像一张票翻过去，背面是金色的「记好了」，翻过来的时候亮一下
                 ZStack {
-                    face(title, Color.white, hx(0x1a0608)).modifier(FlipFace(back: false))
-                    face("记好了", PS.done, Look.gold ? Color.black : hx(0x10260a))
+                    face(title, front, frontInk).modifier(FlipFace(back: false))
+                    face("记好了", back, backInk)
                         .rotation3DEffect(.degrees(180), axis: (x: 1, y: 0, z: 0))
                         .modifier(FlipFace(back: true))
                 }
                 .modifier(FlipRotate(angle: on ? 180 : 0, axis: (1, 0, 0), perspective: 0.55))
-                .shadow(color: on ? PS.done.opacity(0.45) : .clear, radius: on ? 16 : 0)
+                .shadow(color: on ? back.opacity(0.45) : .clear, radius: on ? 16 : 0)
                 .animation(.spring(response: 0.42, dampingFraction: 0.72), value: on)
             } else {
                 Label(on ? "记好了" : title, systemImage: "checkmark")
                     .font(.system(size: size, weight: .heavy))
-                    .foregroundStyle(on ? (Look.gold ? Color.black : hx(0x10260a)) : hx(0x1a0608))
+                    .foregroundStyle(on ? backInk : frontInk)
                     .lineLimit(1)
                     .contentTransition(.interpolate)
                     .frame(maxWidth: .infinity).frame(height: height)
-                    .background(on ? PS.done : Color.white, in: Capsule())
+                    .background(on ? back : front, in: Capsule())
             }
         }
         .buttonStyle(.press(0.95))
@@ -1024,8 +1078,11 @@ struct HSHero: View {
     let D: HSData
     let act: HSAct
     var compact = false
+    @Environment(\.warmUI) private var warm
     var body: some View {
-        if let f = D.f {
+        if warm, let f = D.f {
+            warmCard(f)
+        } else if let f = D.f {
             VStack(alignment: .leading, spacing: 0) {
                 if let m = D.strip {
                     HSMissedStrip(m: m, D: D, act: act).padding(.bottom, 16)
@@ -1076,12 +1133,89 @@ struct HSHero: View {
             HSDone(D: D)
         }
     }
+
+    /// 6.26 暖色首页：整张照片铺满卡片（菜在照片上面，下面是暗下去的桌面），
+    /// 标题放在菜下面，字都压在暗的桌面上，照片不裁主体
+    private func warmCard(_ f: DayPlan.M) -> some View {
+        let n = compact ? 3 : 4
+        return VStack(alignment: .leading, spacing: 0) {
+            if let m = D.strip {
+                HSMissedStrip(m: m, D: D, act: act).padding(.bottom, 12)
+            }
+            HStack {
+                Text(D.head).font(.system(size: 13.5, weight: .bold)).foregroundStyle(Warm.ink.opacity(0.88))
+                Spacer(minLength: 8)
+                if let m = PF.mode(f.meal.mode) {
+                    Text(m).font(.system(size: 12, weight: .bold)).foregroundStyle(Warm.ink)
+                        .padding(.horizontal, 10).frame(height: 26)
+                        .glassCapsule(interactive: false)
+                }
+            }
+            .shadow(color: .black.opacity(0.55), radius: 8)
+            // 照片上的菜整个露出来
+            Color.clear.frame(height: D.strip == nil ? (compact ? 84 : 108) : 28)
+            Button { act.more(f.id) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(f.name).font(.system(size: compact ? 30 : 36, weight: .black))
+                    Text(PF.time(f.time)).font(.num(compact ? 19 : 23)).foregroundStyle(Warm.ink2)
+                }
+                .shadow(color: .black.opacity(0.6), radius: 10)
+            }
+            .buttonStyle(.press(0.97))
+            VStack(spacing: compact ? 7 : 9) {
+                ForEach(f.left.prefix(n), id: \.rowID) { it in
+                    HStack(alignment: .center, spacing: 10) {
+                        FoodIcon(id: it.id, size: compact ? 28 : 30)
+                        Text(it.n).font(.system(size: compact ? 15.5 : 16.5, weight: .bold)).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(PF.amount(it).0).font(.system(size: compact ? 14.5 : 15.5, weight: .semibold)).foregroundStyle(Warm.ink2)
+                    }
+                }
+                if f.left.count > n {
+                    Text("还有 \(f.left.count - n) 样").font(.system(size: 13, weight: .semibold)).foregroundStyle(Warm.ink3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.top, compact ? 8 : 10)
+            MealSums(s: D.left).padding(.top, compact ? 10 : 12)
+            HSMealButtons(D: D, f: f, act: act, height: compact ? 48 : 54)
+                .padding(.top, compact ? 12 : 14)
+        }
+        .foregroundStyle(Warm.ink)
+        .padding(compact ? 18 : 20)
+        .warmPhoto(Warm.meal(f.meal.slot), r: 32, alignment: .top, dark: 0.9)
+        .glassCard(cornerRadius: 32)
+        .id(f.id)
+        .transition(.cardSwap)
+    }
 }
 
 /// 今天排的都记好了（没有分享按钮：分享在「这周」里）
 struct HSDone: View {
     let D: HSData
+    @Environment(\.warmUI) private var warm
     var body: some View {
+        if warm { warmDone } else { plain }
+    }
+
+    /// 6.26 暖色：吃干净的空碗（整张照片铺满，字在左边暗的地方）
+    private var warmDone: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Spacer(minLength: 0)
+            Label("今天排的都记好了", systemImage: "checkmark.seal.fill").font(.system(size: 22, weight: .black)).foregroundStyle(Warm.ink)
+                .labelStyle(WarmIconLabel(color: Warm.done))
+            Text(D.d.proteinLeft > 0 ? "蛋白还差 \(Fmt.n(D.d.proteinLeft))g，睡前可以来杯牛奶" : "蛋白也够了，辛苦啦，明天见")
+                .font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Warm.ink2)
+                .frame(maxWidth: 230, alignment: .leading)
+            MealSums(s: D.h.eaten).padding(.top, 4)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: 200, alignment: .leading)
+        .warmPhoto("hm_done", r: 30, alignment: .center, scrim: .leading, dark: 0.85)
+        .glassCard(cornerRadius: 30)
+    }
+
+    private var plain: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("今天排的都记好了", systemImage: "checkmark.seal.fill").font(.system(size: 22, weight: .black)).foregroundStyle(.white)
             Text(D.d.proteinLeft > 0 ? "蛋白还差 \(Fmt.n(D.d.proteinLeft))g，睡前可以来杯牛奶" : "蛋白也够了，辛苦啦，明天见")
@@ -1123,6 +1257,7 @@ struct HSAte: View {
 /// 要提醒的一句（比如按计划会超预算）
 struct HSIssues: View {
     let D: HSData
+    @Environment(\.warmUI) private var warm
     var body: some View {
         if let s0 = D.h.issues.first {
             let soft = D.gentle && (s0.contains("预算") || s0.contains("今天能花"))
@@ -1133,11 +1268,11 @@ struct HSIssues: View {
                 Text(s).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .font(.system(size: 13, weight: .bold)).foregroundStyle(soft ? PS.ink2 : PS.warn)
+            .font(.system(size: 13, weight: .bold)).foregroundStyle(soft ? (warm ? Warm.ink2 : PS.ink2) : (warm ? Warm.warn : PS.warn))
             .padding(.horizontal, 14).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .cardArt("card_tip", r: 18)
-            .glassCard(cornerRadius: 18, tint: PS.warn.opacity(0.1))
+            .glassCard(cornerRadius: 18, tint: (warm ? Warm.warn : PS.warn).opacity(0.1))
         }
     }
 }
@@ -1294,6 +1429,7 @@ struct HSCalendar: View {
 struct HSBentoHome: View {
     let D: HSData
     let act: HSAct
+    @Environment(\.warmUI) private var warm
     var body: some View {
         VStack(spacing: 12) {
             HSTop(h: D.h, act: act)
@@ -1301,6 +1437,22 @@ struct HSBentoHome: View {
             HSHero(D: D, act: act).padding(.top, 4)
             HSAte(D: D)
             HSIssues(D: D)
+            if warm {
+                WarmTiles(D: D, act: act).padding(.top, 2)
+                HSReceiptMini(D: D, act: act).padding(.top, 4)
+                HStack(spacing: 12) {
+                    if let x = D.x {
+                        WarmTile(icon: "bolt.heart.fill", title: "蛋白粉", color: Warm.pro, photo: "hm_whey",
+                                 value: Fmt.one(x.supp.whey), numeric: x.supp.whey, unit: "勺",
+                                 sub: "蛋白 +\(Fmt.n(x.supp.whey * x.supp.wheyP))g", plus: act.whey)
+                            .contentShape(Rectangle())
+                            .onTapGesture { act.drinks(2) }
+                    }
+                    HSCalendar(h: D.h)
+                }
+                .padding(.top, 4)
+                HSStylePill(act: act)
+            } else {
             HStack(spacing: 12) {
                 HSTile(icon: "bolt.fill", title: "蛋白", color: PS.pro, art: "card_protein") {
                     ZStack {
@@ -1377,6 +1529,7 @@ struct HSBentoHome: View {
             }
             .padding(.top, 4)
             HSStylePill(act: act)
+            }
         }
     }
 }

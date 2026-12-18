@@ -764,19 +764,28 @@ struct FoodLine: View {
 /// 一行三个数：这顿多少钱、多少千卡、多少蛋白
 struct MealSums: View {
     let s: Totals
+    @Environment(\.warmUI) private var warm
     var body: some View {
         HStack(spacing: 14) {
+            if warm {
+                // 6.26 暖色首页：钱琥珀、热量鼠尾草绿、蛋白珊瑚
+                sum("¥", Fmt.yuan(s.cost), "", Warm.money)
+                sum("", Fmt.n(s.kcal), " 千卡", Warm.kcal)
+                sum("蛋白 ", Fmt.n(s.p), "g", Warm.pro)
+            } else {
             // 6.5 钛与光：钱蓝、热量绿、蛋白红
             sum("¥", Fmt.yuan(s.cost), "", Look.ti ? PS.money : .white)
             sum("", Fmt.n(s.kcal), " 千卡", Look.ti ? PS.kcal : .white)
             sum("蛋白 ", Fmt.n(s.p), "g", Look.ti ? PS.pro : .white)
+            }
             Spacer(minLength: 0)
         }
     }
     private func sum(_ a: String, _ v: String, _ b: String, _ c: Color) -> Text {
-        Text(a).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.7))
+        let sub: Color = warm ? Warm.ink2 : .white.opacity(0.7)
+        return Text(a).font(.system(size: 13, weight: .semibold)).foregroundColor(sub)
             + Text(v).font(.system(size: 17, weight: .heavy)).foregroundColor(c)
-            + Text(b).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.7))
+            + Text(b).font(.system(size: 13, weight: .semibold)).foregroundColor(sub)
     }
 }
 
@@ -784,9 +793,11 @@ struct MealSums: View {
 struct AteBanner: View {
     let m: DayPlan.M
     let left: Double
+    @Environment(\.warmUI) private var warm
     var body: some View {
+        let done = warm ? Warm.done : PS.done
         HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(PS.done)
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(done)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(m.name)记好了 · 蛋白 +\(Fmt.n(m.eaten.p))g").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink)
                 Text(left > 0 ? "今天还差 \(Fmt.n(left))g 蛋白，下面这顿接着补" : "今天的蛋白已经够了")
@@ -795,7 +806,7 @@ struct AteBanner: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
-        .glassCard(cornerRadius: 18, tint: PS.done.opacity(0.14))
+        .glassCard(cornerRadius: 18, tint: done.opacity(0.14))
     }
 }
 

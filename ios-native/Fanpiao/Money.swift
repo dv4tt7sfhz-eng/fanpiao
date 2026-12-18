@@ -34,6 +34,9 @@ enum MoneyWords {
 struct HSMoneyStrip: View {
     @Environment(AppModel.self) private var model
     @State private var peek: TomorrowPeekVM?
+    @Environment(\.warmUI) private var warm
+    /// 6.26 暖色首页：钱是琥珀色
+    private var mc: Color { warm ? Warm.money : MoneyWords.blue }
 
     var body: some View {
         if let h = model.home, let m = h.money {
@@ -55,17 +58,17 @@ struct HSMoneyStrip: View {
         let spent = h.eaten.cost
         let frac = m.can > 0 ? spent / m.can : 0
         HStack(spacing: 13) {
-            MoneyDial(frac: m.month > 0 ? frac : 0, size: 40, line: 3.4)
+            MoneyDial(frac: m.month > 0 ? frac : 0, size: 40, line: 3.4, color: warm ? Warm.money : nil)
             VStack(alignment: .leading, spacing: 3) {
                 if m.month > 0 {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("今天能花").font(.system(size: 13, weight: .semibold)).foregroundStyle(PS.ink2)
                         HStack(alignment: .firstTextBaseline, spacing: 1) {
-                            Text("¥").font(.system(size: 14, weight: .regular, design: .rounded)).foregroundStyle(MoneyWords.blue)
+                            Text("¥").font(.system(size: 14, weight: .regular, design: .rounded)).foregroundStyle(mc)
                             Text(Fmt.yuan(m.can)).font(.system(size: 24, weight: .light, design: .rounded)).foregroundStyle(.white)
                                 .monospacedDigit().contentTransition(.numericText(value: m.can))
                         }
-                        .shadow(color: MoneyWords.blue.opacity(0.55), radius: 10)
+                        .shadow(color: mc.opacity(warm ? 0.35 : 0.55), radius: 10)
                     }
                     sub(h, m, spent)
                 } else {
@@ -105,11 +108,12 @@ struct MoneyDial: View {
     let frac: Double
     var size: CGFloat = 40
     var line: CGFloat = 3.4
+    var color: Color? = nil
     @State private var shown = 0.0
     var body: some View {
         let over = frac > 1.001
         // 环一直是钱蓝的光；超了只在右上角亮一颗橙色小点（大块橙色看起来像金色）
-        let c = MoneyWords.blue
+        let c = color ?? MoneyWords.blue
         ZStack {
             Circle().stroke(Color.white.opacity(0.08), lineWidth: line)
             Circle().trim(from: 0, to: max(0.001, min(1, shown)))

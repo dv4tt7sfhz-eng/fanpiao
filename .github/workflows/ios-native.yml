@@ -110,6 +110,22 @@ jobs:
           H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
           # 5.5 首页四种样式：提交说明里有 [lab] 时只拍这些（快）
           MSG=$(git log -1 --pretty=%B)
+          # 6.26 首页暖色 + 整张照片卡片：早 / 午 / 晚 / 加餐、往下滑、全部吃完、一张饭票样式、改之前对比
+          if [[ "$MSG" == *"[warm]"* ]]; then
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx w-l 34 $H -fpHour 11.6 -fpEaten b -fpHomeV 1
+            shotx w-b 24 $H -fpHour 7.6 -fpHomeV 1
+            shotx w-d 24 $H -fpHour 17.6 -fpEaten b,l,s -fpHomeV 1
+            shotx w-s 24 $H -fpHour 15.2 -fpEaten b,l -fpHomeV 1
+            shotx w-scroll 26 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpHomeScroll 520
+            shotx w-scroll2 26 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpHomeScroll 1000
+            shotx w-done 24 $H -fpHour 21 -fpEaten b,l,s,d -fpHomeV 1
+            shotx w-ticket 24 $H -fpHour 11.6 -fpEaten b -fpHomeV 2
+            shotx w-cold 24 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpCold
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.25 领奖台换模型、人格卡垫人格图
           if [[ "$MSG" == *"[m3d3]"* ]]; then
             F="-fpFlatAfter 30"
