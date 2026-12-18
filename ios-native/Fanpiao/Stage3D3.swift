@@ -240,6 +240,25 @@ struct Podium3D: UIViewRepresentable {
         v.scene = s
         c.rise(crown)
         c.token = token
+        // 6.25 换成 Blender 领奖台（三块台子是分开的零件）：每块挪到对应的台座下面，照样一块块升起来
+        Scene3DModels.request("ti_podium", height: 1.45, bottom: SCNVector3(0, 0, 0)) { [weak c, weak turn] m, _ in
+            guard let c, let turn else { return }
+            turn.addChildNode(m)
+            var nb: [(SCNNode, Int, Float)] = []
+            for b in c.bases {
+                let parts = Scene3DModels.parts(m, ["Rank\(b.1 + 1)_"])
+                guard !parts.isEmpty else { m.removeFromParentNode(); return }
+                b.0.removeAllActions()
+                b.0.scale = SCNVector3(1, 1, 1)
+                b.0.childNodes.forEach { $0.removeFromParentNode() }
+                let g = Scene3DModels.regroup(parts, under: b.0, named: "rank")
+                let (_, mx) = Scene3DModels.bounds(g)
+                nb.append((b.0, b.1, mx.y + g.position.y))
+            }
+            m.removeFromParentNode()
+            c.bases = nb
+            c.rise(c.crowned)
+        }
         return v
     }
 

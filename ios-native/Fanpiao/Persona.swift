@@ -538,15 +538,21 @@ struct PersonaCard: View {
                 }
                 .font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.75))
                 Spacer()
-                OrbView(size: 67).frame(width: 96)
             }
             Text("饭票 · 下一顿，吃这个").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white.opacity(0.5))
         }
         .padding(22)
         .frame(height: 420)
-        .background(
-            LinearGradient(colors: Look.gold ? [hx(0x3a3a3c), hx(0x1c1c1e), hx(0x000000)] : [hx(0xc8323c), hx(0x5a0d16), hx(0x1a0507)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background {
+            // 6.25 人格卡垫这一型的科幻人格图（专属功能页同一套），图在右下，左上压暗放字
+            ZStack {
+                Color.black
+                PTypeImage(code: code)
+                    .mask(LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .black, location: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .clear, location: 0.55)], startPoint: .top, endPoint: .bottom)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
         .depthTilt(12, shine: true, radius: 28)
     }
