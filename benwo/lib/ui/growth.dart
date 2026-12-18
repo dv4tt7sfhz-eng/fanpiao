@@ -207,15 +207,15 @@ class GrowthPage extends StatelessWidget {
         ChallengeCard(store: s),
         const SectionLabel('大脑练习'),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          practice('blank', '留白时间', '练「无聊耐受」：什么都不做，让大脑自己转一转。', '这周 ${w['blankMin']} 分', PracticePage(store: s, mode: 'blank')),
+          practice('p_stones', '留白时间', '练「无聊耐受」：什么都不做，让大脑自己转一转。', '这周 ${w['blankMin']} 分', PracticePage(store: s, mode: 'blank')),
           const SizedBox(width: R.gap),
-          practice('read', '阅读阶梯', '练「深度阅读」：从短文到整本书。现在第 $ladder 级。', '这周 ${w['readMin']} 分', PracticePage(store: s, mode: 'read')),
+          practice('p_read', '阅读阶梯', '练「深度阅读」：从短文到整本书。现在第 $ladder 级。', '这周 ${w['readMin']} 分', PracticePage(store: s, mode: 'read')),
         ]),
         const SizedBox(height: R.gap),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          practice('night', '见面模式', '练「线下社交」：和人见面时把手机锁起来。', '这周 ${w['meetMin']} 分', MeetPage(store: s)),
+          practice('p_night', '见面模式', '练「线下社交」：和人见面时把手机锁起来。', '这周 ${w['meetMin']} 分', MeetPage(store: s)),
           const SizedBox(width: R.gap),
-          practice('meet', '找人聊天', '想刷手机的时候，换成联系一个真人。', '这周 ${w['talkCount']} 次', PeoplePage(store: s)),
+          practice('p_cafe', '找人聊天', '想刷手机的时候，换成联系一个真人。', '这周 ${w['talkCount']} 次', PeoplePage(store: s)),
         ]),
         const SizedBox(height: R.gap),
         GroupList(children: [
@@ -257,25 +257,15 @@ class GrowthPage extends StatelessWidget {
         runSpacing: R.gap,
         children: list.map((x) {
           Widget img = Image.asset(
-            'assets/3d/icons/${x.$4}.webp',
+            scifiIcon(x.$4),
             width: 72,
             height: 72,
             errorBuilder: (_, _, _) => GlassToken(icon: x.$5, size: 62, color: x.$3 ? kRed : kNeutral),
           );
-          if (x.$3) {
-            // 科幻钛银：拿到的徽章也去掉橙色，变成亮一点的钛银（带一丝冷光）
-            img = ColorFiltered(
-              colorFilter: const ColorFilter.matrix([
-                0.36, 0.42, 0.14, 0, 8, //
-                0.37, 0.43, 0.14, 0, 12, //
-                0.39, 0.45, 0.15, 0, 22, //
-                0, 0, 0, 1, 0,
-              ]),
-              child: img,
-            );
-          } else {
+          // 2.7.1：徽章是生成的钛银立体图，拿到的原样显示（不再用代码调色），没拿到的变灰变淡
+          if (!x.$3) {
             img = Opacity(
-              opacity: 0.45,
+              opacity: 0.38,
               child: ColorFiltered(
                 colorFilter: const ColorFilter.matrix([
                   0.33, 0.33, 0.33, 0, 0, //

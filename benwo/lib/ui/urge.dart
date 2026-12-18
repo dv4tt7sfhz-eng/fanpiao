@@ -132,8 +132,8 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
                   height: 300,
                   child: Center(
                     child: Stack(alignment: Alignment.center, children: [
-                      Image.asset(asset3d('today_orb_06'),
-                          width: size, height: size, gaplessPlayback: true, errorBuilder: (_, _, _) => GlassOrb(size: size * 0.8, fill: 0.3 + 0.4 * k)),
+                      // 生成的玻璃球：吸气时球里的光往上涨，呼气时落下
+                      GlassOrb(size: size * 0.82, fill: 0.15 + 0.7 * k),
                       Text(inhale ? '吸气' : '呼气',
                           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, shadows: [Shadow(color: kRed.withValues(alpha: 0.6), blurRadius: 12)])),
                     ]),

@@ -19,7 +19,7 @@ class FocusRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = progress.clamp(0.0, 1.0);
     final base = Image.asset(
-      asset3d('focus_ring'),
+      scifi('ring_dim'),
       width: size,
       height: size,
       fit: BoxFit.contain,
@@ -27,7 +27,7 @@ class FocusRing extends StatelessWidget {
       errorBuilder: (_, _, _) => CustomPaint(size: Size.square(size), painter: _RingPainter(null, color, Bw.of(context).dark)),
     );
     final glow = Image.asset(
-      asset3d('focus_ring_glow'),
+      scifi('ring_glow'),
       width: size,
       height: size,
       fit: BoxFit.contain,

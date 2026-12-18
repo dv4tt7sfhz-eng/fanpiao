@@ -104,6 +104,8 @@ class Glass extends StatelessWidget {
     Widget body = DecoratedBox(
       decoration: ShapeDecoration(
         shape: shape,
+        // 深色下垫一层生成的烟熏玻璃图，卡片有真实材质的颗粒和反光
+        image: t.dark ? kGlassImage : null,
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -222,6 +224,7 @@ class PrimaryButton extends StatelessWidget {
         shape: shape,
         color: titan ? null : color,
         gradient: titan ? kTitanGradient : null,
+        image: titan ? kTitanImage : null,
         shadows: titan ? [BoxShadow(color: kGlow.withValues(alpha: 0.22), blurRadius: 22, offset: const Offset(0, 6), spreadRadius: -6)] : null,
       ),
       foregroundDecoration: titan

@@ -92,6 +92,8 @@ class DailyQuote extends StatelessWidget {
     ('n_forest', '光会穿过雾，你也会穿过今天。'),
     ('n_ocean', '潮水不急，但从来不会不来。'),
     ('n_milkyway', '你在做的小事，也在宇宙里发着光。'),
+    ('p_run', '跑起来的时候，烦恼会被甩在身后。'),
+    ('p_desk', '今晚多读的一页，是明天的底气。'),
   ];
 
   @override

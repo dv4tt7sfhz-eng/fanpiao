@@ -6,6 +6,8 @@
 ## 用户要的风格（原话）
 「科幻风格苹果的高级设计感钛、银，然后里面像这个一样整个软件都要贴图，生图模型在浏览器里面」
 补充（原话）：「图片我不只是要生成科幻的还要一些大自然的啊励志的图片然后图片额度随便用」
+补充（原话）：「我要再加一些看真实的图片就是看起来像相机拍的」
+补充（原话）：「因为你考代码实现的颜色始终没有扩散模型的质感好你现在能贴图的贴图去掉代码上色的味道不要怕生图额度不够（1分钱一张随便生」
 
 ## 已定方案
 - 深空黑底；主色从橙色换成钛银：按钮、数字、边框用拉丝金属般的银灰渐变
@@ -20,6 +22,7 @@
 |---|---|---|
 | 12-18 18:35 | Duet | 从 `benwo` 分支（2.6.0，commit 0140e41）开出 `benwo-scifi`；注意：GitHub 上最新是 2.6.0，电脑上的 2.6.1 和 12 张图没推上来 |
 | 12-18 19:00 | Duet | 生成 19 张图放进 `benwo/assets/scifi/`；全 App 改成钛银深色；每页顶部大图；「卡住了？」和成长练习改成大图卡片；今天页加每日励志图；`flutter analyze` 无问题，原有 38 个测试全过；效果图在 `docs/scifi-preview/`，等用户确认 |
+| 12-18 19:30 | Duet | 2.7.1「生图质感」：再生成 18 张（6 张相机感真实照片、钛金属/烟熏玻璃/深空/分享卡 4 张材质、空球+满球、发光专注环、3 张 3×4 图标/徽章拼图）；代码渐变全部换成贴图：主按钮和勾选框铺拉丝钛金属照片、深色卡片垫烟熏玻璃、页面背景换深空图、进度球=空球+满球按比例露出、专注环换钛银发光环、38 个图标徽章换成生成的立体图（`assets/scifi/icons/`，深浅色都用）、拿到的徽章不再代码调色、分享卡底图换成弯曲钛金属板；「卡住了？」和成长练习换成真实照片；每日一句加跑步、书桌两张。analyze 无问题、38 个测试全过；效果图 `docs/scifi-preview/v271_*.jpg`，等用户确认 |
 
 ## 注意
 - 签名文件（`benwo/android/key.properties` + 签名文件）不在仓库里。Duet 这边打不出能覆盖安装的正式包；正式包需要在用户电脑上用原签名打。
@@ -60,3 +63,18 @@
 1. 等用户看效果图（`docs/scifi-preview/`）确认
 2. 用户说可以后：合到 `benwo` 分支；版本号升到 2.7.0
 3. 正式 APK 要在用户电脑上用原签名打（Duet 这边没有签名文件）
+
+## 2.7.1 新增图片
+| 文件 | 内容 | 用在哪 |
+|---|---|---|
+| p_stones / p_read / p_night / p_cafe | 真实照片：海边叠石、窗边书和咖啡、夜里窗外城市、雨夜咖啡馆两杯咖啡 | 「卡住了？」和成长练习大卡片 |
+| p_run / p_desk | 真实照片：海边公路跑步、雨夜书桌台灯 | 今天页「每日一句」轮换 |
+| tex_titan | 拉丝钛金属特写 | 主按钮、勾选框、计划时间线圆点（`kTitanImage`） |
+| tex_glass | 深色烟熏磨砂玻璃 | 深色卡片底层（`kGlassImage`） |
+| bg_space | 深空壁纸，顶部淡淡星云 | 深色页面背景（替代 bg_dark） |
+| share_bg | 石墨底 + 一片弯曲钛金属 | 专注分享卡底图（压暗 55%） |
+| orb_empty / orb_full | 空玻璃球 / 装满银光的玻璃球，带钛环 | 今天页进度球、冲动冲浪呼吸球（`GlassOrb`：满球从下往上按比例露出） |
+| ring_glow / ring_dim | 钛银发光环 / 同一张去色压暗 | 专注计时环 |
+| icons/*.webp | 3 张拼图切出的 24 个图标 + 14 个徽章（透明底，256px） | `Icon3D`、成就徽章 |
+
+提示词风格：真实照片用「Real candid photograph, not CGI … full-frame camera, 35mm f/1.8, natural light, film grain, slightly desaturated cool silver grade, deep shadows, subject in upper half, bottom third dark」；材质用「Seamless full-frame macro photograph of …」；图标拼图用「sheet of 12 … grid of 3 columns and 4 rows … brushed titanium and polished silver, faint cool blue glow, pure black background」，切图脚本思路：每格按最亮通道去黑底 + 外部漫水填充保留内部暗部，裁边居中成方形。

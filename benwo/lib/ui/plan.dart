@@ -200,6 +200,7 @@ class PlanPageState extends State<PlanPage> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: now || past ? kTitanGradient : null,
+                image: now || past ? kTitanImage : null,
                 color: now || past ? null : c.fill,
                 boxShadow: now ? [BoxShadow(color: kGlow.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 3))] : null,
               ),

@@ -300,6 +300,7 @@ class _TodayPageState extends State<TodayPage> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: k.done ? kTitanGradient : null,
+                        image: k.done ? kTitanImage : null,
                         border: k.done ? null : Border.all(color: c.ink3, width: 1.6),
                         boxShadow: k.done ? [BoxShadow(color: kGlow.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))] : null,
                       ),
@@ -365,13 +366,13 @@ class _TodayPageState extends State<TodayPage> {
       Row(children: [
         tile('urge', '冲动冲浪', '看着它退下去', UrgePage(store: s)),
         const SizedBox(width: R.gap),
-        tile('blank', '留白1分钟', '什么都不做', PracticePage(store: s, mode: 'blank')),
+        tile('p_stones', '留白1分钟', '什么都不做', PracticePage(store: s, mode: 'blank')),
       ]),
       const SizedBox(height: R.gap),
       Row(children: [
-        tile('read', '读10分钟', '换个慢节奏', PracticePage(store: s, mode: 'read')),
+        tile('p_read', '读10分钟', '换个慢节奏', PracticePage(store: s, mode: 'read')),
         const SizedBox(width: R.gap),
-        tile('meet', '找人聊天', '联系一个真人', PeoplePage(store: s)),
+        tile('p_cafe', '找人聊天', '联系一个真人', PeoplePage(store: s)),
       ]),
       const SizedBox(height: R.gap),
       Glass(

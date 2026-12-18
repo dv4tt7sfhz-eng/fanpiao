@@ -14,6 +14,10 @@ const kTitanGradient = LinearGradient(
   colors: [Color(0xFFFFFFFF), Color(0xFFD5DAE0), Color(0xFF9CA3AC), Color(0xFFE4E8EC)],
   stops: [0, 0.38, 0.72, 1],
 );
+/// 2.7.1 生图质感：真的拉丝钛金属照片（扩散模型生成），按钮、勾选框、时间线的点都铺这张图，不再用代码渐变
+const kTitanImage = DecorationImage(image: AssetImage('assets/scifi/tex_titan.webp'), fit: BoxFit.cover, alignment: Alignment(0, -0.62));
+/// 深色玻璃卡片底下垫的一层烟熏玻璃质感（生成图）
+const kGlassImage = DecorationImage(image: AssetImage('assets/scifi/tex_glass.webp'), fit: BoxFit.cover, opacity: 0.55);
 const kGood = Color(0xFF2E9D5B); // 点缀绿：完成、营养
 const kNeutral = Color(0xFF9AA0A6);
 

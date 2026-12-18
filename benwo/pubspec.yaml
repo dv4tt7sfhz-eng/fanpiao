@@ -71,6 +71,7 @@ flutter:
     - assets/3d/
     - assets/3d/icons/
     - assets/scifi/
+    - assets/scifi/icons/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

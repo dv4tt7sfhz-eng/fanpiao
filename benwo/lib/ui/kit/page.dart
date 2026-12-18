@@ -31,8 +31,9 @@ class AppCanvas extends StatelessWidget {
                 child: Transform.scale(
                   scale: 1.06,
                   child: Image.asset(
-                    asset3d(t.dark ? 'bg_dark' : 'bg_light'),
+                    t.dark ? scifi('bg_space') : asset3d('bg_light'),
                     fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
                     gaplessPlayback: true,
                     errorBuilder: (_, _, _) => _CodeAura(dark: t.dark),
                   ),

@@ -100,7 +100,15 @@ class _ShareCardPageState extends State<ShareCardPage> {
             padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
             // 科幻钛银：深空黑卡片 + 极细银边（存到相册里也是这个样子）
             decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A1D23), Color(0xFF07080B)]),
+              color: const Color(0xFF07080B),
+              // 2.7.1：底图是生成的弯曲钛金属板（不再是代码渐变）
+              image: const DecorationImage(
+                image: AssetImage('assets/scifi/share_bg.webp'),
+                fit: BoxFit.cover,
+                alignment: Alignment.topRight,
+                // 压暗一些，让上面的数字看得清
+                colorFilter: ColorFilter.mode(Color(0x8C000000), BlendMode.srcATop),
+              ),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: const Color(0x4DDCE3EA), width: 0.8),
             ),

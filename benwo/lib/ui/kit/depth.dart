@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sensors_plus/sensors_plus.dart';
@@ -223,7 +222,8 @@ class ScifiArt extends StatelessWidget {
   }
 }
 
-/// 小 3D 图标（入口用）：assets/3d/icons/名字.webp；图还没有时用玻璃圆片 + 线条图标
+/// 小 3D 图标（入口用）：2.7.1 起是扩散模型生成的钛银立体图标（assets/scifi/icons/名字.webp，透明底），
+/// 深色浅色都用这套；图缺了才退回代码画的玻璃圆片 + 线条图标
 class Icon3D extends StatelessWidget {
   final String name;
   final IconData fallback;
@@ -232,18 +232,19 @@ class Icon3D extends StatelessWidget {
   const Icon3D(this.name, {super.key, required this.fallback, this.size = 44, this.color = kRed});
 
   @override
-  Widget build(BuildContext context) => Bw.of(context).dark
-      // 科幻钛银：旧的 3D 图标是橙色的，深色下统一用钛银玻璃片 + 线条图标
-      ? GlassToken(icon: fallback, size: size, color: color)
-      : Image.asset(
-        'assets/3d/icons/$name.webp',
+  Widget build(BuildContext context) => Image.asset(
+        scifiIcon(name),
         width: size,
         height: size,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
         errorBuilder: (_, _, _) => GlassToken(icon: fallback, size: size, color: color),
       );
 }
+
+/// 生成的钛银图标、徽章：assets/scifi/icons/名字.webp
+String scifiIcon(String name) => 'assets/scifi/icons/$name.webp';
 
 /// 代码画的玻璃圆片 + 图标（3D 图标还没到时的替身，也用在列表里）
 class GlassToken extends StatelessWidget {
@@ -280,79 +281,38 @@ class GlassToken extends StatelessWidget {
   }
 }
 
-/// 代码画的玻璃球（3D 图没到时的替身；fill 给数字时，球里有橙色液体到这个高度）
+/// 进度球：两张生成图叠起来——空的玻璃球（orb_empty）打底，发光的满球（orb_full）从下往上露出 fill 那么高。
+/// fill 为空时直接是整颗发光的球。（2.7.1 起不再用代码画渐变）
 class GlassOrb extends StatelessWidget {
   final double size;
   final double? fill;
   const GlassOrb({super.key, required this.size, this.fill});
-  @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _OrbPainter(fill, Bw.of(context).dark));
-}
-
-class _OrbPainter extends CustomPainter {
-  final double? fill;
-  final bool dark;
-  _OrbPainter(this.fill, this.dark);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final r = size.width / 2;
-    final c = Offset(r, r);
-    final ball = Rect.fromCircle(center: c, radius: r);
-    // 接触阴影
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(r, size.height * 0.98), width: r * 1.3, height: r * 0.18),
-      Paint()
-        ..color = const Color(0x336B2A12)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-    );
-    // 玻璃本体（淡）
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = ui.Gradient.radial(c.translate(-r * 0.3, -r * 0.35), r * 1.25, [
-          Colors.white.withValues(alpha: dark ? 0.18 : 0.75),
-          const Color(0xFFE4EAF0).withValues(alpha: dark ? 0.10 : 0.35),
-          const Color(0xFF8EC5FF).withValues(alpha: dark ? 0.08 : 0.2),
-        ], [0, 0.7, 1]),
-    );
-    // 液体 / 发光内核
+  Widget build(BuildContext context) {
+    Widget img(String n) => Image.asset(scifi(n), width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium, gaplessPlayback: true);
     final lvl = fill;
-    canvas.save();
-    canvas.clipPath(Path()..addOval(ball.deflate(r * 0.06)));
-    if (lvl == null) {
-      canvas.drawCircle(
-        c.translate(0, r * 0.05),
-        r * 0.62,
-        Paint()..shader = ui.Gradient.radial(c.translate(0, r * 0.05), r * 0.62, [const Color(0xFFFFFFFF), kRed.withValues(alpha: 0.85), kRed.withValues(alpha: 0)], [0, 0.55, 1]),
-      );
-    } else {
-      final top = size.height * (0.94 - 0.88 * lvl.clamp(0.0, 1.0));
-      final liquid = Rect.fromLTRB(0, top, size.width, size.height);
-      canvas.drawRect(
-        liquid,
-        Paint()..shader = ui.Gradient.linear(liquid.topCenter, liquid.bottomCenter, [const Color(0xFFF4F6F8), kRed, kTitanDark], [0, 0.4, 1]),
-      );
-      canvas.drawOval(Rect.fromLTRB(r * 0.08, top - r * 0.06, size.width - r * 0.08, top + r * 0.06), Paint()..color = const Color(0xFFFFFFFF));
-    }
-    canvas.restore();
-    // 高光和边缘
-    canvas.drawOval(
-      Rect.fromLTWH(r * 0.32, r * 0.18, r * 0.62, r * 0.36),
-      Paint()
-        ..shader = ui.Gradient.linear(Offset(0, r * 0.18), Offset(0, r * 0.54), [Colors.white.withValues(alpha: 0.85), Colors.white.withValues(alpha: 0)]),
-    );
-    canvas.drawCircle(
-      c,
-      r - 0.75,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..shader = ui.Gradient.linear(ball.topLeft, ball.bottomRight, [Colors.white.withValues(alpha: 0.95), Colors.white.withValues(alpha: 0.15)]),
+    if (lvl == null) return SizedBox.square(dimension: size, child: img('orb_full'));
+    // 球在图里大约占 4%~96% 的高度，液面按这个范围换算
+    final h = (0.04 + 0.92 * lvl.clamp(0.0, 1.0));
+    return SizedBox.square(
+      dimension: size,
+      child: Stack(fit: StackFit.expand, children: [
+        img('orb_empty'),
+        ClipRect(
+          clipper: _BottomClip(h),
+          child: img('orb_full'),
+        ),
+      ]),
     );
   }
+}
 
+class _BottomClip extends CustomClipper<Rect> {
+  final double frac;
+  const _BottomClip(this.frac);
   @override
-  bool shouldRepaint(_OrbPainter old) => old.fill != fill || old.dark != dark;
+  Rect getClip(Size s) => Rect.fromLTRB(0, s.height * (1 - frac), s.width, s.height);
+  @override
+  bool shouldReclip(_BottomClip old) => old.frac != frac;
 }
