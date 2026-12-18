@@ -74,20 +74,24 @@ struct Table3D: UIViewRepresentable {
         let top = SCNCylinder(radius: 2.0, height: 0.12)
         top.radialSegmentCount = 96
         top.materials = [Kit3D.plain(UIColor(white: 0.1, alpha: 1), rough: 0.3, metal: 0.25)]
-        s.rootNode.addChildNode(SCNNode(geometry: top))
+        let topN = SCNNode(geometry: top); topN.name = "proc"
+        s.rootNode.addChildNode(topN)
         let rim = SCNTorus(ringRadius: 2.0, pipeRadius: 0.05)
         rim.ringSegmentCount = 96
         rim.materials = [Kit3D.metal(EmblemBuild.gold)]
-        s.rootNode.addChildNode(SCNNode(geometry: rim))
+        let rimN = SCNNode(geometry: rim); rimN.name = "proc"
+        s.rootNode.addChildNode(rimN)
         // 转盘：深色玻璃 + 一圈金边，慢慢转
         let susan = SCNNode()
         let disc = SCNCylinder(radius: 1.3, height: 0.05)
         disc.radialSegmentCount = 96
         disc.materials = [Kit3D.plain(UIColor(white: 0.17, alpha: 1), rough: 0.12, metal: 0.4)]
-        susan.addChildNode(SCNNode(geometry: disc))
+        let discN = SCNNode(geometry: disc); discN.name = "proc"
+        susan.addChildNode(discN)
         let srim = SCNTorus(ringRadius: 1.3, pipeRadius: 0.025)
         srim.materials = [Kit3D.metal(EmblemBuild.gold)]
-        susan.addChildNode(SCNNode(geometry: srim))
+        let srimN = SCNNode(geometry: srim); srimN.name = "proc"
+        susan.addChildNode(srimN)
         susan.position = SCNVector3(0, 0.09, 0)
         susan.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 26)))
         s.rootNode.addChildNode(susan)
@@ -95,6 +99,15 @@ struct Table3D: UIViewRepresentable {
         _ = Kit3D.camera(s, pos: SCNVector3(0, 2.7, 4.1), look: SCNVector3(0, -0.1, 0), fov: 38)
         v.scene = s
         c.set(plates, animated: false)
+        // 6.22 换成 Blender 转盘桌（钛底座 + 磨砂转盘）：模型自带的碗拿掉，盘子还是按人数一个个落下来
+        let root = s.rootNode
+        SceneModels.requestWidth("ti_table", width: 4.1, topY: 0.1, drop: ["_Bowl_"]) { [weak susan] m, _ in
+            guard let susan else { return }
+            root.childNodes(passingTest: { n, _ in n.name == "proc" }).forEach { $0.removeFromParentNode() }
+            root.addChildNode(m)
+            let rotor = SceneModels.parts(m, ["Frosted_Rotor", "Walnut_Inlay"])
+            if !rotor.isEmpty { _ = SceneModels.regroup(rotor, under: susan, named: "rotor") }
+        }
         return v
     }
 

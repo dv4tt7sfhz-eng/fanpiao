@@ -131,6 +131,17 @@ struct LotTube3D: UIViewRepresentable {
         c.shake = shake
         c.pop = pop
         holder.runAction(.repeatForever(.sequence([.rotateBy(x: 0, y: 0.25, z: 0, duration: 2.5), .rotateBy(x: 0, y: -0.25, z: 0, duration: 2.5)])), forKey: "idle")
+        // 6.22 换成 Blender 签筒（17 根签是分开的零件，照样能一根根跳出来）
+        SceneModels.request("ti_lottery", height: 2.6, bottom: SCNVector3(0, -1.05, 0)) { [weak c, weak holder] m, k in
+            guard let c, let holder else { return }
+            let ss = SceneModels.parts(m, ["Bamboo_"])
+            guard !ss.isEmpty else { return }
+            holder.childNodes.forEach { $0.removeFromParentNode() }
+            holder.addChildNode(m)
+            c.sticks = ss
+            c.raised = nil
+            c.unit = 1 / k
+        }
         return v
     }
 
@@ -148,7 +159,7 @@ struct LotTube3D: UIViewRepresentable {
             }
             c.holder?.runAction(.sequence(acts))
             for st in c.sticks {
-                let up = SCNAction.moveBy(x: 0, y: CGFloat.random(in: 0.05...0.18), z: 0, duration: 0.1)
+                let up = SCNAction.moveBy(x: 0, y: CGFloat.random(in: 0.05...0.18) * c.unit, z: 0, duration: 0.1)
                 st.runAction(.sequence([.wait(duration: Double.random(in: 0...0.2)), up, up.reversed()]))
             }
         }
@@ -156,11 +167,11 @@ struct LotTube3D: UIViewRepresentable {
             c.pop = pop
             // 上一根落回去，再跳出一根新的
             if let old = c.raised {
-                let down = SCNAction.moveBy(x: 0, y: -1.3, z: 0, duration: 0.2); down.timingMode = .easeIn
+                let down = SCNAction.moveBy(x: 0, y: -1.3 * c.unit, z: 0, duration: 0.2); down.timingMode = .easeIn
                 old.runAction(down)
             }
             guard let st = c.sticks.randomElement() else { return }
-            let up = SCNAction.moveBy(x: 0, y: 1.3, z: 0, duration: 0.32); up.timingMode = .easeOut
+            let up = SCNAction.moveBy(x: 0, y: 1.3 * c.unit, z: 0, duration: 0.32); up.timingMode = .easeOut
             let wob = SCNAction.sequence([.rotateBy(x: 0.18, y: 0, z: 0, duration: 0.12), .rotateBy(x: -0.18, y: 0, z: 0, duration: 0.2)])
             st.runAction(.group([up, wob]))
             c.raised = st
@@ -173,6 +184,8 @@ struct LotTube3D: UIViewRepresentable {
         var raised: SCNNode?
         var shake = 0
         var pop = 0
+        /// 换成模型后，签在模型里的 1 个单位 = 场景里多少（模型被缩放过）
+        var unit: CGFloat = 1
     }
 }
 
@@ -243,6 +256,20 @@ struct CookPot3D: UIViewRepresentable {
         c.lid = lid
         c.steam = steam
         c.apply(cooking)
+        // 6.22 换成 Blender 电锅（玻璃锅盖、钛锅身、底座）：锅盖的几个零件并成一个节点，照样一跳一跳
+        SceneModels.request("ti_cooker", height: 1.7, bottom: SCNVector3(0, -0.75, 0)) { [weak c, weak holder] m, _ in
+            guard let c, let holder else { return }
+            holder.childNodes.filter { $0 !== c.steam }.forEach { $0.removeFromParentNode() }
+            holder.addChildNode(m)
+            let lidParts = SceneModels.parts(m, ["Tempered_Glass", "Rolled_Lid_Rim", "Lid_Knob", "Lid_Seal", "Knob_Collar", "Knob_Seal", "Steam_Vent"])
+            if !lidParts.isEmpty {
+                let g = SceneModels.regroup(lidParts, under: holder, named: "lid")
+                let (_, mx) = SceneModels.bounds(holder)
+                c.steam?.position = SCNVector3(0, mx.y + 0.15, 0)
+                c.lid = g
+                let was = c.on; c.on = nil; c.apply(was ?? false)
+            }
+        }
         return v
     }
 

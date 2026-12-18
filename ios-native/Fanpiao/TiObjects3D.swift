@@ -534,6 +534,8 @@ enum TiModels {
         .push: ("ti_push", 0.18, 0.3), .diff: ("ti_diff", 0.75, 0), .settings: ("ti_settings", 1.15, 0),
         .value: ("ti_value", 1.1, 0), .water: ("ti_water", 0.25, 0), .stock: ("ti_stock", 0.2, -0.5),
         .style: ("ti_pane", 1.05, 0.3),
+        // 6.22 科幻模型：我的 = 陀螺仪，专属功能 = 发光芯片
+        .me: ("ti_gyro", 0.3, 0.5), .perks: ("ti_chip", 0.95, 0.55),
     ]
     private static var cache: [String: SCNNode] = [:]
 

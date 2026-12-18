@@ -1,194 +1,91 @@
-import Foundation
+import SceneKit
 
-// 4.5 场景页要的数据（引擎 core/scene.js 算好给过来）
+/// 6.22 场景里的代码物件换成 Blender 模型（零件分开命名，能单独动）。
+/// 后台读 USDZ（同步读会在模拟器上卡死），读好前先显示代码拼的，读好了当场换上。
+enum SceneModels {
+    private static let lock = NSLock()
+    private static var cache: [String: SCNNode] = [:]
+    private static var pending: Set<String> = []
 
-struct MoneyVM: Codable, Hashable, Sendable {
-    var month: Double
-    var payday: Double
-    var start: String
-    var end: String
-    var total: Double
-    var left: Double
-    var elapsed: Double
-    var spent: Double
-    var can: Double
-    var avg: Double
-    var leftMoney: Double
-    var todayCash: Double
-    /// daily（没设每月饭钱）/ ok / fast（花得快）/ tight（月底钱紧）/ spare（月底有剩）
-    var state: String
-    var isPayday: Bool
-    // 6.9
-    var todayLeft: Double?
-    var pace: Double?
-    var perDay: Double?
-    /// 按这几天的速度，钱花到哪天用完（"" = 撑得到发生活费）
-    var runout: String?
-    var auto: String?
-    var rec: String?
-    var days: [DayCash]?
-    var bought: Double?
-}
+    private static func cached(_ f: String) -> SCNNode? { lock.lock(); defer { lock.unlock() }; return cache[f] }
 
-struct DayCash: Codable, Hashable, Sendable {
-    var d: String
-    var cash: Double
-}
-
-/// 6.9 钱的那一页
-struct MoneyPageVM: Codable, Hashable, Sendable {
-    struct Learned: Codable, Hashable, Sendable, Identifiable {
-        var id: String, n: String, u: String, was: Double, now: Double, times: Double, last: Double, d: String
+    /// 读好后在主线程回调：模型（已复制）按 height 归一化、底部中心放在 bottom
+    static func request(_ file: String, height: Float, bottom: SCNVector3, done: @escaping (_ model: SCNNode, _ scale: Float) -> Void) {
+        lock.lock(); let busy = pending.contains(file); pending.insert(file); lock.unlock()
+        DispatchQueue.global(qos: .userInitiated).async {
+            if !busy, cached(file) == nil, let url = Bundle.main.url(forResource: file, withExtension: "usdz"),
+               let sc = try? SCNScene(url: url, options: [.checkConsistency: false]) {
+                let n = SCNNode()
+                for c in sc.rootNode.childNodes where c.camera == nil && c.light == nil { n.addChildNode(c) }
+                lock.lock(); cache[file] = n; lock.unlock()
+            }
+            var tries = 0
+            while cached(file) == nil && tries < 100 { Thread.sleep(forTimeInterval: 0.1); tries += 1 }
+            DispatchQueue.main.async {
+                guard let base = cached(file) else { return }
+                let m = base.clone()
+                let (mn, mx) = bounds(m)
+                let h = mx.y - mn.y
+                guard h > 0 else { return }
+                let k = height / h
+                let wrap = SCNNode()
+                m.scale = SCNVector3(k, k, k)
+                m.position = SCNVector3(bottom.x - (mn.x + mx.x) / 2 * k, bottom.y - mn.y * k, bottom.z - (mn.z + mx.z) / 2 * k)
+                wrap.addChildNode(m)
+                done(wrap, k)
+            }
+        }
     }
-    struct Tomorrow: Codable, Hashable, Sendable {
-        var d: String, cash: Double, p: Double, kcal: Double, n: Double, brunch: Bool
+
+    /// 读好后按宽度（x 方向）归一化，先去掉 drop 里的零件再量；最高点放在 topY
+    static func requestWidth(_ file: String, width: Float, topY: Float, drop: [String] = [], done: @escaping (_ model: SCNNode, _ scale: Float) -> Void) {
+        request(file, height: 1, bottom: SCNVector3(0, 0, 0)) { wrap, _ in
+            parts(wrap, drop).forEach { $0.removeFromParentNode() }
+            guard let m = wrap.childNodes.first else { return }
+            m.scale = SCNVector3(1, 1, 1); m.position = SCNVector3(0, 0, 0)
+            let (mn, mx) = bounds(m)
+            let w = mx.x - mn.x
+            guard w > 0 else { return }
+            let k = width / w
+            m.scale = SCNVector3(k, k, k)
+            m.position = SCNVector3(-(mn.x + mx.x) / 2 * k, topY - mx.y * k, -(mn.z + mx.z) / 2 * k)
+            done(wrap, k)
+        }
     }
-    struct Today: Codable, Hashable, Sendable { var cash: Double, plan: Double }
-    var money: MoneyVM
-    var learned: [Learned]
-    var low: [LowStock]
-    var tomorrow: Tomorrow?
-    var autoSave: Bool
-    var brunch: Bool
-    var today: Today
-}
 
-/// 6.9 晚上：明天已经排好的
-struct TomorrowPeekVM: Codable, Hashable, Sendable {
-    struct M: Codable, Hashable, Sendable, Identifiable { var slot: String, name: String, cash: Double, p: Double, items: [String]; var id: String { slot } }
-    var d: String, cash: Double, p: Double, kcal: Double, meals: [M], brunch: Bool
-}
+    /// 名字里含某段文字的零件
+    static func parts(_ root: SCNNode, _ keys: [String]) -> [SCNNode] {
+        root.childNodes { n, _ in
+            guard let name = n.name else { return false }
+            return keys.contains { name.contains($0) }
+        }
+    }
 
-struct DayFlags: Codable, Hashable, Sendable {
-    var train: String?
-    var early: Bool?
-    var sick: Bool?
-}
+    /// 把零件挪到一个新节点下，保持它们在世界里的位置不变
+    static func regroup(_ nodes: [SCNNode], under parent: SCNNode, named: String) -> SCNNode {
+        let g = SCNNode(); g.name = named
+        parent.addChildNode(g)
+        for n in nodes {
+            let t = n.worldTransform
+            n.removeFromParentNode()
+            g.addChildNode(n)
+            n.setWorldTransform(t)
+        }
+        return g
+    }
 
-struct FeastVM: Codable, Hashable, Sendable {
-    var slot: String
-    var done: Bool
-}
-
-struct LowStock: Codable, Hashable, Sendable, Identifiable {
-    var id: String
-    var n: String
-    var left: Double
-    var days: Double
-    var u: String
-    /// 6.9 还有几天过期（没记保质期是 nil）
-    var exp: Double?
-}
-
-/// 现在是哪个场景
-struct NowVM: Codable, Hashable, Sendable {
-    var key: String
-    var slot: String
-    var upcoming: Bool
-    var startH: Double
-    var missing: [String]
-    var money: MoneyVM
-    var flags: DayFlags
-    var feast: FeastVM?
-    var ok: Bool
-    var busy: Bool
-    var away: Bool
-    var gap: Double
-    var sunday: Bool
-    var weekCash: Double
-    var weekDays: Double
-    var stockLow: [LowStock]
-    var sameOk: Bool
-    var picked: [String: String]
-    var hour: Double
-    var sick: Bool
-}
-
-struct PlanLine: Codable, Hashable, Sendable {
-    var n: String
-    var qtyText: String
-    var u: String
-    var kcal: Double
-    var p: Double
-    var cash: Double
-    var stk: Bool
-    var done: Bool
-}
-
-struct PlanMeal: Codable, Hashable, Sendable, Identifiable {
-    var slot: String
-    var name: String
-    var items: [PlanLine]
-    var kcal: Double
-    var p: Double
-    var cash: Double
-    var id: String { slot }
-}
-
-/// 早上的一个价位（省钱版 / 刚好 / 吃好点 / 和昨天一样）
-struct TierVM: Codable, Hashable, Sendable, Identifiable {
-    var key: String
-    var n: String
-    var budget: Double
-    var meals: [PlanMeal]
-    var kcal: Double
-    var p: Double
-    var cash: Double
-    var stockN: Double
-    var ok: Bool
-    /// 6.9 占「今天能花」的百分之几（75 / 100 / 130）
-    var pct: Double?
-    var id: String { key }
-}
-
-struct TiersVM: Codable, Hashable, Sendable {
-    var tiers: [TierVM]
-    var same: TierVM?
-    var protein: Double
-    var kcal: Double
-    var can: Double
-    // 6.9 推荐哪一档（花得快、月底钱紧时是省钱版）
-    var rec: String?
-    var state: String?
-    var month: Double?
-    var left: Double?
-}
-
-/// 饭点：这一顿的一个选择
-struct OptVM: Codable, Hashable, Sendable, Identifiable {
-    var key: String
-    var n: String
-    var sub: String
-    var meal: PlanMeal
-    var id: String { key }
-}
-
-struct OptsVM: Codable, Hashable, Sendable {
-    var slot: String
-    var mode: String
-    var opts: [OptVM]
-}
-
-struct BuyItem: Codable, Hashable, Sendable, Identifiable {
-    var id: String
-    var n: String
-    var u: String
-    var qty: Double
-    var price: Double
-    var cost: Double
-    var gpy: Double
-    var why: String
-}
-
-struct MonthPlanVM: Codable, Hashable, Sendable {
-    var money: MoneyVM
-    var buy: [BuyItem]
-    var total: Double
-    var ship: Double
-    var protein: Double
-}
-
-struct StateWith<V: Decodable & Sendable>: Decodable, Sendable {
-    var S: String
-    var v: V
+    static func bounds(_ root: SCNNode) -> (SCNVector3, SCNVector3) {
+        var mn = SCNVector3(Float.greatestFiniteMagnitude, .greatestFiniteMagnitude, .greatestFiniteMagnitude)
+        var mx = SCNVector3(-Float.greatestFiniteMagnitude, -.greatestFiniteMagnitude, -.greatestFiniteMagnitude)
+        root.enumerateHierarchy { n, _ in
+            guard n.geometry != nil else { return }
+            let (a, b) = n.boundingBox
+            for x in [a.x, b.x] { for y in [a.y, b.y] { for z in [a.z, b.z] {
+                let p = root.convertPosition(SCNVector3(x, y, z), from: n)
+                mn = SCNVector3(min(mn.x, p.x), min(mn.y, p.y), min(mn.z, p.z))
+                mx = SCNVector3(max(mx.x, p.x), max(mx.y, p.y), max(mx.z, p.z))
+            } } }
+        }
+        return (mn, mx)
+    }
 }
