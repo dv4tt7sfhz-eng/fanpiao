@@ -107,25 +107,30 @@ extension View {
 struct CardArt: View {
     let name: String
     let r: CGFloat
-    var strength: Double = 0.85
+    var strength: Double = 1
     var body: some View {
         if let ui = UIImage(named: name) {
             let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
-            Color.clear
-                .overlay { Image(uiImage: ui).resizable().scaledToFill() }
-                .clipShape(shape)
-                .mask(LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0), .init(color: .black.opacity(0.7), location: 0.55), .init(color: .black, location: 1)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .opacity(strength)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            // 6.18.4 图贴着右下角铺（又宽又矮的卡片不会把右下角的钛币、水波裁掉），提亮一点，左上只压暗一半
+            GeometryReader { g in
+                Image(uiImage: ui).resizable().scaledToFill()
+                    .frame(width: g.size.width, height: g.size.height, alignment: .bottomTrailing)
+                    .clipped()
+            }
+            .contrast(1.25).brightness(0.05).saturation(1.15)
+            .clipShape(shape)
+            .mask(LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .black.opacity(0.9), location: 0.5), .init(color: .black, location: 1)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .opacity(strength)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 }
 
 extension View {
     /// 放在 .glassCard 前面：图就在卡片底色之上、内容之下（钛银、黑金两种界面都看得到）
-    func cardArt(_ name: String?, r: CGFloat, strength: Double = 0.85) -> some View {
+    func cardArt(_ name: String?, r: CGFloat, strength: Double = 1) -> some View {
         self.background { if let name { CardArt(name: name, r: r, strength: strength) } }
     }
 }
