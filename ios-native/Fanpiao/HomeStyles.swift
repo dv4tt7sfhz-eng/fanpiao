@@ -177,7 +177,8 @@ struct HomeStyled: View {
         return HomeStyle(rawValue: stored) ?? .bento
     }
 
-    var body: some View {
+    /// 6.26 首页暖色：只给首页的内容和底打开（弹出来的页面不受影响）。单独拆出来，整条修饰太长编译器算不过来
+    private var scroller: some View {
         ScrollView {
             if let h = model.home, model.hasProfile {
                 content(h)
@@ -186,9 +187,12 @@ struct HomeStyled: View {
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .softEdges()
-        .background { if Warm.on { WarmBG() } else { HSBG(style: style).depthParallax(18) } }
-        // 6.26 首页暖色：只给首页的内容和底打开（弹出来的页面不受影响）
+        .background(HSBackground(style: style))
         .environment(\.warmUI, Warm.on)
+    }
+
+    var body: some View {
+        scroller
         // 6.1 ISFP 夜晚暖光：晚上 9 点以后整页偏暖、不刺眼
         .overlay {
             if Perk.warmNight.on, model.hour >= 21 || model.hour < 5 {
@@ -486,6 +490,14 @@ extension View {
                 }
             }
         }
+    }
+}
+
+/// 首页的底：暖色首页是暖近黑，否则是原来的
+struct HSBackground: View {
+    let style: HomeStyle
+    var body: some View {
+        if Warm.on { WarmBG() } else { HSBG(style: style).depthParallax(18) }
     }
 }
 
