@@ -747,60 +747,13 @@ struct AllPerks: View {
     @Environment(AppModel.self) private var model
     let h: HomeVM
     let d: DayPlan
-    @State private var open: Perk?
-    @State private var bump = 0
 
     var body: some View {
         SheetFrame(title: "专属功能") {
             EmblemHeader(kind: .perks, height: 150)
-            Text("每种饭票人格都有自己的专属功能，你的排在最前面。别的类型的也能打开用。").font(.system(size: 14)).foregroundStyle(PS.ink2)
-            // 自己的类型排第一个
-            ForEach(Persona.types.filter { $0.code == Persona.code } + Persona.types.filter { $0.code != Persona.code }) { t in
-                let ps = Perk.allCases.filter { $0.owner == t.code }
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(t.code).font(.system(size: 14, weight: .black, design: .rounded)).foregroundStyle(.white)
-                        Text(t.name).font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink2)
-                        if t.code == Persona.code { Text("你").font(.system(size: 11, weight: .heavy)).foregroundStyle(PS.onRed).padding(.horizontal, 7).padding(.vertical, 2).background(PS.red, in: Capsule()) }
-                    }
-                    ForEach(ps) { p in row(p) }
-                }
-            }
+            // 6.19 学 Norg 的计划库：16 种人格的大图卡横着滑，点进去整页大图开头（PerksGallery.swift）
+            PerksGallery(h: h, d: d)
         }
-        .sheet(item: $open) { p in PerkSheet(perk: p, h: h, d: d).environment(model).presentationDetents([.medium, .large]).zoomFrom("perkrow-\(p.rawValue)") }
-    }
-
-    /// 6.6 能打开的一行是按钮：按下去陷进去，页面从这一行放大出来
-    @ViewBuilder
-    private func row(_ p: Perk) -> some View {
-        if p.isToggle {
-            rowBody(p)
-        } else {
-            Button { open = p } label: { rowBody(p) }
-                .buttonStyle(.press(0.97))
-                .zoomSource(id: "perkrow-\(p.rawValue)", radius: 18)
-        }
-    }
-
-    private func rowBody(_ p: Perk) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: p.icon).font(.system(size: 16, weight: .bold)).foregroundStyle(hx(p.color))
-                .frame(width: 40, height: 40).background(hx(p.color).opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .symbolEffect(.bounce, value: bump)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(p.name).font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
-                Text(p.sub).font(.system(size: 12)).foregroundStyle(PS.ink2)
-            }
-            Spacer(minLength: 0)
-            if p.isToggle {
-                Toggle("", isOn: Binding(get: { p.on }, set: { UserDefaults.standard.set($0, forKey: p.key); bump += 1 })).labelsHidden()
-            } else {
-                Image(systemName: "chevron.right").foregroundStyle(PS.ink3)
-            }
-        }
-        .padding(12)
-        .glassCard(cornerRadius: 18, interactive: !p.isToggle)
-        .contentShape(Rectangle())
     }
 }
 
