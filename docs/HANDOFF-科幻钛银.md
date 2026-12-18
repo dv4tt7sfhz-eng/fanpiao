@@ -32,6 +32,7 @@
 | 12-18 21:40 | Duet | 2.9「苹果配色、去 AI 味」：深色改成苹果系统色（纯黑底、卡片 #1C1C1E、分割线 #38383A、次要字 #98989F），去掉卡片烟熏玻璃纹理、深空背景、按钮和圆点的蓝色发光、文字发光；38 个图标和环/球贴图去掉大部分颜色；6 张页面大图（今天、计划、守护、成长、报告、我的）换成 Blender 渲染的「苹果官网产品图」：黑底 + 黑色镜面地面 + 一个钛金属物体（球和底座、台阶、挂锁、石头和银色嫩芽、沙漏、钛板），不发光；其余生成图去掉蓝光；进度球液体和波浪从蓝光改成中性白银，3D 图重渲染。analyze 无问题、38 个测试全过；效果图 `docs/scifi-preview/v29_*.jpg`，等用户确认 |
 
 | 12-18 23:40 | Duet | 2.9.1「苹果多色 + 会动 + 写实」：每页一个苹果强调色（今天橙、计划蓝、守护绿、成长薄荷、报告紫、我的粉），按钮和勾选框也用这一页的颜色，不再铺钛金属；所有 3D 模型用新脚本 `tools/blender/real.py` 按 3D 电影风格重做成写实场景（木桌、陶瓷、玻璃、植物、烛火、暖光、景深），而且全部会动（20 张循环动图 webp）；删掉 14 张没用到的旧图，素材总共只多约 1.2MB。analyze 无问题、38 个测试全过、15 页截图过；效果图 `docs/scifi-preview/v291_00|01.jpg`，录屏 `v291_pages.mp4`（4 个页面）、`v291_models.mp4`（16 个模型合集），等用户确认 |
+| 12-19 00:05 | Duet | 2.9.2「小图标、徽章、分享卡也写实」：用户说「不断迭代今晚不能停」。22 个图标 + 14 个徽章全部换成 3D 电影写实小物件（陶瓷、木头、黄铜、纸、苔藓、烛火），徽章统一成「橡木圆台 + 黄铜边 + 上面一个小物件」；分享卡底图换成夜里书桌（蜡烛、笔记本、热茶、窗外城市灯光），上半张预先压暗和柔化，数字清楚。analyze 无问题、38 个测试全过、15 页截图过；效果图 `docs/scifi-preview/v292_00.jpg`、图标合集 `v292_icons.jpg`，等用户确认 |
 ## 注意
 - 签名文件（`benwo/android/key.properties` + 签名文件）不在仓库里。Duet 这边打不出能覆盖安装的正式包；正式包需要在用户电脑上用原签名打。
 - 生图网站：绘境 huijing.monvqu.xyz（gpt-image-2.5，约 $0.01/张），不充值。
@@ -120,3 +121,11 @@
   - 用法：`SAMPLES=64 FRAMES=14 blender -b -P real.py -- cover_today 输出目录`（`PREVIEW=1` 出一帧小图）。每个场景返回 `anim(t,k)`，`loop` 首尾相接、`pingpong` 来回。
   - 后期：`python3 tools/blender/anim_post.py scene 帧目录 out.webp [宽 高] [--loop]`（缩小 + 电影暗角）；透明底模型 `obj 帧目录 out.webp 360 [--loop]`。都出 110ms/帧的循环动图 webp，`Image.asset` 直接播放。
 - 代码：`PrimaryButton` 默认填这一页的 `PageTint` 颜色（黄、薄荷这类亮色配黑字），今天/习惯/计划的勾选圆点也一样；`kTitanImage`、`kGlassImage` 和 `tex_titan`、`tex_glass` 删掉。`renderFor` 的 `meet_bubbles→meet`；进度球只留双数档；删掉没用到的 `render/bubbles`、`orb_01/03/05/07/09`、`scifi/ring_dim|ring_glow|blank|read|meet|lock`；「卡住了？」冲动冲浪卡片 `scifi/urge.webp` 换成桌面版水波碗（`art_wave`）；`shots_test.dart` 支持 `SHOTS_ANIM=N` 连拍 N 帧做录屏。
+
+## 2.9.2 小图标、徽章、分享卡也写实
+
+- 用户原话：「不断迭代今晚不能停」。
+- 图标和徽章（`assets/scifi/icons/*.webp`，256px 透明底，名字不变，代码不用改）：在绘境生成 4 张黑底图集（原图在共享文件夹 `benwo/raw/sheet_real_icons1|2.png`、`sheet_real_badges.png`、`sheet_real_badges2.png`），用 `tools/cut_icons.py 输出目录` 自动切：按行/列投影找每个物件，从边缘泛洪找黑底，大块纯黑的镂空（耳机头梁、锁扣里面）也挖掉；只有烛火、月亮灯、灯泡这几张保留暖色光晕（半透明 + 提亮），其它不留，免得暗处发白；两个杯子那种「一格两件」会叠在一起放大。`badge_habit_7/21` 用第 4 张图集（和其它徽章同样的橡木圆台）。
+- 图标仍放在 `Icon3D` 的彩色圆角方块上（像 iPhone 设置），写实物件在上面效果不错，没改。徽章没拿到时仍是灰色半透明。
+- 分享卡：`assets/scifi/share_bg.webp` 换成写实夜里书桌（720 宽），上 55% 预先压暗到约一半并轻微模糊；`share_card.dart` 改成 `topCenter` 对齐、压暗从 55% 降到 35%。
+
