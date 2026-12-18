@@ -118,7 +118,7 @@ jobs:
             for r in level badges aiset backup health; do shotx n-$r 26 $H -fpRoute $r $F; done
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
             ls -la ../shots
-            exit 0
+            [[ "$MSG" == *"[m3d]"* || "$MSG" == *"[pbg]"* || "$MSG" == *"[photo]"* ]] || exit 0
           fi
           # 6.22 场景里的物件换成 Blender 模型（签筒、电锅、转盘桌）+ 科幻模型（我的、专属功能）
           if [[ "$MSG" == *"[m3d]"* ]]; then

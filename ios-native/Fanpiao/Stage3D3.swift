@@ -101,12 +101,12 @@ struct Table3D: UIViewRepresentable {
         c.set(plates, animated: false)
         // 6.22 换成 Blender 转盘桌（钛底座 + 磨砂转盘）：模型自带的碗拿掉，盘子还是按人数一个个落下来
         let root = s.rootNode
-        SceneModels.requestWidth("ti_table", width: 4.1, topY: 0.1, drop: ["_Bowl_"]) { [weak susan] m, _ in
+        Scene3DModels.requestWidth("ti_table", width: 4.1, topY: 0.1, drop: ["_Bowl_"]) { [weak susan] m, _ in
             guard let susan else { return }
             root.childNodes(passingTest: { n, _ in n.name == "proc" }).forEach { $0.removeFromParentNode() }
             root.addChildNode(m)
-            let rotor = SceneModels.parts(m, ["Frosted_Rotor", "Walnut_Inlay"])
-            if !rotor.isEmpty { _ = SceneModels.regroup(rotor, under: susan, named: "rotor") }
+            let rotor = Scene3DModels.parts(m, ["Frosted_Rotor", "Walnut_Inlay"])
+            if !rotor.isEmpty { _ = Scene3DModels.regroup(rotor, under: susan, named: "rotor") }
         }
         return v
     }
