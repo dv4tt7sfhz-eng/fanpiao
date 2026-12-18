@@ -140,7 +140,7 @@ struct LotTube3D: UIViewRepresentable {
             holder.addChildNode(m)
             c.sticks = ss
             c.raised = nil
-            c.unit = 1 / k
+            c.unit = CGFloat(1 / k)
         }
         return v
     }
