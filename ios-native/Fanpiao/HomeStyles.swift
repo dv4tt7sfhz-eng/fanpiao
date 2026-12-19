@@ -1322,6 +1322,7 @@ struct HSMarkGlyph: View {
 struct HSReceiptMini: View {
     let D: HSData
     let act: HSAct
+    @Environment(\.warmUI) private var warm
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
@@ -1348,13 +1349,13 @@ struct HSReceiptMini: View {
                 .buttonStyle(.press(0.98))
             }
             Dashes()
-            line("已花", "¥\(Fmt.yuan(D.spent))", Look.ti ? PS.money : .white)
+            line("已花", "¥\(Fmt.yuan(D.spent))", warm ? Warm.money : (Look.ti ? PS.money : .white))
             line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))",
-                 D.overWarn ? PS.warn : PS.money)
+                 D.overWarn ? (warm ? Warm.warn : PS.warn) : (warm ? Warm.money : PS.money))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 24)
-        .background(Zigzag().fill(LinearGradient(colors: [hx(0x1d1d20), hx(0x121214)], startPoint: .top, endPoint: .bottom)))
+        .background(Zigzag().fill(LinearGradient(colors: warm ? [Color(hex: 0x221c16), Color(hex: 0x15110d)] : [hx(0x1d1d20), hx(0x121214)], startPoint: .top, endPoint: .bottom)))
         .overlay(Zigzag().stroke(Color.white.opacity(0.09), lineWidth: 1))
         .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
     }

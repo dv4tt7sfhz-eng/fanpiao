@@ -815,6 +815,7 @@ struct PickTierCard: View {
     @Environment(AppModel.self) private var model
     @Environment(UIState.self) private var ui
     let t: TiersVM
+    @Environment(\.warmUI) private var warm
     /// 5.3 点了哪一档：马上亮起来打个勾，排好以后这张卡片收起来
     @State private var picked: String?
 
@@ -825,7 +826,7 @@ struct PickTierCard: View {
             if (t.month ?? 0) > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("今天能花").font(.system(size: 13)).foregroundStyle(PS.ink2)
-                    Text("¥\(Fmt.yuan(t.can))").font(.system(size: 15, weight: .regular, design: .rounded)).foregroundStyle(Look.ti ? PS.money : PS.ink)
+                    Text("¥\(Fmt.yuan(t.can))").font(.system(size: 15, weight: .regular, design: .rounded)).foregroundStyle(warm ? Warm.money : (Look.ti ? PS.money : PS.ink))
                     Text("· 三档按它的 75% / 100% / 130% 排").font(.system(size: 13)).foregroundStyle(PS.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 if let s = t.state, s == "fast" || s == "tight" {
@@ -848,18 +849,18 @@ struct PickTierCard: View {
                                 Text(x.n).font(.system(size: 15, weight: .heavy)).foregroundStyle(PS.ink).lineLimit(1).minimumScaleFactor(0.8)
                                 if on {
                                     Spacer(minLength: 0)
-                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(PS.done)
+                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(warm ? Warm.done : PS.done)
                                         .transition(.scale(scale: 0.3).combined(with: .opacity))
                                 }
                             }
                             Text("¥\(Fmt.yuan(x.cash))").font(Look.ti ? .system(size: 22, weight: .light, design: .rounded) : .system(size: 20, weight: .black)).foregroundStyle(.white).monospacedDigit()
-                            Text("蛋白 \(Fmt.n(x.p))g").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.pro)
+                            Text("蛋白 \(Fmt.n(x.p))g").font(.system(size: 12, weight: .bold)).foregroundStyle(warm ? Warm.pro : PS.pro)
                             if let p = x.pct, (t.month ?? 0) > 0 {
                                 // 一行写完：推荐的那档前面一颗钱蓝的光点（以前「推荐 · 100% · 按 ¥29」会折成两行，三张卡高低不齐）
                                 HStack(spacing: 4) {
-                                    if rec { Circle().fill(Look.ti ? PS.money : PS.red).frame(width: 5, height: 5).shadow(color: Look.ti ? PS.money : PS.red, radius: 2) }
+                                    if rec { Circle().fill(warm ? Warm.money : (Look.ti ? PS.money : PS.red)).frame(width: 5, height: 5).shadow(color: Look.ti ? PS.money : PS.red, radius: 2) }
                                     Text("\(Int(p))% · ¥\(Fmt.n(x.budget))").font(.system(size: 11, weight: rec ? .semibold : .regular))
-                                        .foregroundStyle(rec ? (Look.ti ? PS.money : PS.red) : PS.ink3)
+                                        .foregroundStyle(rec ? (warm ? Warm.money : (Look.ti ? PS.money : PS.red)) : PS.ink3)
                                         .lineLimit(1).minimumScaleFactor(0.75)
                                 }
                                 .accessibilityLabel(rec ? "推荐，按今天能花的 \(Int(p))%" : "按今天能花的 \(Int(p))%")
@@ -868,7 +869,7 @@ struct PickTierCard: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
                         .background(Look.ti ? (on ? Color.white.opacity(0.12) : Color.white.opacity(0.05)) : (on ? hx(0x3a1a1e) : PS.card2), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? PS.red : (rec && Look.ti ? PS.money.opacity(0.55) : Color.white.opacity(0.08)), lineWidth: on ? 1.5 : 1))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? (warm ? Warm.amber : PS.red) : (rec && Look.ti ? (warm ? Warm.money : PS.money).opacity(0.55) : Color.white.opacity(0.08)), lineWidth: on ? 1.5 : 1))
                         .opacity(picked == nil || on ? 1 : 0.45)
                     }
                     .buttonStyle(.press(0.95))

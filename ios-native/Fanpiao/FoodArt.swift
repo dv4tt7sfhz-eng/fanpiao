@@ -142,12 +142,8 @@ extension View {
 /// 首页「下一顿」卡：这一顿的场景照（早餐 / 午餐 / 晚餐），加餐还是用 6.15 的单样食物照
 enum MealPhotoScene {
     static func name(slot: String, mode: String) -> String? {
-        switch slot {
-        case "b": return "ph_breakfast"
-        case "l": return mode == "cook" ? "ph_dinner" : "ph_lunch"
-        case "d": return mode == "out" ? "ph_lunch" : "ph_dinner"
-        default: return nil
-        }
+        // 6.27 食堂餐盘照片不要了：旧版首页样式也用新的高级碗装减脂餐
+        Warm.meal(slot)
     }
 }
 

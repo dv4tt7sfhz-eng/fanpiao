@@ -113,9 +113,10 @@ jobs:
           # 6.26 首页暖色 + 整张照片卡片：早 / 午 / 晚 / 加餐、往下滑、全部吃完、一张饭票样式、改之前对比
           if [[ "$MSG" == *"[warm]"* ]]; then
             shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
-            shotx w-l 34 $H -fpHour 11.6 -fpEaten b -fpHomeV 1
-            shotx w-b 24 $H -fpHour 7.6 -fpHomeV 1
-            shotx w-d 24 $H -fpHour 17.6 -fpEaten b,l,s -fpHomeV 1
+            shotx w-warmup 40 $H -fpHour 11.6 -fpEaten b -fpHomeV 1
+            shotx w-l 30 $H -fpHour 11.6 -fpEaten b -fpHomeV 1
+            shotx w-b 26 $H -fpHour 7.6 -fpHomeV 1
+            shotx w-d 34 $H -fpHour 17.6 -fpEaten b,l,s -fpHomeV 1
             shotx w-s 24 $H -fpHour 15.2 -fpEaten b,l -fpHomeV 1
             shotx w-scroll 26 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpHomeScroll 520
             shotx w-scroll2 26 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpHomeScroll 1000
