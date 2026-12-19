@@ -149,6 +149,7 @@ struct EQBars: View {
 /// 首页上的音乐小胶囊：点一下放 / 停，点别处打开音乐页（5.9.1 起是完整的音乐页：Apple Music、本地音乐、饭票小曲）
 struct MusicPill: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.warmUI) private var warm
     @State private var box = MusicBox.shared
     @State private var hub = HubPlayer.shared
     @State private var open = LaunchArgs.has("-fpMusic")
@@ -157,7 +158,8 @@ struct MusicPill: View {
         let t = box.current ?? MusicBox.forHour(model.hour)
         let hubOn = hub.active && (hub.playing || !box.playing)
         let on = hubOn ? hub.playing : box.playing
-        let c = Look.gold ? PS.red : (hubOn ? hx(0xe8434c) : hx(t.color))
+        // 6.28 暖色首页：不用彩色和亮银圆，播放键是暖色半透明小圆
+        let c = warm ? Warm.ink : (Look.gold ? PS.red : (hubOn ? hx(0xe8434c) : hx(t.color)))
         Button { open = true } label: {
             HStack(spacing: 8) {
                 ZStack {
@@ -172,13 +174,13 @@ struct MusicPill: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(hubOn ? (hub.current?.title ?? "音乐") : (on ? t.name : "音乐")).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white).lineLimit(1).contentTransition(.opacity)
-                    Text(box.slowLeft.map { "慢慢吃 \(Self.mmss($0))" } ?? (hubOn ? (hub.current?.artist ?? "") : (on ? t.mood : "Apple Music · 本地 · 小曲")))
+                    Text(box.slowLeft.map { "慢慢吃 \(Self.mmss($0))" } ?? (hubOn ? (hub.current?.artist ?? "") : (on ? t.mood : (warm ? t.name : "Apple Music · 本地 · 小曲"))))
                         .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(PS.ink2).lineLimit(1).contentTransition(.numericText())
                 }
                 Spacer(minLength: 0)
                 Image(systemName: on ? "pause.fill" : "play.fill")
-                    .font(.system(size: 12, weight: .heavy)).foregroundStyle(Look.gold ? Color.black : Color.white)
-                    .frame(width: 28, height: 28).background(c.opacity(0.85), in: Circle())
+                    .font(.system(size: 12, weight: .heavy)).foregroundStyle(warm ? Warm.ink : (Look.gold ? Color.black : Color.white))
+                    .frame(width: 28, height: 28).background(warm ? Color.white.opacity(0.1) : c.opacity(0.85), in: Circle())
                     .contentTransition(.symbolEffect(.replace))
                     .onTapGesture { if hubOn { hub.toggle() } else { box.toggle(hour: model.hour) } }
             }

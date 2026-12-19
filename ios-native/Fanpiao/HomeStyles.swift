@@ -188,6 +188,7 @@ struct HomeStyled: View {
         .scrollIndicators(.hidden)
         .softEdges()
         .background(HSBackground(style: style))
+        .overlay { if Warm.on { WarmTopFade() } }
         .environment(\.warmUI, Warm.on)
     }
 
@@ -290,15 +291,18 @@ struct HomeStyled: View {
         VStack(spacing: 12) {
             if welcome { HSWelcome { withAnimation { welcome = false } } }
             if Persona.rotate, LaunchArgs.value("-fpHomeV") == nil { HSRotateBar(style: style, keep: keepStyle, next: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { offset += 1 } }) }
+            // 6.28 暖色首页：最上面只有一行日期，下面一条「今天能花」，然后就是下一顿（「吃了」在第一屏）；
+            // 音乐、专属功能、今天不一样挪到下一顿后面
+            if Warm.on && style != .ticket && style != .receipt { WarmHeader(h: h) }
             // 5.7 场景回来了：此刻是什么场景、今天不一样
             HSSceneCard()
-            HSDiffButton()
+            if !Warm.on { HSDiffButton() }
             // 6.9 钱的场景：今天能花多少
             HSMoneyStrip()
             // 6.10 女生模式：这几天（周期第几天、体重和上个周期同一天比）
             HSHerStrip()
             // 5.8 饭点音乐 + 每型专属功能
-            HSPerks(h: h, d: d)
+            if !Warm.on { HSPerks(h: h, d: d) }
         Group {
             switch style {
             case .ticket: HSTicketHome(D: D, act: act)
@@ -312,6 +316,7 @@ struct HomeStyled: View {
         .modifier(PageTiltUnlessTi())
         .opacity(Perk.minimal.on ? 0 : 1).frame(height: Perk.minimal.on ? 0 : nil).modifier(ClipIf(on: Perk.minimal.on))
         if Perk.minimal.on { HSMinimal(D: D, act: act) }
+        if Warm.on { HSPerks(h: h, d: d).padding(.top, 2) }
         }
         .background(alignment: .top) { if Perk.season.on { SeasonGlow().offset(y: 120) } }
         .padding(.horizontal, 16)
@@ -536,6 +541,10 @@ struct HSTop: View {
     let act: HSAct
     @Environment(\.warmUI) private var warm
     var body: some View {
+        // 6.28 暖色首页：日期那一行挪到最上面（WarmHeader），这里不再画
+        if warm { EmptyView() } else { bar }
+    }
+    private var bar: some View {
         HStack(spacing: 8) {
             if Look.ti {
                 // 6.9.2 「这周」底栏里有了，这里只写今天是几号
@@ -1169,9 +1178,11 @@ struct HSHero: View {
             Button { act.more(f.id) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(f.name).font(.system(size: compact ? 30 : 36, weight: .black))
-                    Text(PF.time(f.time)).font(.num(compact ? 19 : 23)).foregroundStyle(Warm.ink2)
+                    Text(PF.time(f.time)).font(.system(size: compact ? 18 : 21, weight: .medium, design: .rounded)).foregroundStyle(Warm.ink.opacity(0.82))
+                        .monospacedDigit()
                 }
-                .shadow(color: .black.opacity(0.6), radius: 10)
+                .shadow(color: .black.opacity(0.85), radius: 14)
+                .shadow(color: .black.opacity(0.5), radius: 3)
             }
             .buttonStyle(.press(0.97))
             VStack(spacing: compact ? 6 : 7) {
@@ -1180,8 +1191,9 @@ struct HSHero: View {
                         FoodIcon(id: it.id, size: compact ? 26 : 28)
                         Text(it.n).font(.system(size: compact ? 15.5 : 16, weight: .bold)).lineLimit(1)
                         Spacer(minLength: 8)
-                        Text(PF.amount(it).0).font(.system(size: compact ? 14.5 : 15.5, weight: .semibold)).foregroundStyle(Warm.ink2)
+                        Text(PF.amount(it).0).font(.system(size: compact ? 14.5 : 15.5, weight: .semibold)).foregroundStyle(Warm.ink.opacity(0.78))
                     }
+                    .shadow(color: .black.opacity(0.8), radius: 8)
                 }
                 if f.left.count > n {
                     Text("还有 \(f.left.count - n) 样").font(.system(size: 13, weight: .semibold)).foregroundStyle(Warm.ink3)
@@ -1461,7 +1473,7 @@ struct HSBentoHome: View {
                             .contentShape(Rectangle())
                             .onTapGesture { act.drinks(2) }
                     }
-                    HSCalendar(h: D.h)
+                    WarmWeekTile(h: D.h, act: act)
                 }
                 .padding(.top, 4)
                 HSStylePill(act: act)

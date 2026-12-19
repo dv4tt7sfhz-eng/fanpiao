@@ -32,7 +32,8 @@ enum Warm {
     static let kcal = Color(hex: 0xb9c98a)
     static let done = kcal
     static let onDone = Color(hex: 0x141a0a)
-    static let water = Color(hex: 0x93b9c6)
+    /// 6.28 喝水不用冷蓝：暖白里带一点沙色（像玻璃杯里的水在暖灯下）
+    static let water = Color(hex: 0xe6d6b8)
     static let caf = Color(hex: 0xd09d6a)
     /// 超了、提醒：铁锈红
     static let warn = Color(hex: 0xe2703f)
@@ -94,8 +95,9 @@ struct WarmPhoto: View {
                         LinearGradient(stops: [
                             .init(color: .black.opacity(dark * 0.32), location: 0),
                             .init(color: .black.opacity(0), location: 0.16),
-                            .init(color: .black.opacity(0), location: 0.34),
-                            .init(color: .black.opacity(dark * 0.72), location: 0.6),
+                            .init(color: .black.opacity(0), location: 0.3),
+                            .init(color: .black.opacity(dark * 0.62), location: 0.48),
+                            .init(color: .black.opacity(dark * 0.88), location: 0.66),
                             .init(color: .black.opacity(dark), location: 1),
                         ], startPoint: .top, endPoint: .bottom)
                     case .leading:
@@ -210,9 +212,10 @@ struct WarmTiles: View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 WarmTile(icon: "bolt.fill", title: "蛋白", color: Warm.pro, photo: "hm_protein",
-                         value: d.proteinLeft > 0 ? Fmt.n(d.proteinLeft) : "够了", numeric: d.proteinLeft,
-                         unit: d.proteinLeft > 0 ? "g" : "",
-                         sub: d.proteinLeft > 0 ? "还差 · 已吃 \(Fmt.n(D.h.eaten.p)) / \(Fmt.n(D.h.T.protein))g" : "已吃 \(Fmt.n(D.h.eaten.p))g",
+                         // 6.28 大数字和喝水、咖啡因一样是「已经吃了多少 / 目标」，还差多少写在下面
+                         value: Fmt.n(D.h.eaten.p), numeric: D.h.eaten.p,
+                         unit: "/\(Fmt.n(D.h.T.protein))g",
+                         sub: d.proteinLeft > 0 ? "还差 \(Fmt.n(d.proteinLeft))g" : "今天够了",
                          frac: d.proteinFrac)
                 if let x = D.x {
                     WarmTile(icon: "drop.fill", title: "喝水", color: Warm.water, photo: "hm_water",
@@ -250,5 +253,87 @@ struct WarmIconLabel: LabelStyle {
         } else {
             Label(configuration)
         }
+    }
+}
+
+
+// MARK: - 6.28 暖色首页的头、状态栏下的暗、这周小卡
+
+/// 首页最上面一行：今天几号（大字）+ 这周记了几天（小字，不抢「吃了」的琥珀色）
+struct WarmHeader: View {
+    let h: HomeVM
+    var body: some View {
+        HStack(alignment: .lastTextBaseline, spacing: 8) {
+            Text(PF.date(h.date)).font(.system(size: 26, weight: .bold)).foregroundStyle(Warm.ink)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
+            if let w = h.week, w > 0 {
+                Text("这周记了 \(Fmt.n(w)) 天").font(.system(size: 13, weight: .semibold)).foregroundStyle(Warm.ink3)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 内容滑到状态栏下面时压暗（以前字会和时间、电量叠在一起）
+struct WarmTopFade: View {
+    var body: some View {
+        GeometryReader { g in
+            LinearGradient(stops: [
+                .init(color: Warm.bg, location: 0),
+                .init(color: Warm.bg.opacity(0.92), location: 0.6),
+                .init(color: Warm.bg.opacity(0), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            .frame(height: g.safeAreaInsets.top + 20)
+            .frame(maxWidth: .infinity)
+        }
+        .ignoresSafeArea(edges: .top)
+        .allowsHitTesting(false)
+    }
+}
+
+/// 这周小卡（替换只写「19」的日历）：大字记了几天，下面一排七个点（记了的点亮）
+struct WarmWeekTile: View {
+    let h: HomeVM
+    let act: HSAct
+    var height: CGFloat = 172
+    var body: some View {
+        let w = min(7, h.week ?? 0)
+        // 今天是这周第几天（周一 = 1）
+        let wd = (Calendar.current.component(.weekday, from: Date()) + 5) % 7 + 1
+        Button(action: act.week) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar").font(.system(size: 12, weight: .bold)).foregroundStyle(Warm.ink2)
+                    Text("这周").font(.system(size: 13, weight: .heavy)).foregroundStyle(Warm.ink)
+                }
+                .frame(height: 22)
+                Spacer(minLength: 0)
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text("\(w)").font(.num(32, .black)).foregroundStyle(Warm.ink)
+                    Text("/7 天").font(.num(13, .bold)).foregroundStyle(Warm.ink2)
+                }
+                Text("记了几天").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Warm.ink2)
+                HStack(spacing: 0) {
+                    ForEach(1...7, id: \.self) { i in
+                        Circle()
+                            .fill(i <= w ? Warm.ink.opacity(0.9) : Color.white.opacity(0.12))
+                            .frame(width: 7, height: 7)
+                            .overlay { if i == wd { Circle().strokeBorder(Warm.ink.opacity(0.5), lineWidth: 1).frame(width: 13, height: 13) } }
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.top, 12)
+            }
+            .padding(14)
+            .frame(height: height)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(cornerRadius: 26)
+        }
+        .buttonStyle(.press(0.97))
+        .accessibilityLabel("这周记了 \(w) 天")
     }
 }

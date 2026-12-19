@@ -16,7 +16,7 @@ struct SceneCardSpec {
     let title: String
     let sub: String
     let cta: String
-    let tint: Color
+    var tint: Color
     /// 不开场景页、直接做的（不在学校 → 回学校了）
     var direct: (() async -> Void)? = nil
 }
@@ -133,7 +133,11 @@ struct HSSceneCard: View {
         }
     }
 
-    private func card(_ s: SceneCardSpec) -> some View {
+    @Environment(\.warmUI) private var warm
+    private func card(_ s0: SceneCardSpec) -> some View {
+        // 6.28 暖色首页：场景卡不用冷银，图标和小字是琥珀，按钮是暖白底深字
+        var s = s0
+        if warm { s.tint = Warm.amber }
         let quiet = Persona.cat == .quiet
         return Button {
             if let d = s.direct { Task { await d() } } else { open = s.key }
@@ -142,19 +146,19 @@ struct HSSceneCard: View {
                 Image(systemName: s.icon)
                     .font(.system(size: quiet ? 16 : 20, weight: .bold)).foregroundStyle(s.tint)
                     .frame(width: quiet ? 34 : 44, height: quiet ? 34 : 44)
-                    .background(s.tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .background(s.tint.opacity(warm ? 0.12 : 0.16), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     if !quiet { Text(s.kicker).font(.system(size: 11.5, weight: .heavy)).foregroundStyle(s.tint) }
-                    Text(s.title).font(.system(size: quiet ? 15 : 18, weight: .heavy)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(s.title).font(.system(size: quiet ? 15 : 18, weight: .heavy)).foregroundStyle(warm ? Warm.ink : .white).lineLimit(1).minimumScaleFactor(0.8)
                     if !quiet { Text(s.sub).font(.system(size: 12.5)).foregroundStyle(PS.ink2).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 4)
-                Text(s.cta).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                Text(s.cta).font(.system(size: 13, weight: .heavy)).foregroundStyle(warm ? Warm.onAmber : .white)
                     .padding(.horizontal, 12).frame(height: 32)
-                    .background(s.tint.opacity(0.85), in: Capsule())
+                    .background(warm ? Warm.ink : s.tint.opacity(0.85), in: Capsule())
             }
             .padding(14)
-            .glassCard(cornerRadius: 22, tint: s.tint.opacity(0.12), interactive: true)
+            .glassCard(cornerRadius: 22, tint: warm ? nil : s.tint.opacity(0.12), interactive: true)
             .shimmer()
             .depthTilt(5, shine: true, radius: 22)
         }
@@ -198,6 +202,7 @@ struct SceneSheet: View {
 /// 弹页挂在「今天」页最外层（PerkBus.diff），按钮出现、消失不会把打开着的页关掉。
 struct HSDiffButton: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.warmUI) private var warm
     var compact = false
     var body: some View {
         let n = model.now
@@ -207,8 +212,18 @@ struct HSDiffButton: View {
         if compact {
             if on.isEmpty {
                 Button { PerkBus.shared.diff = true } label: {
-                    Label("今天不一样", systemImage: "wand.and.stars").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                    Label("今天不一样", systemImage: warm ? "calendar.badge.clock" : "wand.and.stars").font(.system(size: 13, weight: .heavy)).foregroundStyle(warm ? Warm.ink : .white)
                         .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
+                }
+                .buttonStyle(.press(0.95))
+            } else if warm {
+                // 6.28 暖色首页：选了的时候也只是这一排里的一个小胶囊（不再单独占一整行把下一顿挤下去）
+                Button { PerkBus.shared.diff = true } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "calendar.badge.clock").font(.system(size: 13, weight: .bold)).foregroundStyle(Warm.amber)
+                        Text(on.joined(separator: " · ")).font(.system(size: 13, weight: .heavy)).foregroundStyle(Warm.ink).lineLimit(1)
+                    }
+                    .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
                 }
                 .buttonStyle(.press(0.95))
             }

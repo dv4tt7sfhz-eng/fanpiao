@@ -858,9 +858,10 @@ struct PickTierCard: View {
                             if let p = x.pct, (t.month ?? 0) > 0 {
                                 // 一行写完：推荐的那档前面一颗钱蓝的光点（以前「推荐 · 100% · 按 ¥29」会折成两行，三张卡高低不齐）
                                 HStack(spacing: 4) {
-                                    if rec { Circle().fill(warm ? Warm.money : (Look.ti ? PS.money : PS.red)).frame(width: 5, height: 5).shadow(color: Look.ti ? PS.money : PS.red, radius: 2) }
-                                    Text("\(Int(p))% · ¥\(Fmt.n(x.budget))").font(.system(size: 11, weight: rec ? .semibold : .regular))
-                                        .foregroundStyle(rec ? (warm ? Warm.money : (Look.ti ? PS.money : PS.red)) : PS.ink3)
+                                    if rec { Circle().fill(warm ? Warm.money : (Look.ti ? PS.money : PS.red)).frame(width: 5, height: 5).shadow(color: warm ? .clear : (Look.ti ? PS.money : PS.red), radius: 2) }
+                                    // 6.28 暖色首页：一张卡只留一个价钱（上面的大字），这里只写按今天能花的百分之几排、推荐哪档
+                                    Text(warm ? (rec ? "\(Int(p))% · 推荐" : "\(Int(p))%") : "\(Int(p))% · ¥\(Fmt.n(x.budget))").font(.system(size: 11, weight: rec ? .semibold : .regular))
+                                        .foregroundStyle(rec ? (warm ? Warm.money : (Look.ti ? PS.money : PS.red)) : (warm ? Warm.ink2 : PS.ink3))
                                         .lineLimit(1).minimumScaleFactor(0.75)
                                 }
                                 .accessibilityLabel(rec ? "推荐，按今天能花的 \(Int(p))%" : "按今天能花的 \(Int(p))%")
@@ -878,7 +879,7 @@ struct PickTierCard: View {
             .sensoryFeedback(.selection, trigger: picked)
             // 三档蛋白都够的时候说一句：差别在钱和吃得好不好（省钱版多用鸡蛋、蛋白粉这类便宜的蛋白，克数有时反而更多）
             if t.tiers.prefix(3).allSatisfy({ $0.p >= t.protein * 0.95 }) {
-                Text("三档蛋白都够 \(Fmt.n(t.protein))g，差别在花多少钱、吃得好不好。")
+                Text(warm ? "今天还要 \(Fmt.n(t.protein))g 蛋白，三档都够；差别在花多少钱、吃得好不好" : "三档蛋白都够 \(Fmt.n(t.protein))g，差别在花多少钱、吃得好不好。")
                     .font(.system(size: 11.5)).foregroundStyle(PS.ink3)
             }
         }
@@ -1374,7 +1375,8 @@ struct RecordBar: ViewModifier {
                 HStack(spacing: 10) {
                     Button(action: tap) {
                         HStack(spacing: 10) {
-                            Image(systemName: "plus.circle.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(PS.red)
+                            // 6.28 暖色：加号不用亮白（比「吃了」还跳），用暖白
+                            Image(systemName: "plus.circle.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(Warm.on ? Warm.ink.opacity(0.85) : PS.red)
                             Text("记一笔").font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.ink)
                             Text("吃了什么都能记").font(.system(size: 13, weight: .medium)).foregroundStyle(PS.ink2)
                                 .lineLimit(1)

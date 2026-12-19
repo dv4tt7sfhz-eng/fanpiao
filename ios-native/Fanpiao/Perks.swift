@@ -589,6 +589,7 @@ private struct PerkZoom: ViewModifier {
 
 struct HSPerks: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.warmUI) private var warm
     let h: HomeVM
     let d: DayPlan
     @State private var bus = PerkBus.shared
@@ -601,15 +602,16 @@ struct HSPerks: View {
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    if warm { HSDiffButton(compact: true) }
                     MusicPill().frame(width: 196)
                     ForEach(mine) { p in chip(p) }
                     Button { bus.all = true } label: {
-                        Label("专属功能", systemImage: "sparkles").font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                        Label("专属功能", systemImage: warm ? "square.stack" : "sparkles").font(.system(size: 13, weight: .heavy)).foregroundStyle(warm ? Warm.ink : .white)
                             .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
                     }
                     .buttonStyle(.press(0.95))
                     // 6.2 「今天不一样」也放进这一排（没选的时候）
-                    HSDiffButton(compact: true)
+                    if !warm { HSDiffButton(compact: true) }
                 }
                 .padding(.horizontal, 1)
             }
@@ -624,11 +626,11 @@ struct HSPerks: View {
     private func chip(_ p: Perk) -> some View {
         Button { bus.zoomPerk = p; bus.open = p } label: {
             HStack(spacing: 7) {
-                Image(systemName: p.icon).font(.system(size: 13, weight: .bold)).foregroundStyle(hx(p.color))
-                Text(p.name).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                Image(systemName: p.icon).font(.system(size: 13, weight: .bold)).foregroundStyle(warm ? Warm.ink2 : hx(p.color))
+                Text(p.name).font(.system(size: 13, weight: .heavy)).foregroundStyle(warm ? Warm.ink : .white)
             }
             .padding(.horizontal, 14).frame(height: 44)
-            .glassCard(cornerRadius: 22, tint: hx(p.color).opacity(0.1), interactive: true)
+            .glassCard(cornerRadius: 22, tint: warm ? nil : hx(p.color).opacity(0.1), interactive: true)
         }
         .buttonStyle(.press(0.95))
         // 6.6 页面从这张小卡片里放大出来

@@ -123,6 +123,25 @@ jobs:
             shotx w-done 24 $H -fpHour 21 -fpEaten b,l,s,d -fpHomeV 1
             shotx w-ticket 24 $H -fpHour 11.6 -fpEaten b -fpHomeV 2
             shotx w-cold 24 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpCold
+          fi
+          # 6.28 首页暖色第二轮：五种首页样式、漏记一顿、今天不一样、晚上、往下滑看状态栏
+          if [[ "$MSG" == *"[warm2]"* ]]; then
+            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            [[ "$MSG" == *"[warm]"* ]] || shotx x-warmup 40 $H -fpHour 11.6 -fpEaten b -fpHomeV 1
+            shotx x-l 28 $H -fpHour 11.6 -fpEaten b -fpHomeV 1
+            shotx x-b 26 $H -fpHour 7.6 -fpHomeV 1
+            shotx x-d 30 $H -fpHour 17.6 -fpEaten b,l,s -fpHomeV 1
+            shotx x-miss 26 $H -fpHour 15.6 -fpEaten b -fpHomeV 1
+            shotx x-done 24 $H -fpHour 21 -fpEaten b,l,s,d -fpHomeV 1
+            shotx x-scroll 26 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpHomeScroll 380
+            shotx x-scroll2 26 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpHomeScroll 900
+            shotx x-feast 28 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpFlag feast:d
+            shotx x-ticket 24 $H -fpHour 11.6 -fpEaten b -fpHomeV 2
+            shotx x-receipt 24 $H -fpHour 11.6 -fpEaten b -fpHomeV 3
+            shotx x-rings 30 $H -fpHour 11.6 -fpEaten b -fpHomeV 4
+            shotx x-scene 26 $H -fpHour 11.6 -fpEaten b -fpHomeV 5
+          fi
+          if [[ "$MSG" == *"[warm]"* || "$MSG" == *"[warm2]"* ]]; then
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
             ls -la ../shots
             exit 0
