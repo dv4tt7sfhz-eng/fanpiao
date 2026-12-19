@@ -1165,7 +1165,7 @@ struct HSHero: View {
             }
             .shadow(color: .black.opacity(0.55), radius: 8)
             // 照片上的菜整个露出来
-            Color.clear.frame(height: D.strip == nil ? (compact ? 84 : 108) : 28)
+            Color.clear.frame(height: D.strip == nil ? (compact ? 60 : 78) : 24)
             Button { act.more(f.id) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(f.name).font(.system(size: compact ? 30 : 36, weight: .black))
@@ -1174,11 +1174,11 @@ struct HSHero: View {
                 .shadow(color: .black.opacity(0.6), radius: 10)
             }
             .buttonStyle(.press(0.97))
-            VStack(spacing: compact ? 7 : 9) {
+            VStack(spacing: compact ? 6 : 7) {
                 ForEach(f.left.prefix(n), id: \.rowID) { it in
                     HStack(alignment: .center, spacing: 10) {
-                        FoodIcon(id: it.id, size: compact ? 28 : 30)
-                        Text(it.n).font(.system(size: compact ? 15.5 : 16.5, weight: .bold)).lineLimit(1)
+                        FoodIcon(id: it.id, size: compact ? 26 : 28)
+                        Text(it.n).font(.system(size: compact ? 15.5 : 16, weight: .bold)).lineLimit(1)
                         Spacer(minLength: 8)
                         Text(PF.amount(it).0).font(.system(size: compact ? 14.5 : 15.5, weight: .semibold)).foregroundStyle(Warm.ink2)
                     }
@@ -1189,9 +1189,9 @@ struct HSHero: View {
                 }
             }
             .padding(.top, compact ? 8 : 10)
-            MealSums(s: D.left).padding(.top, compact ? 10 : 12)
+            MealSums(s: D.left).padding(.top, 10)
             HSMealButtons(D: D, f: f, act: act, height: compact ? 48 : 54)
-                .padding(.top, compact ? 12 : 14)
+                .padding(.top, 12)
         }
         .foregroundStyle(Warm.ink)
         .padding(compact ? 18 : 20)
