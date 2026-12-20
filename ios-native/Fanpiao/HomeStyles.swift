@@ -297,20 +297,8 @@ struct HomeStyled: View {
             // 6.28 暖色首页：最上面只有一行日期，下面一条「今天能花」，然后就是下一顿（「吃了」在第一屏）；
             // 音乐、专属功能、今天不一样挪到下一顿后面
             if Warm.on && style != .ticket && style != .receipt { WarmHeader(h: h) }
-            if Warm.on && topV > 0 {
-                // 6.29 用户：前 5 行颜色、材质、透明度都一样，没有层次 → 5 版给他挑
-                WarmTopBlock(h: h, d: d, v: topV)
-            } else {
-            // 5.7 场景回来了：此刻是什么场景、今天不一样
-            HSSceneCard()
-            if !Warm.on { HSDiffButton() }
-            // 6.9 钱的场景：今天能花多少
-            HSMoneyStrip()
-            // 6.10 女生模式：这几天（周期第几天、体重和上个周期同一天比）
-            HSHerStrip()
-            // 5.8 饭点音乐 + 每型专属功能
-            if !Warm.on { HSPerks(h: h, d: d) }
-            }
+            // 6.29 最上面几行单独拆出来（这一整串太长，编译器算不过来）
+            HSTopRows(h: h, d: d, topV: topV)
         Group {
             switch style {
             case .ticket: HSTicketHome(D: D, act: act)
@@ -502,6 +490,29 @@ extension View {
                     s.stroke(Color.white.opacity(0.14), lineWidth: 0.5)
                 }
             }
+        }
+    }
+}
+
+/// 首页最上面几行：此刻、今天不一样、今天能花、女生模式那条、音乐那排
+struct HSTopRows: View {
+    let h: HomeVM
+    let d: DayPlan
+    let topV: Int
+    var body: some View {
+        if Warm.on && topV > 0 {
+            // 6.29 用户：前 5 行颜色、材质、透明度都一样，没有层次 → 5 版给他挑
+            WarmTopBlock(h: h, d: d, v: topV)
+        } else {
+            // 5.7 场景回来了：此刻是什么场景、今天不一样
+            HSSceneCard()
+            if !Warm.on { HSDiffButton() }
+            // 6.9 钱的场景：今天能花多少
+            HSMoneyStrip()
+            // 6.10 女生模式：这几天（周期第几天、体重和上个周期同一天比）
+            HSHerStrip()
+            // 5.8 饭点音乐 + 每型专属功能
+            if !Warm.on { HSPerks(h: h, d: d) }
         }
     }
 }
