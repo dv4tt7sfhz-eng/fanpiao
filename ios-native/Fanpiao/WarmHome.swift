@@ -301,7 +301,8 @@ struct WarmWeekTile: View {
     let act: HSAct
     var height: CGFloat = 172
     var body: some View {
-        let w = min(7, h.week ?? 0)
+        // 6.28.1 修编译：h.week 是 Double，七个点要和整数比
+        let w = Int(min(7, h.week ?? 0))
         // 今天是这周第几天（周一 = 1）
         let wd = (Calendar.current.component(.weekday, from: Date()) + 5) % 7 + 1
         Button(action: act.week) {
@@ -335,5 +336,206 @@ struct WarmWeekTile: View {
         }
         .buttonStyle(.press(0.97))
         .accessibilityLabel("这周记了 \(w) 天")
+    }
+}
+
+// MARK: - 6.29 首页前 5 行的层次（5 版给用户挑）
+//
+// 用户：「首页前 5 行按钮都一个颜色、材质和透明度」——此刻、今天不一样、今天能花、音乐那排、饭票的信，全是同一种暖玻璃，分不出主次。
+// 做法：每一行可以换一种「层」（实心 / 玻璃 / 只有细线框 / 什么都不铺 / 半透明 / 铺照片），
+// 用环境变量 warmTier 传下去：TiGlass 在暖色首页里看到它就换成那一层；不设就是原来的暖玻璃。
+// 5 版：-fpTop 1…5（截图用），手机上在首页最下面「顶部层次」那颗按钮换着看（存在 fp.warmTop）。
+
+/// 一行卡片用哪一层
+enum WarmTier: Equatable {
+    /// 实心、比别的卡亮一档、浮得最高（主角）
+    case solid
+    /// 原来的暖玻璃
+    case glass
+    /// 不铺底，只有一圈细线（配角）
+    case clear
+    /// 什么都不铺，只剩字（最不重要）
+    case ghost
+    /// 玻璃但更透（0…1）
+    case alpha(Double)
+    /// 铺一整张照片
+    case photo(String)
+}
+
+private struct WarmTierKey: EnvironmentKey { static let defaultValue: WarmTier? = nil }
+private struct WarmTopVKey: EnvironmentKey { static let defaultValue = 0 }
+extension EnvironmentValues {
+    /// 这一行卡片用哪一层（nil = 原来的暖玻璃）
+    var warmTier: WarmTier? {
+        get { self[WarmTierKey.self] }
+        set { self[WarmTierKey.self] = newValue }
+    }
+    /// 首页前几行用第几版层次（0 = 6.28 的排法）
+    var warmTopV: Int {
+        get { self[WarmTopVKey.self] }
+        set { self[WarmTopVKey.self] = newValue }
+    }
+}
+
+/// 某一层的底（TiGlass 在暖色首页里用它代替暖玻璃）
+struct WarmTierBG: View {
+    let tier: WarmTier
+    let r: CGFloat
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
+        switch tier {
+        case .solid:
+            ZStack {
+                shape.fill(LinearGradient(colors: [Color(hex: 0x3a2e23), Color(hex: 0x2a2119)], startPoint: .top, endPoint: .bottom))
+                // 上沿一道暖光，像台灯照在卡片上
+                shape.fill(LinearGradient(colors: [Color(hex: 0xffd9a8).opacity(0.10), .clear], startPoint: .top, endPoint: .center))
+                shape.strokeBorder(LinearGradient(colors: [Warm.amber.opacity(0.55), Warm.amber.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            }
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.65), radius: 22, x: 0, y: 14)
+            .shadow(color: Warm.amber.opacity(0.10), radius: 18, x: 0, y: 0)
+        case .glass:
+            shape.fill(Warm.card.opacity(0.94))
+                .overlay(shape.strokeBorder(Warm.line, lineWidth: 1))
+                .shadow(color: .black.opacity(0.5), radius: 16, x: 0, y: 10)
+        case .clear:
+            shape.strokeBorder(Color(hex: 0xffe6c8).opacity(0.18), lineWidth: 1)
+        case .ghost:
+            Color.clear
+        case .alpha(let a):
+            shape.fill(Warm.card.opacity(0.94 * a))
+                .overlay(shape.strokeBorder(Color(hex: 0xffe6c8).opacity(0.04 + 0.12 * a), lineWidth: 1))
+                .shadow(color: .black.opacity(0.5 * a), radius: 16 * a, x: 0, y: 10 * a)
+        case .photo(let name):
+            ZStack {
+                WarmPhoto(name: name, alignment: .center, scrim: .bottom, dark: 0.92)
+                shape.strokeBorder(Warm.line, lineWidth: 1)
+            }
+            .clipShape(shape)
+            .shadow(color: .black.opacity(0.55), radius: 18, x: 0, y: 12)
+        }
+    }
+}
+
+enum WarmTop {
+    static let key = "fp.warmTop"
+    static let names = ["", "钱最重", "此刻最重", "透明度递减", "合成一张", "收起来"]
+    /// 截图用：-fpTop 1…5
+    static var forced: Int? { LaunchArgs.value("-fpTop").flatMap { Int($0) } }
+}
+
+/// 首页最上面那几行（此刻、今天不一样、今天能花、女生模式那条、音乐那排和下面的信），按第 v 版排
+struct WarmTopBlock: View {
+    let h: HomeVM
+    let d: DayPlan
+    let v: Int
+    @State private var open = LaunchArgs.has("-fpTopOpen")
+
+    var body: some View {
+        VStack(spacing: 12) {
+            switch v {
+            case 1: money1
+            case 2: scene2
+            case 3: fade3
+            case 4: merged4
+            default: folded5
+            }
+        }
+        .environment(\.warmTopV, v)
+    }
+
+    /// ① 钱最重：今天能花放第一行、实心发暖光；此刻是玻璃；其他三行只有细线框，字也淡一点
+    @ViewBuilder private var money1: some View {
+        HSMoneyStrip().environment(\.warmTier, .solid)
+        HSSceneCard().environment(\.warmTier, .glass)
+        HSDiffButton().environment(\.warmTier, .clear).opacity(0.85)
+        HSHerStrip()
+        HSPerks(h: h, d: d, chipTier: .clear, bannerTier: .clear, dim: 0.85)
+    }
+
+    /// ② 此刻最重：此刻那张卡铺一整张照片、做大；今天能花是玻璃；其他只剩字
+    @ViewBuilder private var scene2: some View {
+        HSSceneCard().environment(\.warmTier, .photo(WarmTop.scenePhoto))
+        HSMoneyStrip().environment(\.warmTier, .glass)
+        HSDiffButton().environment(\.warmTier, .ghost).opacity(0.8)
+        HSHerStrip()
+        HSPerks(h: h, d: d, chipTier: .ghost, bannerTier: .ghost, dim: 0.8)
+    }
+
+    /// ③ 透明度递减：顺序不变，从上往下一行比一行透、一行比一行暗
+    @ViewBuilder private var fade3: some View {
+        HSSceneCard().environment(\.warmTier, .solid)
+        HSDiffButton().environment(\.warmTier, .alpha(0.7)).opacity(0.94)
+        HSMoneyStrip().environment(\.warmTier, .alpha(0.45)).opacity(0.88)
+        HSHerStrip()
+        HSPerks(h: h, d: d, chipTier: .alpha(0.22), bannerTier: .clear, dim: 0.78)
+    }
+
+    /// ④ 合成一张：此刻、今天能花、今天不一样收进一张实心大卡（中间细线隔开）；音乐和信是一排细线小胶囊
+    @ViewBuilder private var merged4: some View {
+        VStack(spacing: 0) {
+            HSSceneCard()
+            Rectangle().fill(Warm.line).frame(height: 1).padding(.horizontal, 14)
+            HSMoneyStrip()
+            HSDiffButton(divider: true)
+        }
+        .environment(\.warmTier, .ghost)
+        .background(WarmTierBG(tier: .solid, r: 26))
+        HSHerStrip()
+        HSPerks(h: h, d: d, chipTier: .clear, bannerTier: .clear, dim: 0.88)
+    }
+
+    /// ⑤ 收起来：只留今天能花的大数字（不铺卡）；此刻、今天不一样、音乐和信收进一颗「今天 3 件事」，点开才出来
+    @ViewBuilder private var folded5: some View {
+        HSMoneyStrip(big: true).environment(\.warmTier, .ghost)
+        HSHerStrip()
+        Button {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { open.toggle() }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "tray.full.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(Warm.amber)
+                Text("今天 3 件事").font(.system(size: 14, weight: .heavy)).foregroundStyle(Warm.ink)
+                Text("此刻 · 今天不一样 · 音乐和信").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Warm.ink3).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Warm.ink3)
+                    .rotationEffect(.degrees(open ? 180 : 0))
+            }
+            .padding(.horizontal, 16).frame(height: 48)
+            .glassCard(cornerRadius: 24, interactive: true)
+        }
+        .buttonStyle(.press(0.97))
+        if open {
+            VStack(spacing: 10) {
+                HSSceneCard()
+                HSDiffButton()
+                HSPerks(h: h, d: d)
+            }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+}
+
+extension WarmTop {
+    /// 此刻卡铺的照片（第 2 版）：夜里是暖灯下的空碗，其他时候也先用它
+    static var scenePhoto: String { "hm_done" }
+}
+
+/// 首页最下面：换顶部层次（5 版轮着换）
+struct WarmTopPicker: View {
+    @AppStorage(WarmTop.key) private var v = 1
+    var body: some View {
+        Button {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { v = v % 5 + 1 }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "square.3.layers.3d").font(.system(size: 13, weight: .bold)).foregroundStyle(Warm.amber)
+                Text("顶部层次 · 第 \(v) 版 · \(WarmTop.names[max(1, min(5, v))])").font(.system(size: 13, weight: .heavy)).foregroundStyle(Warm.ink)
+                Text("换一版").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Warm.ink3)
+            }
+            .padding(.horizontal, 16).frame(height: 44)
+            .glassCard(cornerRadius: 22, interactive: true)
+        }
+        .buttonStyle(.press(0.95))
+        .sensoryFeedback(.selection, trigger: v)
     }
 }

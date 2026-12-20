@@ -592,6 +592,10 @@ struct HSPerks: View {
     @Environment(\.warmUI) private var warm
     let h: HomeVM
     let d: DayPlan
+    /// 6.29 首页前几行的层次：音乐那一排、下面的信各用哪一层，整块淡多少
+    var chipTier: WarmTier? = nil
+    var bannerTier: WarmTier? = nil
+    var dim: Double = 1
     @State private var bus = PerkBus.shared
     @State private var tick = 0
     @AppStorage("fp.restart") private var restart = ""
@@ -616,10 +620,15 @@ struct HSPerks: View {
                 .padding(.horizontal, 1)
             }
             .scrollClipDisabled()
-            banners
-            // 6.1 第二批：能量条、每日惊喜、目标倒计时、一个月后的信、今日灵感
-            HSPerks2(h: h, open: $bus.open)
+            .environment(\.warmTier, chipTier)
+            Group {
+                banners
+                // 6.1 第二批：能量条、每日惊喜、目标倒计时、一个月后的信、今日灵感
+                HSPerks2(h: h, open: $bus.open)
+            }
+            .environment(\.warmTier, bannerTier)
         }
+        .opacity(dim)
         .onAppear { AppModelRef.model = model }
     }
 
@@ -676,13 +685,15 @@ struct HSPerks: View {
         return n
     }
 
-    private func line(_ icon: String, _ c: Color, _ title: String, _ sub: String?, action: (String, () -> Void)? = nil) -> some View {
-        HStack(spacing: 10) {
+    private func line(_ icon: String, _ c0: Color, _ title: String, _ sub: String?, action: (String, () -> Void)? = nil) -> some View {
+        // 6.29 暖色首页：信、规则这些横条不再各用各的冷色（青、紫），统一琥珀
+        let c = warm ? Warm.amber : c0
+        return HStack(spacing: 10) {
             Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(c)
-                .frame(width: 32, height: 32).background(c.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(width: 32, height: 32).background(c.opacity(warm ? 0.12 : 0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 14, weight: .heavy)).foregroundStyle(.white).lineLimit(1)
-                if let sub { Text(sub).font(.system(size: 11.5)).foregroundStyle(PS.ink2).lineLimit(1) }
+                Text(title).font(.system(size: 14, weight: .heavy)).foregroundStyle(warm ? Warm.ink : .white).lineLimit(1)
+                if let sub { Text(sub).font(.system(size: 11.5)).foregroundStyle(warm ? Warm.ink2 : PS.ink2).lineLimit(1) }
             }
             Spacer(minLength: 0)
             if let a = action {
@@ -691,7 +702,7 @@ struct HSPerks: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .glassCard(cornerRadius: 18, tint: c.opacity(0.08))
+        .glassCard(cornerRadius: 18, tint: warm ? nil : c.opacity(0.08))
         .transition(.depthDrop)
     }
 }

@@ -15,12 +15,25 @@ struct TiGlass: ViewModifier {
     @Environment(\.tiPressed) private var pressed
     @Environment(\.tiInFall) private var inFall
     @Environment(\.warmUI) private var warm
+    /// 6.29 首页前几行的层次：暖色首页里设了别的层就不画暖玻璃
+    @Environment(\.warmTier) private var tier
     @Environment(\.accessibilityReduceMotion) private var reduce
     @AppStorage(Depth.key) private var depthPref = true
     /// 6.9.6 滑出屏幕的卡片不跟着陀螺仪重画（专属功能列表有 100 多行，以前每一行每秒都重画 30 次）
     @State private var onScreen = true
 
     func body(content: Content) -> some View {
+        if warm, let tier, tier != .glass {
+            content
+                .background { WarmTierBG(tier: tier, r: r) }
+                .contentShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+        } else {
+            normal(content)
+        }
+    }
+
+    @ViewBuilder
+    private func normal(_ content: Content) -> some View {
         let live = depthPref && !reduce && !Depth.flatArg
         let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
         let card = content

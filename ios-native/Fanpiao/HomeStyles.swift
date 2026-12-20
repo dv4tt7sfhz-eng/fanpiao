@@ -142,6 +142,9 @@ struct HomeStyled: View {
     @AppStorage(Persona.catKey) private var catLvl = -1
     @AppStorage(Persona.toneKey) private var toneRaw = ""
     @AppStorage("fp.lastOpenTs") private var lastOpen = 0.0
+    /// 6.29 首页前几行用第几版层次（截图用 -fpTop）
+    @AppStorage(WarmTop.key) private var topPref = 1
+    private var topV: Int { WarmTop.forced ?? topPref }
     @State private var welcome = LaunchArgs.has("-fpWelcome")
     /// 5.8 动画触发放在全局（首页被重建时不会丢）
     @State private var fx = FXBus.shared
@@ -294,6 +297,10 @@ struct HomeStyled: View {
             // 6.28 暖色首页：最上面只有一行日期，下面一条「今天能花」，然后就是下一顿（「吃了」在第一屏）；
             // 音乐、专属功能、今天不一样挪到下一顿后面
             if Warm.on && style != .ticket && style != .receipt { WarmHeader(h: h) }
+            if Warm.on && topV > 0 {
+                // 6.29 用户：前 5 行颜色、材质、透明度都一样，没有层次 → 5 版给他挑
+                WarmTopBlock(h: h, d: d, v: topV)
+            } else {
             // 5.7 场景回来了：此刻是什么场景、今天不一样
             HSSceneCard()
             if !Warm.on { HSDiffButton() }
@@ -303,6 +310,7 @@ struct HomeStyled: View {
             HSHerStrip()
             // 5.8 饭点音乐 + 每型专属功能
             if !Warm.on { HSPerks(h: h, d: d) }
+            }
         Group {
             switch style {
             case .ticket: HSTicketHome(D: D, act: act)
@@ -316,7 +324,7 @@ struct HomeStyled: View {
         .modifier(PageTiltUnlessTi())
         .opacity(Perk.minimal.on ? 0 : 1).frame(height: Perk.minimal.on ? 0 : nil).modifier(ClipIf(on: Perk.minimal.on))
         if Perk.minimal.on { HSMinimal(D: D, act: act) }
-        if Warm.on { HSPerks(h: h, d: d).padding(.top, 2) }
+        if Warm.on && topV == 0 { HSPerks(h: h, d: d).padding(.top, 2) }
         }
         .background(alignment: .top) { if Perk.season.on { SeasonGlow().offset(y: 120) } }
         .padding(.horizontal, 16)
@@ -1074,7 +1082,30 @@ struct HSMissedStrip: View {
     let m: Meal
     let D: HSData
     let act: HSAct
+    /// 6.29 暖色首页：单独一张卡（不再压在下一顿的照片上）
+    var standalone = false
     var body: some View {
+        if standalone { card } else { inner }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "questionmark.circle.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(Warm.amber)
+                Text("\(m.name)（\(PF.time(DayPlan.timeOf(m.slot)))）还没记，吃了吗？").font(.system(size: 14.5, weight: .heavy)).foregroundStyle(Warm.ink).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 8) {
+                HSEatButton(on: D.eating == m.slot, title: "照计划吃了", height: 38, size: 14) { act.eat(m.slot) }
+                HSPill(t: "吃了别的", height: 38, size: 13.5) { act.other(m.slot) }
+                HSPill(t: "没吃", height: 38, size: 13.5) { act.skip(m.slot) }
+            }
+        }
+        .padding(14)
+        .glassCard(cornerRadius: 22)
+    }
+
+    private var inner: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "questionmark.circle.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(hx(0xffd27a))
@@ -1102,7 +1133,11 @@ struct HSHero: View {
     @Environment(\.warmUI) private var warm
     var body: some View {
         if warm, let f = D.f {
-            warmCard(f)
+            // 6.29 「还没记，吃了吗」不再压在照片上：单独一张卡放在下一顿上面
+            VStack(spacing: 12) {
+                if let m = D.strip { HSMissedStrip(m: m, D: D, act: act, standalone: true) }
+                warmCard(f)
+            }
         } else if let f = D.f {
             VStack(alignment: .leading, spacing: 0) {
                 if let m = D.strip {
@@ -1160,11 +1195,8 @@ struct HSHero: View {
     private func warmCard(_ f: DayPlan.M) -> some View {
         let n = compact ? 3 : 4
         return VStack(alignment: .leading, spacing: 0) {
-            if let m = D.strip {
-                HSMissedStrip(m: m, D: D, act: act).padding(.bottom, 12)
-            }
+            // 6.29 照片上面只留右上角「去食堂」那颗小胶囊；「现在吃这个 / 过了饭点…」挪到菜下面、标题上面，字不压在菜上
             HStack {
-                Text(D.head).font(.system(size: 13.5, weight: .bold)).foregroundStyle(Warm.ink.opacity(0.88))
                 Spacer(minLength: 8)
                 if let m = PF.mode(f.meal.mode) {
                     Text(m).font(.system(size: 12, weight: .bold)).foregroundStyle(Warm.ink)
@@ -1172,9 +1204,13 @@ struct HSHero: View {
                         .glassCapsule(interactive: false)
                 }
             }
+            .frame(height: 26)
             .shadow(color: .black.opacity(0.55), radius: 8)
             // 照片上的菜整个露出来
-            Color.clear.frame(height: D.strip == nil ? (compact ? 60 : 78) : 24)
+            Color.clear.frame(height: compact ? 40 : 56)
+            Text(D.head).font(.system(size: 13.5, weight: .bold)).foregroundStyle(Warm.ink.opacity(0.88))
+                .shadow(color: .black.opacity(0.8), radius: 8)
+                .padding(.bottom, 2)
             Button { act.more(f.id) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(f.name).font(.system(size: compact ? 30 : 36, weight: .black))
@@ -1477,6 +1513,7 @@ struct HSBentoHome: View {
                 }
                 .padding(.top, 4)
                 HSStylePill(act: act)
+                WarmTopPicker()
             } else {
             HStack(spacing: 12) {
                 HSTile(icon: "bolt.fill", title: "蛋白", color: PS.pro, art: "card_protein") {

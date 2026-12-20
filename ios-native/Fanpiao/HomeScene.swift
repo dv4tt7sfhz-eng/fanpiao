@@ -134,6 +134,8 @@ struct HSSceneCard: View {
     }
 
     @Environment(\.warmUI) private var warm
+    @Environment(\.warmTier) private var tier
+    private var isPhoto: Bool { if case .photo = tier { return true } else { return false } }
     private func card(_ s0: SceneCardSpec) -> some View {
         // 6.28 暖色首页：场景卡不用冷银，图标和小字是琥珀，按钮是暖白底深字
         var s = s0
@@ -150,7 +152,7 @@ struct HSSceneCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     if !quiet { Text(s.kicker).font(.system(size: 11.5, weight: .heavy)).foregroundStyle(s.tint) }
                     Text(s.title).font(.system(size: quiet ? 15 : 18, weight: .heavy)).foregroundStyle(warm ? Warm.ink : .white).lineLimit(1).minimumScaleFactor(0.8)
-                    if !quiet { Text(s.sub).font(.system(size: 12.5)).foregroundStyle(PS.ink2).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+                    if !quiet { Text(s.sub).font(.system(size: 12.5)).foregroundStyle(warm ? Warm.ink2 : PS.ink2).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 4)
                 Text(s.cta).font(.system(size: 13, weight: .heavy)).foregroundStyle(warm ? Warm.onAmber : .white)
@@ -158,6 +160,8 @@ struct HSSceneCard: View {
                     .background(warm ? Warm.ink : s.tint.opacity(0.85), in: Capsule())
             }
             .padding(14)
+            // 6.29 第 2 版（此刻最重）：卡片做高，铺一整张 16:9 照片，字压在下面暗的地方
+            .frame(maxWidth: .infinity, minHeight: isPhoto ? 196 : nil, alignment: .bottom)
             .glassCard(cornerRadius: 22, tint: warm ? nil : s.tint.opacity(0.12), interactive: true)
             .shimmer()
             .depthTilt(5, shine: true, radius: 22)
@@ -203,7 +207,10 @@ struct SceneSheet: View {
 struct HSDiffButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.warmUI) private var warm
+    @Environment(\.warmTopV) private var topV
     var compact = false
+    /// 6.29 第 4 版：放进合成的大卡里时上面画一道细线
+    var divider = false
     var body: some View {
         let n = model.now
         let on0: [String?] = [n?.flags.early == true ? "赶早八" : nil, n?.feast.map { $0.slot == "l" ? "午饭饭局" : "晚饭饭局" },
@@ -216,7 +223,7 @@ struct HSDiffButton: View {
                         .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
                 }
                 .buttonStyle(.press(0.95))
-            } else if warm {
+            } else if warm && topV == 0 {
                 // 6.28 暖色首页：选了的时候也只是这一排里的一个小胶囊（不再单独占一整行把下一顿挤下去）
                 Button { PerkBus.shared.diff = true } label: {
                     HStack(spacing: 6) {
@@ -228,19 +235,26 @@ struct HSDiffButton: View {
                 .buttonStyle(.press(0.95))
             }
         } else if !on.isEmpty {
-            bar(on)
+            if divider {
+                VStack(spacing: 0) {
+                    Rectangle().fill(Warm.line).frame(height: 1).padding(.horizontal, 14)
+                    bar(on)
+                }
+            } else {
+                bar(on)
+            }
         }
     }
 
     private func bar(_ on: [String]) -> some View {
         Button { PerkBus.shared.diff = true } label: {
             HStack(spacing: 8) {
-                Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.red)
-                Text("今天不一样").font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
+                Image(systemName: warm ? "calendar.badge.clock" : "wand.and.stars").font(.system(size: 13, weight: .bold)).foregroundStyle(warm ? Warm.amber : PS.red)
+                Text("今天不一样").font(.system(size: 14, weight: .heavy)).foregroundStyle(warm ? Warm.ink : .white)
                 Text(on.isEmpty ? "赶早八、饭局、不舒服…选了马上重排" : on.joined(separator: " · "))
-                    .font(.system(size: 12)).foregroundStyle(on.isEmpty ? PS.ink3 : (Look.ti ? PS.ink2 : hx(0xffb0a8))).lineLimit(1)
+                    .font(.system(size: 12)).foregroundStyle(warm ? Warm.ink2 : (on.isEmpty ? PS.ink3 : (Look.ti ? PS.ink2 : hx(0xffb0a8)))).lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(PS.ink3)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(warm ? Warm.ink3 : PS.ink3)
             }
             .padding(.horizontal, 14).frame(height: 44)
             .glassCard(cornerRadius: 22, interactive: true)

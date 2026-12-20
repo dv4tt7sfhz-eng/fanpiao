@@ -35,6 +35,8 @@ struct HSMoneyStrip: View {
     @Environment(AppModel.self) private var model
     @State private var peek: TomorrowPeekVM?
     @Environment(\.warmUI) private var warm
+    /// 6.29 第 5 版：今天能花的数字做大（不铺卡）
+    var big = false
     /// 6.26 暖色首页：钱是琥珀色
     private var mc: Color { warm ? Warm.money : MoneyWords.blue }
 
@@ -58,14 +60,14 @@ struct HSMoneyStrip: View {
         let spent = h.eaten.cost
         let frac = m.can > 0 ? spent / m.can : 0
         HStack(spacing: 13) {
-            MoneyDial(frac: m.month > 0 ? frac : 0, size: 40, line: 3.4, color: warm ? Warm.money : nil)
+            MoneyDial(frac: m.month > 0 ? frac : 0, size: big ? 54 : 40, line: big ? 4 : 3.4, color: warm ? Warm.money : nil)
             VStack(alignment: .leading, spacing: 3) {
                 if m.month > 0 {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("今天能花").font(.system(size: 13, weight: .semibold)).foregroundStyle(PS.ink2)
                         HStack(alignment: .firstTextBaseline, spacing: 1) {
-                            Text("¥").font(.system(size: 14, weight: .regular, design: .rounded)).foregroundStyle(mc)
-                            Text(Fmt.yuan(m.can)).font(.system(size: 24, weight: .light, design: .rounded)).foregroundStyle(.white)
+                            Text("¥").font(.system(size: big ? 20 : 14, weight: .regular, design: .rounded)).foregroundStyle(mc)
+                            Text(Fmt.yuan(m.can)).font(.system(size: big ? 42 : 24, weight: .light, design: .rounded)).foregroundStyle(warm ? Warm.ink : .white)
                                 .monospacedDigit().contentTransition(.numericText(value: m.can))
                         }
                         .shadow(color: mc.opacity(warm ? 0.35 : 0.55), radius: 10)
