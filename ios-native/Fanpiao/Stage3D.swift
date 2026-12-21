@@ -174,8 +174,10 @@ enum Assets3D {
     }()
 
     static let food: SCNScene? = {
-        guard let url = Bundle.main.url(forResource: "food3d", withExtension: "usdz") else { return nil }
-        return try? SCNScene(url: url, options: nil)
+        guard let url = Bundle.main.url(forResource: "food3d", withExtension: "usdz"),
+              let s = try? SCNScene(url: url, options: nil) else { return nil }
+        FoodTex.apply(s.rootNode)
+        return s
     }()
 
     /// 按名字取一个道具（复制一份，原点放到中心）
@@ -783,6 +785,12 @@ struct DepthToggle: View {
 enum EatBuild {
     static func make() -> (SCNScene, SCNNode) {
         let s = Assets3D.baseScene()
+        // 6.30 写实贴图：红色轮廓光会把白瓷碗、馒头染成粉的，这一场换成暖白
+        s.rootNode.enumerateChildNodes { n, _ in
+            if let l = n.light, l.type == .directional, l.intensity == 520 {
+                l.color = UIColor(red: 1, green: 0.88, blue: 0.78, alpha: 1); l.intensity = 380
+            }
+        }
         s.physicsWorld.gravity = SCNVector3(0, -14, 0)
         s.physicsWorld.speed = 1
         let cam = SCNNode(); cam.camera = SCNCamera(); cam.camera!.projectionDirection = .horizontal; cam.camera!.fieldOfView = 44
