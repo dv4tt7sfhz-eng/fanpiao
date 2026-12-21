@@ -5,10 +5,10 @@ import UniformTypeIdentifiers
 // MARK: - 5.9.1 音乐页（像音乐 App）：热门歌单、搜歌、导入歌单、我的歌单、资料库、本地音乐、饭票小曲
 
 enum HubSource: String, CaseIterable, Identifiable {
-    case apple = "Apple Music", local = "本地音乐", link = "链接添加", fanpiao = "饭票小曲"
+    case apple = "Apple Music", local = "本地音乐", link = "链接添加", server = "我的服务器", fanpiao = "饭票小曲"
     var id: String { rawValue }
     var icon: String {
-        switch self { case .apple: "music.note"; case .local: "folder.fill"; case .link: "link"; case .fanpiao: "fork.knife" }
+        switch self { case .apple: "music.note"; case .local: "folder.fill"; case .link: "link"; case .server: "server.rack"; case .fanpiao: "fork.knife" }
     }
 }
 
@@ -19,6 +19,10 @@ enum HubRoute: Hashable {
     case mine(String)                   // 我的歌单编号
     case lib(UInt64)                    // 资料库歌单
     case search
+    case ssAlbum(String, String, String)  // 我的服务器：专辑编号、名字、歌手
+    case ssList(String, String)           // 我的服务器：歌单编号、名字
+    case ssSearch(String)
+    case ssRandom
 }
 
 struct MusicHubView: View {
@@ -44,6 +48,7 @@ struct MusicHubView: View {
                         case .apple: appleBody
                         case .local: LocalBody()
                         case .link: LinkBody()
+                        case .server: ServerBody(path: $path)
                         case .fanpiao: FanpiaoTunes()
                         }
                     }
@@ -62,6 +67,7 @@ struct MusicHubView: View {
         .sheet(isPresented: $importing) { PlaylistImport { l in path.append(.mine(l.id)) }.presentationDetents([.large]) }
         .sheet(isPresented: $nowOpen) { NowPlayingView().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .task { await load() }
+        .task { if LaunchArgs.has("-fpMusicServer") { srcRaw = HubSource.server.rawValue } }
         .task { if LaunchArgs.has("-fpMusicLink") || LaunchArgs.has("-fpMusicLinkAdd") { srcRaw = HubSource.link.rawValue } }
         .task { if LaunchArgs.has("-fpMusicNow") { try? await Task.sleep(for: .milliseconds(2500)); nowOpen = true } }
         .preferredColorScheme(.dark)
@@ -353,6 +359,10 @@ struct HubRoutePage: View {
         case .top: SongListPage(title: "热门 50 首", sub: "Apple Music · 现在最多人听") { let c = await HubCatalog.shared.top; if c.isEmpty { return try await AppleCat.topSongs(50) }; return c }
         case .album(let a): SongListPage(title: a.name, sub: a.sub, art: HubSong(id: a.id, title: "", artist: "", art: a.art).artURL(600)) { try await AppleCat.lookup([a.id], album: true) }
         case .term(let t, let k): SongListPage(title: t, sub: "在 Apple Music 里找「\(k)」") { try await AppleCat.search(k, limit: 40) }
+        case .ssAlbum(let id, let n, let a): SongListPage(title: n, sub: a.isEmpty ? "我的服务器" : a) { try await Subsonic.albumSongs(id) }
+        case .ssList(let id, let n): SongListPage(title: n, sub: "我的服务器 · 歌单") { try await Subsonic.playlistSongs(id) }
+        case .ssSearch(let q): SongListPage(title: "「\(q)」", sub: "在我的服务器里找") { try await Subsonic.search(q) }
+        case .ssRandom: SongListPage(title: "随便放 50 首", sub: "我的服务器") { try await Subsonic.randomSongs(50) }
         }
     }
 }

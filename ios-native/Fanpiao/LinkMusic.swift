@@ -104,10 +104,8 @@ enum LinkMusic {
 
     /// 下载一条，返回存好的歌
     static func fetch(_ w: Want) async throws -> LinkSong {
-        var u = w.url
+        let u = w.url
         if let p = platformPage(u) { throw Fail.page(p) }
-        // http 的链接先换成 https（苹果默认不让 App 用不加密的连接）
-        if u.scheme?.lowercased() == "http", var c = URLComponents(url: u, resolvingAgainstBaseURL: false) { c.scheme = "https"; u = c.url ?? u }
         var r = URLRequest(url: u, timeoutInterval: 30)
         r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
         let (tmp, resp) = try await URLSession.shared.download(for: r)

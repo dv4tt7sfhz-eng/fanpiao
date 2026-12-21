@@ -842,6 +842,16 @@ jobs:
             ls -la ../shots
             exit 0
           fi
+          # 6.32 我的服务器：提交说明里有 [server] 时只拍这些
+          if [[ "$MSG" == *"[server]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b"
+            shotl w-warmup $H $N -fpMBTI ENFP
+            shotl m-server $H $N -fpMBTI ENFP -fpMusic -fpMusicServer
+            shotl m-link $H $N -fpMBTI ENFP -fpMusic -fpMusicLink
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|error|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.31 链接添加：提交说明里有 [link] 时只拍这些
           if [[ "$MSG" == *"[link]"* ]]; then
             N="-fpHour 12.7 -fpEaten b"
