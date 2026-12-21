@@ -5,10 +5,10 @@ import UniformTypeIdentifiers
 // MARK: - 5.9.1 音乐页（像音乐 App）：热门歌单、搜歌、导入歌单、我的歌单、资料库、本地音乐、饭票小曲
 
 enum HubSource: String, CaseIterable, Identifiable {
-    case apple = "Apple Music", local = "本地音乐", fanpiao = "饭票小曲"
+    case apple = "Apple Music", local = "本地音乐", link = "链接添加", fanpiao = "饭票小曲"
     var id: String { rawValue }
     var icon: String {
-        switch self { case .apple: "music.note"; case .local: "folder.fill"; case .fanpiao: "fork.knife" }
+        switch self { case .apple: "music.note"; case .local: "folder.fill"; case .link: "link"; case .fanpiao: "fork.knife" }
     }
 }
 
@@ -43,6 +43,7 @@ struct MusicHubView: View {
                         switch src {
                         case .apple: appleBody
                         case .local: LocalBody()
+                        case .link: LinkBody()
                         case .fanpiao: FanpiaoTunes()
                         }
                     }
@@ -61,6 +62,7 @@ struct MusicHubView: View {
         .sheet(isPresented: $importing) { PlaylistImport { l in path.append(.mine(l.id)) }.presentationDetents([.large]) }
         .sheet(isPresented: $nowOpen) { NowPlayingView().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .task { await load() }
+        .task { if LaunchArgs.has("-fpMusicLink") || LaunchArgs.has("-fpMusicLinkAdd") { srcRaw = HubSource.link.rawValue } }
         .task { if LaunchArgs.has("-fpMusicNow") { try? await Task.sleep(for: .milliseconds(2500)); nowOpen = true } }
         .preferredColorScheme(.dark)
     }

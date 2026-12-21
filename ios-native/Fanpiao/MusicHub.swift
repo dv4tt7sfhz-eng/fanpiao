@@ -11,10 +11,11 @@ import StoreKit
 //    「资料库」直接读「音乐」App 里你自己的歌单。
 // 2. 本地音乐 —— 从「文件」导入 mp3 / m4a / flac / wav（微信、网盘里存到文件的歌都行）。
 // 3. 饭票小曲 —— 原来那 5 首。
+// 4. 链接添加（6.31）—— 粘贴音频文件的链接，下载到手机里（LinkMusic.swift）。
 // 导入歌单：粘贴 QQ 音乐、网易云、Spotify、Apple Music 等的链接或分享文字，或者直接一行一首写歌名，
 // 饭票去 Apple Music 里找同一首，存成自己的歌单。
 
-enum SongSrc: String, Codable { case apple, local, library }
+enum SongSrc: String, Codable { case apple, local, library, link }
 
 struct HubSong: Codable, Identifiable, Hashable {
     var id: String          // apple: 商店编号；local: 文件名；library: "lib:持久编号"
@@ -285,6 +286,9 @@ final class HubPlayer {
         case .local:
             previewOnly = false
             if let u = LocalMusic.url(s.id) { playAV(u, title: s.title, artist: s.artist) } else { next() }
+        case .link:
+            previewOnly = false
+            if let u = LinkMusic.url(s.id) { playAV(u, title: s.title, artist: s.artist) } else { next() }
         case .library:
             break
         }
