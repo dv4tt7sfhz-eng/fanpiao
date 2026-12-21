@@ -67,3 +67,81 @@ enum FoodTex {
         NSLog("fp3d: food textures %d", hit)
     }
 }
+
+// MARK: - 6.30 聚餐圆桌：盘子里的菜换成写实的一堆菜
+// 以前是一个压扁的彩色球。现在是一堆有起伏的菜（顶上平着贴图，不会像球那样在顶上挤成一点），
+// 贴的是生图模型生成的真实菜照片：红烧肉、番茄炒蛋、蒜蓉青菜、宫保鸡丁、白米饭、糖醋排骨。
+enum DishTex {
+    static let names = ["pork", "tomegg", "greens", "kungpao", "rice", "ribs"]
+    static let rough: [CGFloat] = [0.28, 0.4, 0.3, 0.3, 0.55, 0.26]
+    private static var cache: [Int: SCNMaterial] = [:]
+
+    static func material(_ i: Int) -> SCNMaterial? {
+        let k = i % names.count
+        if let m = cache[k] { return m }
+        guard let img = FoodTex.image("dtex_" + names[k]) else { return nil }
+        let m = SCNMaterial()
+        m.lightingModel = .physicallyBased
+        m.diffuse.contents = img
+        m.diffuse.mipFilter = .linear
+        m.metalness.contents = 0.0
+        m.roughness.contents = rough[k]
+        if let n = FoodTex.image("dtex_" + names[k] + "_n") { m.normal.contents = n; m.normal.intensity = 0.7 }
+        if k != 4 { m.clearCoat.contents = 0.35; m.clearCoatRoughness.contents = 0.12 }   // 酱汁的光
+        cache[k] = m
+        return m
+    }
+
+    /// 一堆菜：圆底、中间鼓、边上有点不平；贴图从正上方平着投下来
+    static func mound(radius r: Float, height h: Float, seed: Int) -> SCNGeometry {
+        let rings = 14, segs = 40
+        var pos: [SCNVector3] = [], uv: [CGPoint] = [], idx: [Int32] = []
+        func bump(_ a: Float, _ t: Float) -> Float {
+            let s = Float(seed) * 1.7
+            return 1 + 0.07 * sin(a * 5 + s) * t + 0.05 * sin(a * 9 + s * 2.3) * t + 0.04 * cos(a * 3 - s) * t
+        }
+        func height(_ t: Float, _ a: Float) -> Float {
+            let dome = pow(max(0, 1 - t * t), 0.55)
+            let lumps = 1 + 0.12 * sin(a * 6 + Float(seed)) * sin(t * 7) + 0.08 * cos(a * 11 + Float(seed) * 3) * sin(t * 5)
+            return h * dome * lumps
+        }
+        pos.append(SCNVector3(0, height(0, 0), 0)); uv.append(CGPoint(x: 0.5, y: 0.5))
+        for i in 1...rings {
+            let t = Float(i) / Float(rings)
+            for j in 0..<segs {
+                let a = Float(j) / Float(segs) * .pi * 2
+                let rr = r * t * bump(a, t)
+                let x = cos(a) * rr, z = sin(a) * rr
+                pos.append(SCNVector3(x, height(t, a), z))
+                uv.append(CGPoint(x: CGFloat(0.5 + x / (r * 2.4)), y: CGFloat(0.5 + z / (r * 2.4))))
+            }
+        }
+        for j in 0..<segs { idx += [0, Int32(1 + (j + 1) % segs), Int32(1 + j)] }
+        for i in 0..<(rings - 1) {
+            let a0 = 1 + i * segs, b0 = 1 + (i + 1) * segs
+            for j in 0..<segs {
+                let j2 = (j + 1) % segs
+                idx += [Int32(a0 + j), Int32(a0 + j2), Int32(b0 + j2), Int32(a0 + j), Int32(b0 + j2), Int32(b0 + j)]
+            }
+        }
+        // 法线：按相邻三角形平均
+        var nrm = [SCNVector3](repeating: SCNVector3(0, 0, 0), count: pos.count)
+        func sub(_ a: SCNVector3, _ b: SCNVector3) -> SCNVector3 { SCNVector3(a.x - b.x, a.y - b.y, a.z - b.z) }
+        var k = 0
+        while k < idx.count {
+            let i0 = Int(idx[k]), i1 = Int(idx[k + 1]), i2 = Int(idx[k + 2])
+            let u = sub(pos[i1], pos[i0]), v = sub(pos[i2], pos[i0])
+            let c = SCNVector3(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x)
+            for q in [i0, i1, i2] { nrm[q] = SCNVector3(nrm[q].x + c.x, nrm[q].y + c.y, nrm[q].z + c.z) }
+            k += 3
+        }
+        nrm = nrm.map { (n: SCNVector3) -> SCNVector3 in
+            let l = max(sqrt(n.x * n.x + n.y * n.y + n.z * n.z), 1e-6)
+            let o = SCNVector3(n.x / l, n.y / l, n.z / l)
+            return o.y < 0 ? SCNVector3(-o.x, -o.y, -o.z) : o
+        }
+        let g = SCNGeometry(sources: [SCNGeometrySource(vertices: pos), SCNGeometrySource(normals: nrm), SCNGeometrySource(textureCoordinates: uv)],
+                            elements: [SCNGeometryElement(indices: idx, primitiveType: .triangles)])
+        return g
+    }
+}

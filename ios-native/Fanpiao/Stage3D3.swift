@@ -144,6 +144,16 @@ struct Table3D: UIViewRepresentable {
             let gr = SCNTorus(ringRadius: 0.27, pipeRadius: 0.012)
             gr.materials = [Kit3D.metal(EmblemBuild.gold)]
             n.addChildNode(SCNNode(geometry: gr))
+            // 6.30 菜换成写实的一堆（贴真实菜照片）；贴图缺了就还用原来的彩色扁球
+            if let mat = DishTex.material(i) {
+                let g = DishTex.mound(radius: 0.2, height: 0.09, seed: i)
+                g.materials = [mat]
+                let fn = SCNNode(geometry: g)
+                fn.position = SCNVector3(0, 0.017, 0)
+                fn.eulerAngles.y = Float(i) * 1.3
+                n.addChildNode(fn)
+                return n
+            }
             let f = SCNSphere(radius: 0.19)
             f.segmentCount = 32
             f.materials = [Kit3D.plain(Self.foods[i % Self.foods.count], rough: 0.55, metal: 0)]

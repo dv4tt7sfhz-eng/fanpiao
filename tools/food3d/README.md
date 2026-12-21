@@ -6,3 +6,4 @@
 4. `python3 writeusd.py out/food.json 旧food3d.usdc out/`（需要 `pip install usd-core`）：写成 food3d.usdz，饭票(ticket)从旧文件原样拷过来。
 5. 贴图转 jpg 放到 `ios-native/Fanpiao/Models3D/FoodTex/`，App 里 `FoodTex.swift` 按材质名 f_xxx 挂上。
 6. `render.py` 出预览图（Cycles）。
+7. 圆桌的菜：dishtex.py（6 张菜照片 → Models3D/DishTex），App 里 DishTex.mound 生成一堆菜的形状；dishes.py 出预览。
