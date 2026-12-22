@@ -66,7 +66,7 @@ jobs:
           mkdir -p shots; exec > >(tee shots/steplog.txt) 2>&1
           cd ios-native
           xcodebuild -project Fanpiao.xcodeproj -scheme Fanpiao -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || (grep -E "error:" sim.log; exit 1)
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES build > sim.log 2>&1 || (grep -E "error:" sim.log; exit 1)
           DEV=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
           d=json.load(sys.stdin)['devices']
@@ -130,8 +130,10 @@ jobs:
           # 6.33.2 首页上面固定 3 行：平时、都吃完、有信+赶早八、灵感、AI 正在排、漏记、能量条、女生模式、最下面
           # 6.35 其他页换真材料：我的、设置、食物库、记一笔、每元蛋白、喝的、小票、饭票，再抽查几页弹页和专属功能
           if [[ "$MSG" == *"[tex2]"* ]]; then
-            W=$([ "$(uname -m)" = x86_64 ] && echo 40 || echo 15)
-            shotx() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $W; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            W=$([ "$(uname -m)" = x86_64 ] && echo 34 || echo 15)
+            # 每一步都限时：模拟器偶尔卡死，以前一卡就是整轮白跑
+            lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+            shotx() { n=$1; shift; lim 15 xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; lim 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $W; lim 25 xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null || echo "shot timeout: $n"; echo "$(date +%T) $n"; }
             B="$H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1"
             shotx p-warmup $B
             shotx p-me $B -fpTab 3
@@ -152,7 +154,6 @@ jobs:
             shotx p-perks $B -fpPerks
             shotx p-records $B -fpRoute records
             shotx p-plans $B -fpRoute plans
-            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -40 > ../shots/applog.txt || true
             ls -la ../shots
             exit 0
           fi
