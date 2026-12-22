@@ -154,10 +154,21 @@ private struct BadgeCell: View {
     var body: some View {
         VStack(spacing: 8) {
             ZStack {
-                Circle().fill(b.got ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xff8a90), Color(hex: 0xc2303a)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.white.opacity(0.08)))
+                if b.got && Warm.tex {
+                    // 6.35 拿到的成就是一枚旧黄铜奖章，图案刻在上面
+                    ZStack {
+                        WarmTexFill(name: "m_brass").clipShape(Circle())
+                        Circle().fill(LinearGradient(colors: [.white.opacity(0.3), Color(hex: 0x3a2008).opacity(0.5)], startPoint: .topTrailing, endPoint: .bottomLeading))
+                        Circle().strokeBorder(LinearGradient(colors: [Color(hex: 0xffe9bf), Color(hex: 0x6b4419)], startPoint: .topTrailing, endPoint: .bottomLeading), lineWidth: 2)
+                        Circle().strokeBorder(Color(hex: 0x3a2008).opacity(0.35), lineWidth: 1).padding(5)
+                    }
+                    .shadow(color: .black.opacity(0.5), radius: 4, x: -2, y: 3)
+                } else {
+                    Circle().fill(b.got ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xff8a90), Color(hex: 0xc2303a)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.white.opacity(0.08)))
+                }
                 Image(systemName: b.got ? "rosette" : "lock.fill")
                     .font(.system(size: b.got ? 24 : 16, weight: .bold))
-                    .foregroundStyle(b.got ? Color.white : Palette.ink3)
+                    .foregroundStyle(b.got ? (Warm.tex ? Color(hex: 0x2c1a0b) : Color.white) : Palette.ink3)
             }
             .frame(width: 54, height: 54)
             Text(b.name).font(.subheadline.weight(.bold)).foregroundStyle(b.got ? Color.primary : Palette.ink2)

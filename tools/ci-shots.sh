@@ -24,27 +24,26 @@ H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
 B="$H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1"
 case "$G" in
 1)
-  shot q-warmup $B
-  shot q-water $B -fpRoute drinks
-  shot q-money $B -fpRoute money
-  shot q-records $B -fpRoute records
-  shot q-plans $B -fpRoute plans
-  shot q-badges $B -fpRoute badges ;;
+  shot r-warmup $B
+  shot r-noon $B
+  shot r-water $B -fpRoute drinks
+  shot r-badges $B -fpRoute badges
+  shot r-profile $B -fpRoute profile
+  shot r-school $B -fpRoute school ;;
 2)
-  shot q-warmup2 $B
-  shot q-noon $B
-  shot q-week $H -fpHour 17.6 -fpEaten b,l -fpMBTI INFP -fpTab 1
-  shot q-stock $B -fpRoute stock
-  shot q-done $H -fpHour 21 -fpEaten b,l,s,d -fpMBTI INFP -fpHomeV 1
-  shot q-letter $H -fpHour 23.7 -fpEaten b,l -fpMBTI INFP -fpHomeV 1 -fpLetter -fpFlag early ;;
+  shot r-warmup2 $B
+  shot r-water2 $B -fpRoute drinks
+  shot r-me $B -fpTab 3
+  shot r-records $B -fpRoute records
+  shot r-done $H -fpHour 21 -fpEaten b,l,s,d -fpMBTI INFP -fpHomeV 1
+  shot r-foodsq $B -fpRoute settings ;;
 3)
-  shot q-warmup3 $B
-  shot q-foods $B -fpRoute foods
-  shot q-school $B -fpRoute school
-  shot q-profile $B -fpRoute profile
-  shot q-themes $B -fpRoute themes
-  shot q-ai $B -fpRoute aiPlan -fpAIDemo
-  shot q-supp $B -fpRoute supp ;;
+  shot r-warmup3 $B
+  shot r-tea $B -fpRoute tea
+  shot r-health $B -fpRoute health
+  shot r-aiset $B -fpRoute aiset
+  shot r-new $B -fpRoute new
+  shot r-persona $B -fpRoute persona ;;
 esac
 xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1
 ls "$OUT"; exit 0

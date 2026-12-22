@@ -542,6 +542,7 @@ struct ProfileForm: View {
         let g = model.goals()
         NavigationStack {
             Form {
+                Group {
                 Section("性别（用来算基础代谢）") {
                     Picker("", selection: $sex) { Text("男").tag("m"); Text("女").tag("f") }.pickerStyle(.segmented)
                 }
@@ -571,6 +572,9 @@ struct ProfileForm: View {
                         VStack(alignment: .leading, spacing: 2) { Text(L.herNonum); Text(L.herNonumSub).font(.caption).foregroundStyle(Palette.ink2) }
                     }
                 } header: { Text("可以不开，以后在设置里也能改") }
+                }
+                // 6.35 每一行的底也是暖的（系统默认是冷灰）
+                .listRowBackground(Warm.tex ? Color(hex: 0x211a14) : nil)
             }
             .scrollContentBackground(.hidden)
             .background(Backdrop(accent: Accent.of(model.accent)))
