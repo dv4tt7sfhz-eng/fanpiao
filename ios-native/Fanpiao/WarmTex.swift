@@ -266,7 +266,8 @@ struct WarmPaperTag: View {
     var body: some View {
         Text(text).font(.system(size: size, weight: .heavy)).foregroundStyle(Warm.inkOnPaper).lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, 9).frame(height: 22)
-            .background { WarmTexFill(name: "tx_paper").clipShape(RoundedRectangle(cornerRadius: 2.5)) }
+            // 绘境画的旧纸：整张铺，毛边留着（图是透明底）
+            .background { Image("tx_paper").resizable().padding(-1.5).accessibilityHidden(true) }
             .rotationEffect(.degrees(tilt))
             .shadow(color: .black.opacity(0.55), radius: 2.5, x: -1, y: 2)
     }
