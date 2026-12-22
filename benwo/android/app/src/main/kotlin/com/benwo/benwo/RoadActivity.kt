@@ -103,17 +103,17 @@ class RoadActivity : Activity() {
         @Volatile internal var called = -10_000L
         val coming get() = showing || SystemClock.elapsedRealtime() - called in 0 until 1500L
 
-        private fun go(ctx: Context, mode: String, road: String, pkg: String = "", unsure: Boolean = false, line: String = "", at: Long = SystemClock.uptimeMillis()) {
+        private fun go(ctx: Context, mode: String, road: String, pkg: String = "", unsure: Boolean = false, line: String = "", at: Long = SystemClock.uptimeMillis(), trial: Boolean = false) {
             called = SystemClock.elapsedRealtime()
             ctx.startActivity(
                 Intent(ctx, RoadActivity::class.java).putExtra("mode", mode).putExtra("road", road).putExtra("pkg", pkg)
-                    .putExtra("unsure", unsure).putExtra("line", line).putExtra("at", at)
+                    .putExtra("unsure", unsure).putExtra("line", line).putExtra("at", at).putExtra("trial", trial)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             )
         }
 
         /** at：你点开那个 App 的时刻（系统给的），用来量换路页出来得快不快 */
-        fun gate(ctx: Context, road: String, pkg: String, unsure: Boolean, line: String = "", at: Long = SystemClock.uptimeMillis()) = go(ctx, "gate", road, pkg, unsure, line, at)
+        fun gate(ctx: Context, road: String, pkg: String, unsure: Boolean, line: String = "", at: Long = SystemClock.uptimeMillis(), trial: Boolean = false) = go(ctx, "gate", road, pkg, unsure, line, at, trial)
         fun self(ctx: Context, road: String) = go(ctx, "self", road)
         fun worth(ctx: Context, road: String, pkg: String) = go(ctx, "worth", road, pkg)
         fun calm(ctx: Context, pkg: String) = go(ctx, "calm", Roads.BORED, pkg)
@@ -131,6 +131,7 @@ class RoadActivity : Activity() {
     private var road = Roads.BORED
     private var pkg = ""
     private var line = ""
+    private var trial = false
     /** 这一页已经有结果了（记过了），离开时不用再记「直接离开」 */
     private var settled = false
     /** 新习惯做到最小的了 */
@@ -189,6 +190,7 @@ class RoadActivity : Activity() {
         guessed = road
         pkg = i.getStringExtra("pkg") ?: ""
         line = i.getStringExtra("line") ?: ""
+        trial = i.getBooleanExtra("trial", false)
         settled = false
         did = false
         hit = null
@@ -237,7 +239,7 @@ class RoadActivity : Activity() {
 
     // ======================= 记录 =======================
 
-    private fun gateNow(): Roads.Gate? = RoadStore.read(this) { Roads.gate(it, road, System.currentTimeMillis()) }
+    private fun gateNow(): Roads.Gate? = RoadStore.read(this) { Roads.gate(it, road, System.currentTimeMillis()) ?: if (trial) Roads.trial(it, road) else null }
 
     private fun habitNow(): Pair<Roads.Habit, Int> = RoadStore.read(this) { s ->
         val r = s.road(road)

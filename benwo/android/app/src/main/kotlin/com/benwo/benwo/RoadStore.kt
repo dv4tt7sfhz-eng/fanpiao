@@ -117,7 +117,7 @@ object RoadStore {
             val calm = s.calms.firstOrNull { it.end > now }
             out.put("calm", calm?.let { JSONObject().put("start", it.start).put("end", it.end).put("on", now >= it.start) } ?: JSONObject.NULL)
             out.put("softToday", Roads.softToday(s, now)).put("softLeft", Roads.softLeft(s, now))
-            out.put("notice", s.notice)
+            out.put("notice", s.notice).put("trying", opt(ctx, "try") == "1")
             out.put("selfWeek", s.roads.values.sumOf { Roads.week(it, now).optInt(Roads.SELF) })
             out.put("steps", Roads.steps(s, now)).put("stepsBefore", Roads.steps(s, now, 1))
             out.put("guesses", s.guesses).put("wrongs", s.wrongs)
@@ -170,6 +170,7 @@ object RoadStore {
             "soft" -> edit(ctx) { if (Roads.soften(it, now)) "" else "这周的 2 次用完了。" }
             "moved" -> edit(ctx) { Roads.moved(it); "" }
             "resume" -> edit(ctx) { if (road in Roads.ALL) Roads.resume(it, road); "" }
+            "try" -> { setOpt(ctx, "try", "1"); "" }
             "seen" -> edit(ctx) { it.notice = ""; "" }
             // 记错了：只能在「拦下后走了新路」和「走了旧路」之间改，不影响阶段以外的东西
             "fix" -> edit(ctx) { s ->

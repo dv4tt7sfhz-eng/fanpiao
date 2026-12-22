@@ -117,6 +117,24 @@ class GuardRoadTest {
     }
 
     @Test
+    fun tryOnceShowsThePageDuringTheFirstDays() {
+        stage(Roads.OBSERVE)
+        assertEquals("", RoadStore.op(ctx, JSONObject().put("op", "try")))
+        openApp(dy)
+        val i = next()
+        assertNotNull("点了「试一次」，观察期里也出来一次", i)
+        val c = Robolectric.buildActivity(RoadActivity::class.java, i!!).setup()
+        RoadActivity.fast = false
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(4))
+        assertFalse("真的有内容，不是一闪就关", c.get().isFinishing)
+        c.pause().stop().destroy()
+        RoadActivity.called = -10_000L
+        openApp(wx)
+        openApp(dy)
+        assertNull("只出来一次", next())
+    }
+
+    @Test
     fun calmTimeIsNotInterrupted() {
         val now = System.currentTimeMillis()
         RoadStore.edit(ctx) { it.calms.add(Roads.Calm(now - 60_000L, now + 600_000L)) }

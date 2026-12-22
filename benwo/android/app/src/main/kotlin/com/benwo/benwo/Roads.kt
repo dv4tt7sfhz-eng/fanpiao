@@ -263,6 +263,12 @@ object Roads {
             enter = when (r.stage) { BUILD -> 0; FIRM -> 1; else -> 2 })
     }
 
+    /** 观察期里「试一次」：按建立阶段的样子出来，只做最小的 */
+    fun trial(st: State, road: String): Gate {
+        val h = st.road(road).h()
+        return Gate(road, BUILD, h, h.ladder.first(), auto = road == TIRED && h.kind != "app", enter = 0)
+    }
+
     fun amountIdx(st: State, r: Road, now: Long): Int = if (softToday(st, now)) 0 else r.amount
 
     // ======================= 规则二：做多少，听最近的你 =======================

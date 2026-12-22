@@ -147,6 +147,7 @@ class NowPageState extends State<NowPage> {
             inset(_card([for (final id in roadIds) _fallback(id)])),
             if (Guard.ios) inset(Text('iPhone 版还没有换路页。', style: Tx.footnote.copyWith(color: t.ink2))),
           ],
+          if (roads.isNotEmpty && !guardOff && roads.every((r) => asInt(r['stage']) == 0)) inset(_card([_try()])),
           if (roads.isNotEmpty) inset(_card([_calm(now), _soft()])),
           ?_nextCard(inset),
           if (roads.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(R.page + 4, 6, R.page + 4, 0), child: Text(_week(), style: Tx.callout.copyWith(color: t.ink2))),
@@ -235,6 +236,11 @@ class NowPageState extends State<NowPage> {
     return _row(when, '安心刷，到时候不拦',
         trailing: TextButton(onPressed: () => _do({'op': 'calmCancel', 'start': asInt(c['start'])}), child: const Text('取消')));
   }
+
+  /// 观察期里先看一眼换路页长什么样，也看看这台手机会不会拦住它
+  Widget _try() => data['trying'] == true
+      ? _row('准备好了', '现在去打开一个刷的 App，它会出来一次。')
+      : _row('试一次换路页', '头 3 天它不出现。想先看看，点这里。', onTap: () => _do({'op': 'try'}));
 
   Widget _soft() {
     final on = data['softToday'] == true;
