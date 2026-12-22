@@ -138,6 +138,8 @@ extension AppModel {
         let json = String(data: (try? JSONSerialization.data(withJSONObject: flags)) ?? Data("{}".utf8), encoding: .utf8) ?? "{}"
         guard let r = try? await engine.call("tomorrow", [.raw(state), .str(Self.today), .raw(json)], as: StateAndHome.self) else { return nil }
         adoptFast(r.S)
+        // 6.33 明天有变化（赶早八、要练、有饭局）或者还没排过：让 AI 排
+        if r.v.ai == nil, aiReady, await aiPlan(Self.tomorrow), let v = await dayView(Self.tomorrow) { return v }
         return r.v
     }
     func okTomorrow(_ d: String) async {

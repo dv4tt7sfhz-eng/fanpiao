@@ -45,11 +45,13 @@ struct HSMoneyStrip: View {
             Button { model.route = .money } label: { row(h, m) }
                 .buttonStyle(.press(0.97))
                 .zoomSource(.money)
-                .task(id: model.hour >= 19.5) {
+                .task(id: "\(model.hour >= 19.5)-\(AIPlanner.shared.rev)") {
                     // 晚上：把明天的饭先排好，这条上说一声
                     guard model.hour >= 19.5, m.month > 0 else { peek = nil; return }
                     try? await Task.sleep(for: .milliseconds(900))
                     peek = await model.tomorrowPeek()
+                    // 6.33 晚上 8 点以后：让 AI 排明天
+                    if peek?.ai != true { await model.aiAuto() }
                 }
                 .accessibilityLabel(m.month > 0 ? "今天能花 \(Fmt.yuan(m.can)) 元，已经花了 \(Fmt.yuan(h.eaten.cost)) 元" : "设每月饭钱")
         }
@@ -95,7 +97,7 @@ struct HSMoneyStrip: View {
                 Text(s.0).font(.system(size: 12, weight: .medium)).foregroundStyle(MoneyWords.warn.opacity(0.95)).lineLimit(1).minimumScaleFactor(0.85)
             }
         } else if let p = peek, model.hour >= 19.5 {
-            Text("明天的饭排好了 · ¥\(Fmt.yuan(p.cash)) · 蛋白 \(Fmt.n(p.p))g").font(.system(size: 12)).foregroundStyle(PS.ink2).lineLimit(1).minimumScaleFactor(0.85)
+            Text("\(p.ai == true ? "AI 排好了明天的饭" : "明天的饭排好了") · ¥\(Fmt.yuan(p.cash)) · 蛋白 \(Fmt.n(p.p))g").font(.system(size: 12)).foregroundStyle(PS.ink2).lineLimit(1).minimumScaleFactor(0.85)
         } else {
             let left = max(0, m.can - spent)
             Text("已花 ¥\(Fmt.yuan(spent)) · 还能花 ¥\(Fmt.yuan(left)) · \(Int(m.left)) 天后发生活费")
@@ -366,7 +368,7 @@ struct MoneySheet: View {
                 ForEach(p.meals) { m in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(m.slot == "l" && p.brunch ? "早午饭" : m.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).frame(width: 50, alignment: .leading)
-                        Text(m.items.joined(separator: "、")).font(.system(size: 13)).foregroundStyle(PS.ink2).lineLimit(1)
+                        Text(m.title.flatMap { $0.isEmpty ? nil : $0 } ?? m.items.joined(separator: "、")).font(.system(size: 13)).foregroundStyle(PS.ink2).lineLimit(1)
                         Spacer(minLength: 4)
                         Text("¥\(Fmt.yuan(m.cash))").font(.system(size: 13, design: .rounded)).foregroundStyle(PS.ink2).monospacedDigit()
                     }

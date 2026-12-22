@@ -606,6 +606,12 @@ struct HSPerks: View {
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    // 6.33 AI 排饭放第一个
+                    Button { model.route = .aiPlan } label: {
+                        Label("AI 排饭", systemImage: "wand.and.stars").font(.system(size: 13, weight: .heavy)).foregroundStyle(warm ? Warm.ink : .white)
+                            .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
+                    }
+                    .buttonStyle(.press(0.95))
                     if warm { HSDiffButton(compact: true) }
                     MusicPill().frame(width: 196)
                     ForEach(mine) { p in chip(p) }

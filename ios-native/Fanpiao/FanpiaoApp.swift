@@ -60,6 +60,11 @@ struct FanpiaoApp: App {
                 .environment(motion)
                 .preferredColorScheme(.dark)
         }
+        // 6.33 晚上系统叫醒饭票时：把明天的饭排好
+        .backgroundTask(.appRefresh(AIPlanner.taskID)) {
+            await model.aiAuto()
+            await AIPlanner.schedule()
+        }
     }
 }
 
@@ -194,8 +199,15 @@ struct RootView: View {
         }
         .onChange(of: model.hasProfile) { _, v in if v { Task { await model.refresh(); await model.loadNow() } } }
         // 回到前台：重新算「现在该吃哪一顿」
+        // 6.33 打开时：晚上排明天；昨晚没排过的，补上今天
+        .task(id: model.hasProfile) {
+            guard model.hasProfile else { return }
+            try? await Task.sleep(for: .seconds(2))
+            await model.aiAuto()
+        }
         .onChange(of: phase) { _, p in
-            if p == .active { Task { await model.refresh(); await model.loadNow(); await model.healthRefresh() } }
+            if p == .active { Task { await model.refresh(); await model.loadNow(); await model.healthRefresh(); await model.aiAuto() } }
+            if p == .background { AIPlanner.schedule() }
         }
         // 5.4 桌面小组件点进来：fanpiao://eat?slot=l&d=… 记上这一顿；fanpiao://water 喝了一杯水；fanpiao://record 打开记一笔
         .onOpenURL { open($0) }

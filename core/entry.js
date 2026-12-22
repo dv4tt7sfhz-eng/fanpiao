@@ -14,6 +14,7 @@ import { sceneApi, mealTimes } from "./scene.js";
 import { skinOf, skinTag, skinDay, skinSwap, acneScore, SKIN_FACTORS } from "./skin.js";
 import { dailyView, dayMini, dailyApi, dailyDemo } from "./daily.js";
 import { moneyOf, planBudget, costFix, unitOf, expIn } from "./money.js";
+import { aiDayApi, taste, dislikes, missing } from "./aiday.js";
 
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
@@ -26,6 +27,8 @@ const qtyText = (q) => { if (Number.isInteger(q)) return String(q); const w = Ma
 function norm(raw) {
   const b = blank();
   const s = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : b;
+  // 6.33 DeepSeek 旧模型名 2026-07-24 停用，存着旧名字的自动换成默认
+  if (s.ai && /^deepseek-(chat|reasoner)$/.test(s.ai.model || "")) s.ai = { ...s.ai, model: "" };
   return { ...b, ...s, stock: { ...(s.stock || {}) }, prefs: { ...b.prefs, ...s.prefs, modes: { ...b.prefs.modes, ...(s.prefs || {}).modes } }, ai: { ...b.ai, ...s.ai }, cloud: { ...b.cloud, ...s.cloud } };
 }
 // planning = true：排饭用（饭局那一顿先不排、量先留出来）；false：显示用
@@ -54,6 +57,12 @@ function autoBrunch(S, d, day) {
   if (wd === 0 || wd === 6) day.flags = { ...(day.flags || {}), brunch: true };
 }
 const TRAIN_ADD = { lift: { k: 150, cb: 30, p: 10 }, run: { k: 250, cb: 55, p: 0 } };
+// 能排的：柜子里有的不花钱；食堂没有的不排；总是换掉的也不排（除非同类只剩它）
+function poolOf(S, enabled) {
+  const stock = S.stock || {}, ok = enabled.filter((f) => !missing(S, f.id));
+  const n = {}; for (const f of ok) if (!dislikes(S, f.id)) n[f.r + (f.out ? 1 : 0)] = (n[f.r + (f.out ? 1 : 0)] || 0) + 1;
+  return ok.filter((f) => !dislikes(S, f.id) || !(n[f.r + (f.out ? 1 : 0)] >= 2)).map((f) => ((stock[f.id] || 0) > 0 ? { ...f, $: 0 } : f));
+}
 function replan(S, d, variety) {
   autoBrunch(S, d, dayOf(S, d));
   const { day, T, info, enabled, byId } = ctx(S, d, true);
@@ -65,11 +74,10 @@ function replan(S, d, variety) {
     locked[s] = day.plan ? day.plan.meals[s].filter((it) => it.done && byId[it.id]) : [];
     avoid[s] = new Set(prev && (variety || !day.plan) ? prev.meals[s].filter((it) => !it.done).map((it) => it.id) : []);
   }
-  const stock = S.stock || {};
-  const pool = enabled.map((f) => ((stock[f.id] || 0) > 0 ? { ...f, $: 0 } : f));
+  const pool = poolOf(S, enabled);
   const extra = SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean);
   const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: day.modes, budget: pb.budget, snack: S.prefs.snack, locked, avoid, seed: Date.now(), skip: info.skip, plate: info.plate, extra });
-  day.plan = { meals: plan.meals }; day.auto = pb.auto || ""; day.tip = ""; day.src = "local"; day.T = { kcal: T.kcal, protein: T.protein }; day.pv = (day.pv || 0) + 1;
+  day.plan = { meals: plan.meals }; day.auto = pb.auto || ""; day.tip = ""; day.src = "local"; delete day.ai; day.T = { kcal: T.kcal, protein: T.protein }; day.pv = (day.pv || 0) + 1;
 }
 // 记好一餐以后：这一餐和之前的只留真吃了的（打勾的），后面几餐按今天还差多少重新排
 function rebalance(S, d, slot) {
@@ -81,8 +89,8 @@ function rebalance(S, d, slot) {
     if (k <= idx) { day.plan.meals[s] = done; skip.push(s); }
     locked[s] = done;
   }
-  const stock = S.stock || {};
-  const pool = enabled.map((f) => ((stock[f.id] || 0) > 0 ? { ...f, $: 0 } : f));
+  if (AI.keepTune(S, d)) return; // 6.33 AI 排的：菜不换，只调分量
+  const pool = poolOf(S, enabled);
   // 后面几餐按原来的比例，分今天还剩的热量
   const base = shareOf(S.prefs.snack, info.skip || []), eatenK = sumItems(SLOTS.flatMap((s) => locked[s]), (id) => byId[id]).kcal;
   const later = SLOTS.filter((s, k) => k > idx && !(info.skip || []).includes(s)), sumB = later.reduce((a, s) => a + (base[s] || 0), 0) || 1;
@@ -90,7 +98,7 @@ function rebalance(S, d, slot) {
   for (const s of SLOTS) shareFix[s] = later.includes(s) ? ((base[s] || 0) / sumB) * left : 0;
   const plan = makePlan({ skinA: S.prefs.skin ? (f) => skinOf(f).a : null, foods: pool, T, modes: day.modes, budget: planBudget(S, d, byId).budget, snack: S.prefs.snack, locked, avoid: {}, seed: Date.now(), skip, plate: info.plate, shareFix, extra: SLOTS.flatMap((s) => locked[s]).map((it) => byId[it.id]).filter(Boolean) });
   for (const [k, s] of SLOTS.entries()) if (k > idx) day.plan.meals[s] = plan.meals[s];
-  day.src = "rebalance"; day.pv = (day.pv || 0) + 1;
+  day.src = "rebalance"; delete day.ai; day.pv = (day.pv || 0) + 1;
 }
 function issues(tp, T, budget, monthly) {
   const out = [], dk = tp.kcal - T.kcal, tight = budget > 0 && tp.cost >= budget * 0.93, r0 = Math.round;
@@ -157,9 +165,9 @@ function home(S, d) {
   const brunch = brunchOn(day);
   const meals = SLOTS.filter((s) => S.prefs.snack || s !== "s" || day.plan.meals.s.length).map((s) => {
     const items = day.plan.meals[s].map((it, i) => { const f = get(it.id) || {}; return { i, id: it.id, n: f.n || "（已删除的食物）", u: f.u || "", qty: it.qty, qtyText: qtyText(it.qty),
-      kcal: Math.round((f.k || 0) * it.qty), p: r1((f.p || 0) * it.qty), cost: r1(unitOf(it, f) * it.qty), done: !!it.done, actual: it.$a != null, left: S.stock && S.stock[it.id] != null ? r1(S.stock[it.id]) : null, sk: skinTag(skinOf(f), it.qty, f.k) }; });
+      kcal: Math.round((f.k || 0) * it.qty), p: r1((f.p || 0) * it.qty), cost: r1(unitOf(it, f) * it.qty), done: !!it.done, alt: it.alt && get(it.alt) && !it.done ? get(it.alt).n : null, add: it.add ? true : null, dish: f.dish && !it.done ? true : null, actual: it.$a != null, left: S.stock && S.stock[it.id] != null ? r1(S.stock[it.id]) : null, sk: skinTag(skinOf(f), it.qty, f.k) }; });
     const ms = tot(sumItems(day.plan.meals[s], get)); ms.cost = r1(ms.cost + costFix(day.plan.meals[s], byId));
-    return { slot: s, name: s === "l" && brunch ? "早午饭" : SLOT_NAME[s], mode: s === "s" ? "" : MODE_S[day.modes[s]] || "", skip: info.skip.includes(s), items, sum: ms };
+    return { slot: s, name: s === "l" && brunch ? "早午饭" : SLOT_NAME[s], mode: s === "s" ? "" : MODE_S[day.modes[s]] || "", skip: info.skip.includes(s), items, sum: ms, title: (day.ai && day.ai.t && day.ai.t[s]) || null, why: (day.ai && day.ai.why && day.ai.why[s]) || null };
   });
   const p = S.profile;
   // 6.9 设了每月饭钱：「预算」就是今天能花的（首页的「比预算多」和「今天能花」说同一个数）
@@ -172,9 +180,13 @@ function home(S, d) {
     // 5.4 喝水、咖啡因、补剂、心情、习惯、手表活动
     x: dailyView(S, d, T, byId),
     // 6.9 钱的场景：今天能花多少、自动省钱、早午饭合一顿
-    money: (({ days, ...m }) => m)(mo), auto: day.auto || "", brunch };
+    money: (({ days, ...m }) => m)(mo), auto: day.auto || "", brunch,
+    // 6.33 AI 排的：这一天怎么吃、他说了什么、怎么回的
+    ai: day.ai ? { tip: day.ai.tip || "", ask: day.ai.ask || "", heard: day.ai.heard || "", at: day.ai.at || 0 } : null, src: day.src || "" };
 }
 
+// 6.33 AI 排饭（core/aiday.js）
+const AI = aiDayApi({ ctx, replan, home, norm, autoBrunch, today: () => dateStr() });
 const api = {
   format: () => FORMAT,
   blank: () => ({ S: blank() }),
@@ -183,7 +195,7 @@ const api = {
   home: (S, d) => { S = norm(S); const v = home(S, d || dateStr()); prune(S); return { S, v }; },
   replan: (S, d) => { S = norm(S); replan(S, d || dateStr(), true); return { S, v: home(S, d || dateStr()) }; },
   toggle: (S, d, slot, i) => { S = norm(S); const day = dayOf(S, d); const it = day.plan && day.plan.meals[slot][i];
-    if (it) { it.done = !it.done;
+    if (it) { it.done = !it.done; taste(S, it.id, "y", it.done ? 1 : -1);
       // 从柜子里拿的：打勾扣掉，记一笔「不另花钱」；取消打勾放回去
       if (it.done && (S.stock[it.id] || 0) >= it.qty * 0.5) { S.stock[it.id] = Math.max(0, r1(S.stock[it.id] - it.qty)); it.stk = 1; }
       else if (!it.done && it.stk) { S.stock[it.id] = r1((S.stock[it.id] || 0) + it.qty); delete it.stk; } }
@@ -295,6 +307,7 @@ const api = {
   herDemo: (S, d0) => { S = norm(S); herApi.herDemo(S, d0 || dateStr()); return { S }; },
   goals: () => ({ goals: Object.entries(GOALS).map(([id, g]) => ({ id, n: g.n, d: g.d })), activity: ACTIVITY }),
 };
+Object.assign(api, AI.api);
 Object.assign(api, dailyApi({ home, replan, norm }));
 Object.assign(api, sceneApi({ ctx, replan, rebalance, home, norm, r1, qtyText, MODE_S, stockView: (S) => api.stock(S), weekOf }));
 

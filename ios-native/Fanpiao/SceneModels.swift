@@ -55,8 +55,11 @@ struct MoneyPageVM: Codable, Hashable, Sendable {
 
 /// 6.9 晚上：明天已经排好的
 struct TomorrowPeekVM: Codable, Hashable, Sendable {
-    struct M: Codable, Hashable, Sendable, Identifiable { var slot: String, name: String, cash: Double, p: Double, items: [String]; var id: String { slot } }
+    struct M: Codable, Hashable, Sendable, Identifiable { var slot: String, name: String, cash: Double, p: Double, items: [String]; var title: String?; var id: String { slot } }
     var d: String, cash: Double, p: Double, kcal: Double, meals: [M], brunch: Bool
+    /// 6.33 AI 排的
+    var ai: Bool?
+    var tip: String?
 }
 
 struct DayFlags: Codable, Hashable, Sendable {

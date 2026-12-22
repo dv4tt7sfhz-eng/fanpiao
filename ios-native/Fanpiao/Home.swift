@@ -1113,6 +1113,13 @@ struct ChangeSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("\(slotName(slot))换一个").font(.system(size: 24, weight: .heavy)).foregroundStyle(PS.ink).padding(.top, 24)
+                // 6.33 直接跟 AI 说想吃什么（只重排今天还没吃的）
+                if model.aiReady {
+                    AISayBar(hint: "想吃什么？跟 AI 说一句") { t in
+                        dismiss()
+                        Task { if await model.aiPlan(AppModel.today, ask: t) { let a = model.home?.ai?.heard ?? ""; model.say(a.isEmpty ? "AI 按你说的改好了" : a) } else if let e = AIPlanner.shared.error { model.say(e) } }
+                    }
+                }
                 if let o = opts {
                     ForEach(Array(o.opts.enumerated()), id: \.element.id) { i, x in
                         Button {

@@ -26,7 +26,9 @@ enum AIClient {
             }
             messages.append(["role": "user", "content": content])
         }
-        let body: [String: Any] = ["model": ep.model, "messages": messages, "temperature": 0.2, "max_tokens": 1500]
+        var body: [String: Any] = ["model": ep.model, "messages": messages, "temperature": 0.2, "max_tokens": 1500]
+        // 6.33 DeepSeek 新模型默认先「思考」，会把字数用光，关掉
+        if ep.base.contains("deepseek") { body["thinking"] = ["type": "disabled"] }
 
         var req = URLRequest(url: url, timeoutInterval: 60)
         req.httpMethod = "POST"

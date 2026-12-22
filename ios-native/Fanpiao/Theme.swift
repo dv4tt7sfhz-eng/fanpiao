@@ -153,7 +153,8 @@ extension View {
     /// 主按钮：带主题色的玻璃
     @ViewBuilder
     func glassProminentButton() -> some View {
-        if #available(iOS 26.0, *) { self.buttonStyle(.glassProminent) } else { self.buttonStyle(.borderedProminent) }
+        // 6.33 系统的 glassProminent 一律写白字，钛银配色里按钮是银白的，白底白字看不见（进货、AI 设置、加上……）
+        self.buttonStyle(SolidButton())
     }
 
     /// 往下滑时底栏缩成一个小圆（iOS 26）
@@ -169,5 +170,20 @@ struct GlassGroup<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         if #available(iOS 26.0, *) { GlassEffectContainer(spacing: spacing) { content } } else { content }
+    }
+}
+
+/// 6.33 主按钮：底是配色的主色，字是在这个底上看得清的颜色
+struct SolidButton: ButtonStyle {
+    @Environment(\.isEnabled) private var on
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(PS.onRed)
+            .padding(.horizontal, 16).padding(.vertical, 9)
+            .background(Capsule().fill(PS.red))
+            .opacity(on ? 1 : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }

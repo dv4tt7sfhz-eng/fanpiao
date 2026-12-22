@@ -142,12 +142,20 @@ final class AppModel {
 
     func say(_ text: String) {
         toast = text
-        Task { try? await Task.sleep(for: .seconds(2.4)); if toast == text { toast = nil } }
+        // 6.33 长一点的话多留一会儿
+        Task { try? await Task.sleep(for: .seconds(max(2.4, Double(text.count) * 0.16))); if toast == text { toast = nil } }
     }
 
     // ---------- 首页 ----------
     func refresh() async { await homeCall("home", [.raw(state), .str(day)]) }
-    func replan() async { await homeCall("replan", [.raw(state), .str(day)]); say(L.replanStock) }
+    func replan() async {
+        // 6.33 连着 AI 就让 AI 换一份；没连、没网时用引擎自己的排法
+        if aiReady {
+            if await aiPlan(day, again: true) { say("AI 换了一份"); return }
+            if AIPlanner.shared.busy != nil { return }
+        }
+        await homeCall("replan", [.raw(state), .str(day)]); say(L.replanStock)
+    }
     func toggle(_ slot: String, _ i: Int) async {
         FXBus.shared.arm()
         let before = home

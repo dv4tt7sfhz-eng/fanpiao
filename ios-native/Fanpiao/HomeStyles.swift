@@ -299,6 +299,8 @@ struct HomeStyled: View {
             if Warm.on && style != .ticket && style != .receipt { WarmHeader(h: h) }
             // 6.29 最上面几行单独拆出来（这一整串太长，编译器算不过来）
             HSTopRows(h: h, d: d, topV: topV)
+            // 6.33 AI 正在排的时候，下一顿上面有一条提示
+            AIBusyStrip()
         Group {
             switch style {
             case .ticket: HSTicketHome(D: D, act: act)
@@ -1218,7 +1220,8 @@ struct HSHero: View {
             .frame(height: 26)
             .shadow(color: .black.opacity(0.55), radius: 8)
             // 照片上的菜整个露出来
-            Color.clear.frame(height: compact ? 40 : 56)
+            // 6.33 菜多、有菜名的时候照片少留一点，「吃了」不被底栏挡住
+            Color.clear.frame(height: compact ? 40 : (f.left.count >= 4 || !(f.meal.title ?? "").isEmpty) ? 34 : 56)
             Text(D.head).font(.system(size: 13.5, weight: .bold)).foregroundStyle(Warm.ink.opacity(0.88))
                 .shadow(color: .black.opacity(0.8), radius: 8)
                 .padding(.bottom, 2)
@@ -1232,6 +1235,11 @@ struct HSHero: View {
                 .shadow(color: .black.opacity(0.5), radius: 3)
             }
             .buttonStyle(.press(0.97))
+            // 6.33 AI 写的菜名
+            if let t = f.meal.title, !t.isEmpty {
+                Text(t).font(.system(size: compact ? 16 : 18, weight: .heavy)).foregroundStyle(Warm.amber).lineLimit(1).minimumScaleFactor(0.8)
+                    .shadow(color: .black.opacity(0.85), radius: 8).padding(.top, 2)
+            }
             VStack(spacing: compact ? 6 : 7) {
                 ForEach(f.left.prefix(n), id: \.rowID) { it in
                     HStack(alignment: .center, spacing: 10) {

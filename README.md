@@ -245,7 +245,7 @@ node server/server.mjs
 要让服务器代调 AI，启动前设置三个环境变量：
 
 ```bash
-AI_BASE_URL=https://api.deepseek.com AI_API_KEY=sk-你的密钥 AI_MODEL=deepseek-chat node server/server.mjs
+AI_BASE_URL=https://api.deepseek.com AI_API_KEY=sk-你的密钥 AI_MODEL=deepseek-flash node server/server.mjs
 ```
 
 然后在 App 的「AI 设置」里选"我的服务器（预留）"。

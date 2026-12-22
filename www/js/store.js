@@ -1,5 +1,6 @@
 // 所有数据只存在这台设备上（localStorage）。云端同步是预留功能，默认关闭。
 import { FOODS } from "./foods.js";
+import { dishPrice } from "./dishes.js";
 
 const KEY = "fanpiao.v1";
 const pad = (n) => String(n).padStart(2, "0");
@@ -37,6 +38,10 @@ export function wipe() { try { localStorage.removeItem(KEY); } catch (e) {} }
 // 内置食物 + 用户改动 + 自定义食物
 export function allFoods(s) {
   const base = FOODS.map((f) => ({ ...f, ...(s.pantry[f.id] || {}) }));
+  // 6.33 食堂真菜的价钱跟着「食堂荤菜 / 素菜」走；用过「称重」记饭的，按每 50 克的价算；自己改过价的不动
+  const by = { c_meat: base.find((f) => f.id === "c_meat"), c_veg: base.find((f) => f.id === "c_veg") };
+  const weigh = s.learn && s.learn.weigh ? +s.prefs.per50 || 2.86 : 0;
+  for (const f of base) if (f.dish && (s.pantry[f.id] || {}).$ == null) f.$ = dishPrice(f, by, weigh);
   return base.concat(s.custom.map((f) => ({ v: 0, st: 1, mx: 3, out: false, on: true, na: 0, fb: 0, custom: true, ...f })));
 }
 export const enabledFoods = (s) => allFoods(s).filter((f) => f.on);
@@ -45,8 +50,10 @@ export function dayOf(s, d) {
   if (!s.days[d]) s.days[d] = { modes: { ...s.prefs.modes }, activeKcal: null, plan: null, tip: "", src: "" };
   return s.days[d];
 }
-// 只保留最近 120 天，防止越存越大
+// 6.33 记录不再删（以前只留 120 天，「年度总表」「半年成长曲线」会缺数据）。
+// 太久以前（4 年）的才清掉；一天大约 0.5 KB，4 年也不到 1 MB
+const KEEP_DAYS = 1500;
 export function prune(s) {
   const keys = Object.keys(s.days).sort();
-  for (const k of keys.slice(0, Math.max(0, keys.length - 120))) delete s.days[k];
+  for (const k of keys.slice(0, Math.max(0, keys.length - KEEP_DAYS))) delete s.days[k];
 }

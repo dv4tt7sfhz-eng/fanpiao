@@ -69,6 +69,10 @@ struct MealItem: Codable, Hashable, Identifiable, Sendable {
     var sk: Int?
     /// 6.9 这一样记过实际花了多少（钱按实际的算）
     var actual: Bool?
+    /// 6.33 AI 排的：食堂没有就换哪样；饭票为了凑够蛋白补的；食堂里的真菜（能点「食堂没有」）
+    var alt: String?
+    var add: Bool?
+    var dish: Bool?
     var rowID: String { "\(id)#\(i)" }
 }
 
@@ -79,6 +83,9 @@ struct Meal: Codable, Hashable, Identifiable, Sendable {
     var skip: Bool
     var items: [MealItem]
     var sum: Totals
+    /// 6.33 AI 写的菜名、为什么这样配
+    var title: String?
+    var why: String?
     var id: String { slot }
 }
 
@@ -134,6 +141,16 @@ struct HomeVM: Codable, Hashable, Sendable {
     var money: MoneyVM?
     var auto: String?
     var brunch: Bool?
+    // 6.33 AI 排饭：这一天怎么吃、用户说了什么、怎么回的；src 是谁排的（ai / local / tier…）
+    var ai: AIDayVM?
+    var src: String?
+}
+
+struct AIDayVM: Codable, Hashable, Sendable {
+    var tip: String
+    var ask: String
+    var heard: String
+    var at: Double
 }
 
 struct LearnVM: Codable, Hashable, Sendable {

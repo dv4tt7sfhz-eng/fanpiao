@@ -23,6 +23,8 @@ struct WeekPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("这周").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
+                    // 6.33 顶上那张底图会盖住标题
+                    .zIndex(1)
                 // 6.0 金黄立体标志（照着 Msats 教练页：从整屏黄色拉出来）
                 EmblemHeader(kind: .week, height: 170, bars: weekBars)
                     .background(alignment: .top) { PageTopArt(name: "bg_week").frame(height: 420).padding(.horizontal, -16).offset(y: -90) }
@@ -150,6 +152,7 @@ struct MyPage: View {
                 EmblemHeader(kind: .me, height: 170)
                 head
                 group("吃什么、花多少") {
+                    row("wand.and.stars", "AI 排饭", model.aiReady ? "每晚排好明天，也能直接跟它说" : "连上以后，每晚自动排好明天", .aiPlan)
                     row("target", "目标和身体资料", goalText, .profile)
                     row("list.bullet.rectangle", "饮食计划", model.home?.planName ?? "", .plans)
                     row("yensign.circle", "饭钱、饭点和提醒", "每月饭钱、三餐时间、食堂称重价", .settings)
@@ -160,7 +163,7 @@ struct MyPage: View {
                     row("cup.and.saucer.fill", "奶茶计算", "这杯喝了要少吃多少", .tea)
                     row("magnifyingglass", "食物库", "1700 多种常见食物，能勾选能自己加", .foods)
                     row("drop.fill", "喝水、咖啡因、补剂", "喝水目标、咖啡因上限、补剂清单", .drinks(0))
-                    row("camera.viewfinder", "拍照识别设置", "用哪个 AI 帮你估算", .aiSettings)
+                    row("camera.viewfinder", "AI 密钥和拍照识别", "用哪个 AI 帮你排饭、估算", .aiSettings)
                 }
                 group("学一点") {
                     row("book.fill", "饭票学堂", "蛋白、热量、外卖怎么选", .school)

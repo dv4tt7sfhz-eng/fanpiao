@@ -4,6 +4,7 @@ import { skinOf } from "./skin.js";
 import { dateStr, addDays, dayOf } from "../www/js/store.js";
 import { sumItems, planItems, SLOTS, SLOT_NAME } from "../www/js/nutrition.js";
 import { makePlan } from "../www/js/planner.js";
+import { taste, dislikes, missing } from "./aiday.js";
 import { moneyOf, cashOf, cashDay, unitOf, expIn, between, pad } from "./money.js";
 
 const clone = (meals) => Object.fromEntries(SLOTS.map((s) => [s, (meals[s] || []).map((it) => ({ ...it }))]));
@@ -45,7 +46,7 @@ export function sceneApi(h) {
   function planVariant(S, d, o) {
     const c = ctx(S, d, true), { day, info, byId } = c, T = o.T || c.T;
     // include：平时没打开、这次也可以用的（比如外卖）；exclude：这次不用的
-    let enabled = c.enabled.filter((f) => !(o.exclude && o.exclude.has(f.id)));
+    let enabled = c.enabled.filter((f) => !(o.exclude && (o.exclude.has(f.id) || (f.dish && o.exclude.has("c_*")))) && !missing(S, f.id) && !(dislikes(S, f.id) && c.enabled.some((x) => x.r === f.r && x.id !== f.id && !!x.out === !!f.out && !dislikes(S, x.id))));
     if (o.include) enabled = enabled.concat(c.foods.filter((f) => o.include.includes(f.id) && !f.on));
     const cur = day.plan ? day.plan.meals : emptyMeals();
     const locked = {}, skip = [...info.skip];
@@ -155,7 +156,7 @@ export function sceneApi(h) {
       // 吃好点：午饭、晚饭点外卖（黄焖鸡、牛肉面这类），不排最便宜的食堂菜
       const day0 = dayOf(S, d);
       const treat = mk("treat", "吃好点", base * 1.3, 130, { modes: { ...day0.modes, l: "out", d: "out" },
-        exclude: new Set(["c_rice", "c_meat", "c_veg", "c_weigh"]), include: ["o_beefnoodle", "o_hmj", "o_salad", "o_mlt", "o_gaifan", "o_jianbing"] });
+        exclude: new Set(["c_rice", "c_meat", "c_veg", "c_weigh", "c_*"]), include: ["o_beefnoodle", "o_hmj", "o_salad", "o_mlt", "o_gaifan", "o_jianbing"] });
       const tiers = [save, even, treat];
       let same = null;
       const prev = (S.days[addDays(d, -1)] || {}).plan;
@@ -176,7 +177,7 @@ export function sceneApi(h) {
         const meals = clone(cache);
         // 已经打勾的不动
         for (const s of SLOTS) { const keep = cur[s].filter((x) => x.done); const ids = new Set(keep.map((x) => x.id)); meals[s] = keep.concat(meals[s].filter((x) => !x.done && !ids.has(x.id))); }
-        day.plan = { meals }; day.src = "tier"; day.pv = (day.pv || 0) + 1;
+        day.plan = { meals }; day.src = "tier"; delete day.ai; day.pv = (day.pv || 0) + 1;
       }
       day.ok = true; day.tier = key; delete S.tierCache;
       return { S, v: home(S, d) };
@@ -219,6 +220,10 @@ export function sceneApi(h) {
       const items = c && c.opts[key];
       if (items) {
         const keep = day.plan.meals[slot].filter((x) => x.done), ids = new Set(keep.map((x) => x.id));
+        // 6.33 换掉了：原来那几样记一次「不想吃」（主食不算），这一顿的 AI 菜名也不再对得上
+        const stay = new Set(items.map((x) => x.id)), all = ctx(S, d).byId;
+        if (key !== "plan") { for (const x of day.plan.meals[slot]) if (!x.done && !stay.has(x.id) && (all[x.id] || {}).r !== "staple") taste(S, x.id, "n");
+          if (day.ai) day.ai = { ...day.ai, t: { ...(day.ai.t || {}), [slot]: "" }, why: { ...(day.ai.why || {}), [slot]: "" } }; }
         day.plan.meals[slot] = keep.concat(items.filter((x) => !x.done && !ids.has(x.id)).map((x) => ({ id: x.id, qty: x.qty, done: false })));
         if (key === "alt" && c.alt) day.modes[slot] = c.alt;
       }
@@ -231,7 +236,7 @@ export function sceneApi(h) {
     eatSlot: (S, d, slot) => {
       S = norm(S); const day = dayOf(S, d); if (!day.plan) replan(S, d, false);
       for (const it of day.plan.meals[slot]) if (!it.done) {
-        it.done = true;
+        it.done = true; taste(S, it.id, "y");
         if ((S.stock[it.id] || 0) >= it.qty * 0.5) { S.stock[it.id] = Math.max(0, r1(S.stock[it.id] - it.qty)); it.stk = 1; }
       }
       return { S, v: home(S, d) };
@@ -241,13 +246,15 @@ export function sceneApi(h) {
       S = norm(S); const day = dayOf(S, d); if (!day.plan) replan(S, d, false);
       const it = { id, qty: +qty || 1, done: true };
       if ((S.stock[id] || 0) >= it.qty * 0.5) { S.stock[id] = Math.max(0, r1(S.stock[id] - it.qty)); it.stk = 1; }
-      day.plan.meals[slot].push(it);
+      day.plan.meals[slot].push(it); taste(S, id, "y");
       return { S, v: home(S, d) };
     },
     // 吃了别的：只问吃了多少、花了多少，按常见的量估
     eatOther: (S, d, slot, size, cost) => {
       S = norm(S); const day = dayOf(S, d); if (!day.plan) replan(S, d, false);
       const k = EST[slot][Math.max(0, Math.min(2, size | 0))];
+      // 6.33 排了没吃、吃了别的：算半次「不想吃」（可能只是那天没碰上）
+      { const all = ctx(S, d).byId; for (const x of day.plan.meals[slot]) if (!x.done && (all[x.id] || {}).r !== "staple") taste(S, x.id, "n", 0.5); }
       day.plan.meals[slot] = day.plan.meals[slot].filter((x) => x.done);
       const id = "q" + Date.now().toString(36);
       S.custom.push({ id, n: `${SLOT_NAME[slot]}（${SIZE_N[size | 0]}，估算）`, u: "份", c: "other", r: "manual", k, p: Math.round((k * 0.17) / 4), f: Math.round((k * 0.32) / 9),
@@ -328,7 +335,7 @@ export function sceneApi(h) {
       day.flags = { ...(day.flags || {}), ...(f.train !== undefined ? { train: f.train } : {}), ...(f.early !== undefined ? { early: !!f.early } : {}) };
       if (f.early) day.modes.b = "cold";
       if (f.feast) day.feast = { slot: f.feast, done: false }; else if (f.feast === "") delete day.feast;
-      if (!day.plan || !planItems(day.plan, true).length) replan(S, t, true);
+      if (!day.plan || (!planItems(day.plan, true).length && !(day.ai && !f.early && !f.train && !f.feast))) replan(S, t, true);
       return { S, v: home(S, t) };
     },
     okDay: (S, d) => { S = norm(S); const day = dayOf(S, d); day.ok = true; return { S, v: home(S, d) }; },
@@ -403,7 +410,7 @@ export function sceneApi(h) {
       S = norm(S); const t = addDays(d, 1), day = dayOf(S, t);
       if (!day.plan) replan(S, t, false);
       const { byId } = ctx(S, t); const v = dayView(S, day.plan.meals, byId);
-      return { S, v: { d: t, cash: v.cash, p: v.p, kcal: v.kcal, meals: v.meals.map((x) => ({ slot: x.slot, name: x.name, cash: x.cash, p: x.p, items: x.items.map((y) => y.n).slice(0, 3) })), brunch: !!(day.flags && day.flags.brunch) } };
+      return { S, v: { d: t, cash: v.cash, p: v.p, kcal: v.kcal, meals: v.meals.map((x) => ({ slot: x.slot, name: x.name, cash: x.cash, p: x.p, items: x.items.map((y) => y.n).slice(0, 3), title: (day.ai && day.ai.t && day.ai.t[x.slot]) || null })), ai: !!day.ai, tip: (day.ai && day.ai.tip) || "", brunch: !!(day.flags && day.flags.brunch) } };
     },
     // 6.9 INTJ 约束下最便宜：蛋白够的前提下，今天还没吃的几顿排出最便宜的一份（只看，不改计划）
     cheapest: (S, d) => {

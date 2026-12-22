@@ -27,6 +27,8 @@ jobs:
         run: |
           npm ci
           node tools/build-core.mjs
+          node core/test.mjs
+          node tools/build-server.mjs && node server/test-lite.mjs
       - name: 选 Xcode 26，生成工程
         run: |
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
@@ -839,6 +841,27 @@ jobs:
             rec dv-fire 24 $H -fpHour 20.6 -fpEaten b,l,s,d -fpHomeV 1 -fpFireworks 15
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition|fp3d" | tail -60 > ../shots/applog.txt || true
             cp ~/Library/Logs/DiagnosticReports/Fanpiao* ../shots/ 2>/dev/null || true
+            ls -la ../shots
+            exit 0
+          fi
+          # 6.33 AI 排饭：提交说明里有 [ai] 时只拍这些
+          if [[ "$MSG" == *"[ai]"* ]]; then
+            N="-fpHour 12.7 -fpEaten b -fpMBTI ENFP"
+            shotl w-warmup $H $N
+            shotl a-home $H $N -fpAIDemo
+            shotl a-busy $H $N -fpAIDemo -fpAIBusy
+            shotl a-today $H $N -fpAIDemo -fpRoute aiPlan -fpAIToday
+            shotl a-tomorrow $H -fpHour 20.6 -fpEaten b,l -fpMBTI ENFP -fpAIDemo -fpRoute aiPlan
+            shotl a-evening $H -fpHour 20.6 -fpEaten b,l -fpMBTI ENFP -fpAIDemo
+            shotl a-connect $H $N -fpRoute aiPlan
+            shotl a-change $H $N -fpAIDemo -fpChange l
+            shotl a-stock $H $N -fpRoute stock
+            shotl a-snap $H $N -fpRoute snap
+            shotl a-habits $H $N -fpRoute habits
+            shotl a-foods $H $N -fpRoute foods
+            shotl a-week $H $N -fpTab 1
+            shotl a-me $H $N -fpTab 3
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -40 > ../shots/applog.txt || true
             ls -la ../shots
             exit 0
           fi

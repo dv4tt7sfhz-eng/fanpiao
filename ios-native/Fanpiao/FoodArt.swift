@@ -12,7 +12,19 @@ enum FoodArt {
     private static var cache: [String: UIImage?] = [:]
 
     /// 只有食物库里的 77 种（和几个喝的）有图，用户自己加的返回 nil
-    static func icon(_ id: String) -> UIImage? { load("f3d_" + id) }
+    static func icon(_ id: String) -> UIImage? { load("f3d_" + id) ?? dish[id].flatMap { load("f3d_" + $0) } ?? (id.hasPrefix("c_") ? load("f3d_c_meat") : nil) }
+    /// 6.33 食堂真菜先借用最像的那张小图（以后可以每样画一张）
+    private static let dish: [String: String] = {
+        var m: [String: String] = [:]
+        for (img, ids) in ["chicken_leg": "lujitui zhaoshao keleji", "chicken_ready": "baiqie huaji", "o_hmj": "dapanji gongbao laziji", "duck_leg": "shaoya", "pork": "paigu shizitou huiguo hongshao",
+                           "beef": "xiaochaoniu yangcongniu fanqieniu tudouniu", "fish": "qingzhengyu shaoyukuai suancaiyu", "shrimp": "baizhuoxia huadanxia xilanhuaxia", "egg": "fanqiedan jiucaidan zhengdan",
+                           "tofu": "mapo jiachangdoufu doufunao", "dried_tofu": "xianggan", "broccoli": "xilanhua", "greens": "xiaobaicai youmaicai kongxincai xianggucai", "lettuce": "shengcai",
+                           "cabbage": "baocai culiubaicai wawacai", "mushroom": "huluobomuer liangbanmuer", "potato": "tudousi", "cucumber": "liangbanhuanggua", "c_veg": "douya doujiao helandou donggua qiezi",
+                           "c_rice": "zaliangfan xiaomizhou", "corn": "yumi", "sweetpotato": "hongshu", "baozi_frozen": "shaomai", "tea_egg": "chayedan"] {
+            for i in ids.split(separator: " ") { m["c_" + i] = img }
+        }
+        return m
+    }()
     static func photo(_ id: String) -> UIImage? { load("fph_" + id) }
 
     private static func load(_ name: String) -> UIImage? {

@@ -4,7 +4,7 @@ import { SLOT_NAME, SLOTS } from "./nutrition.js";
 import { CK_LABEL, CATS } from "./foods.js";
 
 export const PROVIDERS = [
-  { id: "deepseek", n: "DeepSeek", base: "https://api.deepseek.com", model: "deepseek-chat", vmodel: "", site: "platform.deepseek.com" },
+  { id: "deepseek", n: "DeepSeek", base: "https://api.deepseek.com", model: "deepseek-flash", vmodel: "", site: "platform.deepseek.com" },
   { id: "qwen", n: "通义千问（阿里云百炼）", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus", vmodel: "qwen-vl-plus", site: "bailian.console.aliyun.com" },
   { id: "zhipu", n: "智谱 GLM", base: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash", vmodel: "glm-4v-flash", site: "open.bigmodel.cn" },
   { id: "moonshot", n: "Kimi（月之暗面）", base: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k", vmodel: "moonshot-v1-8k-vision-preview", site: "platform.moonshot.cn" },

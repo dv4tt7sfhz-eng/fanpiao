@@ -1,3 +1,4 @@
+import { DISHES } from "./dishes.js";
 // 内置食物库。每一项的营养都是「每 1 个单位」的数值，来自常见食物成分表和包装标签的典型值。
 // n 名称 · c 分类 · u 单位 · k 千卡 · p 蛋白 · f 脂肪 · cb 碳水 · $ 默认价格(元)
 // ck 加工：0 即食 / 1 有热水就行 / 2 要开火   · r 角色 · s 适合哪几餐(b早 l午 d晚 s加餐)
@@ -81,8 +82,8 @@ export const FOODS = [
 
   // ---- 食堂外食（按一份估算，油比自己做的多）
   F("c_rice", "食堂米饭", "食堂外食", "份(200g)", 232, 5.2, 0.6, 52, 1, 0, "staple", "ld", { st: 0.5, mx: 2, out: true, on: true }),
-  F("c_meat", "食堂荤菜", "食堂外食", "份(约150g)", 270, 20, 18, 6, 6, 0, "protein", "ld", { mx: 2, out: true, on: true }),
-  F("c_veg", "食堂素菜", "食堂外食", "份(约150g)", 105, 3, 7.5, 7, 2.5, 0, "veg", "ld", { v: 150, mx: 2, out: true, on: true }),
+  F("c_meat", "食堂荤菜", "食堂外食", "份(约150g)", 270, 20, 18, 6, 6, 0, "protein", "ld", { mx: 2, out: true }),
+  F("c_veg", "食堂素菜", "食堂外食", "份(约150g)", 105, 3, 7.5, 7, 2.5, 0, "veg", "ld", { v: 150, mx: 2, out: true }),
   F("c_weigh", "食堂称重肉菜", "食堂外食", "50g", 105, 8, 7, 2, 2.8, 0, "protein", "ld", { mx: 6, out: true }),
   F("o_baozi", "肉包子", "食堂外食", "个", 230, 8, 9, 29, 2, 0, "staple", "b", { mx: 3, out: true, on: true }),
   F("o_egg", "水煮蛋（外面买）", "食堂外食", "个", 72, 6.5, 5, 0.6, 1.5, 0, "protein", "b", { mx: 3, out: true, on: true }),
@@ -124,6 +125,8 @@ const NAFB = {
   o_luosifen: [3500, 3], o_xiangguo: [4000, 5], o_shaxian: [1800, 2],
 };
 for (const f of FOODS) { const x = NAFB[f.id] || [0, 0]; f.na = x[0]; f.fb = x[1]; }
+// 6.33 食堂里的真菜（番茄炒蛋、卤鸡腿……）。「食堂荤菜 / 食堂素菜」还在，默认不再排进计划，记不清吃了什么时用
+FOODS.push(...DISHES);
 
 export const CK_LABEL = ["即食", "要热水", "要开火"];
 export const ROLE_LABEL = { staple: "主食", protein: "蛋白", veg: "蔬菜", fruit: "水果", dairy: "奶豆", fat: "坚果油脂", meal: "整份餐", manual: "手动添加" };

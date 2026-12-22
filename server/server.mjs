@@ -5,7 +5,7 @@
 //   DATA_DIR        数据目录，默认 ./data
 //   AI_BASE_URL     模型接口地址，例如 https://api.deepseek.com
 //   AI_API_KEY      模型密钥（只放在服务器上，不会发给 App）
-//   AI_MODEL        模型名，例如 deepseek-chat
+//   AI_MODEL        模型名，例如 deepseek-flash
 //   AI_DAILY_LIMIT  每个账号每天最多调用几次 AI，默认 30
 // 正式上线必须放在 HTTPS 后面（用 Caddy 或 Nginx 反向代理），不要直接把这个端口暴露到公网。
 import http from "node:http";
