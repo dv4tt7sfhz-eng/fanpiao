@@ -22,6 +22,7 @@ class BenwoApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
+        themeMode: ThemeMode.dark,
         home: ListenableBuilder(listenable: store, builder: (_, _) => HomeShell(store: store)),
       );
 }

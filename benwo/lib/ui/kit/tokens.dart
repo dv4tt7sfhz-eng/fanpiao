@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 const kRed = Color(0xFFFF4A1C); // 主色：暖橙红
 const kRedLight = Color(0xFFFF7A4D); // 主色渐变的亮端
 const kGood = Color(0xFF2E9D5B); // 点缀绿：完成、营养
-const kNeutral = Color(0xFF9AA0A6);
+const kNeutral = Color(0xFF5B6478);
+const kCyan = Color(0xFF5BE3FF); // 科技感点缀：数据、发光边
 
 /// 一套颜色和材质（浅色、深色各一套），挂在 Theme 上：Bw.of(context)
 @immutable
@@ -57,23 +58,23 @@ class Bw extends ThemeExtension<Bw> {
     chip: Color(0x14787880),
   );
 
-  // 深色：纯黑底 + #1C1C1E 卡片（和 Apple Music 一样）
+  // 科幻深色（现在唯一的样子）：深空黑底 + 半透明玻璃面板 + 冷青色发光描边
   static const darkSet = Bw(
     dark: true,
-    canvasTop: Color(0xFF000000),
-    canvasBottom: Color(0xFF000000),
-    ink: Color(0xFFFFFFFF),
-    ink2: Color(0xFF8E8E93),
-    ink3: Color(0xFF48484A),
-    hairline: Color(0x26545458),
-    glassTop: Color(0xFF1C1C1E),
-    glassBottom: Color(0xFF1C1C1E),
-    edgeTop: Color(0x14FFFFFF),
-    edgeBottom: Color(0x05FFFFFF),
-    shadowFar: Color(0x00000000),
+    canvasTop: Color(0xFF070A12),
+    canvasBottom: Color(0xFF020306),
+    ink: Color(0xFFF4F7FB),
+    ink2: Color(0xFF8C96A8),
+    ink3: Color(0xFF4A5263),
+    hairline: Color(0x1F9FE8FF),
+    glassTop: Color(0x1AB4DCFF),
+    glassBottom: Color(0x0A80B4FF),
+    edgeTop: Color(0x8C8FE6FF),
+    edgeBottom: Color(0x148FE6FF),
+    shadowFar: Color(0x2600C8FF),
     shadowNear: Color(0x00000000),
-    fill: Color(0x3D767680),
-    chip: Color(0x3D767680),
+    fill: Color(0x1A9FE8FF),
+    chip: Color(0x149FE8FF),
   );
 
   static Bw of(BuildContext c) => Theme.of(c).extension<Bw>() ?? light;

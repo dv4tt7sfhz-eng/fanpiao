@@ -43,7 +43,7 @@ class GlassEdgePainter extends CustomPainter {
   final ShapeBorder shape;
   final Color top, bottom;
   final bool sheen;
-  const GlassEdgePainter(this.shape, this.top, this.bottom, {this.sheen = false});
+  const GlassEdgePainter(this.shape, this.top, this.bottom, {this.sheen = true});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -109,7 +109,7 @@ class Glass extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: tint == null
               ? [t.glassTop, t.glassBottom]
-              : [Color.alphaBlend(tint.withValues(alpha: t.dark ? 0.0 : 0.0), t.glassTop), Color.alphaBlend(tint.withValues(alpha: 0.0), t.glassBottom)],
+              : [Color.alphaBlend(tint.withValues(alpha: 0.10), t.glassTop), Color.alphaBlend(tint.withValues(alpha: 0.05), t.glassBottom)],
         ),
       ),
       child: Padding(padding: padding, child: child),
@@ -218,7 +218,8 @@ class PrimaryButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 22),
       decoration: ShapeDecoration(
         shape: shape,
-        color: color,
+        gradient: LinearGradient(colors: [Color.lerp(color, Colors.white, 0.15)!, color]),
+        shadows: on ? [BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 24, spreadRadius: -4)] : const [],
       ),
       child: Center(child: content),
     );

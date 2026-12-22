@@ -1,4 +1,5 @@
 // 页面骨架：暖白画布（带柔和光晕和景深）、苹果式大标题页面、分组列表、悬浮玻璃标签栏。
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -13,7 +14,7 @@ import 'tokens.dart';
 class AppCanvas extends StatelessWidget {
   final Widget child;
   final bool aura;
-  const AppCanvas({super.key, required this.child, this.aura = false});
+  const AppCanvas({super.key, required this.child, this.aura = true});
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +32,7 @@ class AppCanvas extends StatelessWidget {
                 child: Transform.scale(
                   scale: 1.06,
                   child: Image.asset(
-                    asset3d(t.dark ? 'bg_dark' : 'bg_light'),
+                    asset3d('bg_scifi_none'),
                     fit: BoxFit.cover,
                     gaplessPlayback: true,
                     errorBuilder: (_, _, _) => _CodeAura(dark: t.dark),
@@ -58,17 +59,31 @@ class _AuraPainter extends CustomPainter {
   _AuraPainter(this.dark);
   @override
   void paint(Canvas canvas, Size size) {
-    void blob(Offset c, double r, Color col, double a) => canvas.drawCircle(
-          c,
-          r,
-          Paint()..shader = ui.Gradient.radial(c, r, [col.withValues(alpha: a), col.withValues(alpha: 0)]),
-        );
     final w = size.width, h = size.height;
-    final k = dark ? 0.5 : 1.0;
-    blob(Offset(w * 0.95, h * 0.06), w * 0.75, kRed, 0.16 * k);
-    blob(Offset(w * 0.05, h * 0.42), w * 0.6, const Color(0xFFFFB08A), 0.22 * k);
-    blob(Offset(w * 0.9, h * 0.78), w * 0.7, kRed, 0.10 * k);
-    blob(Offset(w * 0.2, h * 0.98), w * 0.55, const Color(0xFFFFD2BF), 0.30 * k);
+    void glow(Offset c, double r, Color col, double a) => canvas.drawCircle(
+          c, r, Paint()..shader = ui.Gradient.radial(c, r, [col.withValues(alpha: a), col.withValues(alpha: 0)]));
+    // 远处的星云光
+    glow(Offset(w * 0.9, h * 0.04), w * 0.8, kCyan, 0.13);
+    glow(Offset(w * 0.0, h * 0.5), w * 0.7, const Color(0xFF6A5BFF), 0.10);
+    glow(Offset(w * 0.85, h * 0.95), w * 0.7, kRed, 0.10);
+    // 透视网格（像 HUD 的地面）
+    final grid = Paint()..strokeWidth = 0.6;
+    const step = 28.0;
+    for (var x = 0.0; x < w; x += step) {
+      grid.color = kCyan.withValues(alpha: 0.035);
+      canvas.drawLine(Offset(x, 0), Offset(x, h), grid);
+    }
+    for (var y = 0.0; y < h; y += step) {
+      grid.color = kCyan.withValues(alpha: 0.035);
+      canvas.drawLine(Offset(0, y), Offset(w, y), grid);
+    }
+    // 星点
+    final r = math.Random(7);
+    final dot = Paint();
+    for (var i = 0; i < 70; i++) {
+      dot.color = Colors.white.withValues(alpha: 0.15 + r.nextDouble() * 0.45);
+      canvas.drawCircle(Offset(r.nextDouble() * w, r.nextDouble() * h), r.nextDouble() * 0.9 + 0.2, dot);
+    }
   }
 
   @override
@@ -286,7 +301,7 @@ class FloatingTabBar extends StatelessWidget {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: t.dark
-                            ? [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.10)]
+                            ? [kCyan.withValues(alpha: 0.22), kCyan.withValues(alpha: 0.08)]
                             : [const Color(0x1F787880), const Color(0x1F787880)],
                       ),
                     ),

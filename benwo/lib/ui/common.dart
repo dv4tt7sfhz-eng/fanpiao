@@ -15,7 +15,9 @@ class CanvasTransitions extends PageTransitionsBuilder {
       const CupertinoPageTransitionsBuilder().buildTransitions(route, context, animation, secondaryAnimation, AppCanvas(child: child));
 }
 
-ThemeData buildTheme(Brightness b) {
+ThemeData buildTheme(Brightness ignored) {
+  // 科幻风只有深色一套（参数保留，方便以后加回浅色）
+  final b = Brightness.values.firstWhere((x) => x == Brightness.dark);
   final dark = b == Brightness.dark;
   final t = dark ? Bw.darkSet : Bw.light;
   final scheme = ColorScheme.fromSeed(seedColor: kRed, brightness: b).copyWith(
