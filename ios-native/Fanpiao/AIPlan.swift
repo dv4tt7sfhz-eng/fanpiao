@@ -177,6 +177,7 @@ final class AIPlanner {
 }
 
 /// 用自己密钥时：这个月排了几次、大概花了多少
+@MainActor
 enum AIUse {
     private static var month: String { String(AppModel.today.prefix(7)) }
     static func add(_ i: Int, _ o: Int, deepseek: Bool) {
