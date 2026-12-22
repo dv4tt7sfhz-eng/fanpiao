@@ -24,27 +24,27 @@ H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
 B="$H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1"
 case "$G" in
 1)
-  shot p-warmup $B
-  shot p-me $B -fpTab 3
-  shot p-settings $B -fpRoute settings
-  shot p-foods $B -fpRoute foods
-  shot p-record $B -fpRecord
-  shot p-value $B -fpRoute value ;;
+  shot q-warmup $B
+  shot q-water $B -fpRoute drinks
+  shot q-money $B -fpRoute money
+  shot q-records $B -fpRoute records
+  shot q-plans $B -fpRoute plans
+  shot q-badges $B -fpRoute badges ;;
 2)
-  shot p-warmup2 $B
-  shot p-water $B -fpRoute drinks
-  shot p-ticket $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 2
-  shot p-records $B -fpRoute records
-  shot p-plans $B -fpRoute plans
-  shot p-snap $B -fpRoute snap ;;
+  shot q-warmup2 $B
+  shot q-noon $B
+  shot q-week $H -fpHour 17.6 -fpEaten b,l -fpMBTI INFP -fpTab 1
+  shot q-stock $B -fpRoute stock
+  shot q-done $H -fpHour 21 -fpEaten b,l,s,d -fpMBTI INFP -fpHomeV 1
+  shot q-letter $H -fpHour 23.7 -fpEaten b,l -fpMBTI INFP -fpHomeV 1 -fpLetter -fpFlag early ;;
 3)
-  shot p-warmup3 $B
-  shot p-mini $B -fpHomeScroll 900
-  shot p-badges $B -fpRoute badges
-  shot p-money $B -fpRoute money
-  shot p-weight $B -fpRoute weight
-  shot p-caf $B -fpRoute caf
-  shot p-perk $B -fpPerk rank ;;
+  shot q-warmup3 $B
+  shot q-foods $B -fpRoute foods
+  shot q-school $B -fpRoute school
+  shot q-profile $B -fpRoute profile
+  shot q-themes $B -fpRoute themes
+  shot q-ai $B -fpRoute aiPlan -fpAIDemo
+  shot q-supp $B -fpRoute supp ;;
 esac
 xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1
 ls "$OUT"; exit 0

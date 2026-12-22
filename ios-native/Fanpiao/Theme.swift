@@ -11,7 +11,10 @@ struct Accent: Identifiable, Hashable {
     let glowA: Color   // 背景主光
     let glowB: Color   // 背景冷光
 
-    static let all: [Accent] = [
+    /// 6.35 暖色真材料界面里默认的主题色是旧黄铜（图表、「完成」、选中的框都跟着它），不再是红
+    private static let brass = Accent(id: "", name: "旧黄铜", note: "默认：暖灯下的旧黄铜", tint: Color(hex: 0xe0a867), hi: Color(hex: 0xf2cf98), lo: Color(hex: 0x7d4c26), glowA: Color(hex: 0x4a3018), glowB: Color(hex: 0x2a1c12))
+    static var all: [Accent] { Warm.tex ? [brass] + classic.dropFirst() : classic }
+    private static let classic: [Accent] = [
         Accent(id: "", name: "饭票红", note: "默认的那一抹红", tint: Color(hex: 0xf04d58), hi: Color(hex: 0xff8a90), lo: Color(hex: 0x9a2a32), glowA: Color(hex: 0x5a1a20), glowB: Color(hex: 0x2a1a24)),
         Accent(id: "dusk", name: "暮", note: "傍晚天边的灰粉", tint: Color(hex: 0xd0928f), hi: Color(hex: 0xe8b7aa), lo: Color(hex: 0x8b5860), glowA: Color(hex: 0x7a4f4f), glowB: Color(hex: 0x3a4a63)),
         Accent(id: "sea", name: "雾", note: "清晨湖面的雾蓝", tint: Color(hex: 0x8dadd7), hi: Color(hex: 0xbbcaf0), lo: Color(hex: 0x4e7391), glowA: Color(hex: 0x3f5a7c), glowB: Color(hex: 0x56456e)),

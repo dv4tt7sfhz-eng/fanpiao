@@ -400,17 +400,21 @@ enum WarmObj {
     /// 换过材料的物件：这周 = 铜管，囤货 = 旧木架，我的 = 黄铜陀螺仪，设置 = 铸铁齿轮，每元蛋白 = 旧铜币（模型文件里已经换好贴图），水杯本来就是玻璃
     static func has(_ o: TiObj) -> Bool { [.week, .stock, .me, .settings, .value, .water].contains(o) }
 
-    /// 水杯：玻璃不动，里面的水给一点暖色、半透明（以前看着像空杯子）
+    /// 水杯：模型里的水在 SceneKit 里是全透明的（看着像空杯子），在杯子里加半杯看得见的水：暖灯透过来是琥珀色
     static func water(_ n: SCNNode) {
-        n.enumerateHierarchy { x, _ in
-            guard let g = x.geometry, (x.name ?? "").contains("Water") || (x.parent?.name ?? "").contains("Water") || (g.name ?? "").contains("Water") else { return }
-            for m in g.materials {
-                m.lightingModel = .physicallyBased
-                m.diffuse.contents = UIColor(red: 1, green: 0.80, blue: 0.50, alpha: 1)
-                m.metalness.contents = 0.0; m.roughness.contents = 0.04
-                m.transparency = 0.5; m.transparencyMode = .aOne; m.isDoubleSided = true
-            }
-        }
+        guard let cup = n.childNodes.first, cup.childNode(withName: "amberWater", recursively: false) == nil else { return }
+        let m = SCNMaterial(); m.lightingModel = .physicallyBased
+        m.diffuse.contents = UIColor(red: 1, green: 0.74, blue: 0.40, alpha: 1)
+        m.emission.contents = UIColor(red: 0.42, green: 0.24, blue: 0.08, alpha: 1)
+        m.metalness.contents = 0.0; m.roughness.contents = 0.05
+        m.transparency = 0.42; m.writesToDepthBuffer = false
+        // 杯子下窄上宽，水跟着杯壁
+        let body = SCNCone(topRadius: 0.535, bottomRadius: 0.42, height: 0.92); body.radialSegmentCount = 64
+        let w = TiObjBuild.node(body, m, SCNVector3(0, -0.40, 0)); w.name = "amberWater"; w.renderingOrder = -2
+        cup.addChildNode(w)
+        let sm = SCNMaterial(); sm.lightingModel = .constant; sm.diffuse.contents = UIColor(red: 1, green: 0.88, blue: 0.62, alpha: 1); sm.transparency = 0.5; sm.writesToDepthBuffer = false
+        let top = TiObjBuild.node(TiObjBuild.cyl(0.53, 0.006), sm, SCNVector3(0, 0.06, 0)); top.renderingOrder = -1
+        cup.addChildNode(top)
     }
 
     /// 别的物件形状不动，整个染成旧黄铜（冷白的光也变暖）

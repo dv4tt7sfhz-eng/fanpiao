@@ -154,10 +154,10 @@ struct SkinTag: View {
     var body: some View {
         if let sk, sk == 2 || sk == -1 {
             let bad = sk == 2
-            T(bad ? L.skinTagHigh : L.skinTagGood, 9.5, .semibold, bad ? hx(0xff6b73) : hx(0x8fcaa5))
+            T(bad ? L.skinTagHigh : L.skinTagGood, 9.5, .semibold, bad ? (Warm.tex ? Color(hex: 0xf08a5c) : hx(0xff6b73)) : hx(0x8fcaa5))
                 .lineLimit(1).fixedSize()
                 .padding(.horizontal, 6).frame(height: 16)
-                .background(Capsule().fill(bad ? hx(0x2a1214) : hx(0x12241a)))
+                .background(Capsule().fill(bad ? (Warm.tex ? Color(hex: 0x3a1d10) : hx(0x2a1214)) : hx(0x12241a)))
         }
     }
 }

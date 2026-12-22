@@ -606,7 +606,7 @@ struct MonthReviewSheet: View {
             }
             HStack(spacing: 0) {
                 stat("\(ok)", "天蛋白吃够", Color(hex: 0xff375f))
-                stat("¥\(Fmt.n(avg))", "平均每天", Color(hex: 0x0a84ff))
+                stat("¥\(Fmt.n(avg))", "平均每天", PS.money)
             }
             Text("这个月也有好好照顾自己。").font(.system(size: 14, weight: .light)).foregroundStyle(PS.ink2)
             Text("饭票").font(.system(size: 11, weight: .medium)).foregroundStyle(PS.ink3)

@@ -8,7 +8,8 @@ import SwiftUI
 // 钛与光：钱只用钱蓝的光，提醒只用橙色，卡片是玻璃。
 
 enum MoneyWords {
-    static let blue = Color(hex: 0x0a84ff)
+    /// 6.35 暖色界面里钱是琥珀色
+    static var blue: Color { Warm.tex ? Warm.money : Color(hex: 0x0a84ff) }
     static let warn = Color(hex: 0xff9f0a)
 
     /// 一句话说现在的钱是什么状态（没有要说的就是 nil）
