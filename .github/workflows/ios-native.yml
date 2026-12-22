@@ -1094,3 +1094,16 @@ jobs:
           name: shots2${{ matrix.sfx }}
           path: shots2/
           retention-days: 7
+      - name: 截图第三组
+        if: always() && contains(github.event.head_commit.message, '[tex2]')
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          mkdir -p shots3
+          bash tools/ci-shots.sh "$(cat dev.txt)" shots3 3 2>&1 | tee shots3/steplog.txt
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[tex2]')
+        with:
+          name: shots3${{ matrix.sfx }}
+          path: shots3/
+          retention-days: 7

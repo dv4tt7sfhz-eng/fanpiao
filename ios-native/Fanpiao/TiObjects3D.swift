@@ -372,6 +372,7 @@ struct TiObject3DView: UIViewRepresentable {
         v.pointOfView = c.cam
         let (o, glow) = TiObjBuild.make(obj, bars: bars, mine: mine, symbol: symbol, warm: warm, labels: labels)
         if warm, !WarmObj.has(obj) { WarmObj.brass(o) }
+        if warm, obj == .water { WarmObj.water(o) }
         c.glow = glow
         c.baseGlow = glow?.emission.intensity ?? 1
         c.spinner = o.childNode(withName: "spin", recursively: true)
@@ -385,6 +386,7 @@ struct TiObject3DView: UIViewRepresentable {
                 c.holder.childNodes.forEach { $0.removeFromParentNode() }
                 m.scale = SCNVector3(big, big, big)
                 if warm, !WarmObj.has(obj) { WarmObj.brass(m) }
+                if warm, obj == .water { WarmObj.water(m) }
                 c.holder.addChildNode(m)
                 c.glow = nil
                 c.spinner = m.childNode(withName: "spin", recursively: true)

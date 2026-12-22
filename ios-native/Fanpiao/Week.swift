@@ -235,6 +235,8 @@ struct MyPage: View {
         HStack(spacing: 14) {
             OrbView(size: 46)
                 .frame(width: 64, height: 64)
+                // 6.35 冷白的光球在皮革上太跳：染成黄铜色的暖光
+                .colorMultiply(warm ? Color(hex: 0xffcf94) : .white)
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.home?.goalName ?? "我").font(.system(size: 20, weight: .heavy)).foregroundStyle(C.ink)
                 if let h = model.home {

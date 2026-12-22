@@ -400,6 +400,19 @@ enum WarmObj {
     /// 换过材料的物件：这周 = 铜管，囤货 = 旧木架，我的 = 黄铜陀螺仪，设置 = 铸铁齿轮，每元蛋白 = 旧铜币（模型文件里已经换好贴图），水杯本来就是玻璃
     static func has(_ o: TiObj) -> Bool { [.week, .stock, .me, .settings, .value, .water].contains(o) }
 
+    /// 水杯：玻璃不动，里面的水给一点暖色、半透明（以前看着像空杯子）
+    static func water(_ n: SCNNode) {
+        n.enumerateHierarchy { x, _ in
+            guard let g = x.geometry, (x.name ?? "").contains("Water") || (x.parent?.name ?? "").contains("Water") || (g.name ?? "").contains("Water") else { return }
+            for m in g.materials {
+                m.lightingModel = .physicallyBased
+                m.diffuse.contents = UIColor(red: 1, green: 0.80, blue: 0.50, alpha: 1)
+                m.metalness.contents = 0.0; m.roughness.contents = 0.04
+                m.transparency = 0.5; m.transparencyMode = .aOne; m.isDoubleSided = true
+            }
+        }
+    }
+
     /// 别的物件形状不动，整个染成旧黄铜（冷白的光也变暖）
     static func brass(_ n: SCNNode) {
         let c = UIColor(red: 1, green: 0.76, blue: 0.45, alpha: 1)

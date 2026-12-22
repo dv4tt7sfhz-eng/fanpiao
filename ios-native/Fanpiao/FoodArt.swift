@@ -337,7 +337,8 @@ struct MealSceneBG<S: Shape>: ViewModifier {
     @Environment(\.warmUI) private var warm
     func body(content: Content) -> some View {
         if warm, UIImage(named: Warm.meal(meal.slot)) != nil {
-            content.background { WarmPhoto(name: Warm.meal(meal.slot), alignment: .top, dark: 0.9).clipShape(shape) }
+            // 6.35 用碗在右上角的那张，字在左边和下面的木桌上
+            content.background { WarmPhoto(name: Warm.table(meal.slot), alignment: .top, scrim: .table, dark: 0.5).clipShape(shape) }
         } else if let n = MealPhotoScene.name(slot: meal.slot, mode: meal.mode), UIImage(named: n) != nil {
             content.background { MealScenePhoto(name: n, shape: shape) }
         } else {
