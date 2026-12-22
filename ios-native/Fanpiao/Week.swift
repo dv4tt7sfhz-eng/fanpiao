@@ -78,10 +78,10 @@ struct WeekPage: View {
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .softEdges()
-        .background { if warm { WarmPageBG(top: "bg_week_w") } else { PageBG() } }
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > 24 } action: { _, v in
             withAnimation(.easeOut(duration: 0.2)) { scrolled = v }
         }
+        .background { if warm { WarmPageBG(top: "bg_week_w") } else { PageBG() } }
         .overlay { if warm { WarmTopFade().opacity(scrolled ? 1 : 0) } }
         .task {
             rec = await model.records(7)

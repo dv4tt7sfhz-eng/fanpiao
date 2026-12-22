@@ -355,7 +355,7 @@ enum WarmObj {
             root.addChildNode(TiObjBuild.node(TiObjBuild.cyl(0.075, 0.004), ok ? lit : dark, SCNVector3(x, ty - (ok ? 0.0 : 0.05), 0)))
             if ok {
                 any = true
-                let halo = SCNPlane(width: 0.62, height: 0.62)
+                let halo = SCNPlane(width: 0.36, height: 0.36)
                 let hm = SCNMaterial(); hm.lightingModel = .constant; hm.diffuse.contents = glow; hm.blendMode = .alpha
                 hm.writesToDepthBuffer = false; hm.readsFromDepthBuffer = false; hm.isDoubleSided = true
                 let n = TiObjBuild.node(halo, hm, SCNVector3(x, ty + 0.03, 0))
@@ -374,7 +374,7 @@ enum WarmObj {
     private static let glow: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 96)).image { ctx in
         let cs = CGColorSpaceCreateDeviceRGB()
         func c(_ a: CGFloat) -> CGColor { UIColor(red: 1, green: 0.66, blue: 0.24, alpha: a).cgColor }
-        let g = CGGradient(colorsSpace: cs, colors: [c(0.62), c(0.24), c(0.07), c(0)] as CFArray, locations: [0, 0.28, 0.6, 1])!
+        let g = CGGradient(colorsSpace: cs, colors: [c(0.5), c(0.17), c(0.04), c(0)] as CFArray, locations: [0, 0.3, 0.62, 1])!
         ctx.cgContext.drawRadialGradient(g, startCenter: CGPoint(x: 48, y: 48), startRadius: 0, endCenter: CGPoint(x: 48, y: 48), endRadius: 48, options: [])
     }
 
