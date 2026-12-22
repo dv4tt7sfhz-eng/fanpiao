@@ -47,6 +47,15 @@ enum Warm {
         default: return "hm_s"
         }
     }
+    /// 6.34 首页「下一顿」大卡片用的：同一碗，挪到右上角、缩小一点，左边和下面都是木桌（字不压在碗上）
+    static func table(_ slot: String) -> String {
+        switch slot {
+        case "b": return "hc_b"
+        case "l": return "hc_l"
+        case "d": return "hc_d"
+        default: return "hc_s"
+        }
+    }
 }
 
 private struct WarmUIKey: EnvironmentKey { static let defaultValue = false }
@@ -71,7 +80,8 @@ struct WarmBG: View {
 }
 
 /// 字压在照片的哪一边
-enum WarmScrim { case bottom, leading }
+/// table：碗在右上角、其余是暗下去的木桌（6.34 下一顿卡片），只在左边和下面压一点点，木纹还看得见
+enum WarmScrim { case bottom, leading, table }
 
 /// 整张照片铺满卡片：照片比例和卡片差不多，按 alignment 贴边（主体在上面就贴上边），
 /// 再按 scrim 把放字的那一边压暗
@@ -106,6 +116,12 @@ struct WarmPhoto: View {
                             .init(color: .black.opacity(dark * 0.6), location: 0.38),
                             .init(color: .black.opacity(0), location: 0.72),
                         ], startPoint: .leading, endPoint: .trailing)
+                    case .table:
+                        LinearGradient(stops: [
+                            .init(color: .black.opacity(0), location: 0.3),
+                            .init(color: .black.opacity(dark * 0.55), location: 0.55),
+                            .init(color: .black.opacity(dark), location: 1),
+                        ], startPoint: .top, endPoint: .bottom)
                     }
                     if reduceT { Color.black.opacity(0.35) }
                 }

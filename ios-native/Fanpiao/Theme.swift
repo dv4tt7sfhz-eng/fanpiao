@@ -176,12 +176,14 @@ struct GlassGroup<Content: View>: View {
 /// 6.33 主按钮：底是配色的主色，字是在这个底上看得清的颜色
 struct SolidButton: ButtonStyle {
     @Environment(\.isEnabled) private var on
+    /// 6.34 真材料的页面里主按钮是琥珀色
+    @Environment(\.warmTex) private var tex
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .bold))
-            .foregroundStyle(PS.onRed)
+            .foregroundStyle(tex != nil ? Warm.onAmber : PS.onRed)
             .padding(.horizontal, 16).padding(.vertical, 9)
-            .background(Capsule().fill(PS.red))
+            .background(Capsule().fill(tex != nil ? Warm.amber : PS.red))
             .opacity(on ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(response: 0.28, dampingFraction: 0.7), value: configuration.isPressed)

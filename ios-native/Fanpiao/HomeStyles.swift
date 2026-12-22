@@ -1008,8 +1008,8 @@ struct HSEatButton: View {
             if Depth.on {
                 // 6.1.3 立体：按下「吃了」，按钮像一张票翻过去，背面是金色的「记好了」，翻过来的时候亮一下
                 ZStack {
-                    face(title, front, frontInk).modifier(FlipFace(back: false))
-                    face("记好了", back, backInk)
+                    front3(title, front, frontInk, done: false).modifier(FlipFace(back: false))
+                    front3("记好了", back, backInk, done: true)
                         .rotation3DEffect(.degrees(180), axis: (x: 1, y: 0, z: 0))
                         .modifier(FlipFace(back: true))
                 }
@@ -1027,6 +1027,12 @@ struct HSEatButton: View {
             }
         }
         .buttonStyle(.press(0.95))
+    }
+
+    /// 6.34 暖色首页：琥珀搪瓷按钮（按下去往里沉），翻过来是鼠尾草绿的搪瓷
+    @ViewBuilder
+    private func front3(_ t: String, _ bg: Color, _ fg: Color, done: Bool) -> some View {
+        if warm { EnamelFace(title: t, height: height, size: size, done: done) } else { face(t, bg, fg) }
     }
 
     private func face(_ t: String, _ bg: Color, _ fg: Color) -> some View {
@@ -1210,14 +1216,14 @@ struct HSHero: View {
     private func warmCard(_ f: DayPlan.M) -> some View {
         let n = compact ? 3 : 4
         return VStack(alignment: .leading, spacing: 0) {
-            // 6.29 照片上面只留右上角「去食堂」那颗小胶囊；「现在吃这个 / 过了饭点…」挪到菜下面、标题上面，字不压在菜上
+            // 6.34 碗在右上角，字全在左边和下面的暗木桌上；「去食堂」那颗小胶囊也挪到左上，不压碗
             HStack {
-                Spacer(minLength: 8)
                 if let m = PF.mode(f.meal.mode) {
                     Text(m).font(.system(size: 12, weight: .bold)).foregroundStyle(Warm.ink)
                         .padding(.horizontal, 10).frame(height: 26)
                         .glassCapsule(interactive: false)
                 }
+                Spacer(minLength: 8)
             }
             .frame(height: 26)
             .shadow(color: .black.opacity(0.55), radius: 8)
@@ -1264,7 +1270,7 @@ struct HSHero: View {
         }
         .foregroundStyle(Warm.ink)
         .padding(compact ? 18 : 20)
-        .warmPhoto(Warm.meal(f.meal.slot), r: 32, alignment: .top, dark: 0.9)
+        .warmPhoto(Warm.table(f.meal.slot), r: 32, alignment: .top, scrim: .table, dark: 0.5)
         .glassCard(cornerRadius: 32)
         .id(f.id)
         .transition(.cardSwap)

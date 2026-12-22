@@ -23,9 +23,10 @@ struct StockSheet: View {
 
     var body: some View {
         let items = (vm?.items ?? []).filter { filter == 0 || $0.low || $0.soon }
-        SheetFrame(title: L.stockTitle, bg: "bg_stock") {
+        let warm = Warm.tex
+        SheetFrame(title: L.stockTitle, bg: warm ? "bg_stock_w" : "bg_stock", tex: warm ? "tx_shelfback" : nil) {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
-            EmblemHeader(kind: .perks, glyph: "囤", height: 150)
+            EmblemHeader(kind: .perks, glyph: "囤", height: warm ? 176 : 150)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L.stockSumA).font(.caption).foregroundStyle(Palette.ink2)
@@ -33,13 +34,20 @@ struct StockSheet: View {
                     Text(L.stockSumB).font(.caption2).foregroundStyle(Palette.ink3)
                 }
                 Spacer()
-                Button {
-                    adding = true
-                } label: {
-                    Label(L.stockIn, systemImage: "plus").font(.subheadline.weight(.bold))
+                if warm {
+                    // 6.34 琥珀搪瓷按钮（这一页最要紧的一个）
+                    Button { adding = true } label: { EnamelFace(title: L.stockIn, icon: "plus", height: 44, size: 15.5, wide: false) }
+                        .buttonStyle(.press(0.96))
+                        .matchedTransitionSource(id: "stock-in", in: ns)
+                } else {
+                    Button {
+                        adding = true
+                    } label: {
+                        Label(L.stockIn, systemImage: "plus").font(.subheadline.weight(.bold))
+                    }
+                    .glassProminentButton()
+                    .matchedTransitionSource(id: "stock-in", in: ns)
                 }
-                .glassProminentButton()
-                .matchedTransitionSource(id: "stock-in", in: ns)
             }
             .padding(16)
             .glassCard(cornerRadius: 22)
@@ -58,11 +66,16 @@ struct StockSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
             }
-            ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
-                Button { editing = it } label: { StockRow(it: it) }
-                    .buttonStyle(PressScale())
-                    .matchedTransitionSource(id: it.id, in: ns)
-                    .appear(i)
+            if warm {
+                // 6.34 旧木架：东西站在木板上，快没了的贴一张发黄的纸；点一下改数量、看价钱
+                if !items.isEmpty { WarmShelf(items: items, ns: ns) { editing = $0 } }
+            } else {
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
+                    Button { editing = it } label: { StockRow(it: it) }
+                        .buttonStyle(PressScale())
+                        .matchedTransitionSource(id: it.id, in: ns)
+                        .appear(i)
+                }
             }
             Text(L.stockNote).font(.caption).foregroundStyle(Palette.ink3)
         }
@@ -118,7 +131,7 @@ private struct StockInSheet: View {
         let n = Double(count.replacingOccurrences(of: ",", with: ".")) ?? 0
         let t = Double(total.replacingOccurrences(of: ",", with: ".")) ?? 0
         let list = foods.filter { q.isEmpty || $0.n.contains(q) }.prefix(40)
-        SheetFrame(title: L.stockIn) {
+        SheetFrame(title: L.stockIn, tex: Warm.tex ? "tx_shelfback" : nil) {
             if let f = pick {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -193,9 +206,11 @@ private struct StockEditSheet: View {
     @State private var exp = Date().addingTimeInterval(5 * 86400)
 
     var body: some View {
-        SheetFrame(title: it.n) {
+        SheetFrame(title: it.n, tex: Warm.tex ? "tx_shelfback" : nil) {
             VStack(spacing: 14) {
                 Text("\(Fmt.one(n)) \(unitWord(it.u))").font(.system(size: 40, weight: .black)).monospacedDigit()
+                // 6.34 架子上只写还剩多少，每份多少钱、多少蛋白放这里
+                Text(L.stockEach(unitWord(it.u), it.price, it.p)).font(.subheadline).foregroundStyle(Palette.ink2)
                 Stepper(L.stockEdit, value: $n, in: 0...999, step: 1)
                 // 6.9 保质期：快过期前 3 天，首页「钱」卡片和这里会提醒先吃掉
                 Toggle("记一下保质期", isOn: $hasExp.animation(.spring(response: 0.4, dampingFraction: 0.86)))
@@ -232,6 +247,8 @@ private struct StockEditSheet: View {
 /// 6.9 保质期的几句话和日期格式
 enum StockWords {
     static func exp(_ d: Double) -> String { d < 0 ? "已经过期了" : d < 1 ? "今天过期 · 先吃掉" : d < 2 ? "明天过期 · 先吃掉" : "\(Int(d)) 天后过期 · 先吃掉" }
+    /// 柜子小纸条上的短句
+    static func short(_ d: Double) -> String { d < 0 ? "过期了" : d < 1 ? "今天过期" : d < 2 ? "明天过期" : "\(Int(d)) 天后过期" }
     static func iso(_ d: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
         return String(format: "%04d-%02d-%02d", c.year ?? 2026, c.month ?? 1, c.day ?? 1)

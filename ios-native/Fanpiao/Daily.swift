@@ -659,6 +659,10 @@ struct ChipFlow: Layout {
 struct TodayCheckCard: View {
     @Environment(AppModel.self) private var model
     @State private var editHabits = false
+    @Environment(\.warmUI) private var warm
+    private var C: WarmInk { WarmInk(on: warm) }
+    /// 选中的那颗光点：暖色页是琥珀灯，老页面是白光
+    private var lamp: Color { warm ? Warm.amber : .white }
     static let faces = ["😫", "🙁", "😐", "🙂", "😄"]
     static let names = ["很差", "不太好", "一般", "不错", "很好"]
     static let tags = ["精神好", "有点累", "压力大", "没睡好", "练了", "不舒服"]
@@ -667,10 +671,10 @@ struct TodayCheckCard: View {
         if let h = model.home, let x = h.x {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("今天").font(.system(size: 20, weight: .heavy)).foregroundStyle(PS.ink)
+                    Text("今天").font(.system(size: 20, weight: .heavy)).foregroundStyle(C.ink)
                     Spacer()
                     Text(x.mood.map { "心情\($0.n)" } ?? "今天心情怎么样？")
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(PS.ink2)
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(C.ink2)
                         .contentTransition(.interpolate)
                 }
                 HStack(spacing: 8) {
@@ -683,12 +687,12 @@ struct TodayCheckCard: View {
                                 // 6.9.2 光点刻度：越往右越亮一点；选中的是满亮的白点 + 柔光，放大一下
                                 VStack(spacing: 10) {
                                     Circle()
-                                        .fill(Color.white.opacity(on ? 1 : 0.18 + 0.05 * Double(v)))
+                                        .fill((on ? lamp : C.ink).opacity(on ? 1 : 0.18 + 0.05 * Double(v)))
                                         .frame(width: on ? 15 : 11, height: on ? 15 : 11)
-                                        .shadow(color: .white.opacity(on ? 0.85 : 0), radius: on ? 8 : 0)
+                                        .shadow(color: lamp.opacity(on ? 0.85 : 0), radius: on ? 8 : 0)
                                         .frame(height: 22)
                                     Text(Self.names[v - 1]).font(.system(size: 11, weight: on ? .bold : .medium))
-                                        .foregroundStyle(Color.white.opacity(on ? 1 : 0.6))
+                                        .foregroundStyle(C.ink.opacity(on ? 1 : 0.62))
                                 }
                                 .frame(maxWidth: .infinity).frame(height: 58)
                                 .contentShape(Rectangle())
@@ -696,7 +700,7 @@ struct TodayCheckCard: View {
                             VStack(spacing: 3) {
                                 Text(Self.faces[v - 1]).font(.system(size: on ? 30 : 25))
                                 Text(Self.names[v - 1]).font(.system(size: 10.5, weight: .semibold))
-                                    .foregroundStyle(on ? PS.ink : PS.ink3)
+                                    .foregroundStyle(on ? C.ink : C.ink3)
                             }
                             .frame(maxWidth: .infinity).frame(height: 62)
                             .background(on ? Color.white.opacity(0.15) : Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -723,18 +727,18 @@ struct TodayCheckCard: View {
                                 Task { await model.moodSet(m.v, tags: next) }
                             } label: {
                                 Text(t).font(.system(size: 13, weight: on ? .bold : .medium))
-                                    .foregroundStyle(on ? Color.black : PS.ink)
+                                    .foregroundStyle(on ? Color.black : C.ink)
                                     .padding(.horizontal, 12).frame(height: 30)
-                                    .background(on ? Color.white : Color.white.opacity(0.07), in: Capsule())
+                                    .background(on ? (warm ? Warm.water : Color.white) : Color.white.opacity(0.07), in: Capsule())
                             }
                             .buttonStyle(.press(0.92))
                         }
                     }
                     .transition(.opacity.combined(with: .offset(y: -6)))
                 }
-                Rectangle().fill(PS.line).frame(height: 1)
+                Rectangle().fill(C.line).frame(height: 1)
                 HStack {
-                    Text("打卡").font(.system(size: 15, weight: .heavy)).foregroundStyle(PS.ink2)
+                    Text("打卡").font(.system(size: 15, weight: .heavy)).foregroundStyle(C.ink2)
                     Spacer()
                     Button("改一改") { editHabits = true }
                         .font(.system(size: 13, weight: .semibold))
@@ -758,11 +762,11 @@ struct TodayCheckCard: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: hb.done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 23)).foregroundStyle(hb.done ? PS.done : PS.ink3)
+                    .font(.system(size: 23)).foregroundStyle(hb.done ? C.done : C.ink3)
                     .contentTransition(.symbolEffect(.replace))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(hb.n).font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink)
-                    Text(sub(hb, h: h, x: x)).font(.system(size: 12)).foregroundStyle(PS.ink2)
+                    Text(hb.n).font(.system(size: 16, weight: .bold)).foregroundStyle(C.ink)
+                    Text(sub(hb, h: h, x: x)).font(.system(size: 12)).foregroundStyle(C.ink2)
                 }
                 Spacer(minLength: 8)
             }

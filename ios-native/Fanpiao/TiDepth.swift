@@ -17,6 +17,8 @@ struct TiGlass: ViewModifier {
     @Environment(\.warmUI) private var warm
     /// 6.29 首页前几行的层次：暖色首页里设了别的层就不画暖玻璃
     @Environment(\.warmTier) private var tier
+    /// 6.34 这周、我的柜子：卡片铺真材料（深色钢板、木头）
+    @Environment(\.warmTex) private var tex
     @Environment(\.accessibilityReduceMotion) private var reduce
     @AppStorage(Depth.key) private var depthPref = true
     /// 6.9.6 滑出屏幕的卡片不跟着陀螺仪重画（专属功能列表有 100 多行，以前每一行每秒都重画 30 次）
@@ -45,6 +47,7 @@ struct TiGlass: ViewModifier {
                         // 6.26 暖色首页：暖近黑的卡片
                         shape.fill(warm ? Warm.card.opacity(0.94) : Color(hex: 0x1c1c1e).opacity(0.82))
                         shape.fill((warm ? Color(hex: 0xffe3c2) : Color.white).opacity(0.025))
+                        if warm, let tex { WarmTexFill(name: tex).clipShape(shape) }
                         if let tint { shape.fill(tint.opacity(0.22)) }
                     }
                     .compositingGroup()

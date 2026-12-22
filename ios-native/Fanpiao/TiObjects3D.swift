@@ -142,7 +142,9 @@ enum TiObjBuild {
     }
 
     /// 搭一个物件。返回（整个物件，点一下要亮一下的那个材质）
-    static func make(_ o: TiObj, bars: [Double], mine: Int?, symbol: String? = nil) -> (SCNNode, SCNMaterial?) {
+    static func make(_ o: TiObj, bars: [Double], mine: Int?, symbol: String? = nil, warm: Bool = false, labels: [String] = []) -> (SCNNode, SCNMaterial?) {
+        // 6.34 暖色页面：这周是 7 根旧铜管（高低是真的数据）
+        if warm, o == .week { return WarmObj.pipes(bars: bars, labels: labels) }
         // 6.16 GPT 在 Blender 里建的模型（带贴图），有就用，没有就用下面代码拼的
         if let m = TiModels.node(for: o) { return (m, nil) }
         let root = SCNNode()
@@ -341,6 +343,9 @@ struct TiObject3DView: UIViewRepresentable {
     var mine: Int? = nil
     var symbol: String? = nil
     var live = true
+    /// 6.34 换成暖色真材料（铜管、旧木架），灯也换成右上一盏暖灯
+    var warm = false
+    var labels: [String] = []
     var onReady: () -> Void = {}
 
     func makeCoordinator() -> Coord { Coord() }
@@ -356,7 +361,7 @@ struct TiObject3DView: UIViewRepresentable {
         let c = context.coordinator
         c.live = live
         c.onReady = onReady
-        let s = TiObjBuild.scene()
+        let s = warm ? WarmObj.scene() : TiObjBuild.scene()
         v.scene = s
         c.cam.camera = SCNCamera()
         c.cam.camera!.projectionDirection = .vertical
@@ -365,12 +370,12 @@ struct TiObject3DView: UIViewRepresentable {
         c.cam.position = SCNVector3(0, 0, 4.4)
         s.rootNode.addChildNode(c.cam)
         v.pointOfView = c.cam
-        let (o, glow) = TiObjBuild.make(obj, bars: bars, mine: mine, symbol: symbol)
+        let (o, glow) = TiObjBuild.make(obj, bars: bars, mine: mine, symbol: symbol, warm: warm, labels: labels)
         c.glow = glow
         c.baseGlow = glow?.emission.intensity ?? 1
         c.spinner = o.childNode(withName: "spin", recursively: true)
         c.holder.addChildNode(o)
-        if TiModels.needsLoad(obj) {
+        if !(warm && obj == .week), TiModels.needsLoad(obj) {
             TiModels.request(obj) { [weak c] m in
                 guard let c else { return }
                 c.holder.childNodes.forEach { $0.removeFromParentNode() }
@@ -507,21 +512,24 @@ struct TiObjectHeader: View {
     var bars: [Double] = []
     var symbol: String? = nil
     var height: CGFloat = 170
+    var labels: [String] = []
+    @Environment(\.warmUI) private var warmUI
     @State private var ready = false
     @AppStorage(Depth.key) private var depthPref = true
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
         let mine = Persona.types.firstIndex { $0.code == Persona.code }
+        let warm = warmUI && WarmObj.has(obj)
         ZStack {
             // 3D 画出来之前：一团很淡的冷光占着位置
             Circle()
-                .fill(RadialGradient(colors: [Color(hex: 0xdfe8ff).opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: height * 0.5))
+                .fill(RadialGradient(colors: [Color(hex: warm ? 0xffc98a : 0xdfe8ff).opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: height * 0.5))
                 .frame(width: height, height: height)
                 .opacity(ready ? 0.5 : 1)
             // 这周的柱子要等这周的记录读出来再搭（不然先搭一个假的、又换一次）
             if !(obj == .week && bars.isEmpty) {
-                TiObject3DView(obj: obj, bars: bars, mine: mine, symbol: symbol, live: depthPref && !reduce && !Depth.flatArg) {
+                TiObject3DView(obj: obj, bars: bars, mine: mine, symbol: symbol, live: depthPref && !reduce && !Depth.flatArg, warm: warm, labels: labels) {
                     ready = true
                 }
                 .frame(width: height * 1.6, height: height)

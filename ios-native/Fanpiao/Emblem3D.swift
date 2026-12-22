@@ -497,6 +497,8 @@ struct EmblemHeader: View {
     var height: CGFloat = 210
     /// 6.8 这周：最近 7 天每天蛋白吃了多少（钛柱的高低）
     var bars: [Double]? = nil
+    /// 6.34 这周：每根管子是星期几
+    var labels: [String] = []
     @State private var tilt = Tilt.shared
     @State private var started = false
     /// 3D 没能马上开始：先用平面的翻进来，3D 好了再无缝换成 3D（停好的，不再飞一次）
@@ -507,7 +509,7 @@ struct EmblemHeader: View {
     var body: some View {
         // 6.8 钛与光第 4 步：有对应钛金属物件的功能，换成那个物件
         if Look.ti, let o = TiObj.of(kind: kind, glyph: glyph) {
-            TiObjectHeader(obj: o, bars: bars ?? [], height: height)
+            TiObjectHeader(obj: o, bars: bars ?? [], height: height, labels: labels)
         } else if Look.ti, let s = TiObj.symbol(kind: kind, glyph: glyph) {
             // 6.9.2 别的页面：钛金属徽章 + 发光的图标（不再用挤出来的立体字）
             TiObjectHeader(obj: .token, symbol: s, height: height)

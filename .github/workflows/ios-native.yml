@@ -128,6 +128,22 @@ jobs:
           fi
           # 6.28 首页暖色第二轮：五种首页样式、漏记一顿、今天不一样、晚上、往下滑看状态栏
           # 6.33.2 首页上面固定 3 行：平时、都吃完、有信+赶早八、灵感、AI 正在排、漏记、能量条、女生模式、最下面
+          # 6.34 真材料贴图：首页（早 / 午 / 晚 / 都吃完）、这周、我的柜子
+          if [[ "$MSG" == *"[tex]"* ]]; then
+            W=$([ "$(uname -m)" = x86_64 ] && echo 42 || echo 17)
+            shotx() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $W; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx k-warmup $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1
+            shotx k-noon $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1
+            shotx k-week $H -fpHour 17.6 -fpEaten b,l -fpMBTI INFP -fpTab 1
+            shotx k-week2 $H -fpHour 17.6 -fpEaten b,l -fpMBTI INFP -fpTab 1 -fpWeekScroll 430
+            shotx k-stock $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpRoute stock
+            shotx k-night $H -fpHour 17.6 -fpEaten b,l,s -fpMBTI INFP -fpHomeV 1
+            shotx k-morning $H -fpHour 7.6 -fpMBTI INFP -fpHomeV 1
+            shotx k-ai $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpRoute aiPlan -fpAIDemo
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           if [[ "$MSG" == *"[top3]"* ]]; then
             W=$([ "$(uname -m)" = x86_64 ] && echo 42 || echo 17)
             shotx() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $W; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }

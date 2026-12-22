@@ -7,6 +7,19 @@ struct WeekPage: View {
     @State private var rec: RecordsVM?
     /// 5.3 打开这一页时：数字从 0 滚上来，每天的进度条一根根长出来
     @State private var grown = false
+    @State private var pos = ScrollPosition(edge: .top)
+
+    /// 6.34 这周换成真材料：深色钢板 + 7 根旧铜管（只在钛银界面；老界面不变）
+    private var warm: Bool { Warm.tex }
+    private var C: WarmInk { WarmInk(on: warm) }
+    /// 每根管子是星期几，最右边是今天
+    private var weekLabels: [String] {
+        let ds = (rec?.days ?? []).suffix(7).map { d -> String in
+            guard let x = StockWords.date(d.d) else { return "" }
+            return ["日", "一", "二", "三", "四", "五", "六"][Calendar.current.component(.weekday, from: x) - 1]
+        }
+        return Array(repeating: "", count: max(0, 7 - ds.count)) + ds
+    }
 
     private var days: [DayRecord] { (rec?.days ?? []).filter { $0.e.kcal > 0 } }
     /// 6.8 顶上 7 根钛柱：最近 7 天每天蛋白吃了目标的多少（还没读出来是 nil）
@@ -22,12 +35,12 @@ struct WeekPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("这周").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
+                Text("这周").font(.system(size: 34, weight: .black)).foregroundStyle(C.ink).padding(.top, 8)
                     // 6.33 顶上那张底图会盖住标题
                     .zIndex(1)
                 // 6.0 金黄立体标志（照着 Msats 教练页：从整屏黄色拉出来）
-                EmblemHeader(kind: .week, height: 170, bars: weekBars)
-                    .background(alignment: .top) { PageTopArt(name: "bg_week").frame(height: 420).padding(.horizontal, -16).offset(y: -90) }
+                EmblemHeader(kind: .week, height: warm ? 200 : 170, bars: weekBars, labels: weekLabels)
+                    .background(alignment: .top) { if !warm { PageTopArt(name: "bg_week").frame(height: 420).padding(.horizontal, -16).offset(y: -90) } }
                 summary
                 // 5.4 今天的心情、打卡
                 TodayCheckCard()
@@ -41,7 +54,7 @@ struct WeekPage: View {
                     .transition(.opacity)
                 } else {
                     Text("这周还没有记录。吃完一顿点一下「吃了」，这里就会有了。")
-                        .font(.system(size: 14)).foregroundStyle(PS.ink2)
+                        .font(.system(size: 14)).foregroundStyle(C.ink2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(18)
                         .solidCard(20)
@@ -55,16 +68,21 @@ struct WeekPage: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 40)
+            .environment(\.warmUI, warm)
+            .environment(\.warmTex, warm ? "tx_steel" : nil)
             // 6.9.2 钛与光里整页不转（会动的只有光）
 
         }
+        .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .softEdges()
-        .background(PageBG())
+        .background { if warm { WarmPageBG(top: "bg_week_w") } else { PageBG() } }
         .task {
             rec = await model.records(7)
             try? await Task.sleep(for: .milliseconds(60))
             withAnimation(.spring(response: 0.9, dampingFraction: 0.86)) { grown = true }
+            // 截图用：-fpWeekScroll 往下滑多少
+            if let y = Double(LaunchArgs.value("-fpWeekScroll") ?? "") { try? await Task.sleep(for: .seconds(1)); pos.scrollTo(y: y) }
         }
         .onChange(of: model.home?.eaten.kcal) { Task { let r = await model.records(7); withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) { rec = r } } }
     }
@@ -76,9 +94,9 @@ struct WeekPage: View {
 
     private var summary: some View {
         HStack(spacing: 0) {
-            stat("\(grown ? okDays : 0)/\(max(days.count, 1))", Double(grown ? okDays : 0), "天蛋白吃够了", PS.pro)
-            stat("\(Fmt.n(grown ? avgP : 0))g", grown ? avgP : 0, "平均每天蛋白", PS.ink)
-            stat("¥\(Fmt.n(grown ? spent : 0))", grown ? spent : 0, "这周花的饭钱", PS.ink)
+            stat("\(grown ? okDays : 0)/\(max(days.count, 1))", Double(grown ? okDays : 0), "天蛋白吃够了", C.pro)
+            stat("\(Fmt.n(grown ? avgP : 0))g", grown ? avgP : 0, "平均每天蛋白", C.ink)
+            stat("¥\(Fmt.n(grown ? spent : 0))", grown ? spent : 0, "这周花的饭钱", C.ink)
         }
         .padding(.vertical, 18)
         .solidCard(22)
@@ -88,7 +106,7 @@ struct WeekPage: View {
         VStack(spacing: 6) {
             Text(v).font(.system(size: 24, weight: .black)).foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.7)
                 .contentTransition(.numericText(value: n))
-            Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(PS.ink2)
+            Text(l).font(.system(size: 12, weight: .medium)).foregroundStyle(C.ink2)
         }
         .frame(maxWidth: .infinity)
     }
@@ -98,16 +116,16 @@ struct WeekPage: View {
         let ok = f >= 0.9
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(PF.date(d.d)).font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink)
-                Text("\(Fmt.k(d.e.kcal)) 千卡 · ¥\(Fmt.yuan(d.e.cost))").font(.system(size: 12.5)).foregroundStyle(PS.ink2)
+                Text(PF.date(d.d)).font(.system(size: 15, weight: .bold)).foregroundStyle(C.ink)
+                Text("\(Fmt.k(d.e.kcal)) 千卡 · ¥\(Fmt.yuan(d.e.cost))").font(.system(size: 12.5)).foregroundStyle(C.ink2)
                 // 5.4 喝了多少水、打了几个卡、心情
                 if let x = d.x, x.w > 0 || x.m > 0 || x.h > 0 {
                     HStack(spacing: 6) {
                         if x.w > 0 {
                             Label("\(Fmt.one(x.w / 1000))L", systemImage: "drop.fill")
-                                .foregroundStyle(x.w >= x.wg ? DrinksRow.blue : PS.ink3)
+                                .foregroundStyle(x.w >= x.wg ? C.water : C.ink3)
                         }
-                        if x.hn > 0 { Text("打卡 \(x.h)/\(x.hn)").foregroundStyle(x.h >= x.hn ? PS.done : PS.ink3) }
+                        if x.hn > 0 { Text("打卡 \(x.h)/\(x.hn)").foregroundStyle(x.h >= x.hn ? C.done : C.ink3) }
                         if x.m > 0 { Text(TodayCheckCard.faces[min(4, max(0, x.m - 1))]) }
                     }
                     .font(.system(size: 11.5, weight: .semibold))
@@ -117,17 +135,17 @@ struct WeekPage: View {
             .frame(width: 128, alignment: .leading)
             VStack(alignment: .leading, spacing: 5) {
                 // 一根根长出来：上面那天先长，下面的晚一点点
-                Bar(frac: grown ? f : 0, color: ok ? PS.pro : hx(0xf0a25a), h: 8)
+                Bar(frac: grown ? f : 0, color: ok ? C.pro : C.half, h: 8)
                     .animation(.spring(response: 0.8, dampingFraction: 0.84).delay(Double(i) * 0.05), value: grown)
-                Text("蛋白 \(Fmt.n(d.e.p)) / \(Fmt.n(d.T.protein))g").font(.system(size: 12, weight: .semibold)).foregroundStyle(ok ? PS.pro : PS.ink2)
+                Text("蛋白 \(Fmt.n(d.e.p)) / \(Fmt.n(d.T.protein))g").font(.system(size: 12, weight: .semibold)).foregroundStyle(ok ? C.pro : C.ink2)
             }
-            Image(systemName: ok ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(ok ? PS.done : PS.ink3)
+            Image(systemName: ok ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(ok ? C.done : C.ink3)
                 .scaleEffect(grown || !ok ? 1 : 0.4)
                 .opacity(grown || !ok ? 1 : 0)
                 .animation(.spring(response: 0.42, dampingFraction: 0.55).delay(0.25 + Double(i) * 0.05), value: grown)
         }
         .padding(.horizontal, 16).padding(.vertical, 13)
-        .overlay(alignment: .bottom) { Rectangle().fill(PS.line).frame(height: 1).padding(.leading, 16) }
+        .overlay(alignment: .bottom) { Rectangle().fill(C.line).frame(height: 1).padding(.leading, 16) }
     }
 
     /// zoom：从这一行放大出来。首页、通知也会打开的页面不放大（不然会从看不见的这一行里长出来）
@@ -241,16 +259,22 @@ struct MyRow: View {
     let icon: String
     let title: String
     let sub: String
+    @Environment(\.warmUI) private var warm
     var body: some View {
+        let C = WarmInk(on: warm)
         HStack(spacing: 14) {
+            if warm {
+                BrassIcon(icon: icon)
+            } else {
             Image(systemName: icon).font(.system(size: 17, weight: .bold)).foregroundStyle(PS.red)
                 .frame(width: 34, height: 34).background(Look.gold ? PS.red.opacity(0.14) : hx(0x2a1417), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink)
-                if !sub.isEmpty { Text(sub).font(.system(size: 12.5)).foregroundStyle(PS.ink2).lineLimit(1) }
+                Text(title).font(.system(size: 16, weight: .bold)).foregroundStyle(C.ink)
+                if !sub.isEmpty { Text(sub).font(.system(size: 12.5)).foregroundStyle(C.ink2).lineLimit(1) }
             }
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(PS.ink3)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(C.ink3)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .solidCard(18)

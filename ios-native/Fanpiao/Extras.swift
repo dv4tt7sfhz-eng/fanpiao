@@ -7,6 +7,9 @@ struct SheetFrame<Content: View>: View {
     let title: String
     /// 6.21 页面最上面垫一张科幻底图（PageBG 里的 bg_*）
     var bg: String? = nil
+    /// 6.34 这一页换成暖色真材料（底、卡片、点缀色都换）
+    var tex: String? = nil
+    private var warm: Bool { tex != nil }
     @ViewBuilder var content: Content
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -17,11 +20,17 @@ struct SheetFrame<Content: View>: View {
                     .padding(16)
                     .padding(.bottom, 30)
                     .modifier(DepthAppear())
+                    .environment(\.warmUI, warm)
+                    .environment(\.warmTex, tex)
             }
             .background {
-                ZStack(alignment: .top) {
-                    Backdrop(accent: Accent.of(model.accent))
-                    if let bg { PageTopArt(name: bg) }
+                if warm {
+                    WarmPageBG(top: bg ?? "")
+                } else {
+                    ZStack(alignment: .top) {
+                        Backdrop(accent: Accent.of(model.accent))
+                        if let bg { PageTopArt(name: bg) }
+                    }
                 }
             }
             .navigationTitle(title)
@@ -30,7 +39,7 @@ struct SheetFrame<Content: View>: View {
             .navigationDestination(for: Article.self) { ArticleView(a: $0) }
         }
         // 6.1.2 「完成」等按钮跟着配色走（黑金是金黄），不再有的页红、有的页金
-        .tint(PS.red)
+        .tint(warm ? Warm.amber : PS.red)
         // 6.3 黑金：弹页第一帧就是黑底（以前先滑上来一块灰的，再变黑）
         .modifier(BlackSheet())
     }
