@@ -712,12 +712,11 @@ struct HSPerks: View {
             HStack(spacing: 7) {
                 Image(systemName: n.icon).font(.system(size: 13, weight: .bold)).foregroundStyle(new ? Warm.amber : Warm.ink2)
                 Text(n.title).font(.system(size: 13, weight: .heavy)).foregroundStyle(Warm.ink).monospacedDigit()
+                // 点放在字后面：放在右上角会被圆角切掉
+                if new { Circle().fill(Warm.amber).frame(width: 7, height: 7).shadow(color: Warm.amber.opacity(0.7), radius: 3) }
             }
             .padding(.horizontal, 14).frame(height: 44)
             .glassCard(cornerRadius: 22, interactive: true)
-            .overlay(alignment: .topTrailing) {
-                if new { Circle().fill(Warm.amber).frame(width: 9, height: 9).shadow(color: Warm.amber.opacity(0.8), radius: 4).padding(.top, 1).padding(.trailing, 5) }
-            }
         }
         .buttonStyle(.press(0.95))
         .zoomSource(id: "perk-\(n.perk?.rawValue ?? n.id)", radius: 22)

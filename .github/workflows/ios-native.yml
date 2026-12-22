@@ -132,15 +132,10 @@ jobs:
             W=$([ "$(uname -m)" = x86_64 ] && echo 42 || echo 17)
             shotx() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $W; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
             shotx t-warmup $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1
-            shotx t-noon $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1
-            shotx t-done $H -fpHour 18.1 -fpEaten b,l,s,d -fpMBTI INFP -fpHomeV 1
             shotx t-letter $H -fpHour 23.7 -fpEaten b,l -fpMBTI INFP -fpHomeV 1 -fpLetter -fpFlag early
             shotx t-idea $H -fpHour 17.6 -fpEaten b,l,s -fpMBTI ENFP -fpHomeV 1 -fpFlag early
-            shotx t-busy $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpAIDemo -fpAIBusy
-            shotx t-miss $H -fpHour 15.2 -fpEaten b -fpMBTI INFP -fpHomeV 1
-            shotx t-hp $H -fpHour 17.6 -fpEaten b,l,s -fpMBTI ESTP -fpHomeV 1
-            shotx t-her $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpHer
-            shotx t-bottom $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpHomeScroll 1500
+            shotx t-noon $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1
+            shotx t-her -fpNoSplash -fpTab 0 -fpHer -fpNoNews -fpMBTI INFP -fpHomeV 1 -fpHour 11.6
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -40 > ../shots/applog.txt || true
             ls -la ../shots
             exit 0
