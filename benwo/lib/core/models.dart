@@ -159,7 +159,11 @@ class LlmConfig {
 /// 守护（锁机）设置。mode：auto=按 AI 每小时分析自动调松紧，loose/normal/strict=固定。
 /// nsfwImage：用截图识别色情画面；sensitivity：灵敏度 low/mid/high。
 class GuardConfig {
+  /// 除了按类别算的，另外也要算「刷的 App」的
   List<String> packages;
+
+  /// 你说这些不是刷的 App
+  List<String> skipApps;
   Map<String, String> labels;
   String mode, sensitivity;
   bool adultBlock, sample, nsfwImage;
@@ -194,6 +198,7 @@ class GuardConfig {
 
   GuardConfig(
       {List<String>? packages,
+      List<String>? skipApps,
       Map<String, String>? labels,
       this.mode = 'auto',
       this.adultBlock = true,
@@ -212,6 +217,7 @@ class GuardConfig {
       this.protectGuard = false,
       this.coolHours = 0})
       : packages = packages ?? [],
+        skipApps = skipApps ?? [],
         labels = labels ?? {},
         limits = limits ?? {},
         pages = pages ?? [],
@@ -224,6 +230,7 @@ class GuardConfig {
   void setRule(String id, String k, dynamic v) => (rules[id] ??= {})[k] = v;
   Map<String, dynamic> toJson() => {
         'packages': packages,
+        'skipApps': skipApps,
         'labels': labels,
         'mode': mode,
         'adultBlock': adultBlock,
@@ -244,6 +251,7 @@ class GuardConfig {
       };
   factory GuardConfig.fromJson(Map m) => GuardConfig(
       packages: _l(m, 'packages').map((e) => '$e').toList(),
+      skipApps: _l(m, 'skipApps').map((e) => '$e').toList(),
       labels: m['labels'] is Map ? (m['labels'] as Map).map((k, v) => MapEntry('$k', '$v')) : {},
       mode: _s(m, 'mode', 'auto'),
       adultBlock: _b(m, 'adultBlock', true),

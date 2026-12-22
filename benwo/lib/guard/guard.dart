@@ -29,7 +29,6 @@ const categoryNames = {
 };
 
 /// 本地大脑的动作
-const actionNames = {'none': '不打扰', 'nudge': '提醒一句', 'wait': '等一等', 'reason': '写理由', 'lock': '锁住'};
 
 /// 信息饮食：营养 / 中性 / 垃圾
 String dietOf(String cat) {
@@ -72,7 +71,7 @@ class Guard {
     return r == null ? {} : Map<String, dynamic>.from(r);
   }
 
-  /// 把设置交给原生：要守护的 App、松紧模式、AI 接口、目标摘要、本地大脑、锁机、提醒
+  /// 把设置交给原生：刷的 App、AI 接口、目标摘要、本地大脑、锁机、提醒
   static Future<void> pushConfig(AppStore s) async {
     final cfg = {
       ...s.guard.toJson(),
@@ -110,6 +109,19 @@ class Guard {
 
   /// 从拦截页点「去留白」「去读书」等跳回来时，取走要打开的页面
   static Future<String?> takeRoute() => _call<String>('takeRoute');
+
+  // ---------- 三条路（安卓） ----------
+  /// 三条路现在的样子；iPhone 和没有原生部分时是空的
+  static Future<Map<String, dynamic>> roads() async => _obj(await _call<String>('roads'));
+
+  /// 在三条路上做一个操作。返回空字符串表示成功，否则是给人看的原因
+  static Future<String> roadsDo(Map<String, dynamic> op) async => await _call<String>('roadsDo', jsonEncode(op)) ?? '这台手机还不支持。';
+
+  /// 选一本自己的书（txt）放进来。返回空字符串表示放好了或者取消了，否则是原因
+  static Future<String> pickBook() async => await _call<String>('pickBook') ?? '';
+
+  /// 最常刷的时刻：{granted, peaks: [{h, min}]}，多的在前
+  static Future<Map<String, dynamic>> usagePeaks() async => _obj(await _call<String>('usagePeaks'));
 
   static Future<bool> launch(String pkg) async => await _call<bool>('launch', pkg) ?? false;
   static Future<bool> dial(String number) async => await _call<bool>('dial', number) ?? false;
@@ -149,10 +161,6 @@ class Guard {
       throw Exception('这台手机不支持本地大脑');
     }
   }
-
-  // ---------- 专注分享卡（安卓） ----------
-  /// 存到相册「本我」文件夹，并打开分享；返回存到哪里了（失败是 null）
-  static Future<String?> shareImage(Uint8List png, String name) => _call<String>('shareImage', {'png': png, 'name': name});
 
   // ---------- 防冲动卸载（安卓，可选的设备管理） ----------
   static Future<void> adminRequest() async => _call('adminRequest');

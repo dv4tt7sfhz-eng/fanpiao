@@ -36,7 +36,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
     s.reviews.insert(0, r);
     await s.save();
     if (!mounted) return;
-    toast(context, '复盘好了。睡前回顾一天，能帮大脑整理今天的记忆。早点睡！');
+    toast(context, '复盘好了。睡前回顾一天，能帮大脑整理今天的记忆。早点睡。');
     Navigator.of(context).pop();
   }
 
@@ -158,7 +158,7 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
         TextField(controller: text, maxLines: 4, decoration: const InputDecoration(hintText: '这周做得好的、卡住的、想怎么调整。比如：晚上总是太累，想把背单词挪到早上。')),
         const SizedBox(height: 12),
         FilledButton(onPressed: busy ? null : _adjust, child: Text(busy ? 'AI 正在调整…' : '让 AI 按复盘调整接下来的安排')),
-        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
+        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),
         if (past.isNotEmpty) ...[
           const H2('以前的复盘'),
           ...past.map((n) {

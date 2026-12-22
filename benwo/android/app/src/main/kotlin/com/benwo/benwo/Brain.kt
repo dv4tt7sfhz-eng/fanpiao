@@ -119,13 +119,6 @@ object Brain {
         return true
     }
 
-    /** 判断打开理由：会等大脑做完（最多 timeoutSec 秒），要在后台线程里调用 */
-    fun judgeReason(ctx: Context, prompt: String, timeoutSec: Long = 40): JSONObject? {
-        if (!ready(ctx)) return null
-        val f: Future<JSONObject?> = exec.submit<JSONObject?> { try { run(ctx) { it.judgeReason(prompt) } } catch (_: Throwable) { null } }
-        return try { f.get(timeoutSec, TimeUnit.SECONDS) } catch (_: Exception) { null }
-    }
-
     /** 通用 JSON（离线排计划、每小时分析）。要在后台线程里调用 */
     fun chatJson(ctx: Context, system: String, user: String, maxOut: Int = 2048, timeoutSec: Long = 420): JSONObject {
         if (!ModelManager.isDownloaded(ctx, modelId(ctx))) throw IllegalStateException("本地大脑的模型还没下载")
@@ -139,16 +132,11 @@ object Brain {
         val f: Future<JSONObject> = exec.submit<JSONObject> {
             run(ctx) {
                 val load = System.currentTimeMillis() - t0
-                val prompt = """时间：晚上 21:40（用户 23:30 睡觉）
-模式：自动
+                val prompt = """时间：21:20
 正在用：抖音（短视频）
-是否刚被放行：否
-屏幕文字：推荐 关注 笑死我了 这只猫成精了 #搞笑 #萌宠 点赞 12.3万 下一个
-画面色情检测：3%
-最近30分钟：抖音 22 分钟
-已经触发的脑科学规则：scroll 无限滚动要停一下（短视频、信息流已经连续刷了 22 分钟。）；taskFirst 任务落后先做事（有任务已经过了时间还没做，又刷了 22 分钟。）
-目标：${GuardStore(ctx).goal().optString("title", "学英语")}
-今天的进度：完成 1/3；下一个任务：21:00 的任务已经过了时间还没做"""
+屏幕文字：推荐 关注 笑死我了哈哈哈 这只猫成精了 #搞笑 点赞 12.3万 下一个
+画面色情检测：没有截图
+最近30分钟：抖音 12 分钟"""
                 val d = it.decide(prompt, null)
                 JSONObject().put("loadMs", load).put("decision", d).put("backend", it.backendName)
             }

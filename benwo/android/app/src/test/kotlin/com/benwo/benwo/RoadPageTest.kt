@@ -1,0 +1,273 @@
+package com.benwo.benwo
+
+import android.content.Context
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import java.time.Duration
+
+/** 换路页：真的把页面打开，点按钮，再看记下来的对不对 */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RoadPageTest {
+    private lateinit var ctx: Context
+    private val dy = "com.ss.android.ugc.aweme"
+    private var c: ActivityController<RoadActivity>? = null
+
+    @Before
+    fun setUp() {
+        ctx = RuntimeEnvironment.getApplication()
+        for (n in listOf("benwo_roads", "benwo_guard")) ctx.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
+        RoadStore.forget()
+        Reader.forget()
+        RoadActivity.fast = true
+        stage(Roads.BUILD)
+    }
+
+    @After
+    fun tearDown() {
+        c?.let { if (!it.get().isDestroyed) it.pause().stop().destroy() }
+        Noise.stop()
+        RoadActivity.fast = false
+    }
+
+    private fun stage(n: Int) = RoadStore.edit(ctx) { s ->
+        val now = System.currentTimeMillis()
+        s.started = now - 5 * Roads.DAY
+        s.buildAt = now - 2 * Roads.DAY
+        s.roads.values.forEach { it.stage = n; it.stageAt = now - 2 * Roads.DAY }
+    }
+
+    private fun open(mode: String, road: String, unsure: Boolean = false): RoadActivity {
+        c = Robolectric.buildActivity(RoadActivity::class.java, Intent(ctx, RoadActivity::class.java)
+            .putExtra("mode", mode).putExtra("road", road).putExtra("pkg", dy).putExtra("unsure", unsure)).setup()
+        ShadowLooper.shadowMainLooper().idle()
+        return c!!.get()
+    }
+
+    private fun views(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { views(v.getChildAt(it)) } else emptyList()
+    private fun texts(a: RoadActivity) = views(a.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
+
+    private fun tap(a: RoadActivity, s: String) {
+        val all = views(a.window.decorView)
+        val v = all.firstOrNull { it.isClickable && (it.contentDescription == s || (it as? TextView)?.text?.toString() == s) }
+        assertNotNull("页面上要有「$s」：${texts(a)}", v)
+        v!!.performClick()
+        ShadowLooper.shadowMainLooper().idle()
+    }
+
+    private fun hits(road: String) = RoadStore.read(ctx) { s -> s.road(road).hits.map { it.r } }
+
+    @Test
+    fun buildStageOffersNewRoadAndStillLetsYouIn() {
+        val a = open("gate", Roads.BORED)
+        val t = texts(a)
+        assertTrue("$t", t.contains("读 1 页"))
+        assertTrue(t.contains("还是进去"))
+        assertTrue(t.contains("我来做事"))
+        assertTrue(t.any { it.startsWith("我猜你无聊了") })
+        assertFalse("记录太少，不说账", t.any { it.contains("不值") })
+        tap(a, "还是进去")
+        assertEquals(listOf(Roads.OLD), hits(Roads.BORED))
+        assertTrue("放行 10 分钟", GuardStore(ctx).isAllowed(dy))
+        assertTrue(a.isFinishing)
+    }
+
+    @Test
+    fun firmStageAsksForTheSmallestFirst() {
+        stage(Roads.FIRM)
+        val t = texts(open("gate", Roads.BORED))
+        assertFalse(t.contains("还是进去"))
+        assertTrue(t.any { it.contains("做完才能选") })
+        val a = c!!.get()
+        tap(a, "开始")
+        tap(a, "下一页")
+        assertEquals(listOf(Roads.NEW), hits(Roads.BORED))
+        tap(a, "就读到这里")
+        assertTrue(texts(a).contains("好点了吗？"))
+        tap(a, "还是进去")
+        assertEquals("新路和旧路各算一次", listOf(Roads.NEW, Roads.OLD), hits(Roads.BORED))
+    }
+
+    @Test
+    fun holdStageDoesNotOpenButWorkIsAlwaysPossible() {
+        stage(Roads.HOLD)
+        val a = open("gate", Roads.AVOID)
+        val t = texts(a)
+        assertFalse(t.contains("还是进去"))
+        assertTrue(t.any { it.contains("打不开") })
+        tap(a, "我来做事")
+        assertTrue(GuardStore(ctx).isAllowed(dy))
+        assertTrue("去做事不算一次伸手", hits(Roads.AVOID).isEmpty())
+    }
+
+    @Test
+    fun unsureAsksWhichAndRemembers() {
+        val a = open("gate", Roads.AVOID, unsure = true)
+        assertTrue(texts(a).contains("现在是哪一种？"))
+        tap(a, "累")
+        assertTrue("改成累以后走累的路", texts(a).contains("听 1 分钟雨声"))
+        assertEquals(1, RoadStore.read(ctx) { it.wrongs })
+        assertTrue(RoadStore.read(ctx) { it.fixes.values.contains(Roads.TIRED) })
+    }
+
+    @Test
+    fun wrongGuessCanBeChangedFromThePage() {
+        val a = open("gate", Roads.BORED)
+        tap(a, "我猜你无聊了 · 改")
+        tap(a, "躲事")
+        assertTrue("${texts(a)}", texts(a).contains("只写 2 分钟"))
+    }
+
+    @Test
+    fun backOrHomeCountsAsWalkingAway() {
+        val a = open("gate", Roads.BORED)
+        @Suppress("DEPRECATION") a.onBackPressed()
+        assertEquals(listOf(Roads.LEFT), hits(Roads.BORED))
+        val i = Shadows.shadowOf(a).nextStartedActivity
+        assertTrue("回到桌面", i.hasCategory(Intent.CATEGORY_HOME))
+    }
+
+    @Test
+    fun rainCountsAfterOneMinute() {
+        val a = open("gate", Roads.TIRED)
+        tap(a, "开始")
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(30))
+        assertTrue("30 秒还不算", hits(Roads.TIRED).isEmpty())
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(31))
+        assertEquals(listOf(Roads.NEW), hits(Roads.TIRED))
+        tap(a, "听够了")
+        tap(a, "好一点")
+        assertEquals(2, RoadStore.read(ctx) { it.road(Roads.TIRED).hits.last().feel })
+        assertTrue(a.isFinishing)
+    }
+
+    @Test
+    fun selfStartIsCountedAsSelf() {
+        val a = open("self", Roads.AVOID)
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(121))
+        assertEquals(listOf(Roads.SELF), hits(Roads.AVOID))
+        tap(a, "停在这里")
+        assertFalse("自己来的，没有「还是进去」", texts(a).contains("还是进去"))
+    }
+
+    @Test
+    fun worthIsAskedAndShownNextTime() {
+        val now = System.currentTimeMillis()
+        RoadStore.edit(ctx) { s -> repeat(3) { s.road(Roads.BORED).hits.add(Roads.Hit(now - (5 - it) * Roads.HOUR, Roads.OLD, dy)) } }
+        val a = open("worth", Roads.BORED)
+        assertTrue(texts(a).contains("刚才值吗？"))
+        tap(a, "不值")
+        RoadStore.edit(ctx) { s -> s.road(Roads.BORED).hits[1].worth = 0 }
+        a.finish()
+        c!!.pause().stop().destroy()
+        val t = texts(open("gate", Roads.BORED))
+        assertTrue("$t", t.any { it.contains("2 次你说不值") })
+    }
+
+    @Test
+    fun calmTimeLetsYouThrough() {
+        val now = System.currentTimeMillis()
+        RoadStore.edit(ctx) { it.calms.add(Roads.Calm(now - 60_000L, now + 60_000L)) }
+        assertTrue("安心刷时间里，不拦", open("gate", Roads.BORED).isFinishing)
+    }
+
+    @Test
+    fun ownBookIsReadPageByPage() {
+        val text = (1..12).joinToString("") { "第${it}段。" + "这是一本自己放进来的书，写了很多很多字，用来看看分页对不对。".repeat(4) + "\n" }
+        assertEquals("", RoadStore.op(ctx, JSONObject().put("op", "book").put("title", "我的小说").put("text", text)))
+        val a = open("self", Roads.BORED)
+        assertTrue(texts(a).any { it.startsWith("我的小说　1/") })
+        tap(a, "下一页")
+        assertTrue(texts(a).any { it.startsWith("我的小说　2/") })
+        RoadStore.op(ctx, JSONObject().put("op", "book").put("text", ""))
+        assertNotEquals("book", Reader.open(ctx).key)
+    }
+
+    /** 按主页键离开后，守护不能以为页面还开着（不然以后点开什么都不出来） */
+    @Test
+    fun leavingAnyPageLetsTheGuardWorkAgain() {
+        for (m in listOf("gate", "self", "worth", "calm")) {
+            val a = open(m, Roads.BORED)
+            assertTrue(m, RoadActivity.showing)
+            c!!.pause().stop()
+            assertFalse("$m：离开后要清掉「正在显示」", RoadActivity.showing)
+            assertTrue("$m：离开后页面要收掉", a.isFinishing)
+            c!!.destroy()
+        }
+        val i = Robolectric.buildActivity(InterceptActivity::class.java, Intent(ctx, InterceptActivity::class.java).putExtra("pkg", dy).putExtra("kind", "adult")).setup()
+        assertTrue(InterceptActivity.showing)
+        i.pause().stop()
+        assertFalse(InterceptActivity.showing)
+        assertTrue(i.get().isFinishing)
+        i.destroy()
+    }
+
+    /** 选的学习 App 被卸载了：以前会一直转圈直到崩溃 */
+    @Test
+    fun missingStudyAppFallsBackToReading() {
+        RoadStore.setOpt(ctx, "app", "com.not.installed")
+        RoadStore.edit(ctx) { Roads.setHabit(it, Roads.BORED, "app") }
+        val a = open("gate", Roads.BORED)
+        tap(a, "打开学习 App")
+        assertTrue("${texts(a)}", texts(a).contains("下一页"))
+        assertEquals("read", RoadStore.read(ctx) { it.road(Roads.BORED).habit })
+    }
+
+    @Test
+    fun forgottenTimerClosesItself() {
+        RoadStore.edit(ctx) { Roads.setHabit(it, Roads.TIRED, "eyes") }
+        val a = open("gate", Roads.TIRED)
+        tap(a, "开始")
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(62))
+        assertFalse(a.isFinishing)
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofMinutes(4))
+        assertTrue("没人理就自己收掉，屏幕才能关", a.isFinishing)
+        assertEquals(listOf(Roads.NEW), hits(Roads.TIRED))
+    }
+
+    @Test
+    fun morningAfterAnOldRoadSaysOneKindLine() {
+        val day = Roads.dayStart(System.currentTimeMillis())
+        val sig = Roads.Sig(minute = 8 * 60)
+        fun line() = RoadStore.read(ctx) { s -> RoadStore.line(s, sig, Roads.recognise(s, sig, day + 8 * Roads.HOUR), day + 8 * Roads.HOUR) }
+        assertFalse(line().contains("昨晚"))
+        RoadStore.edit(ctx) { it.road(Roads.TIRED).hits.add(Roads.Hit(day - Roads.HOUR, Roads.OLD, dy)) }
+        assertEquals("昨晚走了旧路。今晚只听 1 分钟雨声。", line())
+        RoadStore.edit(ctx) { it.road(Roads.TIRED).hits.add(Roads.Hit(day + Roads.HOUR, Roads.NEW, dy)) }
+        assertFalse("后来走了新路，就不提了", line().contains("昨晚"))
+    }
+
+    @Test
+    fun booksInChineseEncodingsAreReadable() {
+        val t = "第一章　他抬头看了看天，风很轻，云也很轻。"
+        assertEquals(t, Reader.decode(t.toByteArray(Charsets.UTF_8)))
+        assertEquals("很多中文小说是这种编码", t, Reader.decode(t.toByteArray(java.nio.charset.Charset.forName("GBK"))))
+        assertEquals(t, Reader.decode(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + t.toByteArray(Charsets.UTF_16LE)))
+    }
+
+    @Test
+    fun wordsOnThePageOnlySayWhatToDo() {
+        val seen = ArrayList<String>()
+        for (st in listOf(Roads.BUILD, Roads.FIRM, Roads.HOLD)) for (r in Roads.ALL) {
+            stage(st)
+            seen += texts(open("gate", r))
+            c!!.pause().stop().destroy()
+        }
+        for (s in seen) for (w in listOf("别", "不要", "又")) assertFalse("「$s」里有「$w」", s.contains(w))
+    }
+}

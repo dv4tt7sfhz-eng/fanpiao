@@ -7,12 +7,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 每小时分析：把最近一小时的汇总（只有类别和分钟数，没有屏幕内容）发给国内大模型，
- * 得到一句总结、一句建议，以及接下来守护该放松（loose）、保持（normal）还是收紧（strict）。
+ * 每小时分析：把最近一小时的汇总（各类别的分钟数、三条路的次数和阶段、目标和今天任务的进度；没有 App 名字、没有屏幕内容、没有色情内容的记录）发给国内大模型，
+ * 得到一句总结和一句建议。它只提建议，不会自己改门的松紧。
  * 没填 API Key 或网络不通时，交给手机上的本地大脑（它还能看到自己判断过的「在做什么」）；都不行就按规则判断。
  */
 object Analyzer {
-    private const val SYSTEM = "你是一个温和、懂脑科学的数字健康教练，帮用户摆脱碎片化、守住注意力。你只输出 JSON。"
+    private const val SYSTEM = "你是一个温和、懂脑科学的数字健康教练，帮用户把「不舒服就刷手机」换成小小的新习惯。你只输出 JSON。"
     val names = mapOf(
         "study" to "学习", "reading" to "阅读", "chat" to "聊天", "tool" to "工具", "news" to "新闻",
         "shortvideo" to "短视频", "feed" to "刷信息流", "video" to "长视频", "game" to "游戏",
@@ -42,22 +42,21 @@ object Analyzer {
             if (k in junk) j += m
             if (m > 0) parts.add("${names[k] ?: k}$m 分钟")
         }
-        val top = s.optJSONArray("top") ?: JSONArray()
-        val topText = (0 until top.length()).mapNotNull { top.optJSONObject(it) }
-            .joinToString("、") { "${it.optString("label")}${it.optInt("min")}分钟" }
-        val reasons = s.optJSONArray("reasons") ?: JSONArray()
-        val fired = s.optJSONObject("rules") ?: JSONObject()
-        val firedText = fired.keys().asSequence().toList().joinToString("、") { "${RuleBook.rule(ctx, it)?.name ?: it} ${fired.optInt(it)} 次" }
+        val roads = RoadStore.read(ctx) { rs ->
+            rs.roads.values.joinToString("；") { r ->
+                val w = Roads.week(r, System.currentTimeMillis())
+                "${Roads.NAMES[r.id]}（新习惯：${r.h().name}，${Roads.STAGES[r.stage]}阶段）自己走 ${w.optInt(Roads.SELF)} 次、拦下后走新路 ${w.optInt(Roads.NEW)} 次、直接离开 ${w.optInt(Roads.LEFT)} 次、进去刷了 ${w.optInt(Roads.OLD)} 次"
+            } to "原因猜了 ${rs.guesses} 次，用户改了 ${rs.wrongs} 次"
+        }
         val goal = st.goal()
-        val user = """这是用户过去一小时的手机使用汇总（只有类别和分钟数）：
+        val user = """这是用户过去一小时的手机使用汇总：
 - 各类别：${if (parts.isEmpty()) "几乎没用手机" else parts.joinToString("、")}
-- 用得最多的 App：${topText.ifEmpty { "无" }}
-- 被拦下 ${s.optInt("opens")} 次；打开理由：${if (reasons.length() == 0) "无" else (0 until reasons.length()).joinToString("；") { reasons.optString(it) }}
-- 识别到成人内容 ${s.optInt("adult")} 次
-- 触发的脑科学锁机规则：${firedText.ifEmpty { "没有" }}
+- 这一小时伸手去刷 ${s.optInt("opens")} 次
+- 这一周的三条路：${roads.first}
+- ${roads.second}
 - 用户的目标：${goal.optString("title", "未设置")}；本周目标：${goal.optString("week", "无")}；今天任务完成 ${goal.optInt("todayDone")}/${goal.optInt("todayTotal")}${if (goal.optBoolean("behind")) "，有任务过了时间还没做" else ""}
-请判断这一小时的状态，并决定接下来一小时守护该放松、保持还是收紧。语气温和，不批评人。
-只输出 JSON：{"summary":"一句话总结这一小时（不超过40字）","risk":0到100的整数,"tighten":"loose或normal或strict","advice":"一句温和、具体的建议（不超过40字）"}"""
+「本我」帮用户把「不舒服就刷手机」换成三个小的新习惯：累了休息、无聊了读一页、躲事了先写 2 分钟。请判断这一小时的状态，给一句建议。只说可以做什么，不说「别」「不要」，不批评人。
+只输出 JSON：{"summary":"一句话总结这一小时（不超过40字）","risk":0到100的整数,"advice":"一句温和、具体的建议（不超过40字）"}"""
         val llm = st.llm()
         val doings = s.optJSONArray("doings") ?: JSONArray()
         val local = if (doings.length() == 0) user else user.replace("请判断这一小时的状态",
@@ -104,29 +103,21 @@ object Analyzer {
     }
 
     private fun tidy(j: JSONObject): JSONObject {
-        val t = j.optString("tighten", "normal").let { if (it == "loose" || it == "normal" || it == "strict") it else "normal" }
         return JSONObject()
             .put("summary", j.optString("summary").take(80))
             .put("risk", j.optInt("risk", 50).coerceIn(0, 100))
-            .put("tighten", t)
             .put("advice", j.optString("advice").take(80))
     }
 
     private fun rule(good: Int, junk: Int, opens: Int, adult: Int): JSONObject {
-        val t = when {
-            adult > 0 || junk >= 30 || opens >= 6 -> "strict"
-            junk >= 15 || opens >= 3 -> "normal"
-            else -> "loose"
-        }
-        val advice = when (t) {
-            "strict" -> "接下来收紧一点。想刷的时候，先做一个5分钟的小任务。"
-            "normal" -> "保持节奏。想刷的时候，先留白一分钟。"
-            else -> "状态不错，继续保持。"
+        val advice = when {
+            junk >= 30 || opens >= 6 -> "起来走一走，喝口水，再决定接下来做什么。"
+            junk >= 15 || opens >= 3 -> "想伸手的时候，先呼一口气。"
+            else -> "挺平稳，照这样就好。"
         }
         return JSONObject()
-            .put("summary", "这一小时：营养 $good 分钟，垃圾 $junk 分钟，被拦下 $opens 次。")
+            .put("summary", "这一小时：学习和阅读 $good 分钟，刷了 $junk 分钟，伸手 $opens 次。")
             .put("risk", (junk * 2 + opens * 8 + adult * 30).coerceIn(0, 100))
-            .put("tighten", t)
             .put("advice", advice)
     }
 }

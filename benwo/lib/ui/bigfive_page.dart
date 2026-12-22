@@ -62,7 +62,7 @@ class _BigFiveTestPageState extends State<BigFiveTestPage> {
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(value: (i + 1) / bfItems.length, minHeight: 8, color: kRed, backgroundColor: kRed.withValues(alpha: 0.12)),
+          child: LinearProgressIndicator(value: (i + 1) / bfItems.length, minHeight: 8, color: kAccent, backgroundColor: kAccent.withValues(alpha: 0.12)),
         ),
         const SizedBox(height: 40),
         Text(it.text, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.3)),
@@ -112,13 +112,13 @@ class BigFiveResultPage extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Expanded(child: Text('${t.name} · ${t.short}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-                    Text('$v', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: kRed)),
+                    Text('$v', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: kAccent)),
                     if (p != null) Text('  上次 $p', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                   ]),
                   const SizedBox(height: 4),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(value: v / 100, minHeight: 10, color: k == weak ? kRed : kNeutral, backgroundColor: kNeutral.withValues(alpha: 0.15)),
+                    child: LinearProgressIndicator(value: v / 100, minHeight: 10, color: k == weak ? kAccent : kNeutral, backgroundColor: kNeutral.withValues(alpha: 0.15)),
                   ),
                   const SizedBox(height: 4),
                   Muted('${bfLevel(v)}：${v >= 50 ? t.high : t.low}'),
@@ -128,7 +128,7 @@ class BigFiveResultPage extends StatelessWidget {
             const H2('你最不擅长的一面'),
             Box(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${bfTraits[weak]!.name}（${bfTraits[weak]!.short}）', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kRed)),
+                Text('${bfTraits[weak]!.name}（${bfTraits[weak]!.short}）', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kAccent)),
                 const SizedBox(height: 6),
                 Text(bfTraits[weak]!.why),
                 const SizedBox(height: 6),

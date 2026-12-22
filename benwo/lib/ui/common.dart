@@ -1,5 +1,5 @@
-// 主题和几个常用小部件。风格：高级 Apple 质感——暖白画布、磨砂玻璃卡片、橙色立体胶囊按钮、
-// iOS 式页面切换（每个页面自带画布和景深）。具体数值在 kit/tokens.dart。
+// 主题和几个常用小部件。风格：石墨黑底、钛灰卡片、冰白文字、银色按钮，iOS 式页面切换。
+// 具体数值在 kit/tokens.dart。
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
@@ -16,37 +16,40 @@ class CanvasTransitions extends PageTransitionsBuilder {
 }
 
 ThemeData buildTheme(Brightness ignored) {
-  // 科幻风只有深色一套（参数保留，方便以后加回浅色）
-  final b = Brightness.values.firstWhere((x) => x == Brightness.dark);
-  final dark = b == Brightness.dark;
-  final t = dark ? Bw.darkSet : Bw.light;
-  final scheme = ColorScheme.fromSeed(seedColor: kRed, brightness: b).copyWith(
-    primary: kRed,
-    onPrimary: Colors.white,
-    secondaryContainer: dark ? const Color(0xFF4A2618) : const Color(0xFFFFE6DC),
-    onSecondaryContainer: dark ? const Color(0xFFFFB79C) : const Color(0xFFC2330E),
-    surface: t.canvasTop,
+  // 只有深色一套（参数保留，main.dart 和测试都这样调用）
+  const b = Brightness.dark;
+  const t = Bw.darkSet;
+  final scheme = ColorScheme.fromSeed(seedColor: kAccent, brightness: b).copyWith(
+    primary: kAccent,
+    onPrimary: kOnAccent,
+    secondary: kGood,
+    onSecondary: kOnAccent,
+    secondaryContainer: t.fill,
+    onSecondaryContainer: kAccent,
+    error: kDanger,
+    surface: t.canvas,
     onSurface: t.ink,
     onSurfaceVariant: t.ink2,
-    outline: dark ? const Color(0x33FFFFFF) : const Color(0x26301A10),
+    outline: t.border,
     outlineVariant: t.hairline,
-    surfaceContainerLowest: t.canvasTop,
-    surfaceContainerLow: t.canvasTop,
-    surfaceContainer: t.canvasTop,
-    surfaceContainerHigh: t.canvasTop,
-    surfaceContainerHighest: dark ? const Color(0xFF2A201C) : const Color(0xFFF6ECE7),
+    surfaceContainerLowest: t.canvas,
+    surfaceContainerLow: t.card,
+    surfaceContainer: t.card,
+    surfaceContainerHigh: t.card,
+    surfaceContainerHighest: t.fill,
   );
   const pill = StadiumBorder();
-  final field = OutlineInputBorder(borderRadius: BorderRadius.circular(R.field), borderSide: BorderSide.none);
+  final field = OutlineInputBorder(borderRadius: BorderRadius.circular(R.field), borderSide: BorderSide(color: t.border));
+  const label = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, fontFamilyFallback: kFontFallback);
   return ThemeData(
     useMaterial3: true,
     brightness: b,
     colorScheme: scheme,
-    extensions: [t],
+    extensions: const [t],
     scaffoldBackgroundColor: Colors.transparent,
-    canvasColor: t.canvasTop,
+    canvasColor: t.canvas,
     splashFactory: NoSplash.splashFactory,
-    highlightColor: kRed.withValues(alpha: 0.06),
+    highlightColor: kAccent.withValues(alpha: 0.06),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: CanvasTransitions(),
       TargetPlatform.iOS: CanvasTransitions(),
@@ -65,10 +68,10 @@ ThemeData buildTheme(Brightness ignored) {
       bodyLarge: Tx.body.copyWith(color: t.ink),
       bodyMedium: Tx.callout.copyWith(color: t.ink),
       bodySmall: Tx.footnote.copyWith(color: t.ink2),
-      labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, fontFamilyFallback: kFontFallback),
+      labelLarge: label,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: Colors.transparent,
+      backgroundColor: t.canvas,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -76,102 +79,83 @@ ThemeData buildTheme(Brightness ignored) {
       foregroundColor: t.ink,
       titleTextStyle: Tx.headline.copyWith(color: t.ink),
       iconTheme: IconThemeData(color: t.ink),
-      actionsIconTheme: const IconThemeData(color: kRed),
+      actionsIconTheme: const IconThemeData(color: kAccent),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(64, 50),
-        shape: pill,
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 0.2, fontFamilyFallback: kFontFallback),
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 22),
-      ),
+          backgroundColor: const Color(0xFFE9ECEF), foregroundColor: kOnAccent, minimumSize: const Size(64, 50), shape: pill, textStyle: label, elevation: 0, padding: const EdgeInsets.symmetric(horizontal: 22)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 50),
-        shape: pill,
-        foregroundColor: kRed,
-        backgroundColor: t.chip,
-        side: BorderSide(color: dark ? const Color(0x33FFFFFF) : Colors.white, width: 1),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, fontFamilyFallback: kFontFallback),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-      ),
+          minimumSize: const Size(64, 50), shape: pill, foregroundColor: kAccent, backgroundColor: t.chip, side: BorderSide(color: t.border), textStyle: label, padding: const EdgeInsets.symmetric(horizontal: 20)),
     ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: kRed, textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, fontFamilyFallback: kFontFallback), shape: pill),
-    ),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: kAccent, textStyle: label.copyWith(fontSize: 15), shape: pill)),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: Color(0xFFE9ECEF), foregroundColor: kOnAccent),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: t.ink)),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? const Color(0x14FFFFFF) : const Color(0xB3FFFFFF),
+      fillColor: t.card,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: field,
       enabledBorder: field,
       disabledBorder: field,
-      focusedBorder: field.copyWith(borderSide: const BorderSide(color: kRed, width: 1.4)),
+      focusedBorder: field.copyWith(borderSide: const BorderSide(color: kAccent, width: 1.4)),
       hintStyle: TextStyle(color: t.ink3, fontFamilyFallback: kFontFallback),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? kOnAccent : t.ink2),
       thumbIcon: const WidgetStatePropertyAll(Icon(Icons.circle, color: Colors.transparent)),
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? kGood : (dark ? const Color(0x33FFFFFF) : const Color(0x22301A10))),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? kAccent : t.fill),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
-      style: SegmentedButton.styleFrom(
-        backgroundColor: t.chip,
-        selectedBackgroundColor: kRed.withValues(alpha: dark ? 0.3 : 0.14),
-        selectedForegroundColor: kRed,
-        side: BorderSide(color: dark ? const Color(0x22FFFFFF) : Colors.white),
-        shape: pill,
-      ),
+      style: SegmentedButton.styleFrom(backgroundColor: t.chip, selectedBackgroundColor: kAccent, selectedForegroundColor: kOnAccent, side: BorderSide(color: t.border), shape: pill),
     ),
     chipTheme: ChipThemeData(
-      shape: StadiumBorder(side: BorderSide(color: dark ? const Color(0x22FFFFFF) : Colors.white)),
+      shape: StadiumBorder(side: BorderSide(color: t.border)),
       backgroundColor: t.chip,
-      selectedColor: kRed.withValues(alpha: dark ? 0.3 : 0.14),
+      selectedColor: kAccent.withValues(alpha: 0.2),
       labelStyle: TextStyle(color: t.ink, fontSize: 14, fontWeight: FontWeight.w500, fontFamilyFallback: kFontFallback),
-      side: BorderSide(color: dark ? const Color(0x22FFFFFF) : Colors.white),
-      checkmarkColor: kRed,
+      side: WidgetStateBorderSide.resolveWith((s) => BorderSide(color: s.contains(WidgetState.selected) ? kAccent : t.border)),
+      checkmarkColor: kAccent,
     ),
-    cardTheme: CardThemeData(color: t.glassTop, elevation: 0, shape: squircle(R.card), margin: EdgeInsets.zero),
+    cardTheme: CardThemeData(color: t.card, elevation: 0, shape: squircle(R.card), margin: EdgeInsets.zero),
     listTileTheme: ListTileThemeData(
       iconColor: t.ink2,
       titleTextStyle: Tx.headline.copyWith(color: t.ink, fontWeight: FontWeight.w500),
       subtitleTextStyle: Tx.footnote.copyWith(color: t.ink2),
     ),
     dividerTheme: DividerThemeData(color: t.hairline, thickness: 0.6, space: 1),
-    dialogTheme: DialogThemeData(backgroundColor: t.canvasTop, surfaceTintColor: Colors.transparent, shape: squircle(28)),
+    dialogTheme: DialogThemeData(backgroundColor: t.card, surfaceTintColor: Colors.transparent, shape: squircle(28)),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: t.canvasTop,
+      backgroundColor: t.card,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? const Color(0xF22A201C) : const Color(0xF21D1714),
-      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 15, height: 1.4, fontFamilyFallback: kFontFallback),
+      backgroundColor: t.fill,
+      contentTextStyle: TextStyle(color: t.ink, fontSize: 15, height: 1.4, fontFamilyFallback: kFontFallback),
       shape: squircle(18),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: kRed, linearTrackColor: t.fill, circularTrackColor: t.fill),
-    sliderTheme: SliderThemeData(activeTrackColor: kRed, inactiveTrackColor: t.fill, thumbColor: Colors.white, overlayColor: kRed.withValues(alpha: 0.1)),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: kAccent, linearTrackColor: t.fill, circularTrackColor: t.fill),
+    sliderTheme: SliderThemeData(activeTrackColor: kAccent, inactiveTrackColor: t.fill, thumbColor: Colors.white, overlayColor: kAccent.withValues(alpha: 0.1)),
     checkboxTheme: CheckboxThemeData(shape: const CircleBorder(), side: BorderSide(color: t.ink3, width: 1.5)),
-    radioTheme: const RadioThemeData(fillColor: WidgetStatePropertyAll(kRed)),
+    radioTheme: const RadioThemeData(fillColor: WidgetStatePropertyAll(kAccent)),
     tooltipTheme: TooltipThemeData(
-      decoration: ShapeDecoration(color: dark ? const Color(0xF22A201C) : const Color(0xF21D1714), shape: squircle(12)),
-      textStyle: const TextStyle(color: Colors.white, fontSize: 13, fontFamilyFallback: kFontFallback),
+      decoration: ShapeDecoration(color: t.fill, shape: squircle(12)),
+      textStyle: TextStyle(color: t.ink, fontSize: 13, fontFamilyFallback: kFontFallback),
     ),
   );
 }
 
 /// 次要的面（输入框旁边、进度条底、小块高亮）
-Color cardColor(BuildContext c) => Bw.of(c).dark ? const Color(0x14FFFFFF) : const Color(0xB3FFFFFF);
+Color cardColor(BuildContext c) => Bw.of(c).card;
 
-/// 卡片：现在是磨砂玻璃
+/// 卡片
 class Box extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -205,7 +189,7 @@ class BarRow extends StatelessWidget {
   final String label, value;
   final double ratio;
   final Color color;
-  const BarRow({super.key, required this.label, required this.ratio, required this.value, this.color = kRed});
+  const BarRow({super.key, required this.label, required this.ratio, required this.value, this.color = kAccent});
   @override
   Widget build(BuildContext context) {
     final t = Bw.of(context);
@@ -225,8 +209,7 @@ class BarRow extends StatelessWidget {
               child: DecoratedBox(
                 decoration: ShapeDecoration(
                   shape: const StadiumBorder(),
-                  gradient: LinearGradient(colors: [Color.lerp(color, Colors.white, 0.3)!, color]),
-                  shadows: [BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 2))],
+                  color: color,
                 ),
               ),
             ),

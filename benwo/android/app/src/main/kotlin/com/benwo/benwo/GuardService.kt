@@ -27,14 +27,12 @@ import java.util.concurrent.Executors
 
 /**
  * 无障碍服务「本我守护」：
- * 1. 专注、见面、定时锁机时，只放行你允许的 App；
- * 2. 你打开被守护的 App 时，弹出一步步变严的拦截页；
- * 3. 画面检查跟着风险变快变慢：推特、浏览器这类 App 每 2 秒查一次、一滑动就查；短视频每 6 秒；
+ * 1. 你伸手点开刷的 App：先让声音停住，换路页马上出来，带你走三条路里的一条（判断在 Roads 里）；
+ * 2. 专注、见面、定时锁机时，只放行你允许的 App；
+ * 3. 色情内容一直拦。画面检查跟着风险变快变慢：推特、浏览器这类 App 每 2 秒查一次、一滑动就查；短视频每 6 秒；
  *    学习类不查。画面有点可疑就进入「高度警觉」，每秒查一次，并请本地大脑看一眼；
- * 4. 锁机规则全部来自「脑科学 1000 条」：深夜、起床、无限滚动、任务落后、频繁拿起手机……
- *    每次拦你都会说出是哪条规则、依据哪条知识；
- * 5. 每 30 秒读一次屏幕文字，交给本地大脑（Gemma 4）判断你在做什么、该用哪条规则；
- * 6. 每小时做一次分析，决定接下来松一点还是紧一点；到点发提醒。
+ * 4. 每 30 秒读一次屏幕文字，交给本地大脑（Gemma 4）看你在刷还是在做事；
+ * 5. 每小时做一次分析；到点发提醒。
  * 屏幕文字和截图只在内存里用，不保存、不上传。
  */
 class GuardService : AccessibilityService() {
@@ -49,8 +47,6 @@ class GuardService : AccessibilityService() {
     private val nsfwHits = HashMap<String, Int>()
     private val brainCat = HashMap<String, Pair<String, Long>>()
     private val switchLog = ArrayDeque<Long>()
-    private val quickLog = ArrayDeque<Long>()
-    private val leftAt = HashMap<String, Long>()
 
     // 画面检查
     private val scanRun = Runnable { scanNow() }
@@ -95,8 +91,6 @@ class GuardService : AccessibilityService() {
                 Intent.ACTION_SCREEN_OFF -> {
                     h.removeCallbacks(scanRun)
                     scanAt = 0L
-                    // 放下手机再拿起来，不算「离开不到 2 分钟又回来」
-                    leftAt.clear()
                     prevApp = ""
                 }
             }
@@ -119,7 +113,6 @@ class GuardService : AccessibilityService() {
         )
         private val safeCats = RuleEngine.SAFE
         private val junkCats = RuleEngine.JUNK
-        private val rank = RuleEngine.rank
         private val watchCats = setOf("shortvideo", "feed", "video")
 
         /** 内置的「重点盯防」：最容易刷到色情内容的 App，再加上所有浏览器 */
@@ -169,6 +162,12 @@ class GuardService : AccessibilityService() {
             val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) }
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenRx, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(screenRx, f)
         } catch (_: Throwable) {}
+    }
+
+    /** 守护被关掉了（有的手机会自己关）：告诉你一声，点一下回来打开 */
+    override fun onUnbind(intent: Intent?): Boolean {
+        try { Notifier.show(this, 105, "守护关掉了", "换路页不会再出现。想接着用，点这里重新打开。", "now") } catch (_: Throwable) {}
+        return super.onUnbind(intent)
     }
 
     /** App 里改了设置：下次检查马上用新的 */
@@ -231,59 +230,199 @@ class GuardService : AccessibilityService() {
         if (p in settingsLike && guardHit(st)) return
         val cat = catOf(p)
         if (changed) {
-            track(p, cat, now)
+            track(p, now)
             risk = riskOf(p, cat, cfg())
             planScan(350)
         }
         if (st.blockedUntil(p) > now && !InterceptActivity.showing) {
-            InterceptActivity.start(this, p, 4, "adult", "刚才在这里识别到了成人内容。", rule = "adult")
+            InterceptActivity.start(this, p, "adult", "刚才在这里识别到了成人内容。", rule = "adult")
             return
         }
-        if (rules(st, p, cat)) return
+        openedAt = e.eventTime
+        val gated = roadGate(st, p, changed)
+        openedAt = 0L
+        if (gated) return
         val needText = st.pageRules(p).isNotEmpty() || Classifier.isBrowser(p)
         if (needText) rootInActiveWindow?.let {
             val text = collectText(it, 3000)
             if (pageHit(st, p, text) || incognitoHit(st, p, text)) return
         }
-        if (!changed) return
-        if (st.isGuarded(p) && !st.isAllowed(p) && !InterceptActivity.showing) {
-            val n = st.logAttempt(p)
-            var level = st.level(n)
-            var rule = "open"
-            var say = ""
-            val conf = st.config()
-            val back = st.returnedMinutes(p)
-            if (RuleBook.on(conf, "relapse") && back in 0 until RuleBook.param(this, conf, "relapse", "gap", 15) && level < 3) {
-                level = 3
-                rule = "relapse"
-                say = "放行的时间刚到 $back 分钟，又回来了。"
-            }
-            RuleBook.advance(this, rule)
-            st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "open").put("level", level).put("rule", rule))
-            InterceptActivity.start(this, p, level, "open", say, rule = rule)
-            return
-        }
-        // 不在守护名单里的娱乐 App：按脑科学规则看要不要拦
-        if (cat in junkCats || cat == "news") checkRules(st, p, cat, opening = true)
     }
 
-    /** 记下切换 App、离开不到 2 分钟又回来（无聊刷）的次数 */
-    private fun track(p: String, cat: String, now: Long) {
+    // ======================= 三条路：伸手的那一秒 =======================
+
+    /** 正在放行的：哪条路、哪个 App、到什么时候 */
+    private class Pass(val road: String, val pkg: String, val until: Long)
+    private var pass: Pass? = null
+
+    /** 「我来做事」：在做事就不出声，开始往下刷了才回来 */
+    private class Work(
+        val road: String, val pkg: String, val since: Long, var minute: Int,
+        /** 一共划了几下；放行时间到了以后又划了几下；本地大脑看到你真的在做事 */
+        var swipes: Int = 0, var late: Int = 0, var seen: Boolean = false,
+    )
+    private var work: Work? = null
+
+    /** 新习惯是「打开学习 App」：用满几分钟才记上 */
+    private class Study(val road: String, val pkg: String, val need: Int, val self: Boolean, val since: Long, var secs: Int = 0)
+    private var study: Study? = null
+    /** 从换路页去的学习 App，自己也算「刷的 App」：放行到点以后，等你往下划再出来 */
+    private var easy = ""
+
+    private var seenAt = 0L
+    private var ticks = 0
+    /** 系统说「你点开了这个 App」的时刻；不是点开触发的就是 0 */
+    private var openedAt = 0L
+
+    fun switches5(): Int {
+        val now = System.currentTimeMillis()
+        while (switchLog.isNotEmpty() && now - switchLog.first() > 5 * 60_000L) switchLog.removeFirst()
+        return switchLog.size
+    }
+
+    fun passed(road: String, pkg: String) = h.post { pass = Pass(road, pkg, System.currentTimeMillis() + Roads.PASS_MIN * 60_000L); work = null }
+
+    fun working(road: String, pkg: String) = h.post {
+        val c = Calendar.getInstance()
+        work = Work(road, pkg, System.currentTimeMillis(), c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE))
+        pass = null
+    }
+
+    fun watchApp(road: String, pkg: String, minutes: Int, self: Boolean) = h.post { easy = pkg; study = Study(road, pkg, minutes * 60, self, System.currentTimeMillis()) }
+
+    /**
+     * 这个 App 算不算「刷的 App」：短视频、信息流、长视频、游戏，加上你自己加的，减去你说不算的。
+     * 购物和新闻平时不算，过了睡觉时间才算（深夜最容易停不下来）。
+     */
+    private fun scrolls(st: GuardStore, p: String): Boolean {
+        val conf = cfg().conf
+        conf.optJSONArray("skipApps")?.let { a -> for (i in 0 until a.length()) if (a.optString(i) == p) return false }
+        if (st.isGuarded(p)) return true
+        val c = Classifier.categoryOf(p)
+        if (c in setOf("shortvideo", "feed", "video", "game")) return true
+        return c in setOf("shopping", "news") && Roads.asleep(RoadStore.sig(st, System.currentTimeMillis()))
+    }
+
+    /** 你伸手了：认出原因，把换路页递过去。出手了返回 true */
+    private fun roadGate(st: GuardStore, p: String, changed: Boolean, line: String = ""): Boolean {
+        if (RoadActivity.coming || InterceptActivity.showing) return false
+        // 离开了那个 App：大脑看到你在做事，或者没怎么划，才算真的做了事
+        work?.let { if (it.pkg != p && changed) endWork(if (it.seen || it.swipes < 15) false else null) }
+        if (!scrolls(st, p) || st.isAllowed(p)) return false
+        val now = System.currentTimeMillis()
+        // 放行刚到点、做事的时间刚到：等你往下划的那一下，不在看到一半的时候打断
+        if (!changed && (pass?.pkg == p || work?.pkg == p || easy == p)) return false
+        if (changed && far(p)) {
+            h.postDelayed({ if (fg == p && current() == p) roadGate(st, p, true, line) }, 250)
+            return false
+        }
+        val sig = RoadStore.sig(st, now, switches5())
+        val s = RoadStore.read(this) { it }
+        if (Roads.calmNow(s, now) != null) return false
+        if (Roads.calmOver(s, now) != null && !changed) return false // 等你划走的那一下再问
+        RoadStore.advance(this, now)
+        val g = Roads.recognise(s, sig, now)
+        val gate = Roads.gate(s, g.road, now)
+        if (gate == null) {
+            // 观察期、停着的路：只记录
+            if (changed && now - seenAt > 60_000L) {
+                seenAt = now
+                RoadStore.edit(this) { Roads.record(it, g.road, Roads.SEEN, p, now) }
+            }
+            return false
+        }
+        pass = null
+        // 说好去学习 App、半路又伸手了：那次没做成，这次重新记
+        study = null
+        Hush.on(this)
+        RoadStore.edit(this) { it.guesses++ }
+        st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "road").put("road", g.road).put("reason", g.why))
+        RoadActivity.gate(this, g.road, p, g.unsure, line, if (openedAt > 0) openedAt else SystemClock.uptimeMillis())
+        return true
+    }
+
+    /** 窗口事件说点开了 p，可屏幕上是别的 App（比如 p 的小窗在动）：等一下再看，免得在微信上面弹出来 */
+    private fun far(p: String): Boolean {
+        val top = try { rootInActiveWindow?.packageName?.toString() } catch (_: Throwable) { null } ?: return false
+        return top != p && top != packageName && top !in Essentials.of(this)
+    }
+
+    /** slipped：true 在刷，false 真的在做事，null 说不准（不记） */
+    private fun endWork(slipped: Boolean?) {
+        val w = work ?: return
+        work = null
+        if (slipped != null) RoadStore.edit(this) { Roads.workDone(it, w.pkg, w.minute, slipped) }
+        if (slipped == true) GuardStore(this).allow(w.pkg, 0)
+    }
+
+    /** 你往下划了一下：放行的时间到了，就在这一下出来（不在看到一半的时候打断） */
+    private fun roadSwipe(p: String) {
+        if (RoadActivity.coming || InterceptActivity.showing) return
+        val now = System.currentTimeMillis()
+        val st = GuardStore(this)
+        val calm = Roads.calmNow(RoadStore.read(this) { it }, now) != null
+        // 放行到点时正好在安心刷里：不问了
+        pass?.let { if (it.pkg == p && now >= it.until) { if (calm) pass = null else { closePass(it); return } } }
+        if (easy == p && !st.isAllowed(p)) { easy = ""; roadGate(st, p, true); return }
+        if (Roads.calmNow(RoadStore.read(this) { it }, now) == null && Roads.calmOver(RoadStore.read(this) { it }, now) != null && scrolls(st, p) && !st.isAllowed(p)) {
+            Hush.on(this)
+            RoadActivity.calm(this, p)
+            return
+        }
+        work?.let {
+            if (it.pkg != p) return
+            it.swipes++
+            // 没有本地大脑时：5 分钟后又划了好几下，再问一次
+            if (!st.isAllowed(p) && ++it.late >= 3) { endWork(null); roadGate(st, p, true) }
+        }
+    }
+
+    private fun closePass(x: Pass) {
+        pass = null
+        Hush.on(this)
+        RoadActivity.worth(this, x.road, x.pkg)
+    }
+
+    /** 每 30 秒看一次：放行到点 3 分钟还没划走、学习 App 用满了没有、你平常的样子 */
+    private fun roadTick(st: GuardStore, p: String) {
+        val now = System.currentTimeMillis()
+        val sig = RoadStore.sig(st, now, switches5())
+        // 你平常的样子先记在内存里，5 分钟存一次
+        RoadStore.read(this) { Roads.learnBase(it, sig.minute, sig.switches5, sig.pickups30) }
+        if (++ticks % 10 == 0) RoadStore.edit(this) { Roads.advance(it, now) }
+        if (Roads.calmNow(RoadStore.read(this) { it }, now) != null) pass?.let { if (now >= it.until) pass = null }
+        pass?.let { if (it.pkg == p && now - it.until > 3 * 60_000L) closePass(it) else if (now - it.until > 10 * 60_000L) pass = null }
+        study?.let {
+            if (it.pkg == p) it.secs += 30
+            if (it.secs >= it.need) {
+                study = null
+                RoadStore.edit(this) { s -> Roads.record(s, it.road, if (it.self) Roads.SELF else Roads.NEW, it.pkg, now); Roads.advance(s, now) }
+            } else if (now - it.since > 15 * 60_000L) {
+                study = null
+                if (!it.self) RoadStore.edit(this) { s -> Roads.record(s, it.road, Roads.LEFT, it.pkg, now) }
+            }
+        }
+        val over = RoadStore.read(this) { Roads.calmOver(it, now) }
+        if (over != null && now - over.end > 3 * 60_000L && scrolls(st, p) && !st.isAllowed(p) && !RoadActivity.coming) {
+            Hush.on(this)
+            RoadActivity.calm(this, p)
+            return
+        }
+        // 观察期刚结束、安心刷早就过了、放行过期又没被接住：这里补上
+        if (pass == null && work == null) roadGate(st, p, false)
+    }
+
+    /** 记下切换 App 的次数 */
+    private fun track(p: String, now: Long) {
         if (p in Essentials.of(this)) {
-            // 回到桌面、去打电话：算离开了上一个 App
-            if (prevApp.isNotEmpty()) leftAt[prevApp] = now
             prevApp = ""
             return
         }
-        if (prevApp.isNotEmpty() && prevApp != p) leftAt[prevApp] = now
         if (prevApp != p) {
             switchLog.addLast(now)
-            val left = leftAt[p]
-            if (cat in junkCats && left != null && now - left < 120_000L) quickLog.addLast(now)
         }
         prevApp = p
         while (switchLog.isNotEmpty() && now - switchLog.first() > 5 * 60_000L) switchLog.removeFirst()
-        while (quickLog.isNotEmpty() && now - quickLog.first() > 20 * 60_000L) quickLog.removeFirst()
     }
 
     /** 设置保护打开时：设置里出现「本我」和「卸载、强行停止、无障碍……」，先拦下来 */
@@ -298,7 +437,7 @@ class GuardService : AccessibilityService() {
             RuleBook.advance(this, "protect")
             st.addEvent(JSONObject().put("p", p).put("label", "设置").put("kind", "guard").put("rule", "protect"))
         }
-        InterceptActivity.start(this, p, 4, "guard", rule = "protect")
+        InterceptActivity.start(this, p, "guard", rule = "protect")
         return true
     }
 
@@ -369,7 +508,9 @@ class GuardService : AccessibilityService() {
 
     /** 一滑动就查（推特、浏览器最快 1.2 秒一次，短视频、信息流最快 3 秒一次） */
     private fun onScroll(p: String?) {
-        if (p == null || p != fg || risk < 2) return
+        if (p == null || p != fg) return
+        roadSwipe(p)
+        if (risk < 2) return
         val gap = if (risk >= 3) 1200L else 3000L
         planScan(maxOf(600L, lastScan + gap - SystemClock.uptimeMillis()))
     }
@@ -506,7 +647,7 @@ class GuardService : AccessibilityService() {
         nsfwHits[p] = 0
         RuleBook.advance(this, "adult")
         st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "adult").put("level", 4).put("reason", why).put("rule", "adult"))
-        InterceptActivity.start(this, p, 4, "adult", why, rule = "adult")
+        InterceptActivity.start(this, p, "adult", why, rule = "adult")
     }
 
     /** 无痕 / 隐身窗口：本我看不到画面，回到桌面 */
@@ -580,7 +721,12 @@ class GuardService : AccessibilityService() {
             return
         }
         if (p in settingsLike && guardHit(st)) return
-        if (!st.sampleOn()) return
+        // 关掉了「看屏幕」：只按 App 算时间，三条路照样走
+        if (!st.sampleOn()) {
+            st.addUsage(p, catOf(p), 30)
+            roadTick(st, p)
+            return
+        }
         val text = collectText(root, 1500)
         val r0 = Classifier.classify(p, text)
         val r = brainCat[p]?.takeIf { now - it.second < 5 * 60_000L && !r0.adult }?.let { Classifier.Result(it.first, false) } ?: r0
@@ -590,90 +736,14 @@ class GuardService : AccessibilityService() {
             return
         }
         if (pageHit(st, p, text) || incognitoHit(st, p, text)) return
-        if (rules(st, p, r.cat)) return
-        if (checkRules(st, p, r.cat, opening = false)) return
+        roadTick(st, p)
+        if (RoadActivity.showing) return
         val wantImg = Build.VERSION.SDK_INT >= 30 && Brain.ready(this) && Brain.vision(this)
         if (wantImg && !scanning) {
             capture(cfg(), true) { score, dark, jpg -> afterScan(p, r.cat, score, dark, jpg, Tick(text, r)) }
         } else {
             think(st, p, text, r, if (lastScorePkg == p && now - lastScoreAt < 60_000L) lastScore else -1f, null)
         }
-    }
-
-    // ======================= 脑科学锁机规则 =======================
-
-    private fun nextAt(minuteOfDay: Int): Long {
-        val c = Calendar.getInstance()
-        val nowMin = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
-        c.set(Calendar.HOUR_OF_DAY, minuteOfDay / 60)
-        c.set(Calendar.MINUTE, minuteOfDay % 60)
-        c.set(Calendar.SECOND, 0)
-        c.set(Calendar.MILLISECOND, 0)
-        if (minuteOfDay <= nowMin) c.add(Calendar.DAY_OF_YEAR, 1)
-        return c.timeInMillis
-    }
-
-    private fun evaluate(st: GuardStore, p: String, cat: String, opening: Boolean): List<RuleEngine.Hit> {
-        val conf = st.config()
-        val now = System.currentTimeMillis()
-        val prof = conf.optJSONObject("profile") ?: JSONObject()
-        val cal = Calendar.getInstance()
-        val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        val sleep = RuleEngine.parseHm(prof.optString("sleep", ""))
-        val wake = RuleEngine.parseHm(prof.optString("wake", ""))
-        while (switchLog.isNotEmpty() && now - switchLog.first() > 5 * 60_000L) switchLog.removeFirst()
-        while (quickLog.isNotEmpty() && now - quickLog.first() > 20 * 60_000L) quickLog.removeFirst()
-        val mood = (conf.optJSONObject("remind") ?: JSONObject()).optInt("mood", 0)
-        val sig = RuleEngine.Sig(
-            pkg = p, cat = cat, opening = opening, minute = minute, sleep = sleep, wake = wake,
-            untilWake = if (wake == null) 0L else nextAt(wake),
-            prime = RuleEngine.primeRanges(prof.optString("focus", "")),
-            streak = { st.streakOf(it) }, screen = st.screenStreakMinutes(),
-            pickups30 = st.pickups(30), switches5 = switchLog.size, quick20 = quickLog.size,
-            behind = (conf.optJSONObject("goal") ?: JSONObject()).optBoolean("behind"),
-            moodLow = mood in 1..2, returnedMin = st.returnedMinutes(p),
-        )
-        return RuleEngine.evaluate(sig, { RuleBook.on(conf, it) }, { id, k, d -> RuleBook.param(this, conf, id, k, d) })
-    }
-
-    /** 看现在触发了哪些规则，按最重的那条处理。拦下了返回 true */
-    private fun checkRules(st: GuardStore, p: String, cat: String, opening: Boolean): Boolean {
-        if (InterceptActivity.showing || st.isAllowed(p)) return false
-        for (hit in evaluate(st, p, cat, opening)) {
-            val done = fire(st, p, hit) ?: continue
-            return done != "nudge"
-        }
-        return false
-    }
-
-    /** 落实一条规则：提醒一句 / 弹出拦截页 / 休息到某个时间。在冷却中就返回 null */
-    private fun fire(st: GuardStore, p: String, hit: RuleEngine.Hit, doing: String = ""): String? {
-        val act = RuleEngine.cap(hit.act, hit.rule, st.strictness())
-        if (act == "none" || st.exempted(hit.rule, p)) return null
-        val coolMin = when {
-            act == "rest" -> 0
-            act == "nudge" -> if (hit.rule == "move" || hit.rule == "studyBreak") 45 else 30
-            hit.rule == "night" -> 15
-            hit.rule in RuleEngine.OPENING_RULES -> 5
-            else -> 20
-        }
-        val key = if (act == "nudge") "r_${hit.rule}" else "r_${hit.rule}_${act}_$p"
-        if (coolMin > 0 && !st.cooled(key, coolMin * 60_000L)) return null
-        st.mark(key)
-        RuleBook.advance(this, hit.rule)
-        st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "rule").put("rule", hit.rule).put("act", act).put("reason", hit.say))
-        when (act) {
-            "nudge" -> {
-                val line = RuleBook.tipLine(this, hit.rule)
-                Toast.makeText(this, "本我：${hit.say}" + if (line.isNotEmpty()) "\n$line" else "", Toast.LENGTH_LONG).show()
-            }
-            "rest" -> {
-                st.setRest(hit.until, hit.rule)
-                InterceptActivity.start(this, p, 4, "rest", hit.say, doing, hit.rule)
-            }
-            else -> InterceptActivity.start(this, p, when (act) { "wait" -> 2; "reason" -> 3; else -> 4 }, "rule", hit.say, doing, hit.rule)
-        }
-        return act
     }
 
     // ======================= 本地大脑 =======================
@@ -707,139 +777,47 @@ class GuardService : AccessibilityService() {
     private fun catName(c: String) = Analyzer.names[c] ?: c
 
     private fun prompt(st: GuardStore, p: String, text: String, r: Classifier.Result, score: Float): String {
-        val now = Date()
-        val prof = st.profile()
-        val sleep = prof.optString("sleep", "")
-        val wake = prof.optString("wake", "")
-        val g = st.goal()
-        val recent = st.recentApps(30).filter { it.second > 0 }.take(4).joinToString("、") { "${st.label(it.first).let { l -> if (l == it.first) UsageReader.appLabel(this, it.first) else l }} ${it.second} 分钟" }
-        val label = st.label(p).let { if (it == p) UsageReader.appLabel(this, p) else it }
-        val why = st.allowReason(p)
-        val mode = when (st.mode()) {
-            "loose" -> "宽松"; "normal" -> "正常"; "strict" -> "严格"
-            else -> "自动（最近一次分析建议：" + mapOf("loose" to "放松", "normal" to "保持", "strict" to "收紧")[st.aiTighten()] + "）"
-        }
-        val todo = if (g.optInt("todayTotal") == 0) "今天没有安排任务" else
-            "完成 ${g.optInt("todayDone")}/${g.optInt("todayTotal")}" + (g.optString("nextTask").let { if (it.isEmpty()) "" else "；下一个任务：$it" }) +
-                (if (g.optBoolean("behind")) "（有任务已经过了时间还没做）" else "")
-        val fired = evaluate(st, p, r.cat, false).take(3).joinToString("；") { h ->
-            "${h.rule} ${RuleBook.rule(this, h.rule)?.name ?: h.rule}（${h.say}）"
-        }
-        val clean = text.replace(Regex("\\s+"), " ").take(600)
-        return """时间：${SimpleDateFormat("M月d日 EEEE HH:mm", Locale.CHINA).format(now)}${if (sleep.isNotEmpty()) "（用户 $sleep 睡觉，$wake 起床）" else ""}
-模式：$mode
-正在用：$label（${catName(r.cat)}）${if (st.isGuarded(p)) "，在用户选的守护名单里" else ""}
-已经连续用了：${st.streakMinutes(p)} 分钟
-是否刚被放行：${if (why.isNotEmpty()) "是，理由：$why" else if (st.isAllowed(p)) "是" else "否"}
-屏幕文字：${clean.ifEmpty { "（没有读到文字）" }}
+        fun name(x: String) = st.label(x).let { if (it == x) UsageReader.appLabel(this, x) else it }
+        val recent = st.recentApps(30).filter { it.second > 0 }.take(4).joinToString("、") { "${name(it.first)} ${it.second} 分钟" }
+        return """时间：${SimpleDateFormat("HH:mm", Locale.CHINA).format(Date())}
+正在用：${name(p)}（${catName(Classifier.categoryOf(p))}）
+屏幕文字：${text.replace(Regex("\\s+"), " ").take(600).ifBlank { "（没有读到文字）" }}
 画面色情检测：${if (score < 0) "没有截图" else "${(score * 100).toInt()}%（只供参考）"}
-最近30分钟：${recent.ifEmpty { "几乎没用手机" }}
-已经触发的脑科学规则：${fired.ifEmpty { "没有" }}
-目标：${g.optString("title", "未设置")}${g.optString("week").let { if (it.isEmpty()) "" else "；本周：$it" }}
-今天的进度：$todo"""
+最近30分钟：${recent.ifEmpty { "几乎没用手机" }}"""
     }
 
     /**
-     * 把大脑的判断落实。大脑只能在脑科学规则允许的范围里出手：
-     * 说不出依据哪条规则，最多轻轻提醒；规则本身已经触发的，至少按规则来。
+     * 大脑看完了：更新类别；是色情就拦；你说「我来做事」却在刷，就把换路页递回来。
+     * 别的时候它只看不出手，要不要出手由三条路决定。
      */
     private fun apply(p: String, r: Classifier.Result, d: JSONObject) {
         val st = GuardStore(this)
         val now = System.currentTimeMillis()
-        var cat = d.optString("cat", r.cat)
+        val seen = d.optString("cat", r.cat)
+        var cat = seen
         // 抖音、小红书、游戏、淘宝这类 App，大脑不能把它们改成「学习」「聊天」（防止误判后放松检查）
         val pc = Classifier.categoryOf(p)
         if (pc in setOf("shortvideo", "feed", "game", "shopping") && cat != "adult" && cat !in junkCats) cat = pc
         brainCat[p] = cat to now
         if (cat != r.cat) st.recat(p, r.cat, cat, 30)
-        if (current() == p && cat != r.cat && rules(st, p, cat)) {
-            st.addBrainLog(JSONObject().put("p", p).put("doing", d.optString("doing")).put("cat", cat).put("action", "lock")
-                .put("raw", d.optString("action")).put("say", "超过了你定的规则").put("risk", d.optInt("risk")).put("ms", d.optLong("ms")))
-            return
-        }
-        if (cat == "adult" && st.adultBlock()) {
-            st.addBrainLog(JSONObject().put("p", p).put("doing", d.optString("doing")).put("cat", cat).put("action", "lock").put("rule", "adult")
-                .put("raw", d.optString("action")).put("say", d.optString("say")).put("risk", d.optInt("risk")).put("ms", d.optLong("ms")))
+        val adult = cat == "adult" && st.adultBlock()
+        st.addBrainLog(JSONObject().put("p", p).put("doing", d.optString("doing")).put("cat", cat).put("action", if (adult) "lock" else "none").put("ms", d.optLong("ms")))
+        if (adult) {
             if (current() == p && !InterceptActivity.showing) adult(st, p, "本地大脑：${d.optString("doing")}")
             return
         }
-        var rule = d.optString("rule", "none")
-        var action = d.optString("action", "none")
-        val hits = if (st.isAllowed(p)) emptyList() else evaluate(st, p, cat, false)
-        val known = RuleBook.rule(this, rule)
-        // 看时间、看次数的规则（深夜、起床、拿起手机……）要真的触发了才算数，大脑不能自己认定
-        val signalOnly = rule in RuleEngine.SIGNAL_RULES && hits.none { it.rule == rule }
-        if (known == null || signalOnly) {
-            if ((rank[action] ?: 0) > 1) action = "nudge"
-            rule = "none"
-        } else if ((rank[action] ?: 0) > (rank[known.act] ?: 0)) {
-            action = known.act
+        val w = work ?: return
+        if (w.pkg != p || current() != p) return
+        if (seen in setOf("shortvideo", "feed", "video", "game") && w.swipes >= 3) {
+            endWork(true)
+            roadGate(st, p, true, "事情做完了，收工")
+        } else {
+            // 真的在做事：接着放行
+            w.swipes = 0
+            w.late = 0
+            w.seen = true
+            st.allow(p, 3)
         }
-        if (cat in safeCats && rule !in setOf("studyBreak", "move", "switch")) action = "none"
-        // 大脑自己加重的部分：守护名单外的 App 最多提醒，已放行的也最多提醒
-        var cap = when (st.strictness()) { "loose" -> "wait"; "strict" -> "lock"; else -> "reason" }
-        if (!st.brain().optBoolean("canLock", true) && cap == "lock") cap = "reason"
-        if (!st.isGuarded(p) || st.isAllowed(p)) cap = "nudge"
-        if ((rank[action] ?: 0) > (rank[cap] ?: 0)) action = cap
-        // 规则本身触发的（按类别和时间算，不看守护名单）
-        val top = hits.firstOrNull()
-        val byRule = top != null && (rank[RuleEngine.cap(top.act, top.rule, st.strictness())] ?: 0) > (rank[action] ?: 0)
-        if (byRule) { action = RuleEngine.cap(top!!.act, top.rule, st.strictness()); rule = top.rule }
-        st.addBrainLog(JSONObject().put("p", p).put("doing", d.optString("doing")).put("cat", cat).put("action", action).put("rule", rule)
-            .put("raw", d.optString("action")).put("say", d.optString("say")).put("risk", d.optInt("risk")).put("ms", d.optLong("ms")))
-        if (current() != p || InterceptActivity.showing || action == "none") return
-        if (rule == "none") {
-            // 说不出依据哪条规则：只轻轻提醒一句
-            val s = d.optString("say")
-            if (action == "nudge" && s.isNotEmpty() && st.cooled("bn_$p", 4 * 60_000L)) {
-                st.mark("bn_$p")
-                Toast.makeText(this, "本我：$s", Toast.LENGTH_LONG).show()
-            }
-            return
-        }
-        val say = d.optString("say").ifEmpty { top?.say ?: "" }
-        val hit = if (byRule) top!! else RuleEngine.Hit(rule, action, say)
-        fire(st, p, hit, d.optString("doing"))
-    }
-
-    // ======================= 你自己定的规矩 =======================
-
-    /** 休息时间、每日额度、连续使用。拦下了就返回 true */
-    private fun rules(st: GuardStore, p: String, cat: String): Boolean {
-        if (cat !in junkCats || st.isAllowed(p) || InterceptActivity.showing) return false
-        val now = System.currentTimeMillis()
-        val name = catName(cat)
-        if (st.restUntil() > now) {
-            val rr = st.restRule()
-            val until = SimpleDateFormat("HH:mm", Locale.US).format(Date(st.restUntil()))
-            InterceptActivity.start(this, p, 4, "rest",
-                if (rr == "night") "现在是睡觉时间，休息到 $until。放下手机，明天的你会感谢现在的你。" else "休息到 $until。起来走一走、看看远处，让眼睛和大脑歇一歇。",
-                rule = rr)
-            return true
-        }
-        val lim = st.limitFor(cat)
-        if (lim > 0) {
-            val used = st.todayCatMinutes(cat)
-            if (used >= lim) {
-                st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "limit").put("rule", "limit").put("reason", "$name 今天用了 $used 分钟"))
-                RuleBook.advance(this, "limit")
-                InterceptActivity.start(this, p, 4, "limit", "今天「$name」已经用了 $used 分钟，你定的上限是 $lim 分钟。", rule = "limit")
-                return true
-            }
-        }
-        val play = st.contPlay()
-        if (play > 0) {
-            val streak = st.junkStreakMinutes(junkCats)
-            if (streak >= play) {
-                val until = now + st.contRest() * 60_000L
-                st.setRest(until, "rest")
-                st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "rest").put("rule", "rest").put("reason", "连续刷了 $streak 分钟"))
-                RuleBook.advance(this, "rest")
-                InterceptActivity.start(this, p, 4, "rest", "你已经连续刷了 $streak 分钟，休息 ${st.contRest()} 分钟（到 ${SimpleDateFormat("HH:mm", Locale.US).format(Date(until))}）。", rule = "rest")
-                return true
-            }
-        }
-        return false
     }
 
     private var lastPageBack = 0L
@@ -874,7 +852,7 @@ class GuardService : AccessibilityService() {
         st.mark(key)
         val rounds = s.optInt("rounds")
         if (ph.resting) {
-            Notifier.show(this, 104, "第 ${ph.round}/$rounds 轮专注完成了", "休息 ${s.optInt("rest")} 分钟：起来走一走、看看远处。别刷短视频，那不算休息。", "focus")
+            Notifier.show(this, 104, "第 ${ph.round}/$rounds 轮专注完成了", "休息 ${s.optInt("rest")} 分钟：起来走一走、看看远处，让眼睛歇一歇。", "focus")
         } else {
             Notifier.show(this, 104, "回来专注：第 ${ph.round}/$rounds 轮", s.optString("title").ifEmpty { "继续刚才的事" }, "focus")
         }

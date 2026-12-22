@@ -56,12 +56,6 @@ class _BrainPageState extends State<BrainPage> {
     });
   }
 
-  /// 大脑这次依据的脑科学规则
-  String _ruleText(Object? id) {
-    final r = id == null || '$id' == 'none' || '$id'.isEmpty ? null : RuleBook.byId('$id');
-    return r == null ? '' : '（依据规则「${r.name}」）';
-  }
-
   Future<void> _set(void Function() f) async {
     f();
     await widget.store.save();
@@ -84,9 +78,8 @@ class _BrainPageState extends State<BrainPage> {
       final r = await Guard.brainTest();
       final d = r['decision'] is Map ? r['decision'] as Map : {};
       testText = '用 ${r['backend']} 计算，加载用了 ${((r['loadMs'] ?? 0) / 1000).toStringAsFixed(1)} 秒，判断用了 ${((d['ms'] ?? 0) / 1000).toStringAsFixed(1)} 秒。\n'
-          '例子：晚上 9 点 40 分，在抖音刷了 22 分钟，任务过了时间还没做。\n'
-          '大脑的判断：${d['doing'] ?? ''} → ${actionNames[d['action']] ?? d['action']}${_ruleText(d['rule'])}\n'
-          '它说：「${d['say'] ?? ''}」';
+          '例子：在抖音刷搞笑视频。\n'
+          '它看到的：${d['doing'] ?? ''}（${categoryNames[d['cat']] ?? '其他'}）';
     } catch (e) {
       testText = '没成功：${'$e'.replaceFirst('Exception: ', '')}';
     }
@@ -106,8 +99,8 @@ class _BrainPageState extends State<BrainPage> {
         onRefresh: _refresh,
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
           const Muted('本地大脑是装在你手机里的 AI 模型（谷歌 2026 年出的 Gemma 4）。下载一次以后，不联网也能用：\n'
-              '· 每 30 秒看一眼你在做什么，按脑科学锁机规则决定要不要提醒你、拦住你（每次都要说出依据哪条规则）；\n'
-              '· 你写了打开理由，由它决定放行几分钟；\n'
+              '· 每 30 秒看一眼你在做什么：是在刷，还是在学习、聊作业；\n'
+              '· 你点了「我来做事」以后，它看你是不是真的在做事：在做就一直放行，刷起来了才带你回来；\n'
               '· 截图里可能有色情内容时，帮图片小模型再看一眼，免得冤枉你；\n'
               '· 没填 AI 的 API Key 时，帮你排计划、做每小时分析。\n'
               '屏幕文字和截图只在手机里用，不会上传。'),
@@ -171,25 +164,17 @@ class _BrainPageState extends State<BrainPage> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('允许大脑直接锁住 App'),
-              subtitle: const Muted('关掉的话，大脑最多让你写理由，不会锁住。色情内容不受这个开关影响，一律锁住。'),
-              value: b.canLock,
-              onChanged: (v) => _set(() => b.canLock = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
               title: const Text('用显卡加速'),
               subtitle: const Muted('大多数手机用显卡（GPU）更快、更省电；如果你的手机加载失败或很卡，可以关掉试试。'),
               value: b.gpu,
               onChanged: (v) => _set(() => b.gpu = v),
             ),
-            const Muted('大脑会这样做决定：学习、工具类不打扰；短视频、游戏连续 15 分钟以上，或者有任务过了时间，至少「等一等」；30 分钟以上要写理由。'
-                '最严能到哪一档，由「守护」页的松紧模式决定。你没选进守护名单的 App，大脑只会提醒，不会拦。'),
+            const Muted('它只看，不决定拦不拦。什么时候出手，由三条路决定；色情内容例外，看到就先带你离开。'),
             const H2('试一试'),
             FilledButton(onPressed: testing || st['ready'] != true ? null : _test, child: Text(testing ? '正在加载和判断，第一次可能要等 10~60 秒…' : '用一个例子测试')),
-            if (testing) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kRed)),
+            if (testing) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),
             if (testText.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Box(child: Text(testText))),
-            if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('上次出错：$err', style: const TextStyle(color: kRed))),
+            if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('上次出错：$err', style: const TextStyle(color: kAccent))),
             if ('${st['broken'] ?? ''}'.isNotEmpty || st['gpuBroken'] == true)
               TextButton(
                   onPressed: () async {
@@ -206,7 +191,7 @@ class _BrainPageState extends State<BrainPage> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${pad2(d.hour)}:${pad2(d.minute)} · ${e['label'] ?? ''} · ${e['doing'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Muted('${actionNames[e['action']] ?? e['action']}${_ruleText(e['rule'])}${'${e['say'] ?? ''}'.isEmpty ? '' : '：${e['say']}'}（${((e['ms'] ?? 0) / 1000).toStringAsFixed(1)} 秒）'),
+                  Muted('${categoryNames[e['cat']] ?? '其他'}${e['action'] == 'lock' ? '，先带你离开了' : ''}（${((e['ms'] ?? 0) / 1000).toStringAsFixed(1)} 秒）'),
                 ]),
               );
             }),
@@ -230,16 +215,16 @@ class _BrainPageState extends State<BrainPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${m['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-            if (rec == id) const Text('推荐', style: TextStyle(color: kRed, fontWeight: FontWeight.w700)),
+            if (rec == id) const Text('推荐', style: TextStyle(color: kAccent, fontWeight: FontWeight.w700)),
           ]),
           Muted('${m['desc']}  大小约 $gb GB。'),
           if (downloading) ...[
             const SizedBox(height: 8),
-            LinearProgressIndicator(value: got / total, color: kRed, backgroundColor: kRed.withValues(alpha: 0.12)),
+            LinearProgressIndicator(value: got / total, color: kAccent, backgroundColor: kAccent.withValues(alpha: 0.12)),
             const SizedBox(height: 4),
             Muted('${(got / 1e9).toStringAsFixed(2)} / ${(total / 1e9).toStringAsFixed(2)} GB${m['paused'] != null ? ' · ${m['paused']}' : ''}'),
           ],
-          if (m['error'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${m['error']}', style: const TextStyle(color: kRed))),
+          if (m['error'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${m['error']}', style: const TextStyle(color: kAccent))),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (m['downloaded'] == true && !using) FilledButton(onPressed: () => _set(() => b.model = id), child: const Text('用这个')),

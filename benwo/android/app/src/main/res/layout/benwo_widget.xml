@@ -1,85 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 桌面小组件：今天完成几个、下一个任务、倒数日；点「专注」直接开始专注 -->
+<!-- 桌面小组件：三条路，点一下就开始（没等拦，自己走的） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="14dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="本我"
-            android:textColor="#FF4A1C"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/w_progress"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#1D1714"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+    android:padding="16dp">
 
     <TextView
-        android:id="@+id/w_next"
+        android:id="@+id/w_line"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:maxLines="2"
-        android:textColor="#1D1714"
-        android:textSize="14sp" />
+        android:textColor="#F1F3F5"
+        android:textSize="16sp" />
 
     <TextView
-        android:id="@+id/w_count"
+        android:id="@+id/w_week"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="#7A6D66"
+        android:textColor="#A4AAB2"
         android:textSize="13sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/w_focus"
+            android:id="@+id/w_tired"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn"
             android:gravity="center"
-            android:text="专注"
-            android:textColor="#FFFFFF"
+            android:maxLines="1"
+            android:textColor="#0D0F11"
             android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/w_blank"
+            android:id="@+id/w_bored"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="44dp"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn2"
             android:gravity="center"
-            android:text="留白1分钟"
-            android:textColor="#FF4A1C"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:maxLines="1"
+            android:textColor="#F1F3F5"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/w_avoid"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn2"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="#F1F3F5"
+            android:textSize="14sp" />
     </LinearLayout>
 </LinearLayout>

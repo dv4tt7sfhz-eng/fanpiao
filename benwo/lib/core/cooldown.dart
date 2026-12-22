@@ -1,7 +1,6 @@
 // 冷静期：把守护改松（关掉规则、调高数字、关掉色情识别、从名单里删 App……）要等几个小时才生效；改严马上生效。
 // 脑科学 1000 条「冷静时提前做决定」「冷静时会低估冲动」：冲动的时候最想做的，就是把拦着自己的东西关掉。
 // 做法：每次保存时比较改之前和改之后的守护设置，改松的部分先改回去，排进「待生效」，到点自动生效，也可以撤回。
-import 'adapt.dart';
 import 'rulebook.dart';
 
 class PendingChange {
@@ -25,7 +24,13 @@ class Cooldown {
     'watchBuiltIn': '内置的重点盯防名单',
     'protectGuard': '设置保护',
   };
-  static const _lists = {'packages': '守护名单', 'watch': '重点盯防', 'pages': '屏蔽页面'};
+  static const _lists = {'packages': '刷的 App', 'watch': '重点盯防', 'pages': '屏蔽页面'};
+
+  /// 规则里的数字：越大越宽松的（等多久、刷多久、几次）
+  static const looserUp = {'wait', 'reason', 'min', 'n', 'nudge', 'lock'};
+
+  /// 越小越宽松的（起床后多久内、睡前多久、放行后多久内）
+  static const looserDown = {'after', 'before', 'gap'};
 
   static void put(Map<String, dynamic> m, String path, dynamic v) {
     final ks = path.split('.');
@@ -37,6 +42,16 @@ class Cooldown {
   }
 
   static String _key(dynamic x) => x is Map ? '${x['pkg']}|${x['word']}' : '$x';
+
+  static PendingChange follow(PendingChange p, Map<String, dynamic> old, Map<String, dynamic> now) {
+    if (!_lists.containsKey(p.path) && p.path != 'skipApps') return p;
+    final o = old[p.path] is List ? old[p.path] as List : const [], n = now[p.path] is List ? now[p.path] as List : const [];
+    final ok = o.map(_key).toSet(), nk = n.map(_key).toSet();
+    final v = [...(p.value is List ? p.value as List : const [])]..removeWhere((x) => ok.contains(_key(x)) && !nk.contains(_key(x)));
+    final have = v.map(_key).toSet();
+    v.addAll(n.where((x) => !ok.contains(_key(x)) && !have.contains(_key(x))));
+    return PendingChange(p.path, v, p.at, p.desc);
+  }
 
   /// 比较改之前（old）和改之后（now），返回改松了哪些（path → 新的值、说明）。now 里改松的地方会被改回旧值
   static List<PendingChange> split(Map<String, dynamic> old, Map<String, dynamic> now, int at) {
@@ -54,7 +69,7 @@ class Cooldown {
     final om = _mode['${old['mode'] ?? 'auto'}'] ?? 1, nm = _mode['${now['mode'] ?? 'auto'}'] ?? 1;
     if (nm < om) delay('mode', now['mode'], old['mode'], '松紧模式调松');
     final oc = old['coolHours'] is int ? old['coolHours'] as int : 0, nc = now['coolHours'] is int ? now['coolHours'] as int : 0;
-    if (nc < oc) delay('coolHours', nc, oc, '冷静期从 $oc 小时改成 ${nc == 0 ? '不要' : '$nc 小时'}');
+    if (nc < oc) delay('coolHours', nc, oc, '冷静期从 $oc 小时改成 ${nc == 0 ? '关掉' : '$nc 小时'}');
     // 每日额度、连续使用就休息
     final ol = old['limits'] is Map ? old['limits'] as Map : const {}, nl = now['limits'] is Map ? now['limits'] as Map : const {};
     for (final c in {...ol.keys, ...nl.keys}) {
@@ -75,6 +90,13 @@ class Cooldown {
       final keep = [...o, ...n.where((x) => !ok.contains(_key(x)))];
       delay(k, n, keep, '从「$name」里删掉 ${removed.length} 个');
     });
+    // 「不算刷的 App」：和上面相反，新加的是改松（要等），拿掉是改严（马上生效）
+    final os0 = old['skipApps'] is List ? old['skipApps'] as List : const [], ns0 = now['skipApps'] is List ? now['skipApps'] as List : const [];
+    final had = os0.map(_key).toSet();
+    final added = ns0.where((x) => !had.contains(_key(x))).toList();
+    if (added.isNotEmpty) {
+      delay('skipApps', ns0, ns0.where((x) => had.contains(_key(x))).toList(), '把 ${added.length} 个 App 从「刷的 App」里拿掉');
+    }
     // 脑科学锁机规则：关掉、数字调松
     final orl = old['rules'] is Map ? old['rules'] as Map : const {}, nrl = now['rules'] is Map ? now['rules'] as Map : const {};
     for (final id in {...orl.keys, ...nrl.keys}.map((e) => '$e')) {
@@ -88,9 +110,9 @@ class Cooldown {
         if (ov == nv) continue;
         final looser = p.k == 'lock'
             ? (nv == 0 && ov != 0) || (ov != 0 && nv > ov)
-            : RuleAdapt.looserUp.contains(p.k)
+            : looserUp.contains(p.k)
                 ? nv > ov
-                : RuleAdapt.looserDown.contains(p.k) && nv < ov;
+                : looserDown.contains(p.k) && nv < ov;
         if (looser) delay('rules.$id.${p.k}', nv, ov, '「$name」${p.label.replaceAll(RegExp(r'（.*?）'), '')}：$ov → ${p.k == 'lock' && nv == 0 ? '不锁' : nv}');
       }
     }

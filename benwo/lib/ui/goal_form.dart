@@ -1,4 +1,4 @@
-// 填作息 + 写目标 → AI 生成计划。第一次打开 App 时就是这一页。
+// 填作息 + 写目标 → AI 生成计划；也用来单独改作息。
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/planner.dart';
@@ -8,9 +8,8 @@ import 'common.dart';
 
 class GoalFormPage extends StatefulWidget {
   final AppStore store;
-  final bool first;
   final bool profileOnly;
-  const GoalFormPage({super.key, required this.store, this.first = false, this.profileOnly = false});
+  const GoalFormPage({super.key, required this.store, this.profileOnly = false});
   @override
   State<GoalFormPage> createState() => _GoalFormPageState();
 }
@@ -78,7 +77,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
     if (!mounted) return;
     setState(() => busyAi = false);
     toast(context, r.message);
-    if (!widget.first) Navigator.of(context).pop();
+    Navigator.of(context).pop();
   }
 
   Widget _field(String label, TextEditingController c, {String hint = '', int lines = 1, VoidCallback? onTap}) => Padding(
@@ -109,12 +108,6 @@ class _GoalFormPageState extends State<GoalFormPage> {
   @override
   Widget build(BuildContext context) {
     final body = ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-      if (widget.first) ...[
-        const SizedBox(height: 12),
-        const Text('本我', style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: kRed, height: 1.05)),
-        const SizedBox(height: 8),
-        const Muted('在碎片化的时代，帮你守住注意力、一步步达成目标。先告诉我你的作息和目标，AI 会把它拆成每天能做的小任务。'),
-      ],
       const H2('你的作息'),
       const Muted('AI 只会把任务排在你的空闲时间里。'),
       Row(children: [
@@ -144,11 +137,11 @@ class _GoalFormPageState extends State<GoalFormPage> {
         onPressed: busyAi ? null : _submit,
         child: Text(widget.profileOnly ? '保存作息' : (busyAi ? 'AI 正在排计划…' : '让 AI 生成计划')),
       ),
-      if (busyAi) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: kRed)),
+      if (busyAi) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: kAccent)),
       if (status.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Muted(status)),
     ]);
     return Scaffold(
-      appBar: widget.first ? null : AppBar(title: Text(widget.profileOnly ? '我的作息' : '新目标')),
+      appBar: AppBar(title: Text(widget.profileOnly ? '我的作息' : '新目标')),
       body: SafeArea(child: body),
     );
   }

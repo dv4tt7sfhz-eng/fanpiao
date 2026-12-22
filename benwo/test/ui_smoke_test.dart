@@ -13,24 +13,25 @@ import 'package:benwo/ui/apps_picker.dart';
 import 'package:benwo/ui/bigfive_page.dart';
 import 'package:benwo/ui/brain_page.dart';
 import 'package:benwo/ui/common.dart';
-import 'package:benwo/ui/countdown.dart';
 import 'package:benwo/ui/goal_form.dart';
 import 'package:benwo/ui/growth.dart';
 import 'package:benwo/ui/guard_page.dart';
 import 'package:benwo/ui/habits.dart';
 import 'package:benwo/ui/home.dart';
 import 'package:benwo/ui/library.dart';
+import 'package:benwo/ui/mine.dart';
+import 'package:benwo/ui/now.dart';
+import 'package:benwo/ui/road_page.dart';
+import 'package:benwo/ui/scroll_apps.dart';
+import 'package:benwo/ui/settings.dart';
+import 'package:benwo/ui/setup.dart';
 import 'package:benwo/ui/lock_pages.dart';
-import 'package:benwo/ui/me.dart';
 import 'package:benwo/ui/people.dart';
 import 'package:benwo/ui/plan.dart';
 import 'package:benwo/ui/practice.dart';
 import 'package:benwo/ui/report.dart';
 import 'package:benwo/ui/review.dart';
-import 'package:benwo/ui/rules_page.dart';
 import 'package:benwo/ui/selftest.dart';
-import 'package:benwo/ui/share_card.dart';
-import 'package:benwo/ui/today.dart';
 import 'package:benwo/ui/urge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,9 +45,90 @@ String _hour(int daysAgo, int h) {
   return '${d.year}${pad2(d.month)}${pad2(d.day)}${pad2(h)}';
 }
 
+/// 假原生：三条路现在的样子。测试里直接改它
+Map<String, dynamic> fakeRoadData = roadsFixture();
+/// 界面发过来的 roadsDo 操作，和要回给它的话
+final ops = <Map>[];
+String roadsReply = '';
+String? fakeRoute;
+
+/// kind：normal 正常 / observe 观察期 / swap 该换了 / paused 先停了 / empty 原生没有数据
+Map<String, dynamic> roadsFixture([String kind = 'normal', Map<String, dynamic>? calm]) {
+  if (kind == 'empty') return {};
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final observe = kind == 'observe';
+  Map<String, dynamic> road(String id, String name, String habit, String todo, int stage, List<String> last) => {
+        'id': id, 'name': name, 'habit': habit, 'habitName': todo, 'do': todo, 'amount': 1, 'unit': '分钟',
+        'stage': observe ? 0 : stage,
+        'stageName': kind == 'paused' ? '先停一停' : const ['观察', '建立', '巩固', '守住'][observe ? 0 : stage],
+        'paused': kind == 'paused', 'swap': kind == 'swap',
+        'next': observe ? '再看 2 天，它才会出现。' : '最近 10 次里有 7 次走新路（现在 4 次），还要满 3 天，门会紧一点。',
+        'worthLine': observe ? '' : '上 5 次进去，4 次你说不值。',
+        'worth': {'n': 5, 'bad': 4, 'fine': 0},
+        'week': {'self': 1, 'new': 3, 'left': 1, 'old': 2, 'seen': 0},
+        'weekBefore': {'self': 0, 'new': 1, 'left': 0, 'old': 4, 'seen': 0},
+        'last': observe ? <String>[] : last,
+        'hits': [
+          {'t': now - 3600000, 'r': observe ? 'seen' : 'new', 'p': 'com.ss.android.ugc.aweme', 'w': observe ? -1 : 2, 'f': observe ? -1 : 2, 'label': '抖音'},
+          {'t': now - 7200000, 'r': observe ? 'seen' : 'old', 'p': 'com.ss.android.ugc.aweme', 'w': -1, 'f': -1, 'label': '抖音'},
+        ],
+      };
+  return {
+    'day': observe ? 2 : 12,
+    'line': observe ? '头 3 天只看不拦，先认识你。' : '现在挺平稳，想做什么就去做。',
+    'notice': '',
+    'roads': [
+      road('tired', '累', 'rain', '听 1 分钟雨声', 1, ['old', 'new', 'new', 'left', 'self', 'new', 'self', 'old', 'new', 'self']),
+      road('bored', '无聊', 'read', '读 2 页', 2, ['old', 'old', 'new', 'self']),
+      road('avoid', '躲事', 'start', '只写 2 分钟', 1, ['left', 'new']),
+    ],
+    'habits': {
+      'tired': [
+        {'k': 'rain', 'name': '听雨声', 'tiny': '听 1 分钟雨声', 'kind': 'sound'},
+        {'k': 'eyes', 'name': '闭眼休息', 'tiny': '闭眼 1 分钟', 'kind': 'timer'},
+        {'k': 'stretch', 'name': '拉伸', 'tiny': '拉伸 1 分钟', 'kind': 'timer'},
+      ],
+      'bored': [
+        {'k': 'read', 'name': '读书', 'tiny': '读 1 页', 'kind': 'read'},
+        {'k': 'photo', 'name': '出去拍照片', 'tiny': '去拍 1 张照片', 'kind': 'camera'},
+        {'k': 'app', 'name': '打开学习 App', 'tiny': '学 2 分钟', 'kind': 'app'},
+      ],
+      'avoid': [
+        {'k': 'start', 'name': '只写开头', 'tiny': '只写 2 分钟', 'kind': 'timer'},
+        {'k': 'step', 'name': '写下第一步', 'tiny': '写下第一步', 'kind': 'step'},
+        {'k': 'desk', 'name': '收拾桌面', 'tiny': '收拾桌面 2 分钟', 'kind': 'timer'},
+      ],
+    },
+    'studyApp': '',
+    'calm': calm,
+    'softToday': false,
+    'softLeft': 2,
+    'selfWeek': 3,
+    'steps': 9,
+    'stepsBefore': 14,
+    'guesses': 20,
+    'wrongs': 2,
+    'rhythm': [
+      for (var i = 0; i < 12; i++)
+        observe ? [0, 0, 0] : [if (i == 11) 9 else (i == 0 ? 3 : 0), if (i == 7) 4 else (i == 6 ? 2 : 0), if (i == 10) 5 else (i == 4 ? 1 : 0)]
+    ],
+  };
+}
+
 Object? fakeNative(MethodCall c) {
   final now = DateTime.now().millisecondsSinceEpoch;
   switch (c.method) {
+    case 'roads':
+      return jsonEncode(fakeRoadData);
+    case 'roadsDo':
+      ops.add(jsonDecode(c.arguments as String) as Map);
+      return roadsReply;
+    case 'usagePeaks':
+      return jsonEncode({'granted': true, 'peaks': [{'h': 22, 'min': 41}, {'h': 13, 'min': 26}, {'h': 0, 'min': 18}]});
+    case 'takeRoute':
+      final r = fakeRoute;
+      fakeRoute = null;
+      return r;
     case 'status':
       return {
         'platform': 'android', 'sdk': 34, 'accessibility': true, 'running': true, 'overlay': true, 'battery': false,
@@ -60,7 +142,7 @@ Object? fakeNative(MethodCall c) {
         'brandTip': '小米 / 红米：设置 → 应用设置 → 应用管理 → 本我 → 省电策略选「无限制」',
         'items': [
           {'id': 'accessibility', 'name': '无障碍服务「本我守护」', 'ok': true, 'detail': '在运行', 'fix': 'accessibility'},
-          {'id': 'battery', 'name': '不要省电清理', 'ok': false, 'detail': '可能会被手机在后台杀掉', 'fix': 'battery'},
+          {'id': 'battery', 'name': '省电不限制', 'ok': false, 'detail': '可能会被手机在后台杀掉', 'fix': 'battery'},
           {'id': 'brain', 'name': '本地大脑', 'ok': null, 'detail': '没打开'},
         ],
       });
@@ -129,7 +211,9 @@ Object? fakeNative(MethodCall c) {
 }
 
 AppStore makeStore() {
-  final s = AppStore()..loaded = true;
+  final s = AppStore()
+    ..loaded = true
+    ..roadsReady = true;
   final t = todayStr();
   s.profile = Profile(wake: '07:00', sleep: '23:30', busy: '工作日上课', focus: '晚上');
   final g = Goal(title: '学英语', target: '四级考到 500 分', deadline: addDays(t, 120), level: '零基础', why: '想看懂专业资料', obs: '一回宿舍就想刷短视频');
@@ -167,13 +251,39 @@ AppStore makeStore() {
   return s;
 }
 
-Future<void> show(WidgetTester tester, Widget w) async {
-  await tester.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: w));
-  for (var i = 0; i < 6; i++) {
+Future<void> settle(WidgetTester tester, [int n = 6]) async {
+  for (var i = 0; i < n; i++) {
     await tester.pump(const Duration(milliseconds: 300));
   }
+}
+
+Future<void> show(WidgetTester tester, Widget w, {double scale = 1}) async {
+  await tester.pumpWidget(MaterialApp(
+      key: UniqueKey(),
+      theme: buildTheme(Brightness.light),
+      builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+      home: w));
+  await settle(tester);
   expect(tester.takeException(), isNull);
 }
+
+void phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 3.0;
+  addTearDown(tester.view.reset);
+}
+
+/// 滚到能看见，再点
+Future<void> tap(WidgetTester tester, Finder f) async {
+  if (f.evaluate().isEmpty) await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).first);
+  await tester.ensureVisible(f.first);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(f.first);
+  await settle(tester, 4);
+  expect(tester.takeException(), isNull);
+}
+
+Widget app(AppStore s) => ListenableBuilder(listenable: s, builder: (_, _) => HomeShell(store: s));
 
 Future<void> scrollAll(WidgetTester tester) async {
   final lists = find.byType(Scrollable);
@@ -194,6 +304,10 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     Guard.testPlatform = 'android';
+    fakeRoadData = roadsFixture();
+    ops.clear();
+    roadsReply = '';
+    fakeRoute = null;
     TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async => fakeNative(c));
   });
 
@@ -204,12 +318,20 @@ void main() {
     final s = makeStore();
     final pages = <String, Widget>{
       '主框架': HomeShell(store: s),
-      '今天': Scaffold(body: TodayPage(store: s, onRoll: () {})),
-      '计划': Scaffold(body: PlanPage(store: s)),
-      '守护': Scaffold(body: GuardPage(store: s)),
-      '成长': Scaffold(body: GrowthPage(store: s)),
-      '报告': Scaffold(body: ReportPage(store: s)),
-      '我的': MePage(store: s, page: true),
+      '现在': Scaffold(body: NowPage(store: s)),
+      '我': Scaffold(body: MinePage(store: s)),
+      '第一次设置': SetupPage(store: s),
+      '累这条路': RoadPage(store: s, road: 'tired'),
+      '无聊这条路': RoadPage(store: s, road: 'bored'),
+      '躲事这条路': RoadPage(store: s, road: 'avoid'),
+      '刷的App': ScrollAppsPage(store: s),
+      '目标和计划': PlanPage(store: s),
+      '守护和权限': GuardPage(store: s),
+      '大五和小挑战': GrowthPage(store: s),
+      '每周报告': ReportPage(store: s),
+      '备份': BackupPage(store: s),
+      '隐私': const PrivacyPage(),
+      '云端AI': AiSettingsPage(store: s),
       '本地大脑': BrainPage(store: s),
       '习惯': HabitsPage(store: s),
       '新习惯': HabitEditPage(store: s),
@@ -217,19 +339,17 @@ void main() {
       '见面': MeetPage(store: s, who: '王同学'),
       '定时锁机': SchedulesPage(store: s),
       '改定时锁机': ScheduleEditPage(store: s, item: s.schedules.first),
-      '自控规则': RulesPage(store: s),
       '选App': const AppsPickerPage(title: '选择', selected: ['com.tencent.mm']),
       '大五人格结果': BigFiveResultPage(store: s),
       '找人聊天': PeoplePage(store: s),
       '每天复盘': DayReviewPage(store: s),
       '目标复盘': GoalReviewPage(store: s, goal: s.goals.first),
       '脑科学': const LibraryPage(),
-      '新目标': GoalFormPage(store: s, first: true),
+      '新目标': GoalFormPage(store: s),
+      '作息': GoalFormPage(store: s, profileOnly: true),
       '留白': PracticePage(store: s, mode: 'blank'),
       '冲动冲浪': UrgePage(store: s),
       '守护体检': const SelfTestPage(),
-      '专注分享卡': ShareCardPage(store: s),
-      '倒数日': CountdownPage(store: s),
       '阅读': PracticePage(store: s, mode: 'read'),
     };
     for (final e in pages.entries) {
@@ -240,42 +360,267 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('脑科学锁机规则：1000 条都挂在规则上，能开关、改数字、看依据', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
+  testWidgets('第一次打开（什么数据都没有）：五步设置完进「现在」页，不用写目标', (tester) async {
+    phone(tester);
+    final s = AppStore();
+    await s.load();
+    fakeRoadData = roadsFixture('observe');
+    await show(tester, app(s));
+    expect(find.text('手伸过去的那一秒'), findsOneWidget);
+    await tap(tester, find.text('开始'));
+    expect(find.text('你几点睡，几点起？'), findsOneWidget);
+    expect(find.text('23:00'), findsOneWidget);
+    expect(find.text('06:30'), findsOneWidget);
+    // 返回键回上一步
+    await tap(tester, find.byType(IconButton));
+    expect(find.text('手伸过去的那一秒'), findsOneWidget);
+    await tap(tester, find.text('开始'));
+    await tap(tester, find.text('下一步'));
+    expect((s.profile!.sleep, s.profile!.wake), ('23:00', '06:30'));
+    expect(find.text('打开这几个开关'), findsOneWidget);
+    await tap(tester, find.text('下一步'));
+    expect(find.text('22 点左右，平均 41 分钟'), findsOneWidget);
+    await tap(tester, find.text('下一步'));
+    expect(find.text('你要的是休息。'), findsOneWidget);
+    await tap(tester, find.widgetWithText(ChoiceChip, '闭眼休息'));
+    // 打开学习 App：选一个
+    await tap(tester, find.widgetWithText(ChoiceChip, '打开学习 App'));
+    await tap(tester, find.text('有道词典'));
+    await tap(tester, find.textContaining('好了（'));
+    expect(ops.where((o) => o['op'] == 'app').single['pkg'], 'com.youdao.dict');
+    expect(find.widgetWithText(ChoiceChip, '打开有道词典'), findsOneWidget);
+    await tap(tester, find.text('就这样'));
+    expect(s.roadsReady, true);
+    expect({for (final o in ops.where((o) => o['op'] == 'habit')) o['road']: o['k']}, {'tired': 'eyes', 'bored': 'app', 'avoid': 'start'});
+    expect(find.byType(NowPage), findsOneWidget);
+    expect(s.goals, isEmpty);
+    expect(find.text('只看不拦'), findsNWidgets(3));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('从旧版本升级：旧数据都在，设置只走一次', (tester) async {
+    phone(tester);
+    final old = makeStore()..roadsReady = false;
+    final raw = jsonDecode(old.exportBackup()) as Map;
+    final data = (raw['data'] as Map)
+      ..remove('roadsReady')
+      ..['adaptDay'] = '2026-01-01'
+      ..['adaptLog'] = [{'date': '2026-01-01', 'rule': 'scroll'}];
+    (data['guard'] as Map).remove('skipApps');
+    SharedPreferences.setMockInitialValues({'benwo.data.v1': jsonEncode(data)});
+    final s = AppStore();
+    await s.load();
+    await show(tester, app(s));
+    expect(find.byType(SetupPage), findsOneWidget);
+    await tap(tester, find.text('开始'));
+    // 原来填过的作息还在
+    expect(find.text('23:30'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tap(tester, find.text('下一步'));
+    }
+    await tap(tester, find.text('就这样'));
+    expect(find.byType(NowPage), findsOneWidget);
+    final back = AppStore();
+    await back.load();
+    expect(back.roadsReady, true);
+    expect(back.goals.single.title, '学英语');
+    expect(back.goals.single.plan!.days.length, 6);
+    expect(back.habits.length, 2);
+    expect(back.schedules.length, 1);
+    expect(back.guard.limits['shortvideo'], 60);
+    expect(back.guard.skipApps, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('360 宽、字放大 1.3 倍：各种状态的「现在」「路」「我」「设置」都放得下', (tester) async {
+    phone(tester);
     final s = makeStore();
-    expect((await RuleBook.all()).fold<int>(0, (a, r) => a + r.tips.length), 1000);
-    await show(tester, RulesPage(store: s));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1000 条知识'), findsOneWidget);
-    // 选一个毛病：晚上停不下来 → 深夜规则收紧到再刷 10 分钟就锁
-    await tester.tap(find.widgetWithText(FilterChip, '晚上停不下来'));
-    await tester.pumpAndSettle();
-    expect(s.guard.problems, contains('night'));
-    expect(s.guard.ruleCfg('night')['lock'], 10);
-    await tester.tap(find.widgetWithText(FilterChip, '晚上停不下来'));
-    await tester.pumpAndSettle();
-    expect(s.guard.ruleCfg('night')['lock'], isNull, reason: '取消后恢复默认');
-    Finder card(String name) => find.ancestor(of: find.text(name), matching: find.byType(Box)).first;
-    // 关掉「来回切换 App」
-    await tester.scrollUntilVisible(find.text('来回切换 App'), 300);
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: card('来回切换 App'), matching: find.byType(Switch)));
-    await tester.pumpAndSettle();
-    expect(s.guard.ruleOn('switch'), false);
-    // 无限滚动：改成刷 10 分钟就等 10 秒
-    await tester.scrollUntilVisible(find.text('无限滚动要停一下'), -300);
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: card('无限滚动要停一下'), matching: find.widgetWithText(ChoiceChip, '10')));
-    await tester.pumpAndSettle();
-    expect(s.guard.ruleCfg('scroll')['wait'], 10);
-    expect(find.descendant(of: card('无限滚动要停一下'), matching: find.textContaining('连续刷 10 分钟')), findsOneWidget);
-    // 看依据
-    await tester.tap(find.descendant(of: card('无限滚动要停一下'), matching: find.textContaining('条脑科学')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('这条规则有'), findsOneWidget);
-    expect(find.textContaining('#'), findsWidgets);
+    final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
+    final states = {
+      'normal': roadsFixture(),
+      'observe': roadsFixture('observe'),
+      'swap': roadsFixture('swap'),
+      'paused': roadsFixture('paused'),
+      'planned': roadsFixture('normal', {'start': at, 'end': at + 3600000, 'on': false}),
+      'running': roadsFixture('normal', {'start': at - 4 * 3600000, 'end': at, 'on': true}),
+      'notice': roadsFixture()..['notice'] = '「累」这条路走得稳了，从今天起门紧一点。' * 2,
+      'empty': roadsFixture('empty'),
+    };
+    for (final e in states.entries) {
+      debugPrint('状态：${e.key}');
+      fakeRoadData = e.value;
+      for (final w in <Widget>[Scaffold(body: NowPage(store: s)), RoadPage(store: s, road: 'bored'), Scaffold(body: MinePage(store: s))]) {
+        await show(tester, w, scale: 1.3);
+        await scrollAll(tester);
+      }
+    }
+    fakeRoadData = roadsFixture();
+    await show(tester, SetupPage(store: s), scale: 1.3);
+    for (var i = 0; i < 4; i++) {
+      await scrollAll(tester);
+      await tap(tester, find.text(i == 0 ? '开始' : '下一步'));
+    }
+    await scrollAll(tester);
+    expect(find.text('就这样'), findsOneWidget);
+    await show(tester, HomeShell(store: s), scale: 1.3);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('「现在」页：开始、知道了、取消安心刷、放轻、守护没开', (tester) async {
+    phone(tester);
+    final s = makeStore()..session = null;
+    final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
+    fakeRoadData = roadsFixture('swap', {'start': at, 'end': at + 3600000, 'on': false})..['notice'] = '门紧了一点。';
+    await show(tester, Scaffold(body: NowPage(store: s)));
+    expect(find.text('这个好像不合适，换一个？'), findsNWidgets(3));
+    await tap(tester, find.text('开始'));
+    expect(ops.last, {'op': 'start', 'road': 'tired'});
+    await tap(tester, find.text('知道了'));
+    expect(ops.last['op'], 'seen');
+    await tap(tester, find.text('取消'));
+    expect(ops.last, {'op': 'calmCancel', 'start': at});
+    await tap(tester, find.text('今天放轻'));
+    await tap(tester, find.text('放轻'));
+    expect(ops.last['op'], 'soft');
+    expect(find.textContaining('背 30 个四级单词').evaluate().length + find.textContaining('听力 20 分钟').evaluate().length, 1, reason: '下一件事只有一件');
+    expect(find.text('这周你自己走了 3 次。它出手 9 次，上周 14 次。', skipOffstage: false), findsOneWidget);
+    // 第一周、上周没有数据时不说「上周」
+    fakeRoadData = roadsFixture()
+      ..['day'] = 3
+      ..['stepsBefore'] = 0;
+    await show(tester, Scaffold(body: NowPage(store: s)));
+    await tester.scrollUntilVisible(find.text('这周你自己走了 3 次。它出手 9 次。'), 300);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('安心刷：不成功时原因写在弹出框里，成功就关上；从原生跳过来直接打开', (tester) async {
+    phone(tester);
+    final s = makeStore();
+    fakeRoute = 'calm';
+    await show(tester, HomeShell(store: s));
+    expect(find.text('至少提前 1 小时。一天一段。'), findsOneWidget);
+    roadsReply = '至少提前 1 小时。';
+    await tap(tester, find.widgetWithText(ChoiceChip, '2 小时'));
+    await tap(tester, find.text('定下来'));
+    expect(find.text('至少提前 1 小时。'), findsOneWidget);
+    expect(ops.last['op'], 'calm');
+    expect((ops.last['end'] as int) - (ops.last['start'] as int), 2 * 3600000);
+    roadsReply = '';
+    await tap(tester, find.text('定下来'));
+    expect(find.text('定下来'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('一条路：换习惯、选学习 App、重新打开、改记录', (tester) async {
+    phone(tester);
+    final s = makeStore();
+    await show(tester, RoadPage(store: s, road: 'bored'));
+    expect(find.text('上 5 次进去，4 次你说不值。', skipOffstage: false), findsOneWidget);
+    await tap(tester, find.widgetWithText(ChoiceChip, '出去拍照片'));
+    expect(ops.last, {'op': 'habit', 'road': 'bored', 'k': 'photo'});
+    ops.clear();
+    await tap(tester, find.widgetWithText(ChoiceChip, '打开学习 App'));
+    await tap(tester, find.text('有道词典'));
+    await tap(tester, find.textContaining('好了（'));
+    expect(ops.map((o) => o['op']), ['app', 'habit']);
+    await tap(tester, find.textContaining('走了旧路'));
+    await tap(tester, find.widgetWithText(GlassButton, '直接离开'));
+    expect((ops.last['op'], ops.last['road'], ops.last['r']), ('fix', 'bored', 'left'));
+    expect(ops.last['t'], isA<int>());
+    fakeRoadData = roadsFixture('paused');
+    await show(tester, RoadPage(store: s, road: 'tired'));
+    await tap(tester, find.text('重新打开'));
+    expect(ops.last, {'op': 'resume', 'road': 'tired'});
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('「我」页：规律、工具箱每一项都能打开、换环境、删除记录', (tester) async {
+    phone(tester);
+    final s = makeStore();
+    await show(tester, Scaffold(body: MinePage(store: s)));
+    expect(find.text('你最常在 22 点到 24 点伸手，多半因为累。'), findsOneWidget);
+    for (final name in ['专注锁机', '见面模式', '定时锁机', '目标和计划', '复盘', '冲动冲浪', '留白', '阅读', '我的习惯', '每周报告', '大五人格和小挑战', '脑科学 1000 条', '作息', '刷的 App', '守护和权限', '本地大脑', '云端 AI', '备份和恢复', '隐私']) {
+      debugPrint('点：$name');
+      await show(tester, Scaffold(body: MinePage(store: s)));
+      await tap(tester, find.text(name));
+      expect(find.byType(MinePage), findsNothing, reason: name);
+    }
+    await show(tester, Scaffold(body: MinePage(store: s)));
+    await tap(tester, find.text('换环境了'));
+    expect(find.text('新习惯从最小的重新练，门保持原来那么紧。'), findsOneWidget);
+    await tap(tester, find.text('好'));
+    expect(ops.last['op'], 'moved');
+    await tap(tester, find.text('删除全部记录'));
+    await tap(tester, find.text('删除'));
+    expect(ops.last['op'], 'clear');
+    fakeRoadData = roadsFixture('observe');
+    await show(tester, Scaffold(body: MinePage(store: s)));
+    expect(find.text('再过几天，这里会告诉你什么时候最容易伸手。'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('没有目标时，工具箱里的页面都能打开，目标和计划里给「新建目标」', (tester) async {
+    phone(tester);
+    final s = makeStore()
+      ..goals = []
+      ..habits = []
+      ..bigFive = [];
+    for (final w in <Widget>[PlanPage(store: s), DayReviewPage(store: s), ReportPage(store: s), FocusPage(store: s), GrowthPage(store: s), HabitsPage(store: s), Scaffold(body: NowPage(store: s))]) {
+      await show(tester, w);
+      await scrollAll(tester);
+    }
+    await show(tester, PlanPage(store: s));
+    await tap(tester, find.text('新建目标').first);
+    expect(find.byType(GoalFormPage), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('目标和计划：完成任务；我的习惯：打卡；小挑战：做到了', (tester) async {
+    phone(tester);
+    final s = makeStore();
+    final t = todayStr();
+    await show(tester, PlanPage(store: s));
+    await tap(tester, find.bySemanticsLabel('完成'));
+    expect(s.dayOf(s.goals.first, t)!.tasks.where((k) => k.done).length, 1);
+    await show(tester, HabitsPage(store: s));
+    await tap(tester, find.byKey(const ValueKey('habit-check')));
+    expect(s.habits.first.doneOn(t), true);
+    await show(tester, GrowthPage(store: s));
+    await tap(tester, find.text('做到了'));
+    expect(s.challengeLogOf(t)?.done, true);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('刷的 App：关掉一个；开了冷静期要等，打开回去马上算', (tester) async {
+    phone(tester);
+    final s = makeStore();
+    await s.save();
+    await show(tester, ScrollAppsPage(store: s));
+    final tile = find.widgetWithText(SwitchListTile, '抖音');
+    bool on() => tester.widget<SwitchListTile>(tile).value;
+    expect(on(), true);
+    expect(find.widgetWithText(SwitchListTile, '微信'), findsNothing);
+    await tap(tester, tile);
+    expect(on(), false);
+    expect(s.guard.skipApps, ['com.ss.android.ugc.aweme']);
+    await tap(tester, tile);
+    expect(on(), true);
+    expect(s.guard.skipApps, isEmpty);
+    s.guard.coolHours = 24;
+    await s.save();
+    await tap(tester, tile);
+    expect(on(), false);
+    expect(find.textContaining('冷静期：'), findsOneWidget);
+    expect(s.guard.skipApps, isEmpty, reason: '还没到点，原生照样拦');
+    await tap(tester, tile);
+    expect(on(), true);
+    expect(s.pendingGuard, isEmpty);
+    // 加一个不在这几类里的
+    await tap(tester, find.text('加一个 App'));
+    await tap(tester, find.text('微信'));
+    await tap(tester, find.textContaining('好了（'));
+    expect(s.guard.packages, contains('com.tencent.mm'));
+    expect(find.widgetWithText(SwitchListTile, '微信'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -319,8 +664,10 @@ void main() {
     s.guard.coolHours = 24;
     s.guard.protectGuard = true;
     await s.save();
-    await show(tester, Scaffold(body: GuardPage(store: s)));
+    await show(tester, GuardPage(store: s));
     await tester.scrollUntilVisible(find.text('设置保护'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.widgetWithText(SwitchListTile, '设置保护'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.widgetWithText(SwitchListTile, '设置保护'));
     for (var i = 0; i < 4; i++) {
@@ -431,27 +778,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('今天页：打卡习惯、完成小挑战、完成任务', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-    final s = makeStore();
-    await show(tester, Scaffold(body: TodayPage(store: s, onRoll: () {})));
-    final t = todayStr();
-    await tester.scrollUntilVisible(find.text('今天的小挑战'), 300, scrollable: find.byType(Scrollable).first);
-    await tester.ensureVisible(find.byKey(const ValueKey('habit-check')).first);
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byKey(const ValueKey('habit-check')).first);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(s.habits.first.doneOn(t), true);
-    await tester.scrollUntilVisible(find.text('做到了'), 300, scrollable: find.byType(Scrollable).first);
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('做到了'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(s.challengeLogOf(t)?.done, true);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('见面：进行中、提前结束要写理由', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
@@ -479,33 +805,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('新用户看到上手清单，可以关掉', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-    final s = makeStore()
-      ..bigFive = []
-      ..habits = []
-      ..brain = BrainSettings();
-    await show(tester, Scaffold(body: TodayPage(store: s, onRoll: () {})));
-    expect(find.text('上手清单'), findsOneWidget);
-    expect(find.text('下载本地大脑'), findsOneWidget);
-    await tester.tap(find.text('不用了'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(s.onboardDone, true);
-    expect(find.text('上手清单'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('iPhone 上也能打开这些页面', (tester) async {
     Guard.testPlatform = 'ios';
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
     final s = makeStore();
+    fakeRoadData = roadsFixture('empty');
     for (final w in <Widget>[
-      Scaffold(body: GuardPage(store: s)),
-      Scaffold(body: ReportPage(store: s)),
+      HomeShell(store: s),
+      Scaffold(body: NowPage(store: s)),
+      Scaffold(body: MinePage(store: s)),
+      SetupPage(store: s),
+      GuardPage(store: s),
+      ReportPage(store: s),
       BrainPage(store: s),
       FocusPage(store: s),
       MeetPage(store: s),

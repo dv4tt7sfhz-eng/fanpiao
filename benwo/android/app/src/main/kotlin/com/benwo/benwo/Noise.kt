@@ -6,7 +6,7 @@ import android.media.AudioTrack
 import kotlin.random.Random
 
 /**
- * 专注时的背景声：实时生成白噪音（沙沙声）、粉噪音（像下雨）、棕噪音（像远处的海浪），不用下载声音文件。
+ * 背景声：实时生成雨声、白噪音（沙沙声）、粉噪音、棕噪音（像远处的海浪），不用下载声音文件。
  * 研究结论不一：有的人听着更专心，有的人反而分心，所以默认关闭，自己试了有用再用。
  */
 object Noise {
@@ -17,7 +17,7 @@ object Noise {
 
     fun start(t: String, volume: Float = 0.35f) {
         stop()
-        if (t !in setOf("white", "pink", "brown")) return
+        if (t !in setOf("rain", "white", "pink", "brown")) return
         type = t
         running = true
         thread = Thread({ loop(t, volume.coerceIn(0.05f, 1f)) }, "benwo-noise").apply { isDaemon = true; start() }
@@ -45,12 +45,14 @@ object Noise {
         var b0 = 0.0; var b1 = 0.0; var b2 = 0.0
         var brown = 0.0
         var fade = 0.0
+        val rain = if (t == "rain") Rain(rate, rnd) else null
         try {
             track.play()
             while (running) {
                 for (i in buf.indices) {
                     val w = rnd.nextDouble() * 2 - 1
                     val v = when (t) {
+                        "rain" -> rain!!.next(w)
                         "pink" -> {
                             b0 = 0.99765 * b0 + w * 0.0990460
                             b1 = 0.96300 * b1 + w * 0.2965164
@@ -73,5 +75,50 @@ object Noise {
             try { track.stop() } catch (_: Throwable) {}
             track.release()
         }
+    }
+}
+
+/** 雨声：远处一片沙沙的底，慢慢变大变小；近处一颗颗雨滴，高低、轻重都不一样 */
+class Rain(private val rate: Int, private val rnd: Random) {
+    private var b0 = 0.0
+    private var b1 = 0.0
+    private var b2 = 0.0
+    private var low = 0.0
+    private var gust = 0.8
+    private var aim = 0.8
+    private var left = 0
+
+    private val n = 14
+    private val amp = DoubleArray(n)
+    private val dec = DoubleArray(n)
+    private val ph = DoubleArray(n)
+    private val step = DoubleArray(n)
+
+    fun next(w: Double): Double {
+        b0 = 0.99765 * b0 + w * 0.0990460
+        b1 = 0.96300 * b1 + w * 0.2965164
+        b2 = 0.57000 * b2 + w * 1.0526913
+        val pink = (b0 + b1 + b2 + w * 0.1848) * 0.2
+        // 去掉太低的轰隆声
+        low += (pink - low) * 0.03
+        if (--left <= 0) { left = rate * (3 + rnd.nextInt(5)); aim = 0.55 + rnd.nextDouble() * 0.45 }
+        gust += (aim - gust) * (1.0 / (rate * 2.5))
+        var v = (pink - low) * 0.85 * gust
+        // 平均每秒 55 颗
+        if (rnd.nextDouble() < 55.0 / rate) {
+            val k = amp.indices.minByOrNull { amp[it] } ?: 0
+            val r = rnd.nextDouble()
+            amp[k] = 0.07 + 0.5 * r * r * r
+            dec[k] = Math.exp(-1.0 / (rate * (0.0025 + 0.009 * rnd.nextDouble())))
+            ph[k] = 0.0
+            step[k] = 2 * Math.PI * (700 + 3800 * rnd.nextDouble()) / rate
+        }
+        for (k in 0 until n) if (amp[k] > 0.0005) {
+            v += Math.sin(ph[k]) * amp[k] * gust
+            ph[k] += step[k]
+            amp[k] *= dec[k]
+        }
+        // 几颗大雨滴撞在一起时，轻轻压住，不破音
+        return Math.tanh(v * 0.8)
     }
 }

@@ -1,7 +1,8 @@
-// 「守护」页：专注 / 见面 / 定时锁机、本地大脑、开权限、选要守护的 App、松紧模式、色情内容拦截、30秒识别。
-// 安卓：真正的拦截在原生的无障碍服务里。iOS：用屏幕使用时间加锁，想用时在这里过「一步步变严」的拦截。
+// 「守护和权限」页：开权限、守护体检、色情内容识别、屏蔽页面、设置保护和冷静期。
+// 安卓：真正的拦截在原生部分里。iOS：用屏幕使用时间加锁，想用时在这里过「一步步变严」的拦截。
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,26 +11,22 @@ import '../core/rulebook.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'apps_picker.dart';
-import 'brain_page.dart';
 import 'common.dart';
 import 'library.dart';
-import 'lock_pages.dart';
 import 'practice.dart';
-import 'rules_page.dart';
 import 'selftest.dart';
 
 class GuardPage extends StatefulWidget {
   final AppStore store;
   const GuardPage({super.key, required this.store});
   @override
-  State<GuardPage> createState() => GuardPageState();
+  State<GuardPage> createState() => _GuardPageState();
 }
 
-class GuardPageState extends State<GuardPage> {
+class _GuardPageState extends State<GuardPage> {
   Map<String, dynamic> st = {};
   List<AppInfo> apps = [];
   List<Map> events = [];
-  bool loadingApps = false;
 
   @override
   void initState() {
@@ -41,38 +38,13 @@ class GuardPageState extends State<GuardPage> {
     final s = await Guard.status();
     final d = Guard.android ? await Guard.data() : <String, dynamic>{};
     await RuleBook.all();
+    final a = Guard.android ? await Guard.listApps() : <AppInfo>[];
     if (!mounted) return;
     setState(() {
       st = s;
+      apps = a;
       events = (d['events'] is List ? d['events'] as List : []).whereType<Map>().toList().reversed.take(12).toList();
     });
-  }
-
-  Future<void> _loadApps() async {
-    setState(() => loadingApps = true);
-    final a = await Guard.listApps();
-    a.sort((x, y) {
-      final jx = dietOf(x.category) == 'junk' ? 0 : 1, jy = dietOf(y.category) == 'junk' ? 0 : 1;
-      return jx != jy ? jx - jy : x.label.compareTo(y.label);
-    });
-    if (mounted) {
-      setState(() {
-        apps = a;
-        loadingApps = false;
-      });
-    }
-  }
-
-  void _toggleApp(AppInfo a, bool on) {
-    final g = widget.store.guard;
-    if (on) {
-      if (!g.packages.contains(a.pkg)) g.packages.add(a.pkg);
-      g.labels[a.pkg] = a.label;
-    } else {
-      g.packages.remove(a.pkg);
-    }
-    widget.store.save();
-    setState(() {});
   }
 
   Widget _perm(String title, String desc, bool ok, VoidCallback onOpen) {
@@ -82,7 +54,7 @@ class GuardPageState extends State<GuardPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(ok ? Icons.check_circle_rounded : Icons.error_rounded, color: ok ? kGood : kRed, size: 24),
+          child: Icon(ok ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.exclamationmark_circle, color: ok ? kAccent : c.ink2, size: 24),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -92,151 +64,36 @@ class GuardPageState extends State<GuardPage> {
             Text(desc, style: Tx.footnote.copyWith(color: c.ink2)),
           ]),
         ),
-        if (!ok) TextButton(onPressed: onOpen, child: const Text('去开启')),
+        if (!ok) TextButton(onPressed: onOpen, child: const Text('去打开')),
       ]),
     );
-  }
-
-  Widget _modes() {
-    final g = widget.store.guard;
-    const modes = {'auto': '自动', 'loose': '宽松', 'normal': '正常', 'strict': '严格'};
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Wrap(
-          spacing: 8,
-          children: modes.entries
-              .map((e) => ChoiceChip(
-                  label: Text(e.value),
-                  selected: g.mode == e.key,
-                  onSelected: (_) {
-                    g.mode = e.key;
-                    widget.store.save();
-                    setState(() {});
-                  }))
-              .toList()),
-      const SizedBox(height: 10),
-      const Muted('拦截一步步变严：第1级只提醒；第2级要等10秒；第3级要写下打开的理由；第4级直接锁住，只给你去处。\n'
-          '同一个 App 一小时里打开越多次，级别越高；今天的任务落后时也会高一级。「自动」会按 AI 每小时的分析结果调整松紧。'),
-    ]);
   }
 
   bool get _on => Guard.android ? st['accessibility'] == true : st['shielded'] == true;
 
   @override
   Widget build(BuildContext context) {
+    final t = Bw.of(context);
     final on = _on;
-    return TabPage(
-      overline: on ? '正在守护' : '守护还没打开',
-      title: '守护',
-      actions: [if (Guard.android) GlassCircle(icon: Icons.health_and_safety_rounded, tooltip: '守护体检', onTap: () => _go(const SelfTestPage()))],
-      onRefresh: refresh,
-      hero: _hero(on),
-      children: [
-        ..._locks(),
-        if (Guard.android) ..._brain(),
-        if (Guard.android) ..._android(),
-        if (Guard.ios) ..._ios(),
-      ],
+    return Scaffold(
+      appBar: AppBar(title: const Text('守护和权限')),
+      body: RefreshIndicator(
+        onRefresh: refresh,
+        color: kAccent,
+        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+          Row(children: [
+            Icon(on ? CupertinoIcons.checkmark_shield : CupertinoIcons.shield_slash, color: on ? kAccent : t.ink2, size: 28),
+            const SizedBox(width: 12),
+            Expanded(child: Text(on ? '守护开着' : '守护还没打开', style: Tx.title2.copyWith(color: t.ink))),
+          ]),
+          if (Guard.android) ..._android(),
+          if (Guard.ios) ..._ios(),
+        ]),
+      ),
     );
-  }
-
-  /// 顶部主视觉：玻璃护罩，开着的时候里面的核心发光
-  Widget _hero(bool on) {
-    final c = Bw.of(context);
-    final g = widget.store.guard;
-    final sc = st['scan'];
-    final ms = sc is Map && sc['ms'] is int ? sc['ms'] as int : 0;
-    return Column(children: [
-      Center(
-        child: Hero3D(on ? 'guard_on' : 'guard_off',
-            size: 220, glow: on ? kRed : const Color(0xFF9AA0A6), fallback: GlassToken(icon: Icons.shield_rounded, size: 120, color: on ? kRed : kNeutral)),
-      ),
-      Text(on ? '我在旁边看着' : '还没开始守护', style: Tx.title2.copyWith(color: c.ink)),
-      const SizedBox(height: 6),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: Text('不是死板地锁手机，而是在你走神时拉你一把，再给你一个更好的去处。',
-            textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink2)),
-      ),
-      const SizedBox(height: 12),
-      Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-        if (Guard.android) Pill('守护 ${g.packages.length} 个 App', icon: Icons.apps_rounded),
-        if (on && ms > 0) Pill('每 ${ms % 1000 == 0 ? ms ~/ 1000 : (ms / 1000).toStringAsFixed(1)} 秒看一眼', icon: Icons.visibility_rounded, color: kRed, filled: true),
-        if (widget.store.brain.enabled) const Pill('本地大脑开着', icon: Icons.memory_rounded, color: kGood, filled: true),
-      ]),
-    ]);
   }
 
   void _go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p)).then((_) => refresh());
-
-  Widget _tile(String icon, IconData fb, String title, String sub, VoidCallback? onTap) {
-    final c = Bw.of(context);
-    return Expanded(
-      child: Opacity(
-        opacity: onTap == null ? 0.5 : 1,
-        child: Glass(
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-          onTap: onTap,
-          child: Column(children: [
-            Icon3D(icon, fallback: fb, size: 52),
-            const SizedBox(height: 8),
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Tx.callout.copyWith(color: c.ink, fontWeight: FontWeight.w700)),
-            Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: Tx.caption.copyWith(color: c.ink2)),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  /// 专注 / 见面 / 定时锁机
-  List<Widget> _locks() {
-    final s = widget.store;
-    final c = Bw.of(context);
-    final sess = s.session;
-    final sch = s.activeSchedule();
-    return [
-      const SectionLabel('锁机', top: 24),
-      if (sess != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: R.gap),
-          child: Glass(
-            tint: kRed,
-            onTap: () => _go(SessionPage(store: s)),
-            child: Row(children: [
-              const Icon(Icons.timelapse_rounded, color: kRed),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                    sess.over
-                        ? '时间到了，点这里记一下'
-                        : '${sess.kind == 'meet' ? '见面中' : '专注中'}，到 ${pad2(DateTime.fromMillisecondsSinceEpoch(sess.end).hour)}:${pad2(DateTime.fromMillisecondsSinceEpoch(sess.end).minute)} 结束',
-                    style: Tx.callout.copyWith(color: c.ink, fontWeight: FontWeight.w700)),
-              ),
-              Icon(Icons.chevron_right_rounded, color: c.ink3),
-            ]),
-          ),
-        ),
-      if (sch != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: R.gap),
-          child: Glass(child: Text('现在是「${sch.$1.name}」锁机时间，到 ${pad2(sch.$2.hour)}:${pad2(sch.$2.minute)} 结束。', style: Tx.callout.copyWith(color: c.ink))),
-        ),
-      Row(children: [
-        _tile('icon_focus', Icons.timelapse_rounded, '开始专注', '番茄钟', sess == null ? () => _go(FocusPage(store: s)) : null),
-        const SizedBox(width: R.gap),
-        _tile('icon_cups', Icons.coffee_rounded, '见面模式', '和人在一起', sess == null ? () => _go(MeetPage(store: s)) : null),
-        if (Guard.android) ...[
-          const SizedBox(width: R.gap),
-          _tile('icon_clock', Icons.alarm_rounded, '定时锁机', s.schedules.isEmpty ? '睡觉、上课' : '${s.schedules.where((x) => x.on).length} 个开着', () => _go(SchedulesPage(store: s))),
-        ],
-      ]),
-    ];
-  }
-
-  String _rulesText() {
-    final g = widget.store.guard;
-    final off = g.rules.values.where((v) => v['on'] == false).length;
-    return '脑科学锁机规则（来自 1000 条知识${off > 0 ? '，关了 $off 条' : ''}）';
-  }
 
   /// 防止冲动关掉守护：设置保护、冷静期、防冲动卸载
   List<Widget> _antiImpulse() {
@@ -264,17 +121,17 @@ class GuardPageState extends State<GuardPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('冷静期：改松的设置要等多久才生效', style: Tx.headline.copyWith(color: c.ink)),
               const SizedBox(height: 8),
-              _chips(const {0: '不要', 12: '12 小时', 24: '24 小时'}, g.coolHours, (k) {
+              _chips(const {0: '关掉', 12: '12 小时', 24: '24 小时'}, g.coolHours, (k) {
                 g.coolHours = k as int;
                 s.save();
                 setState(() {});
               }),
               const SizedBox(height: 8),
-              Text('关掉规则、调高数字、关掉色情识别、从名单里删 App……这些改松的操作要等这么久才生效；改严马上生效。把冷静期改短，本身也要等。',
+              Text('关掉色情识别、删掉屏蔽页面、把 App 从「刷的 App」里拿掉……这些改松的操作要等这么久才生效；改严马上生效。把冷静期改短，本身也要等。',
                   style: Tx.footnote.copyWith(color: c.ink2)),
               if (s.pendingGuard.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text('冷静期里还有 ${s.pendingGuard.length} 处改动', style: Tx.callout.copyWith(fontWeight: FontWeight.w700, color: kRed)),
+                Text('冷静期里还有 ${s.pendingGuard.length} 处改动', style: Tx.callout.copyWith(fontWeight: FontWeight.w700, color: kAccent)),
                 ...s.pendingGuard.map((p) {
                   final d = DateTime.fromMillisecondsSinceEpoch(p.at);
                   return Row(children: [
@@ -315,6 +172,39 @@ class GuardPageState extends State<GuardPage> {
     ];
   }
 
+  Future<void> _addPage() async {
+    final picked = await Navigator.of(context)
+        .push<List<String>>(MaterialPageRoute(builder: (_) => const AppsPickerPage(title: '在哪个 App 里屏蔽页面', selected: [], hint: '选一个 App，比如微信。')));
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final pkg = picked.first;
+    final apps = await Guard.listApps();
+    final label = apps.firstWhere((a) => a.pkg == pkg, orElse: () => AppInfo(pkg, pkg, 'other')).label;
+    if (!mounted) return;
+    final word = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        scrollable: true,
+        title: Text('屏蔽「$label」里的页面'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('写一个只会出现在那个页面上的词。比如屏蔽微信的视频号，可以写那个页面顶部一定会出现的字。'),
+          const SizedBox(height: 10),
+          TextField(controller: word, decoration: const InputDecoration(hintText: '比如：视频号')),
+          const SizedBox(height: 8),
+          const Muted('页面上出现这个词时，本我会自动按返回键退出。写得太常见（比如「我」）会误伤别的页面。'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('添加')),
+        ],
+      ),
+    );
+    if (ok != true || word.text.trim().isEmpty) return;
+    widget.store.guard.pages.add({'pkg': pkg, 'label': label, 'word': word.text.trim()});
+    await widget.store.save();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _addWatch() async {
     final g = widget.store.guard;
     final picked = await Navigator.of(context).push<List<String>>(MaterialPageRoute(
@@ -347,31 +237,6 @@ class GuardPageState extends State<GuardPage> {
         child: Muted('最近一小时查了 $n 次画面$now${sc['low'] == true ? '；电量低，已经放慢' : ''}${sc['hot'] == true ? '；手机有点热，已经放慢' : ''}。'));
   }
 
-  /// 本地大脑 + 脑科学规则
-  List<Widget> _brain() {
-    final b = widget.store.brain;
-    final g = widget.store.guard;
-    final off = g.rules.values.where((v) => v['on'] == false).length;
-    return [
-      const SectionLabel('大脑'),
-      GroupList(children: [
-        GroupRow(
-          leading: const Icon3D('icon_chip', fallback: Icons.memory_rounded, size: 38),
-          title: '本地大脑',
-          subtitle: '手机里的 Gemma 4，判断你在做什么、该用哪条脑科学规则，不联网。',
-          value: b.enabled ? '已打开' : '没打开',
-          onTap: () => _go(BrainPage(store: widget.store)),
-        ),
-        GroupRow(
-          leading: const Icon3D('icon_brain', fallback: Icons.psychology_rounded, size: 38),
-          title: '脑科学锁机规则',
-          subtitle: '来自 1000 条知识${off > 0 ? '，关了 $off 条' : ''}',
-          onTap: () => _go(RulesPage(store: widget.store)),
-        ),
-      ]),
-    ];
-  }
-
   Widget _switch(String title, String sub, bool v, ValueChanged<bool>? onChanged) => SwitchListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         title: Text(title),
@@ -397,8 +262,8 @@ class GuardPageState extends State<GuardPage> {
 
     final perms = [
       _perm('无障碍服务「本我守护」', '用来知道你正在用哪个 App、锁机、看屏幕判断你在做什么（刷推特、浏览器时每 2 秒一次）。文字和截图只在手机上判断，不会上传。', acc, () => Guard.open('accessibility')),
-      _perm('显示在其他应用上层', '用来在你打开被守护的 App 时弹出拦截页。', overlay, () => Guard.open('overlay')),
-      _perm('不要省电清理', '有些手机会把后台服务杀掉，建议把「本我」设为不限制。', st['battery'] == true, () => Guard.open('battery')),
+      _perm('显示在其他应用上层', '用来在你点开刷的 App 时，让换路页出来。${st['popTip'] ?? ''}', overlay, () => Guard.open('overlay')),
+      _perm('省电不限制', '有些手机会把后台服务杀掉，建议把「本我」设为不限制。', st['battery'] == true, () => Guard.open('battery')),
       _perm('使用情况访问', '用来统计精确的屏幕使用时间（每个 App 用了多久、拿起手机几次）。', st['usage'] == true, () => Guard.open('usage')),
       _perm('通知', '用来提醒你晚上复盘、习惯打卡、专注结束。', st['notify'] == true, () async {
         await Guard.open('notify');
@@ -407,15 +272,11 @@ class GuardPageState extends State<GuardPage> {
       }),
     ];
     return [
-      const SectionLabel('第一步：打开权限'),
+      const SectionLabel('权限'),
       GroupList(children: perms),
       const SizedBox(height: R.gap),
-      GlassButton('守护体检：看看哪里没开好', icon: Icons.health_and_safety_rounded, onPressed: () => _go(const SelfTestPage())),
-      const SectionLabel('第二步：松紧模式'),
-      Glass(child: _modes()),
-      const SizedBox(height: R.gap),
-      GlassButton(_rulesText(), icon: Icons.psychology_rounded, onPressed: () => _go(RulesPage(store: widget.store))),
-      const SectionLabel('第三步：识别和拦截'),
+      GlassButton('守护体检：看看哪里没开好', onPressed: () => _go(const SelfTestPage())),
+      const SectionLabel('识别和拦截'),
       Glass(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(children: [
@@ -499,27 +360,32 @@ class GuardPageState extends State<GuardPage> {
         ),
       ],
       ..._antiImpulse(),
-      const SectionLabel('第四步：要守护的 App'),
+      const SectionLabel('屏蔽页面'),
       Glass(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-            child: Text('已选 ${g.packages.length} 个。排在前面的是短视频、游戏这类最容易停不下来的 App。', style: Tx.footnote.copyWith(color: c.ink2)),
-          ),
-          if (apps.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-              child: GlassButton(loadingApps ? '正在读取手机上的 App…' : '选择要守护的 App', icon: Icons.apps_rounded, onPressed: loadingApps ? null : _loadApps),
-            ),
-          ...apps.map((a) => CheckboxListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                value: g.packages.contains(a.pkg),
-                onChanged: (v) => _toggleApp(a, v == true),
-                title: Text(a.label),
-                subtitle: Text(categoryNames[a.category] ?? '其他'),
-              )),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('某个 App 的页面上出现你写的词，就退出那个页面。', style: Tx.footnote.copyWith(color: c.ink2)),
+          for (final x in g.pages)
+            Row(children: [
+              Expanded(child: Text('${x['label']} · 「${x['word']}」', style: Tx.callout.copyWith(color: c.ink))),
+              IconButton(
+                  icon: Icon(CupertinoIcons.trash, size: 19, color: c.ink3),
+                  tooltip: '删除',
+                  onPressed: () {
+                    g.pages.remove(x);
+                    save();
+                  }),
+            ]),
+          const SizedBox(height: 10),
+          GlassButton('添加要屏蔽的页面', onPressed: _addPage),
         ]),
+      ),
+      const SizedBox(height: R.gap),
+      Glass(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: _switch('看不见的无痕窗口不让用', '只管浏览器。无痕窗口截图是一片黑，里面有什么看不到。', g.ruleOn('incognito'), (v) {
+          g.setRule('incognito', 'on', v);
+          save();
+        }),
       ),
       const SectionLabel('最近的拦截'),
       Glass(
@@ -577,7 +443,7 @@ class GuardPageState extends State<GuardPage> {
       ]),
       const SectionLabel('第二步：选择要守护的 App'),
       GlassButton(sel > 0 ? '已选 $sel 项，点这里修改' : '选择 App 或分类',
-          icon: Icons.apps_rounded,
+          
           onPressed: auth
               ? () async {
                   await Guard.pickApps();
@@ -621,8 +487,6 @@ class GuardPageState extends State<GuardPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('先在这里过一遍「一步步变严」的拦截，再临时放行几分钟。时间到了，下次打开「本我」时会重新锁上。', style: Tx.footnote.copyWith(color: c.ink2)),
           const SizedBox(height: 12),
-          _modes(),
-          const SizedBox(height: 14),
           PrimaryButton('我想用一下',
               onPressed: on
                   ? () async {
@@ -700,7 +564,7 @@ class _FrictionPageState extends State<FrictionPage> {
         const SizedBox(height: 12),
         const LockTipCard(rule: 'open'),
         const SizedBox(height: 16),
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('回到今天的任务')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('不用了，回去')),
         const SizedBox(height: 8),
         OutlinedButton(
             onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PracticePage(store: widget.store, mode: 'blank'))),

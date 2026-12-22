@@ -57,7 +57,7 @@ object Notifier {
             if (t.isNotEmpty() && hm >= t && !h.optBoolean("done") && !st.notifiedToday(key)) {
                 st.markNotified(key)
                 val cue = h.optString("cue")
-                show(ctx, 200 + i, "该做「${h.optString("name")}」了", if (cue.isNotEmpty()) "$cue。做不完整也没关系，先做最小的那一步。" else "先做最小的那一步，不要断两天。", "today")
+                show(ctx, 200 + i, "该做「${h.optString("name")}」了", if (cue.isNotEmpty()) "$cue。做不完整也没关系，先做最小的那一步。" else "先做最小的那一步就算数。", "today")
             }
         }
         // 大五人格重测

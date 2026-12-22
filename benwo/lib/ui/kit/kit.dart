@@ -1,5 +1,4 @@
-// 本我的设计系统：数值（tokens）、玻璃部件（glass）、立体感（depth）、页面骨架（page）。
-export 'depth.dart';
+// 本我的设计系统：数值（tokens）、卡片和按钮（glass）、页面骨架（page）。
 export 'glass.dart';
 export 'page.dart';
 export 'tokens.dart';

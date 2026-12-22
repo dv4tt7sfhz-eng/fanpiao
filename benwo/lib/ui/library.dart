@@ -1,15 +1,12 @@
 // 脑科学 1000 条：25 个方面，每条有原理和做法，并标了证据强弱（强 / 中 / 弱）。
-// 每一条都挂在一条锁机规则上（见 rules_page.dart），规则拦你的时候拿出来给你看。
+// 每一条都挂在一条锁机规则上，规则拦你的时候拿出来给你看。
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/dates.dart';
 import '../core/rulebook.dart';
-import '../core/store.dart';
 import 'common.dart';
-import 'rules_page.dart';
 
 class Tip {
   final String cat, title, ev, why, how;
@@ -33,17 +30,9 @@ class Tips {
     }
     return _all!;
   }
-
-  /// 每天一条（换一条就往后挪）
-  static Future<Tip?> ofDay(String d, int shift) async {
-    final a = await all();
-    if (a.isEmpty) return null;
-    final n = daysBetween('2026-01-01', d) * 37 + shift;
-    return a[n.abs() % a.length];
-  }
 }
 
-Color evColor(String e) => e == '强' ? kGood : (e == '中' ? const Color(0xFFE0A100) : kNeutral);
+Color evColor(String e) => e == '强' ? kGood : (e == '中' ? const Color(0xFFA4AAB2) : kNeutral);
 
 class TipView extends StatelessWidget {
   final Tip t;
@@ -119,12 +108,12 @@ class _LockTipCardState extends State<LockTipCard> {
     final t = all[idx];
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-      decoration: BoxDecoration(color: kRed.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: kAccent.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('脑科学规则：${r.name}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
         const SizedBox(height: 2),
         Text('${t.ev == '弱' ? '你可能不知道' : '依据'} · #${idx + 1} · ${t.cat} · 证据${t.ev}',
-            style: const TextStyle(color: kRed, fontSize: 13, fontWeight: FontWeight.w700)),
+            style: const TextStyle(color: kAccent, fontSize: 13, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(t.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
@@ -137,44 +126,45 @@ class _LockTipCardState extends State<LockTipCard> {
   }
 }
 
-/// 今天页上的「今天的脑科学」
-class TipOfDayCard extends StatefulWidget {
-  final AppStore store;
-  const TipOfDayCard({super.key, required this.store});
+/// 一条规则的全部依据
+class RuleTipsPage extends StatefulWidget {
+  final BrainRule rule;
+  const RuleTipsPage({super.key, required this.rule});
   @override
-  State<TipOfDayCard> createState() => _TipOfDayCardState();
+  State<RuleTipsPage> createState() => _RuleTipsPageState();
 }
 
-class _TipOfDayCardState extends State<TipOfDayCard> {
-  Tip? tip;
-  int shown = -1;
+class _RuleTipsPageState extends State<RuleTipsPage> {
+  List<Tip> all = [];
 
-  Future<void> _load() async {
-    shown = widget.store.tipShift;
-    final t = await Tips.ofDay(todayStr(), widget.store.tipShift);
-    if (mounted) setState(() => tip = t);
+  @override
+  void initState() {
+    super.initState();
+    Tips.all().then((a) {
+      if (mounted) setState(() => all = a);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (shown != widget.store.tipShift) _load();
-    final t = tip;
-    if (t == null) return const SizedBox();
-    return Box(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        TipView(t: t),
-        const SizedBox(height: 8),
-        Row(children: [
-          TextButton(
-              onPressed: () async {
-                widget.store.tipShift++;
-                await widget.store.save();
-              },
-              child: const Text('换一条')),
-          TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LibraryPage())), child: const Text('看全部 1000 条')),
-        ]),
-      ]),
+    final r = widget.rule;
+    return Scaffold(
+      appBar: AppBar(title: Text(r.name)),
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        itemCount: r.tips.length + 1,
+        itemBuilder: (c, i) {
+          if (i == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Muted('这条规则有 ${r.tips.length} 条依据。证据「强」的先出现，「弱」的标成「你可能不知道」，只当参考。'),
+            );
+          }
+          final n = r.tips[i - 1];
+          if (n >= all.length) return const SizedBox();
+          return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1)));
+        },
+      ),
     );
   }
 }

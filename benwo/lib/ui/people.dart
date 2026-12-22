@@ -39,7 +39,7 @@ class PeoplePage extends StatelessWidget {
                   store.people.removeWhere((x) => x.id == p.id);
                   Navigator.pop(c, true);
                 },
-                child: const Text('删除', style: TextStyle(color: kRed))),
+                child: const Text('删除', style: TextStyle(color: kDanger))),
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('保存')),
         ],

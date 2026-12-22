@@ -36,6 +36,17 @@ object SelfTest {
         }
     }
 
+    /** 有些牌子的手机，后台弹出页面要单独允许；不允许的话换路页出不来。不需要的牌子返回空 */
+    fun popTip(brand: String): String {
+        val b = brand.lowercase()
+        return when {
+            b.contains("xiaomi") || b.contains("redmi") || b.contains("poco") -> "小米 / 红米还要多开一个：应用设置 → 本我 → 权限管理 → 其他权限，把「后台弹出界面」和「显示悬浮窗」改成允许。"
+            b.contains("vivo") || b.contains("iqoo") -> "vivo / iQOO 还要多开一个：设置 → 应用与权限 → 权限管理 → 本我 → 单项权限，把「后台弹出界面」和「悬浮窗」改成允许。"
+            b.contains("oppo") || b.contains("realme") || b.contains("oneplus") -> "OPPO / 一加 / 真我还要看一眼：设置 → 应用 → 本我 → 权限，把「悬浮窗」和「后台弹出界面」（有的话）改成允许。"
+            else -> ""
+        }
+    }
+
     /** info：守护服务的 selfInfo()（要在主线程里拿好再传进来；服务没在跑就是 null） */
     fun run(ctx: Context, info: JSONObject?): JSONObject {
         val out = JSONArray()
@@ -44,11 +55,11 @@ object SelfTest {
         val acc = GuardService.enabled(ctx)
         val svc = GuardService.instance
         out.put(item("accessibility", "无障碍服务「本我守护」", acc && svc != null,
-            when { !acc -> "没打开，拦截和识别都不会生效"; svc == null -> "打开了，但没在运行（可能被手机清理掉了）：关掉再打开一次"; else -> "在运行" },
+            when { !acc -> "没打开，换路页和识别都不会生效"; svc == null -> "打开了，但没在运行（可能被手机清理掉了）：关掉再打开一次"; else -> "在运行" },
             "accessibility"))
-        out.put(item("overlay", "显示在其他应用上层", Settings.canDrawOverlays(ctx), if (Settings.canDrawOverlays(ctx)) "已允许" else "没允许，拦截页可能弹不出来", "overlay"))
+        out.put(item("overlay", "显示在其他应用上层", Settings.canDrawOverlays(ctx), (if (Settings.canDrawOverlays(ctx)) "已允许" else "没允许，换路页可能出不来") + popTip(Build.BRAND).let { if (it.isEmpty()) "" else "。$it" }, "overlay"))
         val bat = pm.isIgnoringBatteryOptimizations(ctx.packageName)
-        out.put(item("battery", "不要省电清理", bat, if (bat) "已设为不限制" else "可能会被手机在后台杀掉。${brandTip(Build.BRAND)}", "battery"))
+        out.put(item("battery", "省电不限制", bat, if (bat) "已设为不限制" else "可能会被手机在后台杀掉。${brandTip(Build.BRAND)}", "battery"))
         out.put(item("usage", "使用情况访问", UsageReader.granted(ctx), if (UsageReader.granted(ctx)) "已允许" else "没允许，屏幕使用时间和拿起手机的次数统计不了", "usage"))
         out.put(item("notify", "通知", Notifier.allowed(ctx), if (Notifier.allowed(ctx)) "已允许" else "没允许，收不到复盘、番茄钟、专注结束的提醒", "notify"))
         out.put(item("screenshot", "截图识别画面", Build.VERSION.SDK_INT >= 30,
@@ -65,11 +76,13 @@ object SelfTest {
             item("nsfw", "色情图片识别小模型", false, "加载失败：${t.javaClass.simpleName} ${t.message ?: ""}".take(120))
         }
         out.put(nsfw)
-        val rules = RuleBook.all(ctx)
         val tips = Tips.load(ctx)
-        val linked = rules.values.sumOf { it.tips.size }
-        out.put(item("rules", "脑科学锁机规则", rules.size >= 25 && tips.size == 1000 && linked == 1000,
-            "${rules.size} 条规则，挂着 $linked 条知识（一共 ${tips.size} 条）"))
+        val short = Roads.ALL.flatMap { r -> (0..3).map { s -> r to s } }.count { (r, s) -> RoadStore.why(ctx, r, s) == null }
+        out.put(item("roads", "三条路", tips.size == 1000 && short == 0,
+            if (short == 0) "1000 条知识在，每条路每个阶段都有依据" else "有 $short 格没有找到依据"))
+        val ms = RoadStore.opt(ctx, "gateMs").split(',').mapNotNull { it.toIntOrNull() }.sorted()
+        out.put(item("gate", "换路页出来得快不快", if (ms.isEmpty()) null else ms[ms.size / 2] <= 500,
+            if (ms.isEmpty()) "还没出来过" else "最近 ${ms.size} 次，一般 ${ms[ms.size / 2]} 毫秒，最慢 ${ms.last()} 毫秒（目标是 500 以内）"))
         val bs = Brain.status(ctx)
         val brainOn = bs.optBoolean("enabled")
         out.put(item("brain", "本地大脑", if (!brainOn) null else bs.optBoolean("ready"),
@@ -93,13 +106,13 @@ object SelfTest {
         }
         val gs = GuardStore(ctx)
         out.put(item("protect", "设置保护", if (gs.protectGuard()) true else null,
-            if (gs.protectGuard()) "打开了：去设置里关掉或卸载本我时，要等 60 秒" else "没打开（可选，在「守护」页打开）"))
+            if (gs.protectGuard()) "打开了：去设置里关掉或卸载本我时，要等 60 秒" else "没打开（可选，在「我」里打开）"))
         out.put(item("admin", "防冲动卸载", if (BenwoAdmin.active(ctx)) true else null,
             if (BenwoAdmin.active(ctx)) "打开了：卸载前要先在系统里关掉它" else "没打开（可选）"))
         val conf = gs.config()
         out.put(item("config", "App 的设置有没有传过来", conf.length() > 0,
             if (conf.length() == 0) "还没收到：打开一次本我就会传过来" else
-                "守护名单 ${conf.optJSONArray("packages")?.length() ?: 0} 个，改过的规则 ${conf.optJSONObject("rules")?.length() ?: 0} 条"))
+                "收到了"))
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
         return JSONObject().put("items", out)
             .put("device", "${Build.BRAND} ${Build.MODEL}，安卓 ${Build.VERSION.RELEASE}（SDK ${Build.VERSION.SDK_INT}），运行内存约 ${ModelManager.ramGb(ctx)}GB")

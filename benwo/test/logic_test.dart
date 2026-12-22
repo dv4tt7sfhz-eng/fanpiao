@@ -3,15 +3,14 @@ import 'package:benwo/core/dates.dart';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:benwo/core/adapt.dart';
 import 'package:benwo/core/cooldown.dart';
 import 'package:benwo/core/models.dart';
 import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/core/store.dart';
-import 'package:benwo/ui/share_card.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/data/bigfive.dart';
 import 'package:benwo/data/challenges.dart';
+import 'package:benwo/ui/now.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -134,47 +133,6 @@ void main() {
     });
   });
 
-  group('规则自动调松紧', () {
-    setUp(() => SharedPreferences.setMockInitialValues({}));
-    test('挪一档：数字大的宽松、数字小的宽松、到头了不动、深夜「不锁」不碰', () {
-      RuleBook.use(File('assets/rulebook.json').readAsStringSync());
-      RuleParam p(String rule, String k) => RuleBook.byId(rule)!.params.firstWhere((x) => x.k == k);
-      expect(RuleAdapt.step(p('scroll', 'wait'), 15, true), 20);
-      expect(RuleAdapt.step(p('scroll', 'wait'), 15, false), 10);
-      expect(RuleAdapt.step(p('scroll', 'wait'), 30, true), isNull);
-      expect(RuleAdapt.step(p('morning', 'after'), 60, true), 30, reason: '起床后的时间窗越短越宽松');
-      expect(RuleAdapt.step(p('night', 'lock'), 10, false), isNull, reason: '不会收紧成「不锁」');
-      expect(RuleAdapt.step(p('night', 'lock'), 20, false), 10);
-      expect(RuleAdapt.step(p('night', 'lock'), 0, true), isNull);
-    });
-    test('说拦错了就放松，老是绕过就收紧；一天只跑一次；固定的、成人内容不动', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      RuleBook.use(File('assets/rulebook.json').readAsStringSync());
-      final s = AppStore();
-      await s.load();
-      s.guard.setRule('compare', 'pin', true);
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final events = [
-        for (var i = 0; i < 2; i++) {'t': now - i * 1000, 'kind': 'wrong', 'rule': 'scroll'},
-        for (var i = 0; i < 5; i++) {'t': now - i * 1000, 'kind': 'pass', 'rule': 'pickup'},
-        for (var i = 0; i < 3; i++) {'t': now - i * 1000, 'kind': 'wrong', 'rule': 'compare'},
-        for (var i = 0; i < 3; i++) {'t': now - i * 1000, 'kind': 'wrong', 'rule': 'adult'},
-        {'t': now - 9 * 86400000, 'kind': 'wrong', 'rule': 'night'},
-        {'t': now - 9 * 86400000, 'kind': 'wrong', 'rule': 'night'},
-      ];
-      final n = await RuleAdapt.daily(s, {'events': events});
-      expect(n, 2);
-      expect(s.guard.ruleCfg('scroll')['wait'], 20);
-      expect(s.guard.ruleCfg('scroll')['reason'], 45);
-      expect(s.guard.ruleCfg('pickup')['n'], 6);
-      expect(s.guard.ruleCfg('compare')['min'], isNull, reason: '固定了');
-      expect(s.guard.ruleCfg('adult')['block'], isNull, reason: '成人内容不自动放松');
-      expect(s.guard.ruleCfg('night')['lock'], isNull, reason: '7 天以前的不算');
-      expect(s.adaptLog.first['why'], isNotEmpty);
-      expect(await RuleAdapt.daily(s, {'events': events}), 0, reason: '一天只跑一次');
-    });
-  });
-
   group('冷静期', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
     test('改松的排进去、改严的马上生效；名单删掉的要等、新加的马上有', () {
@@ -232,20 +190,43 @@ void main() {
     });
   });
 
-  group('专注分享卡', () {
-    test('连续专注天数：今天没专注就从昨天往回数', () {
+  group('刷的 App 和冷静期', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    test('「不算刷的」：新加的要等，拿掉的马上生效', () {
+      final old = <String, dynamic>{'skipApps': ['a']};
+      final now = <String, dynamic>{'skipApps': ['b']};
+      final p = Cooldown.split(old, now, 123);
+      expect(p.single.path, 'skipApps');
+      expect(p.single.value, ['b']);
+      expect(now['skipApps'], isEmpty, reason: 'a 拿掉是改严，马上生效；b 要等');
+      final off = <String, dynamic>{'skipApps': <String>[]};
+      expect(Cooldown.split({'skipApps': ['a']}, off, 1), isEmpty);
+    });
+    test('连着关两个都记得；等的时候新加的 App 到点不会丢；旧数据没有 skipApps', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      expect(GuardConfig.fromJson({'packages': ['x']}).skipApps, isEmpty);
       final s = AppStore();
-      final t = todayStr();
-      int at(String d) => DateTime.parse('${d}T10:00:00').millisecondsSinceEpoch;
-      s.focusLogs = [
-        FocusLog(t: at(addDays(t, -1)), minutes: 25),
-        FocusLog(t: at(addDays(t, -2)), minutes: 25),
-        FocusLog(t: at(addDays(t, -4)), minutes: 25),
-        FocusLog(t: at(addDays(t, -1)), minutes: 30, kind: 'meet'),
-      ];
-      expect(focusStreak(s, t), 2);
-      s.focusLogs.add(FocusLog(t: at(t), minutes: 10));
-      expect(focusStreak(s, t), 3);
+      await s.load();
+      s.guard.packages = ['a', 'b'];
+      s.guard.coolHours = 12;
+      await s.save();
+      s.guard.skipApps.add('x');
+      await s.save();
+      s.guard.skipApps.add('y');
+      await s.save();
+      s.guard.packages.remove('a');
+      await s.save();
+      s.guard.packages.add('c');
+      await s.save();
+      expect(s.guard.skipApps, isEmpty);
+      expect(s.guard.packages, containsAll(['a', 'b', 'c']));
+      final skip = s.pendingGuard.singleWhere((p) => p.path == 'skipApps');
+      expect(skip.value, unorderedEquals(['x', 'y']));
+      // 到点
+      s.pendingGuard = [for (final p in s.pendingGuard) PendingChange(p.path, p.value, 0, p.desc)];
+      await s.save();
+      expect(s.guard.skipApps, unorderedEquals(['x', 'y']));
+      expect(s.guard.packages, unorderedEquals(['b', 'c']));
     });
   });
 
@@ -328,6 +309,21 @@ void main() {
     });
   });
 
+  group('三条路', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    test('没有目标也能备份和恢复；旧备份不会让设置再走一遍', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final a = AppStore();
+      await a.load();
+      final old = a.exportBackup().replaceAll('"roadsReady":false,', '');
+      final b = AppStore();
+      await b.load();
+      b.roadsReady = true;
+      expect(await b.importBackup(old), isNull);
+      expect(b.roadsReady, true);
+    });
+  });
+
   group('每日小挑战', () {
     test('每个方面 18 个、每级 6 个', () {
       for (final k in bfOrder) {
@@ -350,5 +346,13 @@ void main() {
       final c = pickChallenge('E', 1, '2026-12-16', {a.id}, skip: 1);
       expect(c.id == a.id, false);
     });
+  });
+  test('两周心情都很差，才建议找人聊聊', () {
+    final now = DateTime(2026, 12, 22, 20);
+    List<DayReview> days(int n, int mood) => [for (var i = 0; i < n; i++) DayReview(date: ymd(DateTime(2026, 12, 22 - i)), mood: mood)];
+    expect(lowMood(days(7, 1), now), true);
+    expect(lowMood(days(6, 1), now), false, reason: '写得太少，不下结论');
+    expect(lowMood(days(10, 3), now), false);
+    expect(lowMood([...days(5, 1), for (var i = 20; i < 30; i++) DayReview(date: ymd(DateTime(2026, 12, 22 - i)), mood: 1)], now), false, reason: '两周以前的不算');
   });
 }

@@ -2,10 +2,10 @@ package com.benwo.benwo
 
 import android.app.Activity
 import android.content.ContentValues
-import android.content.Intent
-import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private var route: String? = null
     private val main = Handler(Looper.getMainLooper())
     private var pickResult: MethodChannel.Result? = null
+    private var bookResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,6 +66,7 @@ class MainActivity : FlutterActivity() {
                             "notify" to Notifier.allowed(this),
                             "screenshot" to (Build.VERSION.SDK_INT >= 30),
                             "brand" to Build.BRAND,
+                            "popTip" to SelfTest.popTip(Build.BRAND),
                             "model" to Build.MODEL,
                             "admin" to BenwoAdmin.active(this),
                             "scan" to (GuardService.instance?.scanInfo() ?: emptyMap<String, Any>()),
@@ -104,6 +106,24 @@ class MainActivity : FlutterActivity() {
                     out.toString()
                 }
                 "data" -> result.success(st.dump())
+                // ---------- 三条路 ----------
+                "roads" -> result.success(RoadStore.view(this).toString())
+                "roadsDo" -> {
+                    val r = try { RoadStore.op(this, JSONObject("${call.arguments}")) } catch (e: Exception) { "没做成：${e.message}" }
+                    BenwoWidget.refresh(this)
+                    result.success(r)
+                }
+                "pickBook" -> {
+                    bookResult?.success("")
+                    bookResult = result
+                    try {
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/*"), 43)
+                    } catch (_: Exception) {
+                        bookResult = null
+                        result.success("这台手机没有能选文件的 App。")
+                    }
+                }
+                "usagePeaks" -> bg(result) { UsageReader.peaks(applicationContext).toString() }
                 "analyzeNow" -> Analyzer.runAsync(applicationContext) { r -> main.post { result.success(r) } }
                 "takeRoute" -> {
                     val r = route
@@ -166,21 +186,6 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                 }
-                // ---------- 专注分享卡 ----------
-                "shareImage" -> {
-                    val a = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
-                    val bytes = a["png"] as? ByteArray
-                    val name = "${a["name"] ?: "本我.png"}"
-                    if (bytes == null) result.success(null) else bg(result) {
-                        val (where, uri) = saveImage(name, bytes)
-                        if (uri != null) main.post {
-                            tryStart(Intent.createChooser(
-                                Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
-                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "分享到"))
-                        }
-                        where
-                    }
-                }
                 // ---------- 白噪音 ----------
                 "noise" -> {
                     val t = "${call.arguments}"
@@ -191,24 +196,6 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-    }
-
-    /** 分享卡存到相册的「本我」文件夹（安卓 10 以上不用存储权限）。返回（给人看的位置，能分享的地址） */
-    private fun saveImage(name: String, png: ByteArray): Pair<String, Uri?> {
-        if (Build.VERSION.SDK_INT >= 29) {
-            val cv = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/本我")
-            }
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: throw RuntimeException("没能在相册里新建图片")
-            contentResolver.openOutputStream(uri)?.use { it.write(png) } ?: throw RuntimeException("没能写入图片")
-            return "相册/本我/$name" to uri
-        }
-        val dir = java.io.File(getExternalFilesDir(null) ?: filesDir, "share").apply { mkdirs() }
-        val f = java.io.File(dir, name)
-        f.writeBytes(png)
-        return f.absolutePath to null
     }
 
     /** 备份文件存到手机的「下载/本我」文件夹（安卓 10 以上不用存储权限），返回给人看的位置 */
@@ -233,6 +220,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("系统选文件的结果")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 43) { bookPicked(data?.data.takeIf { resultCode == Activity.RESULT_OK }); return }
         if (requestCode != 42) return
         val r = pickResult ?: return
         pickResult = null
@@ -249,6 +237,29 @@ class MainActivity : FlutterActivity() {
             }
             main.post { r.success(text) }
         }.start()
+    }
+
+    /** 选好了一本 txt：认出编码（中文小说常常不是 UTF-8），存进 App 自己的文件夹 */
+    private fun bookPicked(uri: Uri?) {
+        val r = bookResult ?: return
+        bookResult = null
+        if (uri == null) { r.success(""); return }
+        bg(r) {
+            val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "我的书"
+            val raw = contentResolver.openInputStream(uri)?.use { it.readNBytesUpTo(Reader.MAX + 1) } ?: throw RuntimeException("打不开这个文件")
+            if (raw.size > Reader.MAX) "这本书太大了，最多 ${Reader.MAX / 1024 / 1024}MB。" else {
+                val text = Reader.decode(raw)
+                if (text.length < 50) "这个文件里没有读到文字，要选 txt 文件。"
+                else RoadStore.op(this, JSONObject().put("op", "book").put("title", name.substringBeforeLast('.').take(30)).put("text", text))
+            }
+        }
+    }
+
+    private fun java.io.InputStream.readNBytesUpTo(n: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(65536)
+        while (out.size() < n) { val k = read(buf); if (k < 0) break; out.write(buf, 0, k) }
+        return out.toByteArray()
     }
 
     private fun tryStart(i: Intent): Boolean = try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }

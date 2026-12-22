@@ -2,6 +2,7 @@
 // 不硬压、不跟着做，只是看着它、跟着呼吸，3 分钟。识别到色情内容被拦下时，这是第一个去处。
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
@@ -100,7 +101,7 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
       appBar: AppBar(title: const Text('冲动冲浪 3 分钟')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
         if (!running) ...[
-          const Center(child: Hero3D('urge_wave', size: 210, fallback: GlassToken(icon: Icons.waves_rounded, size: 110))),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 22), child: Icon(CupertinoIcons.wind, size: 64, color: kAccent)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Text('冲动不是命令。它像海浪：升起来、到最高、再自己退下去。不硬压、也不跟着做，只是看着它，一般几分钟就会弱下去。',
@@ -132,10 +133,12 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
                   height: 300,
                   child: Center(
                     child: Stack(alignment: Alignment.center, children: [
-                      Image.asset(asset3d('today_orb_06'),
-                          width: size, height: size, gaplessPlayback: true, errorBuilder: (_, _, _) => GlassOrb(size: size * 0.8, fill: 0.3 + 0.4 * k)),
+                      Container(
+                          width: size,
+                          height: size,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: c.card, border: Border.all(color: kAccent.withValues(alpha: 0.6), width: 1.5))),
                       Text(inhale ? '吸气' : '呼气',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white, shadows: [Shadow(color: kRed.withValues(alpha: 0.6), blurRadius: 12)])),
+                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.ink)),
                     ]),
                   ),
                 );

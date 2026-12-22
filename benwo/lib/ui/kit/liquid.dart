@@ -47,15 +47,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
   }
 
   ui.ImageFilter _filter(double dpr) {
-    final fallback = ui.ImageFilter.compose(
-      outer: const ui.ColorFilter.matrix([
-        1.25, -0.15, -0.1, 0, 6, //
-        -0.08, 1.2, -0.12, 0, 6, //
-        -0.1, -0.15, 1.25, 0, 6, //
-        0, 0, 0, 1, 0,
-      ]),
-      inner: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-    );
+    final fallback = ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14);
     final p = LiquidGlass._program, r = rect;
     if (p == null || r == null) return fallback;
     try {
@@ -84,17 +76,14 @@ class _LiquidGlassState extends State<LiquidGlass> {
       child: BackdropFilter(
         filter: _filter(dpr),
         child: DecoratedBox(
-          // 很淡的一层：深色模式下压一点暗、浅色模式下提一点亮，保证上面的字看得清
-          decoration: ShapeDecoration(
-            shape: shape,
-            color: t.dark ? const Color(0x33000000) : const Color(0x40FFFFFF),
-          ),
+          // 压一层石墨色，保证上面的字看得清
+          decoration: ShapeDecoration(shape: shape, color: t.card.withValues(alpha: 0.82)),
           position: DecorationPosition.background,
           child: DecoratedBox(
             decoration: ShapeDecoration(
               shape: RoundedSuperellipseBorder(
                 borderRadius: BorderRadius.circular(widget.radius),
-                side: BorderSide(color: Colors.white.withValues(alpha: t.dark ? 0.16 : 0.7), width: 0.8),
+                side: BorderSide(color: t.border),
               ),
             ),
             position: DecorationPosition.foreground,

@@ -65,7 +65,7 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
         if (busy) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
         if (!busy && items.isEmpty) const Muted('这台手机查不了（只有安卓可以）。'),
         if (!busy && items.isNotEmpty) ...[
-          Text(bad == 0 ? '都正常' : '有 $bad 项要处理', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: bad == 0 ? kGood : kRed)),
+          Text(bad == 0 ? '都正常' : '有 $bad 项要处理', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: bad == 0 ? kGood : kAccent)),
           const SizedBox(height: 4),
           Muted('${r['device'] ?? ''} · 本我 ${r['app'] ?? ''}'),
           const SizedBox(height: 12),
@@ -77,7 +77,7 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
               child: Box(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Icon(ok == true ? Icons.check_circle : ok == false ? Icons.error : Icons.remove_circle_outline,
-                      color: ok == true ? kGood : ok == false ? kRed : kNeutral),
+                      color: ok == true ? kGood : ok == false ? kAccent : kNeutral),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

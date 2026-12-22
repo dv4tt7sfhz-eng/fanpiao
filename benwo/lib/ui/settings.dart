@@ -1,0 +1,205 @@
+// 设置里的几个子页面：备份和恢复、隐私、云端 AI。
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../ai/llm.dart';
+import '../core/dates.dart';
+import '../core/models.dart';
+import '../core/store.dart';
+import '../guard/guard.dart';
+import 'common.dart';
+
+class BackupPage extends StatelessWidget {
+  final AppStore store;
+  const BackupPage({super.key, required this.store});
+
+  String get _fileName {
+    final d = DateTime.now();
+    return '本我备份-${d.year}${pad2(d.month)}${pad2(d.day)}-${pad2(d.hour)}${pad2(d.minute)}.json';
+  }
+
+  Future<void> _backupFile(BuildContext context) async {
+    try {
+      final where = await Guard.backupSave(_fileName, store.exportBackup());
+      store.lastBackup = DateTime.now().millisecondsSinceEpoch;
+      await store.save();
+      if (context.mounted) toast(context, '备份好了：$where');
+    } catch (e) {
+      if (context.mounted) toast(context, '备份失败：${'$e'.replaceFirst('Exception: ', '')}');
+    }
+  }
+
+  Future<bool> _confirm(BuildContext context) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('用备份覆盖现在的数据？'),
+          content: const Text('现在手机里的目标、计划、打卡等会被备份里的内容替换，不能撤销。'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('恢复')),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _restore(BuildContext context, String? raw) async {
+    if (raw == null || raw.trim().isEmpty || !context.mounted) return;
+    if (!await _confirm(context)) return;
+    final err = await store.importBackup(raw);
+    if (context.mounted) toast(context, err ?? '恢复好了。');
+  }
+
+  Future<void> _restoreFile(BuildContext context) async {
+    final raw = await Guard.backupPick();
+    if (context.mounted) await _restore(context, raw);
+  }
+
+  Future<void> _copyBackup(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: store.exportBackup()));
+    store.lastBackup = DateTime.now().millisecondsSinceEpoch;
+    await store.save();
+    if (context.mounted) toast(context, '已经复制。可以粘贴到微信「文件传输助手」或备忘录里保存。');
+  }
+
+  Future<void> _pasteRestore(BuildContext context) async {
+    final raw = (await Clipboard.getData('text/plain'))?.text;
+    if (context.mounted) await _restore(context, raw);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('备份和恢复')),
+        body: ListenableBuilder(listenable: store, builder: (context, _) {
+          final c = Bw.of(context);
+          final days = store.lastBackup == 0 ? -1 : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays;
+          return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+            Glass(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(
+                    days < 0 ? '还没有备份过。所有数据只存在这台手机里，换手机、重装之前一定要先备份。' : '上次备份：${days == 0 ? '今天' : '$days 天前'}',
+                    style: Tx.callout.copyWith(color: c.ink)),
+                const SizedBox(height: 12),
+                if (Guard.android) ...[
+                  PrimaryButton('备份到手机的「下载/本我」文件夹', icon: Icons.download_rounded, onPressed: () => _backupFile(context)),
+                  const SizedBox(height: 10),
+                  GlassButton('从备份文件恢复', onPressed: () => _restoreFile(context)),
+                ],
+                Row(children: [
+                  Expanded(child: TextButton(onPressed: () => _copyBackup(context), child: const Text('复制备份内容'))),
+                  Expanded(child: TextButton(onPressed: () => _pasteRestore(context), child: const Text('用复制的内容恢复'))),
+                ]),
+                Text('备份里有目标、计划、打卡、习惯、复盘、人格测试、设置。为了安全，不包含 AI 的 API Key；拦截记录和用量也不在里面。',
+                    style: Tx.footnote.copyWith(color: c.ink2)),
+              ]),
+            ),
+          ]);
+        }),
+      );
+}
+
+const privacyText = '目标、计划、习惯、复盘、人格测试、三条路的记录和用量都存在你的手机里。\n'
+    '只有你填了云端 AI 的 API Key，下面这些才会发给它：\n'
+    '· 作息和目标（排计划时，包括任务完成情况，和你为调整计划写的话）；\n'
+    '· 每小时的用量分类和分钟数，连同目标、今天的任务做完几个；\n'
+    '· 三条路的次数、时段、阶段和新习惯的名字，原因猜错了几次。\n'
+    'App 的名字、屏幕上的文字、截图、色情内容的记录、你放进来的书，都只留在手机上。\n'
+    '本地大脑下载好以后，判断都在手机里完成，不需要联网。';
+
+class PrivacyPage extends StatelessWidget {
+  const PrivacyPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('隐私')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+          Glass(child: Text(privacyText, style: Tx.callout.copyWith(color: Bw.of(context).ink, height: 1.8))),
+        ]),
+      );
+}
+
+class AiSettingsPage extends StatefulWidget {
+  final AppStore store;
+  const AiSettingsPage({super.key, required this.store});
+  @override
+  State<AiSettingsPage> createState() => _AiSettingsPageState();
+}
+
+class _AiSettingsPageState extends State<AiSettingsPage> {
+  late final c = widget.store.llm;
+  late String provider = c.provider;
+  late final base = TextEditingController(text: c.baseUrl);
+  late final model = TextEditingController(text: c.model);
+  late final key = TextEditingController(text: c.apiKey);
+  bool testing = false, show = false;
+  String result = '';
+
+  LlmConfig _current() => LlmConfig(provider: provider, baseUrl: base.text.trim(), model: model.text.trim(), apiKey: key.text.trim());
+
+  Future<void> _save() async {
+    widget.store.llm = _current();
+    await widget.store.save();
+    if (mounted) toast(context, '已保存');
+  }
+
+  Future<void> _test() async {
+    setState(() {
+      testing = true;
+      result = '';
+    });
+    try {
+      final r = await Llm.test(_current());
+      result = '连接成功：$r';
+    } catch (e) {
+      result = '$e';
+    }
+    if (mounted) setState(() => testing = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('云端 AI')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+          const Muted('选一家国内大模型，填上你自己申请的 API Key。DeepSeek 在 platform.deepseek.com 申请；通义千问在阿里云百炼申请。\n'
+              '也可以选「本地大脑（离线）」：用手机里的 Gemma 4 排计划、写报告，不花钱、不联网，但比较慢（排一次计划要 1~3 分钟）。没填 API Key 时，也会自动用本地大脑。'),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: LlmConfig.presets.entries
+                .map((e) => ChoiceChip(
+                      label: Text(e.value[0]),
+                      selected: provider == e.key,
+                      onSelected: (_) => setState(() {
+                        provider = e.key;
+                        if (e.key != 'custom' && e.key != 'local') {
+                          base.text = e.value[1];
+                          model.text = e.value[2];
+                        }
+                      }),
+                    ))
+                .toList(),
+          ),
+          const SizedBox(height: 14),
+          if (provider != 'local') ...[
+          TextField(controller: base, decoration: const InputDecoration(labelText: '接口地址')),
+          const SizedBox(height: 12),
+          TextField(controller: model, decoration: const InputDecoration(labelText: '模型名')),
+          const SizedBox(height: 12),
+          TextField(
+            controller: key,
+            obscureText: !show,
+            decoration: InputDecoration(
+              labelText: 'API Key',
+              suffixIcon: IconButton(icon: Icon(show ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => show = !show)),
+            ),
+          ),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _save, child: const Text('保存')),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: testing ? null : _test, child: Text(testing ? '正在测试…' : '测试一下')),
+          if (result.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Muted(result)),
+          const SizedBox(height: 16),
+          const Muted('API Key 只存在你的手机里。以后要把 App 给别人用时，应该改成由服务器统一调用 AI，不要把 Key 打包进 App。'),
+        ]),
+      );
+}

@@ -1,6 +1,6 @@
 // 习惯打卡：用脑科学的方法养成习惯。
 // 1. 挂在一个已有的习惯后面（「在……之后，我会……」）；2. 有一个最小版本，状态差也能做；
-// 3. 不要连断两次；4. 平均要 66 天左右才会变成自动的（Lally 2010），别着急。
+// 3. 第二天接着做；4. 平均要 66 天左右才会变成自动的（Lally 2010），别着急。
 import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
@@ -8,7 +8,7 @@ import '../core/more_models.dart';
 import '../core/store.dart';
 import 'common.dart';
 
-/// 今天页上的一行习惯
+/// 今天要做的一个习惯
 class HabitTile extends StatelessWidget {
   final AppStore store;
   final Habit h;
@@ -18,7 +18,6 @@ class HabitTile extends StatelessWidget {
     final c = Bw.of(context);
     final t = todayStr();
     final done = h.doneOn(t);
-    final streak = h.streak(t);
     final warn = !done && h.missedYesterday(t);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -38,11 +37,10 @@ class HabitTile extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: done ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kRedLight, kRed]) : null,
+                color: done ? kAccent : null,
                 border: done ? null : Border.all(color: c.ink3, width: 1.6),
-                boxShadow: done ? [BoxShadow(color: kRed.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3))] : null,
               ),
-              child: done ? const Icon(Icons.check_rounded, size: 20, color: Colors.white) : null,
+              child: done ? const Icon(Icons.check_rounded, size: 20, color: kOnAccent) : null,
             ),
           ),
         ),
@@ -53,18 +51,9 @@ class HabitTile extends StatelessWidget {
                 style: Tx.headline.copyWith(color: done ? c.ink3 : c.ink, decoration: done ? TextDecoration.lineThrough : null)),
             if (h.cue.isNotEmpty) Text(h.cue, style: Tx.footnote.copyWith(color: c.ink2)),
             if (!done && h.tiny.isNotEmpty) Text('最小版本：${h.tiny}', style: Tx.footnote.copyWith(color: c.ink2)),
-            if (warn) Text('昨天漏了，今天一定做一下最小版本，不要连断两次。', style: Tx.footnote.copyWith(color: kRed)),
+            if (warn) Text('昨天漏了，今天做一下最小版本就好。', style: Tx.footnote.copyWith(color: kAccent)),
           ]),
         ),
-        const SizedBox(width: 8),
-        Column(children: [
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.local_fire_department_rounded, size: 16, color: streak > 0 ? kRed : c.ink3),
-            Text('$streak', style: Tx.number(20, color: streak > 0 ? kRed : c.ink3)),
-          ]),
-          Text('连续天', style: Tx.caption.copyWith(color: c.ink3)),
-        ]),
-        const SizedBox(width: 6),
       ]),
     );
   }
@@ -95,11 +84,19 @@ class HabitsPage extends StatelessWidget {
                 SizedBox(height: 6),
                 Text('1. 挂在一件你每天都会做的事后面：「吃完早饭后，我就背 10 个单词」。'),
                 Text('2. 准备一个最小版本：状态很差时，只做 1 个也算。'),
-                Text('3. 漏一天没关系，不要连断两次。'),
-                Text('4. 研究发现，平均要 66 天左右，一件事才会变成自动的。别着急。'),
+                Text('3. 漏一天没关系，第二天接着做。'),
+                Text('4. 研究发现，平均要 66 天左右，一件事才会变成自动的。慢慢来。'),
               ]),
             ),
             const SizedBox(height: 12),
+            if (list.any((h) => h.on(t))) ...[
+              const SectionLabel('今天', top: 6),
+              Glass(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Column(children: [for (final h in list.where((h) => h.on(t))) HabitTile(store: store, h: h)]),
+              ),
+              const SectionLabel('全部', top: 18),
+            ],
             if (list.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('还没有习惯。点右下角添加一个。'))),
             ...list.map((h) => _card(context, h, t)),
           ]),
@@ -121,7 +118,7 @@ class HabitsPage extends StatelessWidget {
                 tooltip: '修改',
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HabitEditPage(store: store, habit: h)))),
           ]),
-          Muted('${h.cue.isEmpty ? '' : '${h.cue} · '}连续 ${h.streak(t)} 天 · 近 7 天做到 ${(h.rate(t, 7) * 100).round()}% · 一共 $total 天'),
+          Muted('${h.cue.isEmpty ? '' : '${h.cue} · '}一共做到 $total 天'),
           const SizedBox(height: 8),
           // 最近 4 周的格子
           Wrap(
@@ -134,20 +131,13 @@ class HabitsPage extends StatelessWidget {
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: done ? kRed : (on ? kRed.withValues(alpha: 0.12) : Colors.transparent),
+                  color: done ? kAccent : (on ? Bw.of(context).fill : Colors.transparent),
                   borderRadius: BorderRadius.circular(4),
-                  border: d == t ? Border.all(color: kRed, width: 2) : null,
+                  border: d == t ? Border.all(color: kAccent, width: 2) : null,
                 ),
               );
             }),
           ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(value: (total / 66).clamp(0, 1), minHeight: 8, color: kGood, backgroundColor: kGood.withValues(alpha: 0.15)),
-          ),
-          const SizedBox(height: 4),
-          Muted(total >= 66 ? '已经做了 66 天以上，差不多是自动的了！' : '离 66 天还有 ${66 - total} 天'),
         ]),
       ),
     );

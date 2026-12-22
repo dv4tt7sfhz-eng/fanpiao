@@ -5,30 +5,25 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:benwo/core/models.dart';
 import 'package:benwo/core/rulebook.dart';
+import 'package:benwo/core/store.dart';
 import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/common.dart';
-import 'package:benwo/ui/countdown.dart';
-import 'package:benwo/ui/growth.dart';
-import 'package:benwo/ui/guard_page.dart';
 import 'package:benwo/ui/home.dart';
-import 'package:benwo/ui/library.dart';
+import 'package:benwo/ui/road_page.dart';
+import 'package:benwo/ui/scroll_apps.dart';
+import 'package:benwo/ui/setup.dart';
+import 'package:benwo/ui/guard_page.dart';
 import 'package:benwo/ui/lock_pages.dart';
-import 'package:benwo/ui/me.dart';
 import 'package:benwo/ui/plan.dart';
-import 'package:benwo/ui/practice.dart';
-import 'package:benwo/ui/report.dart';
-import 'package:benwo/ui/rules_page.dart';
-import 'package:benwo/ui/share_card.dart';
-import 'package:benwo/ui/today.dart';
-import 'package:benwo/ui/urge.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../ui_smoke_test.dart' show ch, fakeNative, makeStore;
+import '../ui_smoke_test.dart' show ch, fakeNative, fakeRoadData, makeStore, roadsFixture;
 
 final _env = Platform.environment;
 final _out = _env['SHOTS_DIR'] ?? '/tmp/benwo_shots';
@@ -67,7 +62,6 @@ void main() {
   setUpAll(() async {
     if (skip) return;
     RuleBook.use(File('assets/rulebook.json').readAsStringSync());
-    Tips.use(File('assets/tips.json').readAsStringSync());
     final sc = ['$_fonts/NotoSansSC-Regular.otf', '$_fonts/NotoSansSC-Bold.otf'];
     for (final fam in ['Roboto', 'NotoSansSC', '.SF Pro Text', '.SF UI Text', '.SF Pro Display', 'FlutterTest']) {
       await _loadFont(fam, sc);
@@ -87,45 +81,69 @@ void main() {
     tester.view.physicalSize = Size(1080, tall ? 2340 * 3 : 2340);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
+    // 测试环境没有状态栏，这里假装有一条
+    tester.view.padding = const FakeViewPadding(top: 96, bottom: 72);
+    addTearDown(tester.view.resetPadding);
     final s = makeStore();
-    final pages = <String, Widget>{
-      '01_home_today': HomeShell(store: s),
-      '02_today': Scaffold(body: SafeArea(child: TodayPage(store: s, onRoll: () {}))),
-      '03_plan': Scaffold(body: SafeArea(child: PlanPage(store: s))),
-      '04_guard': Scaffold(body: SafeArea(child: GuardPage(store: s))),
-      '05_growth': Scaffold(body: SafeArea(child: GrowthPage(store: s))),
-      '06_report': Scaffold(body: SafeArea(child: ReportPage(store: s))),
-      '07_me': MePage(store: s, page: true),
-      '08_focus': FocusPage(store: s, task: s.goals.first.plan!.days.last.tasks.first),
-      '09_urge': UrgePage(store: s),
-      '10_rules': RulesPage(store: s),
-      '11_library': const LibraryPage(),
-      '12_blank': PracticePage(store: s, mode: 'blank'),
-      '13_share': ShareCardPage(store: s),
-      '14_countdown': CountdownPage(store: s),
-      '15_meet': MeetPage(store: s, who: '王同学'),
+    final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
+    final n = DateTime.now();
+    int hm(int h) => h.clamp(0, 23);
+    // 三张图：白天、夜里、有事要做。用作息把「现在」固定成白天或夜里
+    AppStore day() => makeStore()..profile = Profile(sleep: '${hm((n.hour + 8) % 24)}:00', wake: '${hm((n.hour + 20) % 24)}:00');
+    AppStore night() => makeStore()..profile = Profile(sleep: '${n.hour}:00', wake: '${(n.hour + 2) % 24}:00');
+    final pages = <String, (Widget Function(), Map<String, dynamic>, List<String>)>{
+      '01_setup1': (() => SetupPage(store: makeStore()), roadsFixture(), const []),
+      '02_setup2': (() => SetupPage(store: makeStore()), roadsFixture(), const ['开始']),
+      '03_setup3': (() => SetupPage(store: makeStore()), roadsFixture(), const ['开始', '下一步']),
+      '04_setup4': (() => SetupPage(store: makeStore()), roadsFixture(), const ['开始', '下一步', '下一步']),
+      '05_setup5': (() => SetupPage(store: makeStore()), roadsFixture(), const ['开始', '下一步', '下一步', '下一步']),
+      '06_now_day': (() => HomeShell(store: day()), roadsFixture(), const []),
+      '07_now_night': (() => HomeShell(store: night()), roadsFixture('observe'), const []),
+      '08_now_avoid': (() => HomeShell(store: day()), roadsFixture('swap', {'start': at, 'end': at + 3600000, 'on': false})..['line'] = '有事还没做，只写 2 分钟就算开始。', const []),
+      '09_road': (() => RoadPage(store: s, road: 'bored'), roadsFixture(), const []),
+      '10_mine': (() => HomeShell(store: s), roadsFixture(), const ['我']),
+      '11_scroll_apps': (() => ScrollAppsPage(store: s), roadsFixture(), const []),
+      '12_guard': (() => GuardPage(store: s), roadsFixture(), const []),
+      '13_focus': (() => FocusPage(store: s, task: s.goals.first.plan!.days.last.tasks.first), roadsFixture(), const []),
+      '14_plan': (() => PlanPage(store: s), roadsFixture(), const []),
     };
     final only = _env['SHOTS_ONLY']?.split(',');
     final key = GlobalKey();
     for (final e in pages.entries.where((e) => only == null || only.any((o) => e.key.startsWith(o)))) {
+      final (build, data, taps) = e.value;
+      fakeRoadData = data;
+      await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(RepaintBoundary(
         key: key,
-        child: MaterialApp(debugShowCheckedModeBanner: false, theme: withFont(buildTheme(_env['SHOTS_DARK'] == '1' ? Brightness.dark : Brightness.light)), home: e.value),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: withFont(buildTheme(Brightness.dark)),
+          builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(double.parse(_env['SHOTS_SCALE'] ?? '1'))), child: child!),
+          home: build(),
+        ),
       ));
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 300));
+      Future<void> settle() async {
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+      }
+
+      await settle();
+      for (final t in taps) {
+        await tester.tap(find.text(t).last);
+        await settle();
       }
       // 图片是异步解码的：真等一会儿再画几帧
       for (var i = 0; i < 3; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
         await tester.pump(const Duration(milliseconds: 100));
       }
-      tester.takeException();
+      expect(tester.takeException(), isNull, reason: e.key);
       await tester.runAsync(() async {
         final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         final img = await b.toImage(pixelRatio: 3.0);
-        final data = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('$_out/${e.key}${tall ? '_tall' : ''}${_env['SHOTS_DARK'] == '1' ? '_dark' : ''}.png').writeAsBytesSync(data!.buffer.asUint8List());
+        final png = await img.toByteData(format: ui.ImageByteFormat.png);
+        File('$_out/${e.key}${tall ? '_tall' : ''}.png').writeAsBytesSync(png!.buffer.asUint8List());
       });
       debugPrint('截好：${e.key}');
     }

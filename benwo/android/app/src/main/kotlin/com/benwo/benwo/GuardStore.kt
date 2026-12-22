@@ -30,7 +30,6 @@ class GuardStore(ctx: Context) {
     }
     fun isGuarded(p: String) = guarded().contains(p)
     fun label(p: String): String = config().optJSONObject("labels")?.optString(p, "")?.takeIf { it.isNotEmpty() } ?: p
-    fun mode(): String = config().optString("mode", "auto")
     fun adultBlock() = config().optBoolean("adultBlock", true)
     fun sampleOn() = config().optBoolean("sample", true)
     fun nsfwImage() = config().optBoolean("nsfwImage", true)
@@ -63,34 +62,13 @@ class GuardStore(ctx: Context) {
     fun brain(): JSONObject = config().optJSONObject("brain") ?: JSONObject()
     fun remind(): JSONObject = config().optJSONObject("remind") ?: JSONObject()
     fun profile(): JSONObject = config().optJSONObject("profile") ?: JSONObject()
-    fun aiTighten(): String = sp.getString("aiTighten", "normal") ?: "normal"
 
-    // ---------- 自控规则：每日额度、连续使用、屏蔽页面 ----------
-    fun limitFor(cat: String): Int = config().optJSONObject("limits")?.optInt(cat, 0) ?: 0
-    fun contPlay(): Int = config().optInt("contPlay", 0)
-    fun contRest(): Int = config().optInt("contRest", 10).coerceAtLeast(1)
+    // ---------- 屏蔽页面 ----------
     fun pageRules(p: String): List<String> {
         val a = config().optJSONArray("pages") ?: return emptyList()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("pkg") == p }
             .map { it.optString("word").trim() }.filter { it.isNotEmpty() }
     }
-    fun restUntil(): Long = sp.getLong("restUntil", 0L)
-    fun setRest(until: Long, rule: String = "rest") = sp.edit().putLong("restUntil", until).putString("restRule", rule).apply()
-    /** 这次休息是哪条规则定的（rest 连续刷 / night 深夜） */
-    fun restRule(): String = sp.getString("restRule", "rest") ?: "rest"
-
-    /** 今天这个类别一共用了几分钟（按 30 秒一次的记录算） */
-    fun todayCatMinutes(cat: String): Int = synchronized(lock) {
-        val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-        val u = obj("usage")
-        var secs = 0
-        for (k in u.keys()) if (k.startsWith(day)) secs += u.optJSONObject(k)?.optInt(cat, 0) ?: 0
-        secs / 60
-    }
-
-    /** 连续刷了几分钟（短视频、信息流、视频、游戏、购物算在一起；中间断开超过 2 分钟就重新算） */
-    fun junkStreakMinutes(junk: Set<String>): Int = streakOf(junk)
-
     /** 这几类连续用了几分钟（换着 App 用也算连续；中间断开超过 2 分钟就重新算） */
     fun streakOf(cats: Set<String>): Int = synchronized(lock) {
         val r = arr("recent")
@@ -146,71 +124,15 @@ class GuardStore(ctx: Context) {
     fun openGuard(minutes: Int) = sp.edit().putLong("guardOpen", System.currentTimeMillis() + minutes * 60_000L).apply()
     fun guardOpen(): Boolean = sp.getLong("guardOpen", 0L) > System.currentTimeMillis()
 
-    // ---------- 「这次拦错了」：这条规则对这个 App 停一会儿 ----------
-    fun exempt(rule: String, p: String, minutes: Int) =
-        sp.edit().putLong("ex_${rule}_$p", System.currentTimeMillis() + minutes * 60_000L).apply()
-    fun exempted(rule: String, p: String): Boolean = sp.getLong("ex_${rule}_$p", 0L) > System.currentTimeMillis()
-
-    /** 今天点了几次「拦错了」 */
-    fun wrongToday(): Int = synchronized(lock) {
-        val day = today()
-        val a = arr("events")
-        var n = 0
-        for (i in 0 until a.length()) {
-            val o = a.optJSONObject(i) ?: continue
-            if (o.optString("kind") == "wrong" && SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(o.optLong("t"))) == day) n++
-        }
-        n
-    }
-
     // ---------- 成人内容：识别到以后，这个 App 一段时间打不开 ----------
     fun block(p: String, minutes: Int) = sp.edit().putLong("block_$p", System.currentTimeMillis() + minutes * 60_000L).apply()
     fun blockedUntil(p: String): Long = sp.getLong("block_$p", 0L)
-
-    /** 当前允许的最严厉程度：loose 最多「等一等」，normal 最多「写理由」，strict 可以锁住 */
-    fun strictness(): String = when (mode()) {
-        "loose", "normal", "strict" -> mode()
-        else -> aiTighten()
-    }
 
     // ---------- 临时放行 ----------
     fun allow(p: String, minutes: Int, reason: String = "") =
         sp.edit().putLong("allow_$p", System.currentTimeMillis() + minutes * 60_000L).putString("why_$p", reason).apply()
     fun isAllowed(p: String) = sp.getLong("allow_$p", 0L) > System.currentTimeMillis()
-    /** 放行时间到了以后过了几分钟（没放行过、还在放行中、或者到期超过 2 小时：-1） */
-    fun returnedMinutes(p: String): Int {
-        val until = sp.getLong("allow_$p", 0L)
-        val now = System.currentTimeMillis()
-        if (until == 0L || now < until || now - until > 2 * HOUR) return -1
-        return ((now - until) / 60_000L).toInt()
-    }
     fun allowReason(p: String): String = if (isAllowed(p)) sp.getString("why_$p", "") ?: "" else ""
-
-    // ---------- 打开次数和拦截级别 ----------
-    /** 记一次打开，返回这个 App 一小时内被打开的次数 */
-    fun logAttempt(p: String): Int = synchronized(lock) {
-        val now = System.currentTimeMillis()
-        val a = arr("attempts")
-        val out = JSONArray()
-        for (i in 0 until a.length()) {
-            val o = a.optJSONObject(i) ?: continue
-            if (now - o.optLong("t") < HOUR) out.put(o)
-        }
-        out.put(JSONObject().put("p", p).put("t", now))
-        sp.edit().putString("attempts", out.toString()).apply()
-        var n = 0
-        for (i in 0 until out.length()) if (out.optJSONObject(i)?.optString("p") == p) n++
-        n
-    }
-
-    /** 拦截级别 1~4：基础松紧 + 一小时内反复打开 + 今天任务落后 */
-    fun level(attempts: Int): Int {
-        var l = when (strictness()) { "loose" -> 1; "strict" -> 3; else -> 2 }
-        if (attempts >= 3) l++
-        if (attempts >= 6) l++
-        if (goal().optBoolean("behind", false)) l++
-        return l.coerceIn(1, 4)
-    }
 
     // ---------- 用量 ----------
     fun addUsage(p: String, cat: String, secs: Int) = synchronized(lock) {
@@ -305,7 +227,7 @@ class GuardStore(ctx: Context) {
             if (now - o.optLong("t") > HOUR) continue
             o.optString("rule").takeIf { it.isNotEmpty() && it != "open" }?.let { rules.put(it, rules.optInt(it) + 1) }
             when (o.optString("kind")) {
-                "open", "brain" -> opens++
+                "road" -> opens++
                 "adult" -> adult++
                 "pass" -> if (o.optString("reason").isNotEmpty()) reasons.put(o.optString("reason"))
             }
@@ -335,7 +257,7 @@ class GuardStore(ctx: Context) {
     fun addAnalysis(e: JSONObject) = synchronized(lock) {
         val a = arr("analyses")
         a.put(e.put("t", System.currentTimeMillis()))
-        sp.edit().putString("analyses", tail(a, 72).toString()).putString("aiTighten", e.optString("tighten", "normal")).apply()
+        sp.edit().putString("analyses", tail(a, 72).toString()).apply()
     }
 
     fun addBrainLog(e: JSONObject) = synchronized(lock) {
@@ -480,7 +402,6 @@ class GuardStore(ctx: Context) {
             .put("analyses", arr("analyses"))
             .put("brainLog", bl)
             .put("endedLocks", obj("endedLocks"))
-            .put("aiTighten", aiTighten())
             .toString()
     }
 

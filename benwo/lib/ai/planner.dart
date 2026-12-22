@@ -173,10 +173,10 @@ $_format''';
         days: normDays(j['days'], t, 3),
       );
       if (g.plan!.weeks.isEmpty) g.plan!.weeks = templateWeeks(g);
-      return PlanResult('计划做好了，今天的任务在「今天」页。', true);
+      return PlanResult('计划做好了，今天的任务在「目标和计划」里。', true);
     } catch (e) {
       g.plan = templatePlan(s, g, t);
-      return PlanResult('$e。已先用内置模板排好计划，填好 AI 设置后可以在「计划」页重新排。', false);
+      return PlanResult('$e。已先用内置模板排好计划，填好 AI 设置后可以在「目标和计划」里重新排。', false);
     }
   }
 

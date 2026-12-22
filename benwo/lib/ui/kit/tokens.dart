@@ -1,88 +1,49 @@
-// 设计系统的「数值」：颜色、玻璃、阴影、圆角、字号、动效。所有页面从这里取，改一处全 App 跟着变。
-// 风格：高级 Apple 质感——暖白画布、磨砂玻璃卡片、柔和的影棚光、立体的 3D 主视觉。
+// 设计系统的「数值」：颜色、圆角、字号、动效。所有页面从这里取，改一处全 App 跟着变。
+// 风格：只有深色——石墨底、钛灰卡片、冰白文字，银色做强调。
 import 'package:material_ui/material_ui.dart';
 
-const kRed = Color(0xFFFF4A1C); // 主色：暖橙红
-const kRedLight = Color(0xFFFF7A4D); // 主色渐变的亮端
-const kGood = Color(0xFF2E9D5B); // 点缀绿：完成、营养
-const kNeutral = Color(0xFF5B6478);
-const kCyan = Color(0xFF5BE3FF); // 科技感点缀：数据、发光边
+const kAccent = Color(0xFFDFF1FB); // 强调色：冰银（文字、图标、选中）
+const kGood = Color(0xFFC6CBD1); // 完成、营养
+const kNeutral = Color(0xFF6B7178);
+const kDanger = Color(0xFFFF8A7A); // 只给删除这类收不回来的操作和出错提示
+const kOnAccent = Color(0xFF0D0F11); // 银色底上的字
+const kSilver = [Color(0xFFFFFFFF), Color(0xFFD4D9DE)]; // 主按钮的银色渐变
 
-/// 一套颜色和材质（浅色、深色各一套），挂在 Theme 上：Bw.of(context)
+/// 一套颜色，挂在 Theme 上：Bw.of(context)
 @immutable
 class Bw extends ThemeExtension<Bw> {
-  final bool dark;
-  final Color canvasTop, canvasBottom; // 画布上下渐变
+  final Color canvas; // 页面底色
+  final Color card, border; // 卡片和 1px 描边
   final Color ink, ink2, ink3; // 文字：主要 / 次要 / 更淡
   final Color hairline; // 分隔线
-  final Color glassTop, glassBottom; // 玻璃卡片的填充（上亮下暗一点）
-  final Color edgeTop, edgeBottom; // 玻璃边缘的高光描边
-  final Color shadowFar, shadowNear; // 两层阴影：远处柔、近处实
   final Color fill; // 输入框、进度条底色这类「凹进去」的面
   final Color chip; // 小胶囊的底
 
   const Bw({
-    required this.dark,
-    required this.canvasTop,
-    required this.canvasBottom,
+    required this.canvas,
+    required this.card,
+    required this.border,
     required this.ink,
     required this.ink2,
     required this.ink3,
     required this.hairline,
-    required this.glassTop,
-    required this.glassBottom,
-    required this.edgeTop,
-    required this.edgeBottom,
-    required this.shadowFar,
-    required this.shadowNear,
     required this.fill,
     required this.chip,
   });
 
-  // 浅色：苹果系统分组底色 #F2F2F7 + 纯白卡片；文字是苹果的黑和系统灰
-  static const light = Bw(
-    dark: false,
-    canvasTop: Color(0xFFF2F2F7),
-    canvasBottom: Color(0xFFF2F2F7),
-    ink: Color(0xFF000000),
-    ink2: Color(0xFF8E8E93),
-    ink3: Color(0xFFC7C7CC),
-    hairline: Color(0x1F3C3C43),
-    glassTop: Color(0xFFFFFFFF),
-    glassBottom: Color(0xFFFFFFFF),
-    edgeTop: Color(0x00FFFFFF),
-    edgeBottom: Color(0x00FFFFFF),
-    shadowFar: Color(0x0A000000),
-    shadowNear: Color(0x05000000),
-    fill: Color(0x14787880),
-    chip: Color(0x14787880),
-  );
-
-  // 科幻深色（现在唯一的样子）：深空黑底 + 半透明玻璃面板 + 冷青色发光描边
   static const darkSet = Bw(
-    dark: true,
-    canvasTop: Color(0xFF070A12),
-    canvasBottom: Color(0xFF020306),
-    ink: Color(0xFFF4F7FB),
-    ink2: Color(0xFF8C96A8),
-    ink3: Color(0xFF4A5263),
-    hairline: Color(0x1F9FE8FF),
-    glassTop: Color(0x1AB4DCFF),
-    glassBottom: Color(0x0A80B4FF),
-    edgeTop: Color(0x8C8FE6FF),
-    edgeBottom: Color(0x148FE6FF),
-    shadowFar: Color(0x2600C8FF),
-    shadowNear: Color(0x00000000),
-    fill: Color(0x1A9FE8FF),
-    chip: Color(0x149FE8FF),
+    canvas: Color(0xFF0B0C0E),
+    card: Color(0xFF15171A),
+    border: Color(0xFF2B2E33),
+    ink: Color(0xFFF1F3F5),
+    ink2: Color(0xFFA4AAB2),
+    ink3: Color(0xFF6B7178),
+    hairline: Color(0xFF2B2E33),
+    fill: Color(0xFF23262B),
+    chip: Color(0xFF1F2226),
   );
 
-  static Bw of(BuildContext c) => Theme.of(c).extension<Bw>() ?? light;
-
-  List<BoxShadow> get cardShadows => [
-        BoxShadow(color: shadowFar, blurRadius: 34, offset: const Offset(0, 16), spreadRadius: -6),
-        BoxShadow(color: shadowNear, blurRadius: 8, offset: const Offset(0, 2)),
-      ];
+  static Bw of(BuildContext c) => Theme.of(c).extension<Bw>() ?? darkSet;
 
   @override
   Bw copyWith() => this;

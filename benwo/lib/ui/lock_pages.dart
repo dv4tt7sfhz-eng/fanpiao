@@ -1,8 +1,9 @@
 // 锁机：专注（番茄钟式，一次只做一件事）、见面模式（和人在一起时放下手机）、定时锁机（比如睡觉、上课）。
 // 安卓：开始后，除了允许的 App 和电话、短信、闹钟，别的都打不开（由无障碍服务拦截）。
-// iPhone：开始后锁住你在「守护」里选的 App，结束后打开「本我」解锁。
+// iPhone：开始后锁住你在「守护和权限」里选的 App，结束后打开「本我」解锁。
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
@@ -156,7 +157,7 @@ class _FocusPageState extends State<FocusPage> {
           const SectionLabel('专注时还能用的 App'),
           GroupList(children: [
             GroupRow(
-              leading: const Icon3D('icon_apps', fallback: Icons.apps_rounded, size: 36),
+              leading: const Icon(CupertinoIcons.square_grid_2x2, color: kAccent),
               title: allowText,
               onTap: _pick,
             ),
@@ -165,7 +166,7 @@ class _FocusPageState extends State<FocusPage> {
         if (Guard.ios)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text('iPhone 上会锁住你在「守护」里选的 App，结束后打开「本我」就会解锁。', style: Tx.footnote.copyWith(color: c.ink2)),
+            child: Text('iPhone 上会锁住你在「守护和权限」里选的 App，结束后打开「本我」就会解锁。', style: Tx.footnote.copyWith(color: c.ink2)),
           ),
         const SizedBox(height: R.gap),
         Glass(
@@ -247,14 +248,14 @@ class _MeetPageState extends State<MeetPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('见面模式')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
-        const Center(child: Hero3D('meet_bubbles', size: 200, fallback: GlassToken(icon: Icons.forum_rounded, size: 110))),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 22), child: Icon(CupertinoIcons.person_2, size: 64, color: kAccent)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Text('和朋友、家人见面时打开它：手机会先锁住，只留下付款、地图、相机。面对面能看到表情、听到语气，这是文字和视频给不了的；常和人见面，也是保护大脑、对抗孤独和焦虑最有效的方法之一。',
               textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink2)),
         ),
         const SizedBox(height: 10),
-        Center(child: Pill('这周见面 ${week['meetCount']} 次 · 一共 ${week['meetMin']} 分钟', icon: Icons.favorite_rounded, color: kRed, filled: true)),
+        Center(child: Pill('这周见面 ${week['meetCount']} 次 · 一共 ${week['meetMin']} 分钟', color: kAccent, filled: true)),
         const SectionLabel('和谁见面'),
         TextField(controller: who, decoration: const InputDecoration(hintText: '名字（可以不写）')),
         if (s.people.isNotEmpty) ...[
@@ -273,7 +274,7 @@ class _MeetPageState extends State<MeetPage> {
           const SectionLabel('见面时还能用的 App'),
           GroupList(children: [
             GroupRow(
-              leading: const Icon3D('icon_apps', fallback: Icons.apps_rounded, size: 36),
+              leading: const Icon(CupertinoIcons.square_grid_2x2, color: kAccent),
               title: allowText.isEmpty ? '只有电话、短信、闹钟' : allowText,
               onTap: _pick,
             ),
@@ -393,7 +394,7 @@ class _SessionPageState extends State<SessionPage> {
     await _unshieldIfAuto(s);
     await st.save();
     if (!mounted) return;
-    toast(context, s.kind == 'meet' ? '记下了。和人在一起的时间，是给大脑最好的营养。' : '完成一次专注！起来走一走，喝口水。');
+    toast(context, s.kind == 'meet' ? '记下了。和人在一起的时间，是给大脑最好的营养。' : '完成一次专注。起来走一走，喝口水。');
     Navigator.of(context).pop();
   }
 
@@ -438,7 +439,7 @@ class _SessionPageState extends State<SessionPage> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: FocusRing(
               size: 280,
-              color: resting ? kGood : kRed,
+              color: resting ? kGood : kAccent,
               progress: over ? 1 : _progress(s, nowMs, ph),
               center: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(over ? '时间到' : clock, style: Tx.number(over ? 40 : 52, color: resting ? kGood : Bw.of(context).ink)),
@@ -448,7 +449,7 @@ class _SessionPageState extends State<SessionPage> {
           ),
         ),
         if (resting) ...[
-          const Muted('休息时间，手机没有锁。起来走一走、喝口水、看看远处；别刷短视频，那不算休息。到点会提醒你回来。'),
+          const Muted('休息时间，手机没有锁。起来走一走、喝口水、看看远处。短视频不算休息。到点会提醒你回来。'),
           const SizedBox(height: 12),
           const LockTipCard(rule: 'studyBreak'),
           const SizedBox(height: 24),
@@ -462,7 +463,7 @@ class _SessionPageState extends State<SessionPage> {
             const H2('背景声'),
             Wrap(
                 spacing: 8,
-                children: const {'off': '不要', 'white': '白噪音', 'pink': '雨声', 'brown': '海浪'}
+                children: const {'off': '安静', 'white': '白噪音', 'pink': '雨声', 'brown': '海浪'}
                     .entries
                     .map((e) => ChoiceChip(label: Text(e.value), selected: noise == e.key, onSelected: (_) => _noise(e.key)))
                     .toList()),
@@ -491,10 +492,6 @@ class _SessionPageState extends State<SessionPage> {
           TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: meet ? '记一句今天聊了什么（可以不写）' : '记一句收获（可以不写）')),
           const SizedBox(height: 12),
           FilledButton(onPressed: () => _finish(s), child: const Text('记下来')),
-          if (!meet) ...[
-            const SizedBox(height: 6),
-            const Muted('记下来以后，可以在「成长」页生成专注分享卡。'),
-          ],
         ],
       ]),
     );

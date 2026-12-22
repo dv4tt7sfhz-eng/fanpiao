@@ -43,6 +43,9 @@ class AppStore extends ChangeNotifier {
   int tipShift = 0;
   bool onboardDone = false;
 
+  /// 「三条路」的第一次设置做过没有
+  bool roadsReady = false;
+
   /// 冷静期里还没生效的改松（到点自动生效，可以撤回）
   List<PendingChange> pendingGuard = [];
 
@@ -52,9 +55,6 @@ class AppStore extends ChangeNotifier {
   /// 这次保存有几处改松被放进了冷静期（给界面提示用）
   int justDelayed = 0;
 
-  /// 规则自动调松紧：哪天跑过、调了什么（最近 30 条）、哪天的提示看过了
-  String adaptDay = '', adaptSeen = '';
-  List<Map<String, dynamic>> adaptLog = [];
   int lastBackup = 0;
 
   /// 本地大脑是否可以用（模型已下载并打开）；由「本地大脑」页面刷新
@@ -108,10 +108,8 @@ class AppStore extends ChangeNotifier {
     retestDays = m['retestDays'] is int ? m['retestDays'] as int : 60;
     tipShift = m['tipShift'] is int ? m['tipShift'] as int : 0;
     onboardDone = m['onboardDone'] == true;
+    roadsReady = m['roadsReady'] == true;
     pendingGuard = (m['pendingGuard'] is List ? m['pendingGuard'] as List : []).whereType<Map>().map(PendingChange.fromJson).toList();
-    adaptDay = '${m['adaptDay'] ?? ''}';
-    adaptSeen = '${m['adaptSeen'] ?? ''}';
-    adaptLog = (m['adaptLog'] is List ? m['adaptLog'] as List : []).whereType<Map>().map((e) => e.map((k, v) => MapEntry('$k', v))).toList();
     lastBackup = m['lastBackup'] is int ? m['lastBackup'] as int : 0;
   }
 
@@ -138,10 +136,8 @@ class AppStore extends ChangeNotifier {
         'retestDays': retestDays,
         'tipShift': tipShift,
         'onboardDone': onboardDone,
+        'roadsReady': roadsReady,
         'pendingGuard': pendingGuard.map((p) => p.toJson()).toList(),
-        'adaptDay': adaptDay,
-        'adaptSeen': adaptSeen,
-        'adaptLog': adaptLog,
         'lastBackup': lastBackup,
       };
 
@@ -159,11 +155,19 @@ class AppStore extends ChangeNotifier {
       Cooldown.put(cur, p.path, p.value);
     }
     pendingGuard.removeWhere((p) => p.at <= now);
+    // 名单还有改动在等的时候又改了名单：把这次的增减也记到等着的那一条上，到点生效时才不会丢
+    pendingGuard = [for (final p in pendingGuard) Cooldown.follow(p, snap, cur)];
     final hours = snap['coolHours'] is int ? snap['coolHours'] as int : 0;
     if (hours > 0) {
       await RuleBook.all();
       final d = Cooldown.split(snap, cur, now + hours * 3600000);
-      for (final p in d) {
+      for (var p in d) {
+        // 名单类的改动要和还没生效的那一条合起来，否则后改的会把先改的挤掉
+        for (final x in pendingGuard.where((x) => x.path == p.path && (p.path == 'skipApps' || p.path == 'packages'))) {
+          final a = x.value is List ? x.value as List : const [], n = p.value is List ? p.value as List : const [];
+          final v = p.path == 'skipApps' ? {...a, ...n}.toList() : n.where(a.contains).toList();
+          p = PendingChange(p.path, v, p.at, p.desc);
+        }
         pendingGuard.removeWhere((x) => x.path == p.path);
         pendingGuard.add(p);
       }
@@ -176,6 +180,37 @@ class AppStore extends ChangeNotifier {
   Future<void> revokePending(PendingChange p) async {
     pendingGuard.remove(p);
     await save();
+  }
+
+  /// 冷静期里：这个 App 什么时候起不算「刷的 App」了（没有在等就是 null）
+  int? leavingAt(String pkg) {
+    for (final p in pendingGuard) {
+      final v = p.value is List ? p.value as List : const [];
+      if (p.path == 'skipApps' && v.contains(pkg) && !guard.skipApps.contains(pkg)) return p.at;
+      if (p.path == 'packages' && !v.contains(pkg) && guard.packages.contains(pkg)) return p.at;
+    }
+    return null;
+  }
+
+  /// 又想把它算回去：从还没生效的改动里拿出来（改严，马上算数）
+  void keepScrolling(String pkg) {
+    bool same(List a, List b) => a.length == b.length && a.every(b.contains);
+    for (var i = pendingGuard.length - 1; i >= 0; i--) {
+      final p = pendingGuard[i];
+      if (p.path != 'skipApps' && p.path != 'packages') continue;
+      final v = [...(p.value is List ? p.value as List : const [])];
+      final cur = p.path == 'skipApps' ? guard.skipApps : guard.packages;
+      if (p.path == 'skipApps') {
+        v.remove(pkg);
+      } else if (cur.contains(pkg) && !v.contains(pkg)) {
+        v.add(pkg);
+      }
+      if (same(v, cur)) {
+        pendingGuard.removeAt(i);
+      } else {
+        pendingGuard[i] = PendingChange(p.path, v, p.at, p.desc);
+      }
+    }
   }
 
   Future<void> save() async {
@@ -208,10 +243,13 @@ class AppStore extends ChangeNotifier {
     }
     final key = llm.apiKey;
     final old = _toMap();
+    final ready = roadsReady;
     try {
+      if (m['goals'] is! List) throw const FormatException('备份里没有数据');
       _fromMap(m);
+      // 旧版本的备份里没有这一项，做过的设置不用再做一遍
+      roadsReady = roadsReady || ready;
       if (llm.apiKey.isEmpty) llm.apiKey = key;
-      if ((goals.isEmpty)) throw const FormatException('备份里没有目标');
     } catch (e) {
       _fromMap(old);
       return '恢复失败：${'$e'.replaceFirst('FormatException: ', '')}';

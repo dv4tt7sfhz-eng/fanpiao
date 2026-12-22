@@ -1,7 +1,6 @@
 // 信息饮食「体检报告」：统计安卓端记录的用量，交给 AI 写成每周报告；没有 AI 时按规则生成。
 import '../core/dates.dart';
 import '../core/models.dart';
-import '../core/rulebook.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'llm.dart';
@@ -57,20 +56,31 @@ class Reporter {
     return '目标：${g.title}；近7天任务完成 $done/$total；本周目标：${w?.target ?? '无'}';
   }
 
+  /// 三条路这周的次数和时段（发给 AI 的就这些，不带具体 App）
+  static String _roadText(Map<String, dynamic> roads) {
+    final list = roads['roads'] is List ? (roads['roads'] as List).whereType<Map>() : const <Map>[];
+    if (list.isEmpty) return '没有数据';
+    final out = [
+      for (final r in list)
+        () {
+          final w = r['week'] is Map ? r['week'] as Map : const {};
+          return '${r['name']}：自己走 ${w['self'] ?? 0} 次、走新路 ${w['new'] ?? 0} 次、离开 ${w['left'] ?? 0} 次、走旧路 ${w['old'] ?? 0} 次';
+        }()
+    ];
+    final rhythm = roads['rhythm'] is List ? roads['rhythm'] as List : const [];
+    final slots = [
+      for (var i = 0; i < rhythm.length; i++)
+        if (rhythm[i] is List && (rhythm[i] as List).any((x) => x is int && x > 0)) '${i * 2}~${i * 2 + 2}点 ${(rhythm[i] as List).whereType<int>().fold(0, (a, b) => a + b)} 次'
+    ];
+    return '${out.join('；')}${slots.isEmpty ? '' : '\n最近两周伸手的时段：${slots.join('、')}'}';
+  }
+
   static Future<(WeeklyReport, String)> weekly(AppStore s, Map<String, dynamic> data) async {
     final t = todayStr();
     final st = sum(data, addDays(t, -6), t);
     final ev = events(data, DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch);
-    final intercepts = ev.where((e) => e['kind'] == 'open').length;
     final adult = ev.where((e) => e['kind'] == 'adult').length;
-    await RuleBook.all();
-    final fired = <String, int>{};
-    for (final e in ev) {
-      final r = '${e['rule'] ?? ''}';
-      if (r.isNotEmpty && r != 'open' && e['kind'] != 'wrong') fired[r] = (fired[r] ?? 0) + 1;
-    }
-    final wrongN = ev.where((e) => e['kind'] == 'wrong').length;
-    final firedText = (fired.entries.toList()..sort((a, b) => b.value - a.value)).map((e) => '${RuleBook.byId(e.key)?.name ?? e.key} ${e.value} 次').join('、');
+    final roads = await Guard.roads();
     final perDay = List.generate(7, (i) {
       final d = addDays(t, -6 + i);
       final x = sum(data, d, d);
@@ -78,23 +88,12 @@ class Reporter {
     }).join('\n');
     final cats = st.byCat.entries.where((e) => e.value > 0).map((e) => '${categoryNames[e.key] ?? e.key}${e.value}分钟').join('、');
     final w = s.weekStats();
-    final brainLog = (data['brainLog'] is List ? data['brainLog'] as List : []).whereType<Map>().where((e) => (e['t'] is int ? e['t'] as int : 0) >= DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch).toList();
-    final brainStops = brainLog.where((e) => e['action'] == 'wait' || e['action'] == 'reason' || e['action'] == 'lock').length;
-    final usage = data['screen'] is Map ? data['screen'] as Map : const {};
-    final screen = usage['days'] is List
-        ? (usage['days'] as List).whereType<Map>().map((d) => '${d['date']}：${d['total']}分钟，拿起手机${d['pickups']}次').join('；')
-        : '';
-    final moods = s.reviews.take(7).map((r) => r.mood).toList();
     final user = '''请根据用户这一周的「信息饮食」数据写一份体检报告。把手机上看的内容当成吃的东西：学习、阅读是营养；短视频、刷信息流、游戏、长视频、购物是垃圾食品；聊天、工具、新闻是中性。
 【近7天每天】
 $perDay
 【各类别合计】${cats.isEmpty ? '没有数据' : cats}
-【拦截】被拦下 $intercepts 次；识别到成人内容 $adult 次；本地大脑判断 ${brainLog.length} 次，其中拦下 $brainStops 次
-【脑科学锁机规则】${firedText.isEmpty ? '这周没有触发' : firedText}${wrongN > 0 ? '；用户说「拦错了」$wrongN 次' : ''}
-【屏幕使用时间】${screen.isEmpty ? '没有数据' : screen}
+【三条路】${_roadText(roads)}
 【目标情况】${_taskText(s)}
-【练习】专注 ${w['focusCount']} 次共 ${w['focusMin']} 分钟（完整做完 ${w['focusDone']} 次）；见面 ${w['meetCount']} 次共 ${w['meetMin']} 分钟；留白 ${w['blankMin']} 分钟；阅读 ${w['readMin']} 分钟；主动联系别人 ${w['talkCount']} 次；冲动冲浪 ${w['urgeCount']} 次${(w['urgeCount'] ?? 0) > 0 ? '（冲动平均降了 ${((w['urgeDrop10'] ?? 0) / 10).toStringAsFixed(1)} 分）' : ''}
-【习惯】近7天习惯完成率 ${w['habitRate']}%；每日小挑战完成 ${w['challengeDone']} 次；写了 ${w['reviewDays']} 天复盘${moods.isEmpty ? '' : '；最近的心情（1很差~5很好）：${moods.join('、')}'}
 要求：语气温和，不批评人，用简单的中文；advice 给3条下周最值得做的具体小改变，要和脑科学或心理学原理有关。
 只输出 JSON：{"score":0到100的整数,"title":"一句话结论","good":["做得好的地方"],"bad":["需要注意的地方"],"advice":["具体建议"]}''';
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -124,7 +123,7 @@ $perDay
             if ((w['meetMin'] ?? 0) > 0) '和人见面 ${w['meetMin']} 分钟。',
           ],
           bad: [if (st.junk > 0) '短视频、游戏这类内容一共 ${st.junk} 分钟。', if (adult > 0) '识别到 $adult 次成人内容。'],
-          advice: ['把最容易刷的 App 加进守护列表。', '每次被拦下时，选一个去处：留白一分钟或读十分钟。', '睡前一小时把手机放到床够不着的地方。'],
+          advice: ['看看「刷的 App」里有没有漏掉的。', '换路页出现时，先做那一个小动作。', '睡前一小时把手机放到床够不着的地方。'],
         ),
         '$e。已按规则生成报告。'
       );

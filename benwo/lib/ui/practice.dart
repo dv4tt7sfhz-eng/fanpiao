@@ -1,6 +1,7 @@
 // 拦住之后的「去处」：留白时间（练无聊耐受）和阅读阶梯（练深度阅读）。
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
@@ -84,10 +85,7 @@ class _PracticePageState extends State<PracticePage> {
     return Scaffold(
       appBar: AppBar(title: Text(blank ? '留白时间' : '阅读')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
-        Center(
-          child: Hero3D(blank ? 'blank_stones' : 'read_book',
-              size: 210, fallback: GlassToken(icon: blank ? Icons.spa_rounded : Icons.menu_book_rounded, size: 110, color: blank ? kGood : kRed)),
-        ),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 22), child: Icon(blank ? CupertinoIcons.circle : CupertinoIcons.book, size: 64, color: kAccent)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Text(
@@ -117,7 +115,7 @@ class _PracticePageState extends State<PracticePage> {
           Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(finished ? '时间到' : '$mm:$ss', style: Tx.number(finished ? 44 : 64, color: finished ? kRed : c.ink)),
+              child: Text(finished ? '时间到' : '$mm:$ss', style: Tx.number(finished ? 44 : 64, color: finished ? kAccent : c.ink)),
             ),
           ),
         if (running)

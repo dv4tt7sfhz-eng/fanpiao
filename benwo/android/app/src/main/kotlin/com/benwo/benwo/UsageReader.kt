@@ -85,6 +85,44 @@ object UsageReader {
         return JSONObject().put("granted", true).put("days", out)
     }
 
+    /** 最近几天，一天里哪几个小时刷得最多（系统只留几天的记录）：{granted, peaks:[{h, min}]} */
+    fun peaks(ctx: Context, days: Int = 7): JSONObject {
+        if (!granted(ctx)) return JSONObject().put("granted", false).put("peaks", JSONArray())
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val from = dayStart(days)
+        val to = dayStart(0)
+        val ms = LongArray(24)
+        val seen = HashSet<Long>()
+        val ev = usm.queryEvents(from, to)
+        val e = UsageEvents.Event()
+        var start = 0L
+        fun close(t: Long) {
+            var a = start
+            start = 0L
+            if (a == 0L) return
+            // 跨过整点的分到各自的小时里
+            while (a < t) {
+                val c = Calendar.getInstance().apply { timeInMillis = a }
+                val next = a - (a % 3_600_000L) + 3_600_000L
+                val b = minOf(t, next)
+                ms[c.get(Calendar.HOUR_OF_DAY)] += b - a
+                seen.add(a / 86_400_000L)
+                a = b
+            }
+        }
+        while (ev.hasNextEvent()) {
+            ev.getNextEvent(e)
+            when (e.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> { close(e.timeStamp); if (Classifier.categoryOf(e.packageName) in setOf("shortvideo", "feed", "video", "game")) start = e.timeStamp }
+                UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.SCREEN_NON_INTERACTIVE -> close(e.timeStamp)
+            }
+        }
+        val n = maxOf(1, seen.size)
+        val out = JSONArray()
+        ms.indices.sortedByDescending { ms[it] }.take(3).filter { ms[it] / n >= 60_000L }.forEach { out.put(JSONObject().put("h", it).put("min", (ms[it] / n / 60_000L).toInt())) }
+        return JSONObject().put("granted", true).put("peaks", out)
+    }
+
     private val labels = HashMap<String, String>()
     fun appLabel(ctx: Context, p: String): String = labels.getOrPut(p) {
         try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(p, 0)).toString() } catch (_: Exception) { p }

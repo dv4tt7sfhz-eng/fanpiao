@@ -82,7 +82,8 @@ dependencies {
     // 原生逻辑的单元测试（在电脑上模拟安卓运行）
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1") {
-        exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+        // 画图用的原生库很大，只有要截图（设了 ROAD_SHOTS）时才下载
+        if (System.getenv("ROAD_SHOTS") == null) exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
     }
     testImplementation("androidx.test:core:1.6.1")
 }
