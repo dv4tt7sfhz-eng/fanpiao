@@ -199,8 +199,8 @@ struct DrinksRow: View {
     let open: (Int) -> Void
 
     /// 喝水：钛与光里用青色（和钱的蓝分开）
-    static var blue: Color { Look.ti ? hx(0x64d2ff) : hx(0x6cb4ff) }
-    static let brown = hx(0xe0a46a)
+    static var blue: Color { Warm.tex ? Warm.water : Look.ti ? hx(0x64d2ff) : hx(0x6cb4ff) }
+    static var brown: Color { Warm.tex ? Warm.caf : hx(0xe0a46a) }
 
     var body: some View {
         let s = x.supp
@@ -276,7 +276,11 @@ struct DrinksSheet: View {
     @State private var tapped = 0
 
     /// 常见的含咖啡因饮料：每杯大约多少毫克（不同店差很多，可以自己填）；带食物 id 的热量也一起记上
-    struct Drink: Hashable { let n: String; let mg: Double; let food: String?; let sub: String }
+    struct Drink: Hashable {
+        let n: String; let mg: Double; let food: String?; let sub: String
+        /// 小图：有食物 id 的用它自己的；美式、浓缩用咖啡那张；茶、红牛、预锻炼粉没有合适的图，用刻字的小木牌
+        var art: String { food ?? (n == "美式" || n == "浓缩" ? "x_coffee" : "") }
+    }
     struct Idea: Hashable { let id: String; let n: String; var auto: String = "" }
     static let drinks: [Drink] = [
         Drink(n: "美式", mg: 150, food: nil, sub: "中杯 · 约 150 毫克"), Drink(n: "拿铁", mg: 150, food: "o_latte", sub: "中杯 · 热量也记上"),
@@ -290,7 +294,7 @@ struct DrinksSheet: View {
     private var x: DailyVM? { model.home?.x }
 
     var body: some View {
-        SheetFrame(title: "喝的和补剂", bg: "bg_drinks") {
+        SheetFrame(title: "喝的和补剂", bg: "bg_drinks", tex: "tx_reeded") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "水", height: 150)
             Picker("", selection: $tab) {
@@ -431,12 +435,16 @@ struct DrinksSheet: View {
                         if d.food != nil { model.say("记上了：\(d.n)，热量也算进了加餐") }
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(d.n).font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink)
-                        Text(d.sub).font(.system(size: 11.5)).foregroundStyle(PS.ink2).lineLimit(1)
+                    HStack(spacing: 10) {
+                        // 6.35 每种喝的前面放小图（没有专门图的用咖啡、可乐、奶茶那几张）
+                        if Warm.tex { FoodThumb(id: d.art, name: d.n, size: 34) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.n).font(.system(size: 16, weight: .bold)).foregroundStyle(PS.ink)
+                            Text(d.sub).font(.system(size: 11.5)).foregroundStyle(PS.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14).padding(.vertical, 11)
+                    .padding(.horizontal, 12).padding(.vertical, 11)
                     .solidCard(14)
                 }
                 .buttonStyle(.press(0.95))
@@ -620,7 +628,10 @@ struct DrinksSheet: View {
                 Text(s).font(.system(size: 11.5)).foregroundStyle(Palette.ink2)
             }
             .frame(maxWidth: .infinity).frame(height: 58)
-            .background(c.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background {
+                let s = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                if Warm.tex { WarmTexFill(name: "tx_reeded").brightness(0.05).clipShape(s) } else { s.fill(c.opacity(0.18)) }
+            }
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(c.opacity(0.35), lineWidth: 1))
         }
         .buttonStyle(.press(0.94))

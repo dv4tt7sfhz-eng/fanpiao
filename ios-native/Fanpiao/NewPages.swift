@@ -24,7 +24,7 @@ struct StockSheet: View {
     var body: some View {
         let items = (vm?.items ?? []).filter { filter == 0 || $0.low || $0.soon }
         let warm = Warm.tex
-        SheetFrame(title: L.stockTitle, bg: warm ? "bg_stock_w" : "bg_stock", tex: warm ? "tx_shelfback" : nil) {
+        SheetFrame(title: L.stockTitle, bg: "bg_stock", tex: "tx_shelfback") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "囤", height: warm ? 176 : 150)
             HStack(alignment: .bottom) {
@@ -132,7 +132,7 @@ private struct StockInSheet: View {
         let n = Double(count.replacingOccurrences(of: ",", with: ".")) ?? 0
         let t = Double(total.replacingOccurrences(of: ",", with: ".")) ?? 0
         let list = foods.filter { q.isEmpty || $0.n.contains(q) }.prefix(40)
-        SheetFrame(title: L.stockIn, tex: Warm.tex ? "tx_shelfback" : nil) {
+        SheetFrame(title: L.stockIn, tex: "tx_shelfback") {
             if let f = pick {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -147,7 +147,7 @@ private struct StockInSheet: View {
                     }
                     TextField(L.stockTotal, text: $total).keyboardType(.decimalPad)
                         .padding(.horizontal, 14).padding(.vertical, 10).glassCapsule(interactive: false)
-                    Text(L.stockUnit(n, t, f.p)).font(.subheadline.weight(.semibold)).foregroundStyle(pink)
+                    Text(L.stockUnit(n, t, f.p)).font(.subheadline.weight(.semibold)).foregroundStyle(Warm.tex ? Warm.amber : pink)
                     Button {
                         Task {
                             await model.stockIn(f.id, n, total: t)
@@ -207,7 +207,7 @@ private struct StockEditSheet: View {
     @State private var exp = Date().addingTimeInterval(5 * 86400)
 
     var body: some View {
-        SheetFrame(title: it.n, tex: Warm.tex ? "tx_shelfback" : nil) {
+        SheetFrame(title: it.n, tex: "tx_shelfback") {
             VStack(spacing: 14) {
                 Text("\(Fmt.one(n)) \(unitWord(it.u))").font(.system(size: 40, weight: .black)).monospacedDigit()
                 // 6.34 架子上只写还剩多少，每份多少钱、多少蛋白放这里
@@ -276,7 +276,7 @@ struct ValueSheet: View {
         let list = mode == 0
             ? all.filter { $0.p >= 1 }.sorted { $0.gpy > $1.gpy }
             : all.filter { $0.k > 0 }.sorted { $0.kpy > $1.kpy }
-        SheetFrame(title: L.valueTitle, bg: "bg_value") {
+        SheetFrame(title: L.valueTitle, bg: "bg_value", tex: "tx_kraft") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "¥", height: 150)
             Text(L.valueSub).font(.subheadline).foregroundStyle(Palette.ink2)
@@ -285,6 +285,10 @@ struct ValueSheet: View {
             }
             .pickerStyle(.segmented)
             if mode == 0, let sw = swap(all) { SwapCard(a: sw.0, b: sw.1).appear(0) }
+            if Warm.tex {
+                // 6.35 旧牛皮纸一行一样，右边是真的价签，前三名是旧铜币
+                ForEach(Array(list.prefix(30).enumerated()), id: \.element.id) { i, v in warmRow(i, v).appear(i) }
+            } else {
             ForEach(Array(list.prefix(30).enumerated()), id: \.element.id) { i, v in
                 HStack(spacing: 12) {
                     Text("\(i + 1)").font(.headline.weight(.heavy)).foregroundStyle(i < 3 ? pink : Palette.ink3).frame(width: 26)
@@ -292,7 +296,7 @@ struct ValueSheet: View {
                         HStack(spacing: 6) {
                             Text(v.n).font(.subheadline.weight(.bold))
                             if v.stocked {
-                                Text(L.valueCupboard).font(.caption2.weight(.bold)).foregroundStyle(pink)
+                                Text(L.valueCupboard).font(.caption2.weight(.bold)).foregroundStyle(Warm.tex ? Warm.amber : pink)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
                                     .background(Capsule().fill(Color(hex: 0x2a1214)))
                             }
@@ -309,10 +313,28 @@ struct ValueSheet: View {
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(i == 0 ? Color(hex: 0x2a1214) : Color.white.opacity(0.05)))
                 .appear(i)
             }
+            }
             Text(L.valueNote).font(.caption).foregroundStyle(Palette.ink3)
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.88), value: mode)
         .task { all = await model.values() }
+    }
+
+    private func warmRow(_ i: Int, _ v: ValueItem) -> some View {
+        HStack(spacing: 10) {
+            CoinRank(n: i + 1)
+            FoodThumb(id: v.id, name: v.n, size: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(v.n).font(.system(size: 15, weight: .bold)).foregroundStyle(Warm.ink).lineLimit(1).minimumScaleFactor(0.8)
+                Text(L.valueEach(v.price, unitWord(v.u), v.p)).font(.system(size: 12)).foregroundStyle(Warm.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                if v.stocked { WarmPaperTag(text: L.valueCupboard, tilt: 0, size: 11) }
+            }
+            Spacer(minLength: 4)
+            KraftTag(value: mode == 0 ? Fmt.one(v.gpy) : Fmt.n(v.kpy), unit: mode == 0 ? L.valueUnitP : L.valueUnitK)
+        }
+        .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 11)
+        .background { WarmPlank(r: 14, name: "tx_kraft") }
+        .accessibilityElement(children: .combine)
     }
 
     /// 蛋白最多的那几样里，最贵的换成最划算的，蛋白一样多能省多少
@@ -335,12 +357,12 @@ private struct SwapCard: View {
             Text(L.swapTitle).font(.subheadline.weight(.heavy))
             Text(L.swapA(a.n, a.price, a.p)).font(.subheadline)
             Text(L.swapB(b.n, q, cost)).font(.subheadline)
-            Text(L.swapSave(a.price - cost)).font(.headline.weight(.heavy)).foregroundStyle(pink)
+            Text(L.swapSave(a.price - cost)).font(.headline.weight(.heavy)).foregroundStyle(Warm.tex ? Warm.amber : pink)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0x2a1214)))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color(hex: 0x7a2228), lineWidth: 1))
+        .background { if Warm.tex { WarmPlank(r: 18, name: "tx_kraft") } else { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0x2a1214)) } }
+        .overlay { if !Warm.tex { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color(hex: 0x7a2228), lineWidth: 1) } }
     }
 }
 

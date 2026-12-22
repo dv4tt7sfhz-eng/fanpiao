@@ -49,8 +49,13 @@ extension Color {
 /// 整个 App 的底：纯黑，背后几团很淡的主题色柔光（和 2.3.0 网页版同一个思路）
 struct Backdrop: View {
     let accent: Accent
+    /// 专属功能的弹页还是原来的冷光底
+    var cold = false
     var body: some View {
-        if Look.ti && accent.id.isEmpty {
+        if Warm.tex && !cold {
+            // 6.35 其他页的底也是暖近黑
+            WarmBG()
+        } else if Look.ti && accent.id.isEmpty {
             // 6.5 钛与光：纯黑里飘着几团很淡的冷白光雾（玻璃卡片要有东西可以透、可以折射，不然发灰）
             ZStack {
                 Color.black

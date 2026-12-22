@@ -58,7 +58,8 @@ enum Warm {
     }
 }
 
-private struct WarmUIKey: EnvironmentKey { static let defaultValue = false }
+/// 6.35 全部页都是暖色真材料：没写明的地方默认就是暖的（专属功能的弹页写明 false）
+private struct WarmUIKey: EnvironmentKey { static var defaultValue: Bool { Warm.tex } }
 extension EnvironmentValues {
     /// 首页暖色（只在首页的滚动内容里为 true）
     var warmUI: Bool {

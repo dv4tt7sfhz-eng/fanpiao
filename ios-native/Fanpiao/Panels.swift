@@ -316,10 +316,13 @@ struct FoodsView: View {
     @State private var q = ""
     @State private var onlyOn = false
     @State private var hits: [LibHit] = []
+    private var warm: Bool { Warm.tex }
 
     var body: some View {
         NavigationStack {
             List {
+                // 6.35 顶上露出粮食铺的货架（往下滑就收走）
+                if warm && q.isEmpty { Color.clear.frame(height: 96).listRowBackground(Color.clear).listRowSeparator(.hidden).accessibilityHidden(true) }
                 if !hits.isEmpty {
                     Section("食物库（每 100 克，点一下记到今天）") {
                         ForEach(hits) { h in LibRowLink(hit: h) }
@@ -337,8 +340,16 @@ struct FoodsView: View {
                 } else { ProgressView() }
             }
             .scrollContentBackground(.hidden)
-            .background(Backdrop(accent: Accent.of(model.accent)))
+            .background {
+                if warm {
+                    WarmPageBG(top: "bg_foods_w").overlay(alignment: .top) {
+                        LinearGradient(colors: [.black.opacity(0.62), .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 170).ignoresSafeArea()
+                    }
+                } else { Backdrop(accent: Accent.of(model.accent)) }
+            }
+            .environment(\.warmUI, warm)
             .navigationTitle("食物库")
+            .navigationBarTitleDisplayMode(warm ? .inline : .automatic)
             .searchable(text: $q, prompt: "搜我的食物和 1700 种食物库")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -353,38 +364,54 @@ struct FoodsView: View {
                 hits = q.trimmingCharacters(in: .whitespaces).isEmpty ? [] : await model.search(q)
             }
         }
+        .tint(warm ? Warm.amber : nil)
     }
+}
+
+/// 食物库每一行的底：深胡桃木
+@ViewBuilder
+private func rowBG(_ warm: Bool) -> some View {
+    if warm { WarmTexFill(name: "tx_shelfback") } else { Color.white.opacity(0.06) }
 }
 
 struct FoodRow: View {
     let food: Food
     var set: (Bool) -> Void
+    @Environment(\.warmUI) private var warm
     var body: some View {
         Toggle(isOn: Binding(get: { food.on }, set: set)) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(food.n).font(.subheadline.weight(.medium))
-                    SkinTag(sk: food.sk)
+            HStack(spacing: 12) {
+                // 6.35 每一行都有小图
+                if warm { FoodThumb(id: food.id, name: food.n, size: 42) }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(food.n).font(.subheadline.weight(.medium))
+                        SkinTag(sk: food.sk)
+                    }
+                    Text("每\(food.u)：\(Fmt.n(food.k)) 千卡 · 蛋白 \(Fmt.one(food.p)) g · ¥\(Fmt.yuan(food.price))\(food.ck >= 2 ? " · 要开火" : "")")
+                        .font(.caption).foregroundStyle(warm ? Warm.ink2 : Palette.ink2)
                 }
-                Text("每\(food.u)：\(Fmt.n(food.k)) 千卡 · 蛋白 \(Fmt.one(food.p)) g · ¥\(Fmt.yuan(food.price))\(food.ck >= 2 ? " · 要开火" : "")")
-                    .font(.caption).foregroundStyle(Palette.ink2)
             }
         }
-        .listRowBackground(Color.white.opacity(0.06))
+        .listRowBackground(rowBG(warm))
     }
 }
 
 struct LibRowLink: View {
     let hit: LibHit
     @State private var open = false
+    @Environment(\.warmUI) private var warm
     var body: some View {
         Button { open = true } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(hit.n).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-                Text("\(Fmt.n(hit.k)) 千卡 · 蛋白 \(Fmt.one(hit.p)) g · 碳水 \(Fmt.one(hit.cb)) g").font(.caption).foregroundStyle(Palette.ink2)
+            HStack(spacing: 12) {
+                if warm { FoodThumb(id: "", name: hit.n, size: 42) }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(hit.n).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                    Text("\(Fmt.n(hit.k)) 千卡 · 蛋白 \(Fmt.one(hit.p)) g · 碳水 \(Fmt.one(hit.cb)) g").font(.caption).foregroundStyle(warm ? Warm.ink2 : Palette.ink2)
+                }
             }
         }
-        .listRowBackground(Color.white.opacity(0.06))
+        .listRowBackground(rowBG(warm))
         .sheet(isPresented: $open) { GramSheet(hit: hit, slot: guessSlot()) {}.presentationDetents([.height(420)]) }
     }
     private func guessSlot() -> String {
@@ -478,11 +505,14 @@ struct RecordsView: View {
 
 struct SettingRow: View {
     let icon: String; let color: Color; let title: String; var tap: () -> Void
+    @Environment(\.warmUI) private var warm
     var body: some View {
         Button(action: tap) {
             HStack(spacing: 14) {
+                if warm { BrassIcon(icon: icon, side: 30) } else {
                 Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                     .frame(width: 30, height: 30).background(color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
                 Text(title).foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(Palette.ink3)

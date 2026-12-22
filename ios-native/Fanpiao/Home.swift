@@ -72,7 +72,8 @@ enum PS {
     static var card2: Color { Look.gold ? hx(0x2c2c2e) : hx(0x1e1618) }
     static let line = Color.white.opacity(0.08)
     /// 强调色：钛与光是银白（主按钮银白底黑字），黑金是 Msats 的金黄，饭票红是原来的红
-    static var red: Color { Look.ti ? hx(0xe8e8ed) : (Look.gold ? hx(0xfec500) : hx(0xe8434c)) }
+    /// 6.35 全部页换成暖色真材料：强调色是旧黄铜（按钮、图标、勾），不再是银白
+    static var red: Color { Warm.tex ? Color(hex: 0xe6c48a) : Look.ti ? hx(0xe8e8ed) : (Look.gold ? hx(0xfec500) : hx(0xe8434c)) }
     /// 放在强调色上面的字：金黄底用黑字才看得清
     static var onRed: Color { Look.gold ? .black : .white }
     /// 主卡片的玻璃底色：黑金是深灰（像 Msats 的卡片），饭票红是红
@@ -85,13 +86,13 @@ enum PS {
     /// 6.1.2 三级字调亮到黑底上对比度 4.5:1 以上（原来 0.3 只有 2.5:1，看不清）
     static let ink3 = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.5)
     /// 蛋白：钛与光是红（像健身圆环），黑金里是金黄，饭票红里是绿
-    static var pro: Color { Look.ti ? hx(0xff375f) : (Look.gold ? hx(0xfec500) : hx(0xa9d38f)) }
+    static var pro: Color { Warm.tex ? Warm.pro : Look.ti ? hx(0xff375f) : (Look.gold ? hx(0xfec500) : hx(0xa9d38f)) }
     /// 热量：钛与光是绿，黑金里用白，饭票红里还是红
-    static var kcal: Color { Look.ti ? hx(0x30d158) : (Look.gold ? Color.white.opacity(0.92) : hx(0xe8434c)) }
+    static var kcal: Color { Warm.tex ? Warm.kcal : Look.ti ? hx(0x30d158) : (Look.gold ? Color.white.opacity(0.92) : hx(0xe8434c)) }
     /// 钱：钛与光是蓝，其他配色跟强调色一样
-    static var money: Color { Look.ti ? hx(0x0a84ff) : red }
+    static var money: Color { Warm.tex ? Warm.money : Look.ti ? hx(0x0a84ff) : red }
     /// 「做完了 / 记好了 / 打勾」：钛与光里用银白（红色的勾会让人以为出错了），其他配色跟蛋白色一样
-    static var done: Color { Look.ti ? hx(0xe8e8ed) : pro }
+    static var done: Color { Warm.tex ? Warm.done : Look.ti ? hx(0xe8e8ed) : pro }
     /// 提醒（比预算多等）：黑金里用苹果的橙色，不用红
     static var warn: Color { Look.gold ? hx(0xff9f0a) : hx(0xff6b72) }
 }
@@ -765,9 +766,14 @@ struct FoodLine: View {
 struct MealSums: View {
     let s: Totals
     @Environment(\.warmUI) private var warm
+    @Environment(\.onPaper) private var paper
     var body: some View {
         HStack(spacing: 14) {
-            if warm {
+            if paper {
+                sum("¥", Fmt.yuan(s.cost), "", Paper.money)
+                sum("", Fmt.n(s.kcal), " 千卡", Paper.kcal)
+                sum("蛋白 ", Fmt.n(s.p), "g", Paper.pro)
+            } else if warm {
                 // 6.26 暖色首页：钱琥珀、热量鼠尾草绿、蛋白珊瑚
                 sum("¥", Fmt.yuan(s.cost), "", Warm.money)
                 sum("", Fmt.n(s.kcal), " 千卡", Warm.kcal)
@@ -782,7 +788,7 @@ struct MealSums: View {
         }
     }
     private func sum(_ a: String, _ v: String, _ b: String, _ c: Color) -> Text {
-        let sub: Color = warm ? Warm.ink2 : .white.opacity(0.7)
+        let sub: Color = paper ? Paper.ink2 : warm ? Warm.ink2 : .white.opacity(0.7)
         return Text(a).font(.system(size: 13, weight: .semibold)).foregroundColor(sub)
             + Text(v).font(.system(size: 17, weight: .heavy)).foregroundColor(c)
             + Text(b).font(.system(size: 13, weight: .semibold)).foregroundColor(sub)
@@ -1184,6 +1190,9 @@ struct RecordSheet: View {
     /// 5.3 选中的那一顿：白色的底从一个滑到另一个
     @Namespace private var chipNS
     @State private var tapped = 0
+    /// 6.35 记一笔 = 胡桃木桌面
+    private var warm: Bool { Warm.tex }
+    private var C: WarmInk { WarmInk(on: warm) }
 
     private var dishes: [Food] {
         let k = q.trimmingCharacters(in: .whitespaces)
@@ -1195,7 +1204,7 @@ struct RecordSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("\(slotName(slot))吃了什么？").font(.system(size: 26, weight: .heavy)).foregroundStyle(PS.ink)
+                Text("\(slotName(slot))吃了什么？").font(.system(size: 26, weight: .heavy)).foregroundStyle(C.ink)
                     .padding(.top, 26)
                 slotChips
                 if !planned.isEmpty {
@@ -1213,16 +1222,20 @@ struct RecordSheet: View {
                 }
                 // 6.20 学 Norg「拍照识别这一餐」：照片从右边进来的大卡
                 Button { dismiss(); model.route = .snap } label: {
-                    PhotoBleedCard(photo: "ph_record", height: 168, radius: 22) {
+                    PhotoBleedCard(photo: warm ? "ph_record_w" : "ph_record", height: 168, radius: 22) {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("拍一下").font(.system(size: 13, weight: .bold)).foregroundStyle(.white.opacity(0.75))
                             Text("拍照记这一顿").font(.system(size: 24, weight: .black)).foregroundStyle(.white)
                             Text("AI 帮你估算热量和蛋白").font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
                             Spacer(minLength: 0)
-                            Label("拍照", systemImage: "camera.fill")
-                                .font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
-                                .padding(.horizontal, 18).padding(.vertical, 10)
-                                .background(.white, in: Capsule())
+                            if warm {
+                                EnamelFace(title: "拍照", icon: "camera.fill", height: 42, size: 15, wide: false)
+                            } else {
+                                Label("拍照", systemImage: "camera.fill")
+                                    .font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
+                                    .padding(.horizontal, 18).padding(.vertical, 10)
+                                    .background(.white, in: Capsule())
+                            }
                         }
                         .frame(maxWidth: 200, alignment: .leading)
                     }
@@ -1232,36 +1245,39 @@ struct RecordSheet: View {
                 if !q.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(dishes) { f in
-                            row(f.n, "1 \(f.u) · \(Fmt.n(f.k)) 千卡 · 蛋白 \(Fmt.n(f.p))g") {
+                            row(f.n, f.id, "1 \(f.u) · \(Fmt.n(f.k)) 千卡 · 蛋白 \(Fmt.n(f.p))g") {
                                 let s = slot
                                 done { await model.addFood(s, id: f.id, qty: 1, done: true); await model.rebalance(s) }
                             }
                         }
                         ForEach(hits.prefix(8)) { x in
-                            row(x.n, "每 100 克 · \(Fmt.n(x.k)) 千卡 · 蛋白 \(Fmt.one(x.p))g") { gram = x }
+                            row(x.n, "", "每 100 克 · \(Fmt.n(x.k)) 千卡 · 蛋白 \(Fmt.one(x.p))g") { gram = x }
                         }
                         if dishes.isEmpty && hits.isEmpty {
-                            Text("没搜到「\(q)」，换个说法试试，或者拍一下").font(.system(size: 14)).foregroundStyle(PS.ink2)
+                            Text("没搜到「\(q)」，换个说法试试，或者拍一下").font(.system(size: 14)).foregroundStyle(C.ink2)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(16)
                         }
                     }
-                    .background(PS.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background { board(18, PS.card) }
                     .transition(.opacity.combined(with: .offset(y: -6)))
                 }
-                Text(q.isEmpty ? "常吃的，点一下就记上" : "常吃的").font(.system(size: 14, weight: .bold)).foregroundStyle(PS.ink2).padding(.top, 4)
+                Text(q.isEmpty ? "常吃的，点一下就记上" : "常吃的").font(.system(size: 14, weight: .bold)).foregroundStyle(C.ink2).padding(.top, 4)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(foods.filter(\.out).prefix(12)) { f in
                         Button {
                             let s = slot
                             done { await model.addFood(s, id: f.id, qty: 1, done: true); await model.rebalance(s) }
                         } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(f.n).font(.system(size: 15, weight: .bold)).foregroundStyle(PS.ink).lineLimit(1)
-                                Text("\(Fmt.n(f.k)) 千卡 · 蛋白 \(Fmt.n(f.p))g").font(.system(size: 12)).foregroundStyle(PS.ink2)
+                            HStack(spacing: 8) {
+                                if warm { FoodThumb(id: f.id, name: f.n, size: 38) }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(f.n).font(.system(size: 15, weight: .bold)).foregroundStyle(C.ink).lineLimit(1).minimumScaleFactor(0.8)
+                                    Text("\(Fmt.n(f.k)) 千卡 · 蛋白 \(Fmt.n(f.p))g").font(.system(size: 12)).foregroundStyle(C.ink2).lineLimit(1).minimumScaleFactor(0.75)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 14).padding(.vertical, 11)
-                            .background(PS.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .padding(.horizontal, warm ? 10 : 14).padding(.vertical, 11)
+                            .background { board(14, PS.card) }
                         }
                         .buttonStyle(.press(0.95))
                     }
@@ -1277,7 +1293,8 @@ struct RecordSheet: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .presentationDetents([.large])
-        .presentationBackground(hx(0x120d0e))
+        .presentationBackground { if warm { WarmBG() } else { hx(0x120d0e) } }
+        .environment(\.warmUI, warm)
         .sensoryFeedback(.success, trigger: tapped)
         .sensoryFeedback(.selection, trigger: slot)
         .task {
@@ -1286,6 +1303,12 @@ struct RecordSheet: View {
         }
         .onChange(of: q) { Task { await runSearch() } }
         .sheet(item: $gram) { x in GramSheet(hit: x, slot: slot, done: { let s = slot; Task { await model.rebalance(s) }; dismiss() }) }
+    }
+
+    /// 卡片的底：暖色页是一块胡桃木，老页面还是原来的深灰
+    @ViewBuilder
+    private func board(_ r: CGFloat, _ c: Color) -> some View {
+        if warm { WarmPlank(r: r) } else { RoundedRectangle(cornerRadius: r, style: .continuous).fill(c) }
     }
 
     /// 5.3 记上：手机震一下、马上关上，记账和重排在后台做完，首页的数字自己滚过去（不用盯着转圈等）
@@ -1307,14 +1330,14 @@ struct RecordSheet: View {
                     withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) { slot = s }
                 } label: {
                     Text(slotName(s)).font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(slot == s ? Color.black : PS.ink)
+                        .foregroundStyle(slot == s ? (warm ? Warm.onAmber : Color.black) : C.ink)
                         .padding(.horizontal, 16).padding(.vertical, 9)
                         .background {
                             // 白色的底是同一块，从这个滑到那个
                             if slot == s {
-                                Capsule().fill(Color.white).matchedGeometryEffect(id: "chip", in: chipNS)
+                                Capsule().fill(warm ? Warm.water : Color.white).matchedGeometryEffect(id: "chip", in: chipNS)
                             } else {
-                                Capsule().fill(PS.card2)
+                                Capsule().fill(warm ? Color(hex: 0x2a2018) : PS.card2)
                             }
                         }
                 }
@@ -1325,16 +1348,16 @@ struct RecordSheet: View {
 
     private var searchField: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(PS.ink3)
-            TextField("", text: $q, prompt: Text("吃了别的？搜一搜，比如 黄焖鸡、鸡腿饭").foregroundColor(PS.ink3))
-                .font(.system(size: 17, weight: .medium)).foregroundStyle(PS.ink)
+            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(C.ink3)
+            TextField("", text: $q, prompt: Text("吃了别的？搜一搜，比如 黄焖鸡、鸡腿饭").foregroundColor(C.ink3))
+                .font(.system(size: 17, weight: .medium)).foregroundStyle(C.ink)
                 .submitLabel(.search)
             if !q.isEmpty {
-                Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(PS.ink3) }.buttonStyle(.plain)
+                Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(C.ink3) }.buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 16).frame(height: 52)
-        .background(PS.card2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background { board(16, PS.card2) }
     }
 
     private func tile(_ icon: String, _ t: String, _ s: String, _ act: @escaping () -> Void) -> some View {
@@ -1342,30 +1365,31 @@ struct RecordSheet: View {
             HStack(spacing: 12) {
                 Image(systemName: icon).font(.system(size: 22, weight: .bold)).foregroundStyle(PS.red)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(t).font(.system(size: 16, weight: .heavy)).foregroundStyle(PS.ink)
-                    Text(s).font(.system(size: 12.5)).foregroundStyle(PS.ink2).lineLimit(2)
+                    Text(t).font(.system(size: 16, weight: .heavy)).foregroundStyle(C.ink)
+                    Text(s).font(.system(size: 12.5)).foregroundStyle(C.ink2).lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background(PS.card2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background { board(18, PS.card2) }
         }
         .buttonStyle(.press(0.96))
     }
 
-    private func row(_ n: String, _ sub: String, _ add: @escaping () -> Void) -> some View {
+    private func row(_ n: String, _ id: String, _ sub: String, _ add: @escaping () -> Void) -> some View {
         Button(action: add) {
             HStack(spacing: 12) {
+                if warm { FoodThumb(id: id, name: n, size: 38) }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(n).font(.system(size: 17, weight: .bold)).foregroundStyle(PS.ink)
-                    Text(sub).font(.system(size: 13)).foregroundStyle(PS.ink2)
+                    Text(n).font(.system(size: 17, weight: .bold)).foregroundStyle(C.ink)
+                    Text(sub).font(.system(size: 13)).foregroundStyle(C.ink2)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "plus.circle.fill").font(.system(size: 26)).foregroundStyle(PS.red)
             }
             .padding(.horizontal, 16).padding(.vertical, 13)
-            .overlay(alignment: .bottom) { Rectangle().fill(PS.line).frame(height: 1).padding(.leading, 16) }
+            .overlay(alignment: .bottom) { Rectangle().fill(C.line).frame(height: 1).padding(.leading, 16) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.press(0.98))

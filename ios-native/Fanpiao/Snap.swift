@@ -32,7 +32,7 @@ struct SnapSheet: View {
         let visionOK = info.map { !$0.vision.key.isEmpty && !$0.vision.model.isEmpty } ?? false
         let textOK = info.map { !$0.text.key.isEmpty } ?? false
         let ready = mode == 2 ? textOK : visionOK
-        SheetFrame(title: L.snapTitle) {
+        SheetFrame(title: L.snapTitle, tex: "tx_shelfback") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "拍", height: 150)
             Picker("", selection: $mode) {

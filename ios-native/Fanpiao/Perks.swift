@@ -863,7 +863,7 @@ struct AllPerks: View {
     let d: DayPlan
 
     var body: some View {
-        SheetFrame(title: "专属功能", bg: "bg_perks") {
+        SheetFrame(title: "专属功能", bg: "bg_perks", cold: true) {
             EmblemHeader(kind: .perks, height: 150)
             // 6.19 学 Norg 的计划库：16 种人格的大图卡横着滑，点进去整页大图开头（PerksGallery.swift）
             PerksGallery(h: h, d: d)
@@ -879,7 +879,7 @@ struct PerkSheet: View {
     let d: DayPlan
 
     var body: some View {
-        SheetFrame(title: perk.name) {
+        SheetFrame(title: perk.name, cold: true) {
             // 6.0 每个功能页顶上一个金黄立体标志（字是功能名的第一个字）
             EmblemHeader(kind: .perks, glyph: perk.glyph, height: 150)
             Text(perk.sub).font(.system(size: 14)).foregroundStyle(PS.ink2)

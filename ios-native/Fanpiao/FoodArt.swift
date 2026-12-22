@@ -25,6 +25,19 @@ enum FoodArt {
         }
         return m
     }()
+    /// 6.35 食物库里没有专门小图的：名字开头对得上才借用（对不上宁可不画，「牛油果」不能画成牛肉）
+    private static let words: [(String, String)] = [
+        ("鸡胸", "chicken_ready"), ("鸡腿", "chicken_leg"), ("鸡肉", "chicken"), ("鸡蛋", "egg"), ("茶叶蛋", "tea_egg"), ("鸭腿", "duck_leg"), ("鸭肉", "duck_leg"), ("牛肉", "beef"), ("牛里脊", "beef"), ("牛腩", "beef"),
+        ("猪肉", "pork"), ("猪里脊", "pork"), ("排骨", "pork"), ("三文鱼", "fish"), ("鲈鱼", "fish"), ("带鱼", "fish"), ("草鱼", "fish"), ("鳕鱼", "fish"), ("虾仁", "shrimp"), ("基围虾", "shrimp"), ("对虾", "shrimp"), ("金枪鱼", "tuna"),
+        ("豆腐", "tofu"), ("北豆腐", "tofu"), ("南豆腐", "tofu"), ("香干", "dried_tofu"), ("豆浆", "soymilk"), ("牛奶", "milk"), ("纯牛奶", "milk"), ("脱脂牛奶", "milk_skim"), ("酸奶", "yogurt"),
+        ("米饭", "rice"), ("馒头", "bun"), ("全麦面包", "bread_ww"), ("面包", "bread_ww"), ("燕麦", "oats"), ("玉米", "corn"), ("红薯", "sweetpotato"), ("甘薯", "sweetpotato"), ("土豆", "potato"), ("马铃薯", "potato"),
+        ("苹果", "apple"), ("香蕉", "banana"), ("橙", "orange"), ("梨", "pear"), ("猕猴桃", "kiwi"), ("番茄", "tomato"), ("西红柿", "tomato"), ("黄瓜", "cucumber"), ("西兰花", "broccoli"), ("胡萝卜", "carrot"),
+        ("大白菜", "cabbage"), ("圆白菜", "cabbage"), ("生菜", "lettuce"), ("菠菜", "greens"), ("油菜", "greens"), ("小白菜", "greens"), ("青椒", "pepper"), ("甜椒", "pepper"), ("香菇", "mushroom"), ("蘑菇", "mushroom"), ("花生", "peanut"), ("核桃", "nuts"), ("杏仁", "nuts"), ("腰果", "nuts")]
+    private static let not = ["油", "酱", "汁", "粉", "干", "片", "糖", "糕", "汤", "饮", "酥", "脆", "罐", "松", "丸", "肠", "皮", "须", "叶", "奶昔", "饼"]
+    static func guess(_ name: String) -> UIImage? {
+        guard let w = words.first(where: { name.hasPrefix($0.0) }), !not.contains(where: { name.dropFirst(w.0.count).contains($0) }) else { return nil }
+        return load("f3d_" + w.1)
+    }
     static func photo(_ id: String) -> UIImage? { load("fph_" + id) }
 
     private static func load(_ name: String) -> UIImage? {

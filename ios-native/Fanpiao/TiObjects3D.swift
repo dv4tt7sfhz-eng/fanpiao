@@ -371,11 +371,12 @@ struct TiObject3DView: UIViewRepresentable {
         s.rootNode.addChildNode(c.cam)
         v.pointOfView = c.cam
         let (o, glow) = TiObjBuild.make(obj, bars: bars, mine: mine, symbol: symbol, warm: warm, labels: labels)
+        if warm, !WarmObj.has(obj) { WarmObj.brass(o) }
         c.glow = glow
         c.baseGlow = glow?.emission.intensity ?? 1
         c.spinner = o.childNode(withName: "spin", recursively: true)
         // 6.34 暖色页的架子放大一点（以前在页面里显得很小）
-        let big: Float = warm && obj == .stock ? 1.4 : 1
+        let big: Float = warm && obj == .stock ? 1.4 : warm && (obj == .me || obj == .settings || obj == .value) ? 1.18 : 1
         o.scale = SCNVector3(big, big, big)
         c.holder.addChildNode(o)
         if !(warm && obj == .week), TiModels.needsLoad(obj) {
@@ -383,6 +384,7 @@ struct TiObject3DView: UIViewRepresentable {
                 guard let c else { return }
                 c.holder.childNodes.forEach { $0.removeFromParentNode() }
                 m.scale = SCNVector3(big, big, big)
+                if warm, !WarmObj.has(obj) { WarmObj.brass(m) }
                 c.holder.addChildNode(m)
                 c.glow = nil
                 c.spinner = m.childNode(withName: "spin", recursively: true)
@@ -524,7 +526,7 @@ struct TiObjectHeader: View {
 
     var body: some View {
         let mine = Persona.types.firstIndex { $0.code == Persona.code }
-        let warm = warmUI && WarmObj.has(obj)
+        let warm = warmUI && Warm.tex
         ZStack {
             // 3D 画出来之前：一团很淡的冷光占着位置
             Circle()

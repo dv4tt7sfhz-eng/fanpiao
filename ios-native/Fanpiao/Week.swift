@@ -8,8 +8,6 @@ struct WeekPage: View {
     /// 5.3 打开这一页时：数字从 0 滚上来，每天的进度条一根根长出来
     @State private var grown = false
     @State private var pos = ScrollPosition(edge: .top)
-    /// 往下滑了：状态栏下面压暗，卡片上的字不和时间叠在一起
-    @State private var scrolled = false
 
     /// 6.34 这周换成真材料：深色钢板 + 7 根旧铜管（只在钛银界面；老界面不变）
     private var warm: Bool { Warm.tex }
@@ -78,11 +76,8 @@ struct WeekPage: View {
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .softEdges()
-        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > 24 } action: { _, v in
-            withAnimation(.easeOut(duration: 0.2)) { scrolled = v }
-        }
         .background { if warm { WarmPageBG(top: "bg_week_w") } else { PageBG() } }
-        .overlay { if warm { WarmTopFade().opacity(scrolled ? 1 : 0) } }
+        .modifier(WarmScrollFade(on: warm))
         .task {
             rec = await model.records(7)
             try? await Task.sleep(for: .milliseconds(60))
@@ -168,12 +163,15 @@ struct MyPage: View {
     @Environment(AppModel.self) private var model
     @AppStorage(UIMode.key) private var legacy = false
     @State private var pos = ScrollPosition(edge: .top)
+    /// 6.35 我的 = 深咖啡色皮革 + 黄铜
+    private var warm: Bool { Warm.tex }
+    private var C: WarmInk { WarmInk(on: warm) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("我的").font(.system(size: 34, weight: .black)).foregroundStyle(PS.ink).padding(.top, 8)
-                EmblemHeader(kind: .me, height: 170)
+                Text("我的").font(.system(size: 34, weight: .black)).foregroundStyle(C.ink).padding(.top, 8)
+                EmblemHeader(kind: .me, height: warm ? 190 : 170)
                 head
                 group("吃什么、花多少") {
                     row("wand.and.stars", "AI 排饭", model.aiReady ? "每晚排好明天，也能直接跟它说" : "连上以后，每晚自动排好明天", .aiPlan)
@@ -203,16 +201,18 @@ struct MyPage: View {
                     row("sparkles", "这次更新了什么", "", .whatsNew, zoom: false)
                 }
                 Text("饭票 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
-                    .font(.system(size: 12)).foregroundStyle(PS.ink3).frame(maxWidth: .infinity).padding(.top, 6)
+                    .font(.system(size: 12)).foregroundStyle(C.ink3).frame(maxWidth: .infinity).padding(.top, 6)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 40)
-
+            .environment(\.warmUI, warm)
+            .environment(\.warmTex, warm ? "tx_leather" : nil)
         }
         .scrollPosition($pos)
         .scrollIndicators(.hidden)
         .softEdges()
-        .background(PageBG())
+        .background { if warm { WarmPageBG(top: "bg_me_w") } else { PageBG() } }
+        .modifier(WarmScrollFade(on: warm))
         .task {
             // 截图用：-fpMeScroll 滑到最下面看「用旧版界面」开关
             if LaunchArgs.has("-fpMeScroll") {
@@ -236,9 +236,9 @@ struct MyPage: View {
             OrbView(size: 46)
                 .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.home?.goalName ?? "我").font(.system(size: 20, weight: .heavy)).foregroundStyle(PS.ink)
+                Text(model.home?.goalName ?? "我").font(.system(size: 20, weight: .heavy)).foregroundStyle(C.ink)
                 if let h = model.home {
-                    Text("每天预算 ¥\(Fmt.n(h.budget)) · 这周记了 \(Fmt.n(h.week ?? 0)) 天").font(.system(size: 13)).foregroundStyle(PS.ink2)
+                    Text("每天预算 ¥\(Fmt.n(h.budget)) · 这周记了 \(Fmt.n(h.week ?? 0)) 天").font(.system(size: 13)).foregroundStyle(C.ink2)
                 }
             }
             Spacer(minLength: 0)
@@ -249,7 +249,7 @@ struct MyPage: View {
 
     private func group<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(t).font(.system(size: 14, weight: .heavy)).foregroundStyle(PS.ink2).padding(.leading, 4)
+            Text(t).font(.system(size: 14, weight: .heavy)).foregroundStyle(C.ink2).padding(.leading, 4)
             VStack(spacing: 8) { c() }
         }
     }

@@ -105,7 +105,7 @@ struct RootView: View {
             }
             Tab("我的", systemImage: "person.fill", value: 3) {
                 NavigationStack {
-                    MyPage().barFade().topFade().toolbar(.hidden, for: .navigationBar)
+                    MyPage().barFade(Warm.tex ? Warm.bg : .black).topFade(Warm.tex ? .clear : .black).toolbar(.hidden, for: .navigationBar)
                         .toolbarColorScheme(Look.ti ? .dark : nil, for: .tabBar)
                 }
             }

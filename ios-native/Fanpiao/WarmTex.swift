@@ -68,6 +68,127 @@ struct WarmPageBG: View {
     }
 }
 
+/// 整页是真材料的标签页：往下滑了以后状态栏下面压暗，卡片上的字不和时间叠在一起
+struct WarmScrollFade: ViewModifier {
+    let on: Bool
+    @State private var scrolled = false
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > 24 } action: { _, v in
+                withAnimation(.easeOut(duration: 0.2)) { scrolled = v }
+            }
+            .overlay { if on { WarmTopFade().opacity(scrolled ? 1 : 0) } }
+    }
+}
+
+/// 食物的小图：有图用图；没图的用名字猜一张对得上的；再没有就是一块刻着第一个字的小木牌
+struct FoodThumb: View {
+    let id: String
+    let name: String
+    var size: CGFloat = 40
+    var body: some View {
+        if let img = FoodArt.icon(id) ?? FoodArt.guess(name) {
+            Image(uiImage: img).resizable().interpolation(.high).scaledToFit().frame(width: size, height: size)
+                .shadow(color: .black.opacity(0.5), radius: 3, x: -1, y: 2)
+                .accessibilityHidden(true)
+        } else {
+            let s = RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+            Text(String(name.prefix(1))).font(.system(size: size * 0.42, weight: .heavy)).foregroundStyle(Color(hex: 0xe6c48a).opacity(0.85))
+                .frame(width: size * 0.9, height: size * 0.9)
+                .background { Image("sh_plank").resizable().scaledToFill().frame(width: size * 0.9, height: size * 0.9).brightness(-0.12).clipShape(s) }
+                .overlay { s.strokeBorder(Color(hex: 0xe6c48a).opacity(0.28), lineWidth: 0.8) }
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// 一块木板当底（记一笔、食物库的每一行）
+struct WarmPlank: View {
+    var r: CGFloat = 16
+    var name = "tx_shelfback"
+    var body: some View {
+        let s = RoundedRectangle(cornerRadius: r, style: .continuous)
+        WarmTexFill(name: name).clipShape(s)
+            .overlay { s.strokeBorder(LinearGradient(colors: [Color(hex: 0xffdfb4).opacity(0.22), Color(hex: 0xffdfb4).opacity(0.05)], startPoint: .topTrailing, endPoint: .bottomLeading), lineWidth: 0.8) }
+    }
+}
+
+/// 牛皮纸价签：数字印在纸上
+struct KraftTag: View {
+    let value: String
+    let unit: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(value).font(.system(size: 19, weight: .black)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(unit).font(.system(size: 10.5, weight: .bold)).opacity(0.75).lineLimit(1).fixedSize()
+        }
+        .foregroundStyle(Warm.inkOnPaper)
+        .padding(.leading, 22).padding(.trailing, 9)
+        .frame(width: 112, height: 44)
+        .background { Image("tx_tag").resizable().accessibilityHidden(true) }
+        .shadow(color: .black.opacity(0.5), radius: 4, x: -2, y: 3)
+    }
+}
+
+/// 名次：前三名是旧铜币，后面的只写数字
+struct CoinRank: View {
+    let n: Int
+    var body: some View {
+        Text("\(n)").font(.system(size: n <= 3 ? 16 : 15, weight: .black)).monospacedDigit()
+            .foregroundStyle(n <= 3 ? Color(hex: 0x3a1a0a) : Warm.ink3)
+            .shadow(color: n <= 3 ? Color(hex: 0xffd3ab).opacity(0.7) : .clear, radius: 0, y: 0.8)
+            .frame(width: 30, height: 30)
+            .background {
+                if n <= 3 {
+                    ZStack {
+                        WarmTexFill(name: "m_copper").clipShape(Circle())
+                        Circle().fill(LinearGradient(colors: [.white.opacity(0.28), .black.opacity(0.35)], startPoint: .topTrailing, endPoint: .bottomLeading))
+                        Circle().strokeBorder(LinearGradient(colors: [Color(hex: 0xffd9b5), Color(hex: 0x6b3a20)], startPoint: .topTrailing, endPoint: .bottomLeading), lineWidth: 1.6)
+                    }
+                    .shadow(color: .black.opacity(0.5), radius: 2.5, x: -1, y: 2)
+                }
+            }
+    }
+}
+
+// MARK: - 小票、饭票：真的纸
+
+private struct OnPaperKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// 这一块是印在旧纸上的：字、记号、虚线都用深褐色的墨
+    var onPaper: Bool {
+        get { self[OnPaperKey.self] }
+        set { self[OnPaperKey.self] = newValue }
+    }
+}
+
+/// 纸上的墨色（钱、热量、蛋白在米色纸上也看得清）
+enum Paper {
+    static var on: Bool { Warm.tex }
+    static let ink = Color(hex: 0x33200f)
+    static let ink2 = Color(hex: 0x33200f).opacity(0.74)
+    static let ink3 = Color(hex: 0x33200f).opacity(0.56)
+    static let money = Color(hex: 0x9a5200)
+    static let kcal = Color(hex: 0x55661f)
+    static let pro = Color(hex: 0xb0381a)
+    static let warn = Color(hex: 0xa8321a)
+}
+
+/// 旧小票纸：上边平、下边撕成锯齿
+struct PaperReceiptBG: View {
+    var body: some View {
+        ZStack {
+            WarmTexFill(name: "tx_receipt")
+            // 右上那盏灯：左下暗一点
+            LinearGradient(colors: [.white.opacity(0.05), Color(hex: 0x3a2208).opacity(0.28)], startPoint: .topTrailing, endPoint: .bottomLeading)
+        }
+        .clipShape(Zigzag())
+        .overlay { Zigzag().stroke(Color(hex: 0x7a5a34).opacity(0.5), lineWidth: 0.6) }
+        .compositingGroup()
+    }
+}
+
 // MARK: - 琥珀搪瓷按钮
 
 /// 搪瓷按钮的一面：铜包边、搪瓷面、右上角一道光、底下一圈厚度；按下去往里沉
@@ -276,8 +397,14 @@ struct WarmPaperTag: View {
 // MARK: - 3D 物件换贴图
 
 enum WarmObj {
-    /// 换过材料的物件：这周 = 铜管，囤货 = 旧木架（模型文件里已经换好贴图）
-    static func has(_ o: TiObj) -> Bool { o == .week || o == .stock }
+    /// 换过材料的物件：这周 = 铜管，囤货 = 旧木架，我的 = 黄铜陀螺仪，设置 = 铸铁齿轮，每元蛋白 = 旧铜币（模型文件里已经换好贴图），水杯本来就是玻璃
+    static func has(_ o: TiObj) -> Bool { [.week, .stock, .me, .settings, .value, .water].contains(o) }
+
+    /// 别的物件形状不动，整个染成旧黄铜（冷白的光也变暖）
+    static func brass(_ n: SCNNode) {
+        let c = UIColor(red: 1, green: 0.76, blue: 0.45, alpha: 1)
+        n.enumerateHierarchy { x, _ in x.geometry?.materials.forEach { $0.multiply.contents = c } }
+    }
 
     /// 贴图材质；tex 是 Assets/Tex 里的图，sx / sy 是横竖各平铺几次
     static func mat(_ tex: String, metal: CGFloat = 1, rough: CGFloat = 0.3, sx: Float = 1, sy: Float = 1) -> SCNMaterial {

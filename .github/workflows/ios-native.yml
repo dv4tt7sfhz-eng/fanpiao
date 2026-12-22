@@ -128,6 +128,34 @@ jobs:
           fi
           # 6.28 首页暖色第二轮：五种首页样式、漏记一顿、今天不一样、晚上、往下滑看状态栏
           # 6.33.2 首页上面固定 3 行：平时、都吃完、有信+赶早八、灵感、AI 正在排、漏记、能量条、女生模式、最下面
+          # 6.35 其他页换真材料：我的、设置、食物库、记一笔、每元蛋白、喝的、小票、饭票，再抽查几页弹页和专属功能
+          if [[ "$MSG" == *"[tex2]"* ]]; then
+            W=$([ "$(uname -m)" = x86_64 ] && echo 40 || echo 15)
+            shotx() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $W; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            B="$H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1"
+            shotx p-warmup $B
+            shotx p-me $B -fpTab 3
+            shotx p-settings $B -fpRoute settings
+            shotx p-foods $B -fpRoute foods
+            shotx p-record $B -fpRecord
+            shotx p-value $B -fpRoute value
+            shotx p-water $B -fpRoute drinks
+            shotx p-caf $B -fpRoute caf
+            shotx p-mini $B -fpHomeScroll 900
+            shotx p-receipt $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 3
+            shotx p-ticket $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 2
+            shotx p-snap $B -fpRoute snap
+            shotx p-badges $B -fpRoute badges
+            shotx p-money $B -fpRoute money
+            shotx p-weight $B -fpRoute weight
+            shotx p-perk $B -fpPerk rank
+            shotx p-perks $B -fpPerks
+            shotx p-records $B -fpRoute records
+            shotx p-plans $B -fpRoute plans
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -40 > ../shots/applog.txt || true
+            ls -la ../shots
+            exit 0
+          fi
           # 6.34 真材料贴图：首页（早 / 午 / 晚 / 都吃完）、这周、我的柜子
           if [[ "$MSG" == *"[tex]"* ]]; then
             W=$([ "$(uname -m)" = x86_64 ] && echo 42 || echo 17)

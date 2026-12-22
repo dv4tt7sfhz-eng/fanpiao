@@ -7,9 +7,22 @@ struct SheetFrame<Content: View>: View {
     let title: String
     /// 6.21 页面最上面垫一张科幻底图（PageBG 里的 bg_*）
     var bg: String? = nil
-    /// 6.34 这一页换成暖色真材料（底、卡片、点缀色都换）
+    /// 6.35 所有弹页默认都是暖色真材料：卡片铺哪张材料图（不写就是深咖啡色皮革）、顶上哪张大图
     var tex: String? = nil
-    private var warm: Bool { tex != nil }
+    /// 专属功能的页面（自己画了很多科幻的光）保持原来的样子
+    var cold = false
+    private var warm: Bool { Warm.tex && !cold }
+    private var card: String? { warm ? (tex ?? "tx_leather") : nil }
+    private var topArt: String {
+        switch bg ?? "" {
+        case "": return tex == "tx_shelfback" ? "bg_stock_w" : "bg_me_w"
+        case "bg_drinks": return "bg_drink_w"
+        case "bg_settings": return "bg_set_w"
+        case "bg_value": return "bg_value_w"
+        case "bg_stock": return "bg_stock_w"
+        default: return bg ?? ""
+        }
+    }
     @ViewBuilder var content: Content
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -21,14 +34,14 @@ struct SheetFrame<Content: View>: View {
                     .padding(.bottom, 30)
                     .modifier(DepthAppear())
                     .environment(\.warmUI, warm)
-                    .environment(\.warmTex, tex)
+                    .environment(\.warmTex, card)
             }
             .background {
                 if warm {
-                    WarmPageBG(top: bg ?? "")
+                    WarmPageBG(top: topArt)
                 } else {
                     ZStack(alignment: .top) {
-                        Backdrop(accent: Accent.of(model.accent))
+                        Backdrop(accent: Accent.of(model.accent), cold: cold)
                         if let bg { PageTopArt(name: bg) }
                     }
                 }
@@ -272,7 +285,7 @@ struct SettingsSheet: View {
 
     var body: some View {
         let accent = Accent.of(model.accent)
-        SheetFrame(title: L.setTitle, bg: "bg_settings") {
+        SheetFrame(title: L.setTitle, bg: "bg_settings", tex: "tx_iron") {
             // 6.1.3 每个功能页顶上都有自己的金色立体标志
             EmblemHeader(kind: .perks, glyph: "设", height: 150)
             // 5.2：新版 / 旧版界面

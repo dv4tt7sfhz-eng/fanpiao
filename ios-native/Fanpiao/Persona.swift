@@ -620,7 +620,7 @@ struct PersonaSettings: View {
 struct PushPreview: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        SheetFrame(title: "提醒预览", bg: "bg_push") {
+        SheetFrame(title: "提醒预览", bg: "bg_push", cold: true) {
             EmblemHeader(kind: .push, height: 180)
             let t = Persona.type
             Text(t == nil ? "还没选类型，先在「我的饭票人格」里选一个。" : "\(t!.code) \(t!.name)：每天最多 \(t!.cap) 条，23 点到 7 点不推；已经做了的事不会再提醒；同一种提醒连着 3 次没点开，就隔一天推一次。")

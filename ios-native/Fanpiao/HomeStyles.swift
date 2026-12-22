@@ -686,8 +686,9 @@ struct HLine: Shape {
 /// 虚线
 struct Dashes: View {
     var color: Color = Color.white.opacity(0.25)
+    @Environment(\.onPaper) private var paper
     var body: some View {
-        HLine().stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(color).frame(height: 1)
+        HLine().stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(paper ? Paper.ink.opacity(0.42) : color).frame(height: 1)
     }
 }
 
@@ -1383,12 +1384,13 @@ struct HSStylePill: View {
 /// 小票上每一顿前面的记号：吃了 ✓、正要吃 ▸、没记 ?、还没到 ·
 struct HSMarkGlyph: View {
     let k: HSData.Mark
+    @Environment(\.onPaper) private var paper
     var body: some View {
         switch k {
-        case .done: Text("✓").foregroundStyle(PS.done)
-        case .cur: Text("▸").foregroundStyle(PS.red)
-        case .missed: Text("?").foregroundStyle(hx(0xffd27a))
-        case .later: Text("·").foregroundStyle(PS.ink3)
+        case .done: Text("✓").foregroundStyle(paper ? Paper.kcal : PS.done)
+        case .cur: Text("▸").foregroundStyle(paper ? Paper.pro : PS.red)
+        case .missed: Text("?").foregroundStyle(paper ? Paper.warn : hx(0xffd27a))
+        case .later: Text("·").foregroundStyle(paper ? Paper.ink3 : PS.ink3)
         }
     }
 }
@@ -1398,13 +1400,15 @@ struct HSReceiptMini: View {
     let D: HSData
     let act: HSAct
     @Environment(\.warmUI) private var warm
+    /// 6.35 真的旧小票纸，字是深褐色的墨
+    private var paper: Bool { warm && Paper.on }
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text("饭票食堂 · 今日小票").font(.system(size: 13, weight: .heavy, design: .monospaced))
                 Spacer()
                 Text(String(D.h.date.suffix(5)).replacingOccurrences(of: "-", with: "/"))
-                    .font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(PS.ink3)
+                    .font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(paper ? Paper.ink3 : PS.ink3)
             }
             Dashes()
             ForEach(D.d.meals) { m in
@@ -1413,26 +1417,31 @@ struct HSReceiptMini: View {
                     HStack(spacing: 8) {
                         HSMarkGlyph(k: k).frame(width: 12)
                         Text(m.name)
-                        Text(PF.time(m.time)).foregroundStyle(PS.ink3)
+                        Text(PF.time(m.time)).foregroundStyle(paper ? Paper.ink3 : PS.ink3)
                         Spacer()
                         Text("¥\(Fmt.yuan(m.done ? m.eaten.cost : m.meal.sum.cost))")
                     }
                     .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(k == .later ? PS.ink3 : Color.white)
+                    .foregroundStyle(paper ? (k == .later ? Paper.ink3 : Paper.ink) : (k == .later ? PS.ink3 : Color.white))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.press(0.98))
             }
             Dashes()
-            line("已花", "¥\(Fmt.yuan(D.spent))", warm ? Warm.money : (Look.ti ? PS.money : .white))
+            line("已花", "¥\(Fmt.yuan(D.spent))", paper ? Paper.money : warm ? Warm.money : (Look.ti ? PS.money : .white))
             line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))",
-                 D.overWarn ? (warm ? Warm.warn : PS.warn) : (warm ? Warm.money : PS.money))
+                 paper ? (D.overWarn ? Paper.warn : Paper.money) : D.overWarn ? (warm ? Warm.warn : PS.warn) : (warm ? Warm.money : PS.money))
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(paper ? Paper.ink : .white)
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 24)
-        .background(Zigzag().fill(LinearGradient(colors: warm ? [Color(hex: 0x221c16), Color(hex: 0x15110d)] : [hx(0x1d1d20), hx(0x121214)], startPoint: .top, endPoint: .bottom)))
-        .overlay(Zigzag().stroke(Color.white.opacity(0.09), lineWidth: 1))
-        .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
+        .background {
+            if paper { PaperReceiptBG() } else {
+                Zigzag().fill(LinearGradient(colors: warm ? [Color(hex: 0x221c16), Color(hex: 0x15110d)] : [hx(0x1d1d20), hx(0x121214)], startPoint: .top, endPoint: .bottom))
+                    .overlay(Zigzag().stroke(Color.white.opacity(0.09), lineWidth: 1))
+            }
+        }
+        .environment(\.onPaper, paper)
+        .shadow(color: .black.opacity(paper ? 0.6 : 0.4), radius: 12, x: paper ? -2 : 0, y: 6)
     }
 
     private func line(_ k: String, _ v: String, _ c: Color) -> some View {
@@ -1629,6 +1638,7 @@ struct HSTicket: View {
     let D: HSData
     let act: HSAct
     private var stub: CGFloat { 132 }
+    private var paper: Bool { warm && Paper.on }
 
     var body: some View {
         if let f = D.f {
@@ -1685,8 +1695,20 @@ struct HSTicket: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 16)
                 .frame(height: stub, alignment: .top)
+                // 6.35 票根是真的旧纸，沿着虚线撕下来
+                .background {
+                    if paper {
+                        ZStack {
+                            WarmTexFill(name: "tx_receipt")
+                            LinearGradient(colors: [Color(hex: 0x3a2208).opacity(0.30), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.16))
+                            LinearGradient(colors: [.clear, Color(hex: 0x3a2208).opacity(0.26)], startPoint: .topTrailing, endPoint: .bottomLeading)
+                        }
+                    }
+                }
+                .environment(\.onPaper, paper)
             }
             .foregroundStyle(.white)
+            .modifier(TicketClip(on: paper, stub: stub))
             .overlay(alignment: .top) {
                 // 票面上一道烫金的亮边
                 Capsule().fill(LinearGradient(colors: Look.gold ? [hx(0xb98200), hx(0xffe680), hx(0xb98200)] : [hx(0xffd27a), hx(0xff8a90), hx(0xb48cff)], startPoint: .leading, endPoint: .trailing))
@@ -1699,6 +1721,15 @@ struct HSTicket: View {
         } else {
             HSDone(D: D)
         }
+    }
+}
+
+/// 票根铺了纸以后，纸也要跟着票的形状（两边的半圆缺口、圆角）裁
+private struct TicketClip: ViewModifier {
+    let on: Bool
+    let stub: CGFloat
+    func body(content: Content) -> some View {
+        if on { content.clipShape(TicketShape(radius: 30, notchFromBottom: stub)) } else { content }
     }
 }
 
@@ -1733,7 +1764,7 @@ struct HSTicketHome: View {
                         .frame(maxWidth: .infinity)
                         .background {
                             RoundedRectangle(cornerRadius: 30, style: .continuous)
-                                .fill(LinearGradient(colors: Look.gold ? [hx(i == 0 ? 0x2c2c2e : 0x232325), hx(0x111113)] : [hx(i == 0 ? 0x4a161c : 0x33100f), hx(0x1c0709)], startPoint: .top, endPoint: .bottom))
+                                .fill(LinearGradient(colors: Warm.tex ? [Color(hex: i == 0 ? 0x3a2c1f : 0x2a2018), Color(hex: 0x14100c)] : Look.gold ? [hx(i == 0 ? 0x2c2c2e : 0x232325), hx(0x111113)] : [hx(i == 0 ? 0x4a161c : 0x33100f), hx(0x1c0709)], startPoint: .top, endPoint: .bottom))
                                 .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.6))
                         }
                     }
@@ -1770,6 +1801,11 @@ struct HSTicketHome: View {
 struct HSReceiptHome: View {
     let D: HSData
     let act: HSAct
+    @Environment(\.warmUI) private var warm
+    private var paper: Bool { warm && Paper.on }
+    private var pi: Color { paper ? Paper.ink : .white }
+    private var pi2: Color { paper ? Paper.ink2 : PS.ink2 }
+    private var pi3: Color { paper ? Paper.ink3 : PS.ink3 }
     var body: some View {
         VStack(spacing: 16) {
             HStack(alignment: .center) {
@@ -1808,12 +1844,12 @@ struct HSReceiptHome: View {
                 Text("饭票食堂").font(.system(size: 17, weight: .heavy, design: .monospaced))
                 Spacer()
                 Text("No.\(String(D.h.date.replacingOccurrences(of: "-", with: "").suffix(4)))")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(PS.ink3)
+                    .font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(pi3)
             }
             .padding(.top, 8)
             Dashes()
             if D.d.meals.isEmpty {
-                Text("今天还没排饭").font(.system(size: 14, weight: .semibold, design: .monospaced)).foregroundStyle(PS.ink2)
+                Text("今天还没排饭").font(.system(size: 14, weight: .semibold, design: .monospaced)).foregroundStyle(pi2)
             }
             ForEach(D.d.meals) { m in
                 row(m, D.mark(m))
@@ -1822,26 +1858,31 @@ struct HSReceiptHome: View {
             line("蛋白", "\(Fmt.n(D.h.eaten.p)) / \(Fmt.n(D.h.T.protein)) g")
             line("热量", "\(Fmt.k(D.h.eaten.kcal)) / \(Fmt.k(D.h.T.kcal))")
             line("已花", "¥\(Fmt.yuan(D.spent))")
-            line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))", D.overWarn ? PS.warn : PS.money)
+            line(D.h.budget > 0 ? "全天 / 预算" : "全天", D.h.budget > 0 ? "¥\(Fmt.yuan(D.planCost)) / ¥\(Fmt.n(D.h.budget))" : "¥\(Fmt.yuan(D.planCost))", paper ? (D.overWarn ? Paper.warn : Paper.money) : D.overWarn ? PS.warn : PS.money)
             Dashes()
             if let x = D.x {
                 Text("喝水 \(Fmt.n(x.water.ml)) 毫升 · 咖啡因 \(Fmt.n(x.caf.mg)) 毫克 · 蛋白粉 \(Fmt.one(x.supp.whey)) 勺")
-                    .font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(PS.ink2)
+                    .font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(pi2)
             }
             HStack(spacing: 2) {
                 ForEach(0..<34, id: \.self) { i in
-                    Rectangle().fill(Color.white.opacity(0.75)).frame(width: CGFloat([1, 2, 1, 3, 1, 2][i % 6]), height: 26)
+                    Rectangle().fill(pi.opacity(0.8)).frame(width: CGFloat([1, 2, 1, 3, 1, 2][i % 6]), height: 26)
                 }
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 4)
-            Text("谢谢惠顾 · 饭票").font(.system(size: 11.5, weight: .bold, design: .monospaced)).foregroundStyle(PS.ink3)
+            Text("谢谢惠顾 · 饭票").font(.system(size: 11.5, weight: .bold, design: .monospaced)).foregroundStyle(pi3)
                 .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(pi)
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 26)
-        .background(Zigzag().fill(LinearGradient(colors: [hx(0x1f1f22), hx(0x131315)], startPoint: .top, endPoint: .bottom)))
-        .overlay(Zigzag().stroke(Color.white.opacity(0.09), lineWidth: 1))
+        .background {
+            if paper { PaperReceiptBG() } else {
+                Zigzag().fill(LinearGradient(colors: [hx(0x1f1f22), hx(0x131315)], startPoint: .top, endPoint: .bottom))
+                    .overlay(Zigzag().stroke(Color.white.opacity(0.09), lineWidth: 1))
+            }
+        }
+        .environment(\.onPaper, paper)
         .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
     }
 
@@ -1856,20 +1897,20 @@ struct HSReceiptHome: View {
                     HStack(spacing: 8) {
                         HSMarkGlyph(k: k).frame(width: 12)
                         Text(m.name).fontWeight(.heavy)
-                        Text(PF.time(m.time)).foregroundStyle(PS.ink3)
+                        Text(PF.time(m.time)).foregroundStyle(pi3)
                         if open {
-                            Text(late ? "还没记，吃了吗？" : (PF.mode(m.meal.mode) ?? "")).foregroundStyle(late ? (Look.ti ? PS.warn : hx(0xffd27a)) : PS.ink2)
+                            Text(late ? "还没记，吃了吗？" : (PF.mode(m.meal.mode) ?? "")).foregroundStyle(late ? (paper ? Paper.warn : Look.ti ? PS.warn : hx(0xffd27a)) : pi2)
                         }
                         Spacer()
                         Text("¥\(Fmt.yuan(m.done ? m.eaten.cost : m.meal.sum.cost))")
                     }
                     .font(.system(size: 14.5, weight: .semibold, design: .monospaced))
                     if open, let t = m.meal.title, !t.isEmpty {
-                        Text(t).font(.system(size: 14, weight: .heavy)).foregroundStyle(Warm.amber).lineLimit(1).padding(.leading, 20)
+                        Text(t).font(.system(size: 14, weight: .heavy)).foregroundStyle(paper ? Paper.money : Warm.amber).lineLimit(1).padding(.leading, 20)
                     }
                     Text((m.done ? m.meal.items.filter(\.done) : m.left).map { "\($0.n)\u{00A0}\(PF.amount($0).0.replacingOccurrences(of: " ", with: "\u{00A0}"))" }.joined(separator: "、"))
                         .font(.system(size: 12.5, weight: .medium, design: .monospaced))
-                        .foregroundStyle(open ? Color.white.opacity(0.8) : PS.ink3)
+                        .foregroundStyle(open ? pi.opacity(0.85) : pi3)
                         .lineLimit(open ? 3 : 1)
                         .padding(.leading, 20)
                 }
@@ -1891,17 +1932,17 @@ struct HSReceiptHome: View {
                 .padding(.leading, 20).padding(.top, 4)
             }
         }
-        .foregroundStyle(k == .later ? PS.ink2 : Color.white)
+        .foregroundStyle(k == .later ? pi2 : pi)
         .padding(.vertical, open ? 10 : 2)
         .padding(.horizontal, open && !Look.ti ? 8 : 0)
         .background {
             if open {
                 // 6.1.3 黑金：现在这顿用浅一档的灰底（金色透明叠在深灰上会发橄榄色），左边一道金
                 // 6.9.2 钛与光：底色往外扩 10pt（里面的字、价钱和别的行对齐），左边一根缩进去的银白小竖条
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Look.gold ? Color(hex: 0x2c2c2e) : (late ? hx(0xffd27a) : PS.red).opacity(late ? 0.1 : 0.16))
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(paper ? Paper.ink.opacity(0.10) : Look.gold ? Color(hex: 0x2c2c2e) : (late ? hx(0xffd27a) : PS.red).opacity(late ? 0.1 : 0.16))
                     .overlay(alignment: .leading) {
                         if Look.gold {
-                            Capsule().fill(Look.ti ? (late ? PS.warn : PS.done) : (late ? hx(0xffd27a) : PS.red))
+                            Capsule().fill(paper ? (late ? Paper.warn : Paper.pro) : Look.ti ? (late ? PS.warn : PS.done) : (late ? hx(0xffd27a) : PS.red))
                                 .frame(width: 3).padding(.vertical, 12).padding(.leading, Look.ti ? 4 : 0)
                         }
                     }
@@ -1910,11 +1951,11 @@ struct HSReceiptHome: View {
         }
     }
 
-    private func line(_ k: String, _ v: String, _ c: Color = .white) -> some View {
+    private func line(_ k: String, _ v: String, _ c: Color? = nil) -> some View {
         HStack {
-            Text(k).foregroundStyle(PS.ink2)
+            Text(k).foregroundStyle(pi2)
             Spacer()
-            Text(v).foregroundStyle(c)
+            Text(v).foregroundStyle(c ?? pi)
         }
         .font(.system(size: 14, weight: .bold, design: .monospaced))
     }
