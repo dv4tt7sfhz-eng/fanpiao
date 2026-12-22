@@ -88,8 +88,9 @@ struct RootView: View {
                         // 5.5 首页四种样式（设置里选）；截图用 -fpHomeV 0 看 5.4 的老首页
                         if LaunchArgs.value("-fpHomeV") == "0" { HomePage() } else { HomeStyled() }
                     }
-                    .barFade()
-                    .topFade()
+                    // 6.34 首页、这周是暖底：上下的渐变也用暖近黑（以前底栏上面有一条纯黑的带子）
+                    .barFade(Warm.on ? Warm.bg : .black)
+                    .topFade(Warm.on ? Warm.bg : .black)
                     .toolbar(.hidden, for: .navigationBar)
                     // 6.8 底栏一直用深色（钛与光里，系统有时会把玻璃底栏换成浅色）
                     .toolbarColorScheme(Look.ti ? .dark : nil, for: .tabBar)
@@ -98,7 +99,7 @@ struct RootView: View {
             }
             Tab("这周", systemImage: "chart.bar.fill", value: 1) {
                 NavigationStack {
-                    WeekPage().barFade().topFade().toolbar(.hidden, for: .navigationBar)
+                    WeekPage().barFade(Warm.tex ? Warm.bg : .black).topFade(Warm.tex ? .clear : .black).toolbar(.hidden, for: .navigationBar)
                         .toolbarColorScheme(Look.ti ? .dark : nil, for: .tabBar)
                 }
             }

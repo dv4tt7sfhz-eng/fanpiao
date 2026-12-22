@@ -80,11 +80,11 @@ extension View {
 
     /// 6.1.2 黑金：底栏（记一笔 + 标签栏）下面垫一层往下变黑的渐变，后面的数字不会从玻璃里透出来、看着乱
     @ViewBuilder
-    func barFade() -> some View {
+    func barFade(_ c: Color = .black) -> some View {
         if Look.gold {
             self.overlay(alignment: .bottom) {
                 // 6.2 底栏后面是全黑（玻璃底栏后面不再透出数字），上面一小段渐变接住
-                LinearGradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.88), location: 0.3), .init(color: .black, location: 0.62), .init(color: .black, location: 1)],
+                LinearGradient(stops: [.init(color: c.opacity(0), location: 0), .init(color: c.opacity(0.88), location: 0.3), .init(color: c, location: 0.62), .init(color: c, location: 1)],
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: 36)
                     .ignoresSafeArea(edges: .bottom)

@@ -36,9 +36,10 @@ struct StockSheet: View {
                 Spacer()
                 if warm {
                     // 6.34 琥珀搪瓷按钮（这一页最要紧的一个）
-                    Button { adding = true } label: { EnamelFace(title: L.stockIn, icon: "plus", height: 44, size: 15.5, wide: false) }
+                    Button { adding = true } label: { EnamelFace(title: L.stockIn, icon: "plus", height: 44, size: 15.5, wide: false, shade: false) }
                         .buttonStyle(.press(0.96))
                         .matchedTransitionSource(id: "stock-in", in: ns)
+                        .shadow(color: .black.opacity(0.5), radius: 8, x: -2, y: 6)
                 } else {
                     Button {
                         adding = true

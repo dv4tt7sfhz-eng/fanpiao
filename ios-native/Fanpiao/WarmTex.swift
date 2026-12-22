@@ -79,6 +79,7 @@ struct EnamelFace: View {
     /// 记好了那一面是鼠尾草绿的搪瓷
     var done = false
     var wide = true
+    var shade = true
     @Environment(\.tiPressed) private var pressed
 
     var body: some View {
@@ -99,7 +100,7 @@ struct EnamelFace: View {
             .background {
                 Capsule().fill(LinearGradient(colors: done ? [Color(hex: 0x6d7a48), Color(hex: 0x46502c)] : [Color(hex: 0x9a5f18), Color(hex: 0x5c360d)], startPoint: .top, endPoint: .bottom))
             }
-        .shadow(color: .black.opacity(pressed ? 0.35 : 0.55), radius: pressed ? 3 : 9, x: -2, y: pressed ? 1 : 6)
+        .shadow(color: .black.opacity(shade ? (pressed ? 0.35 : 0.55) : 0), radius: pressed ? 3 : 9, x: -2, y: pressed ? 1 : 6)
         .animation(.spring(response: 0.14, dampingFraction: 0.9), value: pressed)
     }
 
@@ -211,10 +212,11 @@ struct WarmShelf: View {
             .zIndex(1)
             // 木板：东西的脚落在板面上
             Image("sh_plank").resizable()
-                .frame(height: 34)
+                .frame(height: 38)
                 .padding(.horizontal, -8)
-                .padding(.top, -13)
-                .shadow(color: .black.opacity(0.7), radius: 7, x: -2, y: 7)
+                .padding(.top, -15)
+                .shadow(color: .black.opacity(0.85), radius: 5, x: -2, y: 6)
+                .shadow(color: .black.opacity(0.6), radius: 14, x: -4, y: 14)
             HStack(alignment: .top, spacing: 4) {
                 ForEach(r) { it in
                     Button { tap(it) } label: { tag(it) }.buttonStyle(.press(0.96))
@@ -289,21 +291,14 @@ enum WarmObj {
         return m
     }
 
-    /// 金属反光用的暖色环境：顶上一条暖白灯、中间琥珀、夹着暗带
-    static let env: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 128)).image { ctx in
-        let cs = CGColorSpaceCreateDeviceRGB()
-        let w = UIColor(red: 1, green: 0.95, blue: 0.86, alpha: 1).cgColor, k = UIColor(red: 0.1, green: 0.07, blue: 0.05, alpha: 1).cgColor
-        let a = UIColor(red: 0.86, green: 0.68, blue: 0.48, alpha: 1).cgColor, d = UIColor(red: 0.05, green: 0.035, blue: 0.025, alpha: 1).cgColor
-        let f = UIColor(red: 0.2, green: 0.14, blue: 0.1, alpha: 1).cgColor
-        let g = CGGradient(colorsSpace: cs, colors: [w, w, k, k, a, a, d, d, f, f] as CFArray, locations: [0, 0.16, 0.24, 0.35, 0.42, 0.56, 0.65, 0.8, 0.9, 1])!
-        ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 128), options: [])
-    }
+    /// 金属反光用的环境：暗的暖色房间 + 几块竖着的灯箱，竖着的铜管上才会有一条条亮光（以前上下一个样，看着像陶土）
+    static let env: UIImage? = UIImage(named: "m_env")
 
     /// 右上一盏暖灯，左后一点点轮廓光
     static func scene() -> SCNScene {
         let s = SCNScene()
-        s.lightingEnvironment.contents = env
-        s.lightingEnvironment.intensity = 1.25
+        s.lightingEnvironment.contents = env ?? EmblemBuild.envTi
+        s.lightingEnvironment.intensity = 1.6
         let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 850
         key.light!.color = UIColor(red: 1, green: 0.86, blue: 0.66, alpha: 1)
         key.eulerAngles = SCNVector3(-0.65, 0.6, 0); key.name = "key"; s.rootNode.addChildNode(key)
@@ -321,7 +316,7 @@ enum WarmObj {
         let root = SCNNode()
         let base: Float = -0.52
         func top(_ v: Double) -> Float { base + Float(0.16 + 1.0 * min(1.18, max(0, v))) }
-        let brass = mat("m_brass", rough: 0.26, sx: 2, sy: 0.3)
+        let brass = mat("m_brass", rough: 0.22, sx: 2, sy: 0.3)
         let iron = SCNMaterial(); iron.lightingModel = .physicallyBased
         iron.diffuse.contents = UIColor(red: 0.15, green: 0.13, blue: 0.115, alpha: 1); iron.metalness.contents = 0.85; iron.roughness.contents = 0.42
         root.addChildNode(TiObjBuild.node(TiObjBuild.box(2.2, 0.24, 0.5, 0.045), iron, SCNVector3(0, base - 0.12, 0)))
@@ -345,7 +340,7 @@ enum WarmObj {
             let v = i < bars.count ? bars[i] : 0
             let x = Float(i - 3) * 0.29
             let ty = top(v), h = ty - base
-            let cu = mat("m_copper", rough: 0.3, sx: 1, sy: max(0.2, h * 0.7))
+            let cu = mat("m_copper", rough: 0.23, sx: 1, sy: max(0.2, h * 0.7))
             cu.diffuse.contentsTransform = SCNMatrix4Translate(cu.diffuse.contentsTransform, Float(i) * 0.37, Float(i) * 0.21, 0)
             let tube = SCNTube(innerRadius: 0.074, outerRadius: 0.096, height: CGFloat(h)); tube.radialSegmentCount = 56
             root.addChildNode(TiObjBuild.node(tube, cu, SCNVector3(x, base + h / 2, 0)))
@@ -361,7 +356,7 @@ enum WarmObj {
             if ok {
                 any = true
                 let halo = SCNPlane(width: 0.62, height: 0.62)
-                let hm = SCNMaterial(); hm.lightingModel = .constant; hm.diffuse.contents = glow; hm.blendMode = .add
+                let hm = SCNMaterial(); hm.lightingModel = .constant; hm.diffuse.contents = glow; hm.blendMode = .alpha
                 hm.writesToDepthBuffer = false; hm.readsFromDepthBuffer = false; hm.isDoubleSided = true
                 let n = TiObjBuild.node(halo, hm, SCNVector3(x, ty + 0.03, 0))
                 n.constraints = [SCNBillboardConstraint()]; n.renderingOrder = 10
@@ -371,13 +366,15 @@ enum WarmObj {
         // 低一点头，看得见管口
         let holder = SCNNode(); root.position = SCNVector3(0, -0.02, 0); holder.addChildNode(root)
         root.eulerAngles = SCNVector3(0.34, 0, 0)
+        root.scale = SCNVector3(1.26, 1.26, 1.26)
         return (holder, any ? lit : nil)
     }
 
+    /// 管口的光晕：边上是全透明的（画面底是透明的，用「加亮」混合会露出黑方块）
     private static let glow: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 96, height: 96)).image { ctx in
         let cs = CGColorSpaceCreateDeviceRGB()
-        let g = CGGradient(colorsSpace: cs, colors: [UIColor(red: 0.62, green: 0.36, blue: 0.08, alpha: 1).cgColor, UIColor(red: 0.2, green: 0.1, blue: 0.02, alpha: 1).cgColor, UIColor.black.cgColor] as CFArray, locations: [0, 0.4, 1])!
-        ctx.cgContext.setFillColor(UIColor.black.cgColor); ctx.cgContext.fill(CGRect(x: 0, y: 0, width: 96, height: 96))
+        func c(_ a: CGFloat) -> CGColor { UIColor(red: 1, green: 0.66, blue: 0.24, alpha: a).cgColor }
+        let g = CGGradient(colorsSpace: cs, colors: [c(0.62), c(0.24), c(0.07), c(0)] as CFArray, locations: [0, 0.28, 0.6, 1])!
         ctx.cgContext.drawRadialGradient(g, startCenter: CGPoint(x: 48, y: 48), startRadius: 0, endCenter: CGPoint(x: 48, y: 48), endRadius: 48, options: [])
     }
 

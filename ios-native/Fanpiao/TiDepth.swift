@@ -193,10 +193,10 @@ struct PageBG: View {
 extension View {
     /// 6.8 钛与光：内容滑到状态栏下面时变黑（首页、这周、我的没有导航栏，往下滑时字会和时间叠在一起）
     @ViewBuilder
-    func topFade() -> some View {
+    func topFade(_ c: Color = .black) -> some View {
         if Look.ti {
             self.overlay(alignment: .top) {
-                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.92), location: 0.62), .init(color: .black.opacity(0), location: 1)],
+                LinearGradient(stops: [.init(color: c, location: 0), .init(color: c.opacity(0.92), location: 0.62), .init(color: c.opacity(0), location: 1)],
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: 10)
                     .ignoresSafeArea(edges: .top)

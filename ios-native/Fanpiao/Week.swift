@@ -8,6 +8,8 @@ struct WeekPage: View {
     /// 5.3 打开这一页时：数字从 0 滚上来，每天的进度条一根根长出来
     @State private var grown = false
     @State private var pos = ScrollPosition(edge: .top)
+    /// 往下滑了：状态栏下面压暗，卡片上的字不和时间叠在一起
+    @State private var scrolled = false
 
     /// 6.34 这周换成真材料：深色钢板 + 7 根旧铜管（只在钛银界面；老界面不变）
     private var warm: Bool { Warm.tex }
@@ -77,6 +79,10 @@ struct WeekPage: View {
         .scrollIndicators(.hidden)
         .softEdges()
         .background { if warm { WarmPageBG(top: "bg_week_w") } else { PageBG() } }
+        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > 24 } action: { _, v in
+            withAnimation(.easeOut(duration: 0.2)) { scrolled = v }
+        }
+        .overlay { if warm { WarmTopFade().opacity(scrolled ? 1 : 0) } }
         .task {
             rec = await model.records(7)
             try? await Task.sleep(for: .milliseconds(60))

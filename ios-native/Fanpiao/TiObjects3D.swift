@@ -374,11 +374,15 @@ struct TiObject3DView: UIViewRepresentable {
         c.glow = glow
         c.baseGlow = glow?.emission.intensity ?? 1
         c.spinner = o.childNode(withName: "spin", recursively: true)
+        // 6.34 暖色页的架子放大一点（以前在页面里显得很小）
+        let big: Float = warm && obj == .stock ? 1.4 : 1
+        o.scale = SCNVector3(big, big, big)
         c.holder.addChildNode(o)
         if !(warm && obj == .week), TiModels.needsLoad(obj) {
             TiModels.request(obj) { [weak c] m in
                 guard let c else { return }
                 c.holder.childNodes.forEach { $0.removeFromParentNode() }
+                m.scale = SCNVector3(big, big, big)
                 c.holder.addChildNode(m)
                 c.glow = nil
                 c.spinner = m.childNode(withName: "spin", recursively: true)
