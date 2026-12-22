@@ -390,7 +390,7 @@ enum L {
     static let snapNeedVision = "拍照识别要用能看图的 AI 模型。在「AI 设置」里填一个你自己的密钥就能用。"
     static let snapNeedText = "「说一句」要用 AI 模型。在「AI 设置」里填一个你自己的密钥就能用。"
     static let snapOrCopy = "不想填密钥？复制说明发给任何 AI"
-    static let snapPrivacy = "照片只发给你自己选的那家 AI，饭票没有服务器，也不存你的照片。"
+    static let snapPrivacy = "照片只发给你自己选的那家 AI，不经过饭票的服务器，也不存你的照片。"
 
     // AI 设置
     static let aiSetTitle = "AI 设置"

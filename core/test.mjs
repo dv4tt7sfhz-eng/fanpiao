@@ -61,4 +61,9 @@ const good = { meals: {
   const J = JSON.parse(blank()); J.days[day(0)] = { modes: { b: "cold", l: "out", d: "cook" }, activeKcal: null, tip: "", src: "local", plan: { meals: { b: [], l: [{ id: "c_meat", qty: 1, done: true }, { id: "c_veg", qty: 1, done: true }], d: [], s: [] } } };
   const r = FP("home", JSON.stringify(J), day(0)); assert.ok(names(r.v, "l").includes("食堂荤菜")); ok("老记录照样能看");
 }
+{ // 食堂按份卖：没有半份；换一个里的「更省钱」也得像一顿饭
+  const S = blank(), d = day(1), r = FP("aiApply", S, d, good, {}), l = r.v.meals.find((m) => m.slot === "l");
+  assert.ok(l.items.filter((x) => x.id !== "c_rice").every((x) => Number.isInteger(x.qty)), JSON.stringify(l.items.map((x) => [x.n, x.qty]))); ok("食堂的菜都是整份");
+  for (let i = 1; i <= 6; i++) for (const o of FP("mealOpts", r.S, day(i), "l").v.opts) assert.ok(o.meal.items.some((x) => !/米饭|杂粮饭|馒头|面包/.test(x.n)), o.n + ":" + o.meal.items.map((x) => x.n)); ok("换一个：每个选择都有菜");
+}
 console.log("ALL PASS");

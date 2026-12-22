@@ -197,7 +197,10 @@ export function sceneApi(h) {
       const seed = Date.now();
       const opts = [];
       if (cur.length) opts.push({ key: "plan", n: "照计划", sub: slot === "s" ? "" : MODE_S[mode] || "", meals: clone({ [slot]: cur }) });
-      opts.push({ key: "cheap", n: "更省钱", sub: "同样吃法，少花一点", meals: planVariant(S, d, { slot, budget: r1(otherCash + Math.max(3, curCash * 0.55)), seed, runs: 3 }) });
+      // 6.33 省钱也要像一顿饭：午饭、晚饭至少有一样菜或者肉蛋豆，凑不出来就把钱放宽一点
+      let cheap = null; const real = (m) => slot === "b" || slot === "s" || m[slot].some((x) => ["protein", "veg", "meal"].includes((byId[x.id] || {}).r));
+      for (let k = 0; k < 3 && !(cheap && real(cheap)); k++) cheap = planVariant(S, d, { slot, budget: r1(otherCash + Math.max(3, curCash * 0.55) + k * 2), seed: seed + k * 31, runs: 3 });
+      if (real(cheap)) opts.push({ key: "cheap", n: "更省钱", sub: "同样吃法，少花一点", meals: cheap });
       opts.push({ key: "alt", n: alt ? (alt === "out" ? "去食堂 / 外卖" : "在宿舍吃") : "换一样", sub: alt ? MODE_S[alt] : "",
         meals: planVariant(S, d, { slot, modes: alt ? { ...day.modes, [slot]: alt } : day.modes, budget: Math.max(m.can, otherCash + 8), seed: seed + 1, runs: 3,
           avoid: { [slot]: new Set(cur.map((x) => x.id)) } }) });

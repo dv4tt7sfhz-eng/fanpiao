@@ -849,10 +849,12 @@ jobs:
             N="-fpHour 12.7 -fpEaten b -fpMBTI ENFP"
             shotl w-warmup $H $N
             shotl a-home $H $N -fpAIDemo
+            shotl a-bento $H $N -fpAIDemo -fpHomeV 1
+            shotl a-bento-e $H -fpHour 17.6 -fpEaten b,l,s -fpMBTI ENFP -fpAIDemo -fpHomeV 1
             shotl a-busy $H $N -fpAIDemo -fpAIBusy
             shotl a-today $H $N -fpAIDemo -fpRoute aiPlan -fpAIToday
             shotl a-tomorrow $H -fpHour 20.6 -fpEaten b,l -fpMBTI ENFP -fpAIDemo -fpRoute aiPlan
-            shotl a-evening $H -fpHour 20.6 -fpEaten b,l -fpMBTI ENFP -fpAIDemo
+            shotl a-evening $H -fpHour 20.6 -fpEaten b,l -fpMBTI ENFP -fpAIDemo -fpHomeV 1
             shotl a-connect $H $N -fpRoute aiPlan
             shotl a-change $H $N -fpAIDemo -fpChange l
             shotl a-stock $H $N -fpRoute stock

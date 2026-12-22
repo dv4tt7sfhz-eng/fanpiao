@@ -41,7 +41,10 @@ export function allFoods(s) {
   // 6.33 食堂真菜的价钱跟着「食堂荤菜 / 素菜」走；用过「称重」记饭的，按每 50 克的价算；自己改过价的不动
   const by = { c_meat: base.find((f) => f.id === "c_meat"), c_veg: base.find((f) => f.id === "c_veg") };
   const weigh = s.learn && s.learn.weigh ? +s.prefs.per50 || 2.86 : 0;
-  for (const f of base) if (f.dish && (s.pantry[f.id] || {}).$ == null) f.$ = dishPrice(f, by, weigh);
+  for (const f of base) if (f.dish) {
+    if ((s.pantry[f.id] || {}).$ == null) f.$ = dishPrice(f, by, weigh);
+    if (f.g) { f.st = weigh ? 0.5 : 1; f.mx = 2; } // 按份卖的食堂没有半份；称重的可以少夹一点
+  }
   return base.concat(s.custom.map((f) => ({ v: 0, st: 1, mx: 3, out: false, on: true, na: 0, fb: 0, custom: true, ...f })));
 }
 export const enabledFoods = (s) => allFoods(s).filter((f) => f.on);

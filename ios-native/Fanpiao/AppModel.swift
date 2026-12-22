@@ -231,11 +231,24 @@ final class AppModel {
         say("已记到\(slotName(slot))：\(hit.n) \(Fmt.n(grams)) 克")
     }
 
+    /// 6.33 算的时候数据被别的动作改了（比如 AI 刚排好、又记了一顿）：用新数据重算一遍，不把别人刚存的盖掉
+    func callFresh<T: Decodable & Sendable>(_ name: String, _ args: [Engine.Arg], as t: T.Type) async throws -> T {
+        var a = args
+        for _ in 0..<4 {
+            let s0 = state
+            a[0] = .raw(s0)
+            let r = try await engine.call(name, a, as: t)
+            if state == s0 { return r }
+        }
+        a[0] = .raw(state)
+        return try engine.callSync(name, a, as: t)
+    }
+
     func homeCall(_ name: String, _ args: [Engine.Arg]) async {
         guard hasProfile else { return }
         busy = true; defer { busy = false }
         do {
-            let r = try await engine.call(name, args, as: StateAndHome.self)
+            let r = try await callFresh(name, args, as: StateAndHome.self)
             adoptFast(r.S)
             if let p = r.v.prefs { Route.times = p.times }
             // 5.3 先把「现在该看哪一顿」也算好，再一次性换上：卡片换下一顿、选档卡片收起来是同一下动的，

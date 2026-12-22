@@ -208,7 +208,7 @@ extension AppModel {
 
     /// 某一天的安排（AI 页看明天用）
     func dayView(_ d: String) async -> HomeVM? {
-        guard hasProfile, let r = try? await engine.call("home", [.raw(state), .str(d)], as: StateAndHome.self) else { return nil }
+        guard hasProfile, let r = try? await callFresh("home", [.raw(state), .str(d)], as: StateAndHome.self) else { return nil }
         adoptFast(r.S)
         return r.v
     }
@@ -231,7 +231,7 @@ extension AppModel {
                 // 等 AI 的时候可能又记了一顿：用现在的数据来放
                 let ao: [String: Any] = ["ask": ask, "last": n == 1]
                 let aj = String(decoding: (try? JSONSerialization.data(withJSONObject: ao)) ?? Data("{}".utf8), as: UTF8.self)
-                let r = try await engine.call("aiApply", [.raw(state), .str(d), .raw(raw), .raw(aj)], as: AIApplyVM.self)
+                let r = try await callFresh("aiApply", [.raw(state), .str(d), .raw(raw), .raw(aj)], as: AIApplyVM.self)
                 if r.ok || n == 1 {
                     adoptFast(r.S)
                     if let v = r.v { await aiShow(v, d) }
@@ -267,7 +267,7 @@ extension AppModel {
 
     func noDish(_ d: String, _ slot: String, _ i: Int) async -> HomeVM? {
         struct R: Decodable, Sendable { var S: String; var to: String?; var from: String?; var v: HomeVM }
-        guard let r = try? await engine.call("noDish", [.raw(state), .str(d), .str(slot), .num(Double(i))], as: R.self) else { return nil }
+        guard let r = try? await callFresh("noDish", [.raw(state), .str(d), .str(slot), .num(Double(i))], as: R.self) else { return nil }
         adoptFast(r.S)
         await aiShow(r.v, d)
         AIPlanner.shared.rev += 1
@@ -275,8 +275,8 @@ extension AppModel {
         return r.v
     }
     func aiSays() async -> AISaysVM? { try? await engine.call("says", [.raw(state)], as: AISaysVM.self) }
-    func aiDelSay(_ i: Int) async { if let r = try? await engine.call("delSay", [.raw(state), .num(Double(i))], as: StateOnly.self) { adoptFast(r.S) } }
-    func aiForget(_ id: String) async { if let r = try? await engine.call("forget", [.raw(state), .str(id)], as: StateOnly.self) { adoptFast(r.S) } }
+    func aiDelSay(_ i: Int) async { if let r = try? await callFresh("delSay", [.raw(state), .num(Double(i))], as: StateOnly.self) { adoptFast(r.S) } }
+    func aiForget(_ id: String) async { if let r = try? await callFresh("forget", [.raw(state), .str(id)], as: StateOnly.self) { adoptFast(r.S) } }
 }
 
 // MARK: - 首页：AI 正在排的那一条

@@ -87,7 +87,7 @@ export function aiDayApi(h) {
     if (t.p < T.protein * 0.93) miss.push(`全天蛋白只有 ${Math.round(t.p)} 克，要到 ${T.protein} 克`);
     if (t.kcal < T.kcal * 0.9) miss.push(`全天热量只有 ${Math.round(t.kcal)} 千卡，要到 ${T.kcal} 千卡`);
     if (t.kcal > T.kcal * 1.1 && f.eatenK < T.kcal * 0.8) miss.push(`全天热量 ${Math.round(t.kcal)} 千卡，超过了 ${T.kcal} 千卡`);
-    if (f.budget > 0 && t.cost > f.budget * 1.1 + 0.5) miss.push(`全天要花 ${r1(t.cost)} 元，超过了 ${r1(f.budget)} 元`);
+    if (f.budget > 0 && t.cost > f.budget * 1.06 + 0.3) miss.push(`全天要花 ${r1(t.cost)} 元，超过了 ${r1(f.budget)} 元`);
     for (const s of f.slots) if (s !== "s" && !meals[s].length) miss.push(`${SLOT_NAME[s]}没有排`);
     return { t, miss };
   }
@@ -96,7 +96,8 @@ export function aiDayApi(h) {
     const extra = SLOTS.flatMap((s) => f.locked[s]).map((x) => f.byId[x.id]).filter(Boolean);
     const o = { foods: f.pool, T: f.T, modes: f.day.modes, budget: f.budget, snack: S.prefs.snack, skip: SLOTS.filter((s) => !f.slots.includes(s) && !f.locked[s].length), plate: f.info.plate, shareFix: f.fresh ? null : fullShare(f), extra,
       skinA: S.prefs.skin ? (x) => skinOf(x).a : null };
-    return makePlan({ ...o, start: Object.fromEntries(SLOTS.map((s) => [s, [...f.locked[s].map((x) => ({ ...x, done: true })), ...(meals[s] || []).filter((x) => !x.done)]])), seed: 7 }).meals;
+    return makePlan({ ...o, start: Object.fromEntries(SLOTS.map((s) => [s, [...f.locked[s].map((x) => ({ ...x, done: true })), ...(meals[s] || []).filter((x) => !x.done)]])), seed: 7,
+      near: Object.fromEntries(SLOTS.flatMap((s) => (meals[s] || []).filter((x) => !x.done).map((x) => [s + x.id, x.qty]))) }).meals;
   }
   // 已经吃了的那几顿按实际算，剩下的按计划分
   function fullShare(f) { const out = { ...f.share }; for (const s of SLOTS) if (f.locked[s].length) out[s] = sumItems(f.locked[s], (id) => f.byId[id]).kcal / f.T.kcal; return out; }

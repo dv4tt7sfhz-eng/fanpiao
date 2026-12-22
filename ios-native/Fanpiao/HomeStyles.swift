@@ -81,7 +81,7 @@ struct HSData {
         guard let f else { return "今天" }
         if late { return "过了饭点 · \(f.name)吃了吗？" }
         if abs(hour - f.time) < 1.5 { return "现在吃这个" }
-        if f.time > hour { return "下一顿 · \(Fmt.one(f.time - hour)) 小时后" }
+        if f.time > hour { return f.time - hour > 3 ? "下一顿" : "下一顿 · \(Fmt.one(f.time - hour)) 小时后" }
         return "下一顿"
     }
     /// 主卡片这一顿还没吃的几样加起来
@@ -1618,6 +1618,7 @@ struct HSBentoHome: View {
 // MARK: - 样式 2：一张饭票（下一顿就是一张票，吃了就撕下票根；后面几顿的票叠在后面）
 
 struct HSTicket: View {
+    @Environment(\.warmUI) private var warm
     let D: HSData
     let act: HSAct
     private var stub: CGFloat { 132 }
@@ -1645,6 +1646,11 @@ struct HSTicket: View {
                         }
                     }
                     .buttonStyle(.press(0.97))
+                    // 6.33 AI 写的菜名
+                    if let t = f.meal.title, !t.isEmpty {
+                        Text(t).font(.system(size: 19, weight: .heavy)).foregroundStyle(warm ? Warm.amber : .white).lineLimit(1).minimumScaleFactor(0.8)
+                            .shadow(color: .black.opacity(0.8), radius: 8)
+                    }
                     VStack(spacing: 10) {
                         ForEach(f.left.prefix(4), id: \.rowID) { it in
                             HStack(alignment: .center, spacing: 10) {
@@ -1851,6 +1857,9 @@ struct HSReceiptHome: View {
                         Text("¥\(Fmt.yuan(m.done ? m.eaten.cost : m.meal.sum.cost))")
                     }
                     .font(.system(size: 14.5, weight: .semibold, design: .monospaced))
+                    if open, let t = m.meal.title, !t.isEmpty {
+                        Text(t).font(.system(size: 14, weight: .heavy)).foregroundStyle(Warm.amber).lineLimit(1).padding(.leading, 20)
+                    }
                     Text((m.done ? m.meal.items.filter(\.done) : m.left).map { "\($0.n)\u{00A0}\(PF.amount($0).0.replacingOccurrences(of: " ", with: "\u{00A0}"))" }.joined(separator: "、"))
                         .font(.system(size: 12.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(open ? Color.white.opacity(0.8) : PS.ink3)

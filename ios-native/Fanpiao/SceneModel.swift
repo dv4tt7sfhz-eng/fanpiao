@@ -136,7 +136,7 @@ extension AppModel {
     func tomorrow(_ flags: [String: Any]) async -> HomeVM? {
         guard hasProfile else { return nil }
         let json = String(data: (try? JSONSerialization.data(withJSONObject: flags)) ?? Data("{}".utf8), encoding: .utf8) ?? "{}"
-        guard let r = try? await engine.call("tomorrow", [.raw(state), .str(Self.today), .raw(json)], as: StateAndHome.self) else { return nil }
+        guard let r = try? await callFresh("tomorrow", [.raw(state), .str(Self.today), .raw(json)], as: StateAndHome.self) else { return nil }
         adoptFast(r.S)
         // 6.33 明天有变化（赶早八、要练、有饭局）或者还没排过：让 AI 排
         if r.v.ai == nil, aiReady, await aiPlan(Self.tomorrow), let v = await dayView(Self.tomorrow) { return v }
@@ -165,7 +165,7 @@ extension AppModel {
         return try? await engine.call("moneyPage", [.raw(state), .str(Self.today)], as: MoneyPageVM.self)
     }
     func tomorrowPeek() async -> TomorrowPeekVM? {
-        guard hasProfile, let r = try? await engine.call("tomorrowPeek", [.raw(state), .str(Self.today)], as: StateWith<TomorrowPeekVM>.self) else { return nil }
+        guard hasProfile, let r = try? await callFresh("tomorrowPeek", [.raw(state), .str(Self.today)], as: StateWith<TomorrowPeekVM>.self) else { return nil }
         adoptFast(r.S)
         return r.v
     }
