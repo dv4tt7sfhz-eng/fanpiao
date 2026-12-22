@@ -404,15 +404,15 @@ enum WarmObj {
     static func water(_ n: SCNNode) {
         guard let cup = n.childNodes.first, cup.childNode(withName: "amberWater", recursively: false) == nil else { return }
         let m = SCNMaterial(); m.lightingModel = .physicallyBased
-        m.diffuse.contents = UIColor(red: 1, green: 0.74, blue: 0.40, alpha: 1)
-        m.emission.contents = UIColor(red: 0.42, green: 0.24, blue: 0.08, alpha: 1)
+        m.diffuse.contents = UIColor(red: 1, green: 0.90, blue: 0.74, alpha: 1)
+        m.emission.contents = UIColor(red: 0.16, green: 0.11, blue: 0.06, alpha: 1)
         m.metalness.contents = 0.0; m.roughness.contents = 0.05
-        m.transparency = 0.42; m.writesToDepthBuffer = false
+        m.transparency = 0.24; m.writesToDepthBuffer = false
         // 杯子下窄上宽，水跟着杯壁
         let body = SCNCone(topRadius: 0.535, bottomRadius: 0.42, height: 0.92); body.radialSegmentCount = 64
         let w = TiObjBuild.node(body, m, SCNVector3(0, -0.40, 0)); w.name = "amberWater"; w.renderingOrder = -2
         cup.addChildNode(w)
-        let sm = SCNMaterial(); sm.lightingModel = .constant; sm.diffuse.contents = UIColor(red: 1, green: 0.88, blue: 0.62, alpha: 1); sm.transparency = 0.5; sm.writesToDepthBuffer = false
+        let sm = SCNMaterial(); sm.lightingModel = .constant; sm.diffuse.contents = UIColor(red: 1, green: 0.94, blue: 0.82, alpha: 1); sm.transparency = 0.34; sm.writesToDepthBuffer = false
         let top = TiObjBuild.node(TiObjBuild.cyl(0.53, 0.006), sm, SCNVector3(0, 0.06, 0)); top.renderingOrder = -1
         cup.addChildNode(top)
     }

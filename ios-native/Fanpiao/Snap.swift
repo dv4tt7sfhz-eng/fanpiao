@@ -4,7 +4,7 @@ import UIKit
 
 // 4.3 拍一下就识别：拍饭菜、拍营养成分表、说一句。用的是用户自己在「AI 设置」里填的密钥。
 
-private let pink = Color(hex: 0xff8a90)
+private var pink: Color { Color(hex: Warm.tex ? 0xf0a872 : 0xff8a90) }
 
 struct SnapSheet: View {
     @Environment(AppModel.self) private var model

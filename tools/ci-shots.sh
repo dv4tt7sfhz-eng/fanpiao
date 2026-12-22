@@ -24,26 +24,19 @@ H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
 B="$H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1"
 case "$G" in
 1)
-  shot r-warmup $B
-  shot r-noon $B
-  shot r-water $B -fpRoute drinks
-  shot r-badges $B -fpRoute badges
-  shot r-profile $B -fpRoute profile
-  shot r-school $B -fpRoute school ;;
+  shot z-warmup $B
+  shot z-new $B -fpRoute new
+  shot z-water $B -fpRoute drinks
+  shot z-tea $B -fpRoute tea
+  shot z-noon $B ;;
 2)
-  shot r-warmup2 $B
-  shot r-water2 $B -fpRoute drinks
-  shot r-me $B -fpTab 3
-  shot r-records $B -fpRoute records
-  shot r-done $H -fpHour 21 -fpEaten b,l,s,d -fpMBTI INFP -fpHomeV 1
-  shot r-foodsq $B -fpRoute settings ;;
+  shot z-warmup2 $B
+  shot z-water2 $B -fpRoute drinks
+  shot z-new2 $B -fpRoute new
+  shot z-foods $B -fpRoute foods ;;
 3)
-  shot r-warmup3 $B
-  shot r-tea $B -fpRoute tea
-  shot r-health $B -fpRoute health
-  shot r-aiset $B -fpRoute aiset
-  shot r-new $B -fpRoute new
-  shot r-persona $B -fpRoute persona ;;
+  shot z-warmup3 $B
+  shot z-gold -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpCold ;;
 esac
 xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1
 ls "$OUT"; exit 0

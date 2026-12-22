@@ -2,8 +2,8 @@ import SwiftUI
 
 // 4.2 新页面：我的柜子、每元蛋白、奶茶计算。都从今日页的入口框里放大出来。
 
-private let red = Color(hex: 0xff4d58)
-private let pink = Color(hex: 0xff8a90)
+private var red: Color { Warm.tex ? Warm.warn : Color(hex: 0xff4d58) }
+private var pink: Color { Color(hex: Warm.tex ? 0xf0a872 : 0xff8a90) }
 
 /// 「袋(100g)」→「袋」
 private func unitWord(_ u: String) -> String {

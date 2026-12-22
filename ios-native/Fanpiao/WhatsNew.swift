@@ -128,7 +128,7 @@ struct WhatsNewSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("饭票 \(WhatsNew.current)").font(.subheadline.weight(.semibold)).foregroundStyle(hx(0xff8a90))
+            Text("饭票 \(WhatsNew.current)").font(.subheadline.weight(.semibold)).foregroundStyle(Warm.tex ? Warm.amber : hx(0xff8a90))
                 .padding(.top, 34)
             Text("这次更新了什么").font(.system(size: 32, weight: .black)).padding(.top, 6)
             ScrollView {
@@ -158,14 +158,20 @@ struct WhatsNewSheet: View {
                 WhatsNew.markSeen()
                 dismiss()
             } label: {
-                Text("知道了").font(.headline).frame(maxWidth: .infinity).frame(height: 52)
+                if Warm.tex {
+                    EnamelFace(title: "知道了", height: 54, size: 17)
+                } else {
+                    Text("知道了").font(.headline).frame(maxWidth: .infinity).frame(height: 52)
+                        .foregroundStyle(.white)
+                        .glassCard(cornerRadius: 26, tint: hx(0xe5404a).opacity(0.55), interactive: true)
+                }
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .glassCard(cornerRadius: 26, tint: hx(0xe5404a).opacity(0.55), interactive: true)
+            .buttonStyle(.press(0.97))
             .padding(.bottom, 12)
         }
         .padding(.horizontal, 24)
+        // 6.35 底也是暖近黑（以前是系统的冷灰）
+        .presentationBackground { if Warm.tex { WarmBG() } else { Color(hex: 0x1c1c1e) } }
         .onAppear { shown = true }
         .onDisappear { WhatsNew.markSeen() }
     }
