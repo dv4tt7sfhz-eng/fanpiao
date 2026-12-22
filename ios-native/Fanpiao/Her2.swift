@@ -26,6 +26,26 @@ enum HerWords {
 
 // MARK: 首页一条「这几天」
 
+/// 6.33.2 暖色首页：「这几天」收成那一排里的一颗小按钮
+struct HSHerPill: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let her = model.home?.her, her.on, her.logged, her.day > 0 {
+            Button { model.route = .herDays } label: {
+                HStack(spacing: 7) {
+                    CycleDial(day: her.day, len: her.len, pLen: her.pLen, size: 24)
+                    Text("第 \(Fmt.n(her.day)) 天").font(.system(size: 13, weight: .heavy)).foregroundStyle(Warm.ink).monospacedDigit()
+                    if let p = HerWords.phase[her.phase] { Text(p).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Warm.ink2) }
+                }
+                .padding(.leading, 10).padding(.trailing, 14).frame(height: 44)
+                .glassCard(cornerRadius: 22, interactive: true)
+            }
+            .buttonStyle(.press(0.95))
+            .zoomSource(.herDays)
+        }
+    }
+}
+
 struct HSHerStrip: View {
     @Environment(AppModel.self) private var model
 

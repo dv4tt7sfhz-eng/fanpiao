@@ -207,10 +207,7 @@ struct SceneSheet: View {
 struct HSDiffButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.warmUI) private var warm
-    @Environment(\.warmTopV) private var topV
     var compact = false
-    /// 6.29 第 4 版：放进合成的大卡里时上面画一道细线
-    var divider = false
     var body: some View {
         let n = model.now
         let on0: [String?] = [n?.flags.early == true ? "赶早八" : nil, n?.feast.map { $0.slot == "l" ? "午饭饭局" : "晚饭饭局" },
@@ -223,7 +220,7 @@ struct HSDiffButton: View {
                         .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
                 }
                 .buttonStyle(.press(0.95))
-            } else if warm && topV == 0 {
+            } else if warm {
                 // 6.28 暖色首页：选了的时候也只是这一排里的一个小胶囊（不再单独占一整行把下一顿挤下去）
                 Button { PerkBus.shared.diff = true } label: {
                     HStack(spacing: 6) {
@@ -235,14 +232,7 @@ struct HSDiffButton: View {
                 .buttonStyle(.press(0.95))
             }
         } else if !on.isEmpty {
-            if divider {
-                VStack(spacing: 0) {
-                    Rectangle().fill(Warm.line).frame(height: 1).padding(.horizontal, 14)
-                    bar(on)
-                }
-            } else {
-                bar(on)
-            }
+            bar(on)
         }
     }
 

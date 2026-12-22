@@ -587,6 +587,9 @@ private struct PerkZoom: ViewModifier {
     }
 }
 
+/// ENTP 每天换首页：今天是哪一种
+struct HomeRotate { let name: String; let keep: () -> Void; let next: () -> Void }
+
 struct HSPerks: View {
     @Environment(AppModel.self) private var model
     @Environment(\.warmUI) private var warm
@@ -596,13 +599,19 @@ struct HSPerks: View {
     var chipTier: WarmTier? = nil
     var bannerTier: WarmTier? = nil
     var dim: Double = 1
+    /// 6.33.2 ENTP 每天换首页：今天是哪一种、留着、换一个（也收成这一排里的一颗）
+    var rotate: HomeRotate? = nil
     @State private var bus = PerkBus.shared
+    /// 今天点开过哪几条（点开过就不再亮点）："2026-12-22|letter,idea"
+    @AppStorage("fp.noteSeen") private var seen = ""
     @State private var tick = 0
     @AppStorage("fp.restart") private var restart = ""
     @AppStorage("fp.happyDay") private var happy = ""
 
     var body: some View {
-        let mine = Perk.mine().filter { !$0.isToggle }
+        let news = warm ? notes : []
+        // 已经在提醒里的那几样，后面不再重复出现一颗
+        let mine = Perk.mine().filter { p in !p.isToggle && !news.contains { $0.perk == p } }
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -612,7 +621,9 @@ struct HSPerks: View {
                             .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
                     }
                     .buttonStyle(.press(0.95))
-                    if warm { HSDiffButton(compact: true) }
+                    if warm { HSDiffButton(compact: true); HSHerPill() }
+                    // 6.33.2 信、灵感、规则这些以前各占一整行，现在都是这一排里的小按钮，没看过的亮一颗点
+                    ForEach(news) { n in notePill(n) }
                     MusicPill().frame(width: 196)
                     ForEach(mine) { p in chip(p) }
                     Button { bus.all = true } label: {
@@ -622,20 +633,105 @@ struct HSPerks: View {
                     .buttonStyle(.press(0.95))
                     // 6.2 「今天不一样」也放进这一排（没选的时候）
                     if !warm { HSDiffButton(compact: true) }
+                    if let r = rotate, warm { rotatePill(r) }
                 }
                 .padding(.horizontal, 1)
             }
             .scrollClipDisabled()
             .environment(\.warmTier, chipTier)
-            Group {
-                banners
-                // 6.1 第二批：能量条、每日惊喜、目标倒计时、一个月后的信、今日灵感
-                HSPerks2(h: h, open: $bus.open)
+            if !warm {
+                Group {
+                    banners
+                    // 6.1 第二批：能量条、每日惊喜、目标倒计时、一个月后的信、今日灵感
+                    HSPerks2(h: h, open: $bus.open)
+                }
+                .environment(\.warmTier, bannerTier)
             }
-            .environment(\.warmTier, bannerTier)
         }
         .opacity(dim)
         .onAppear { AppModelRef.model = model }
+    }
+
+    // ---------- 6.33.2 首页上面固定 3 行：以前的横条都收成小按钮 ----------
+
+    private struct Note: Identifiable { let id: String; let icon: String; let title: String; var perk: Perk? = nil; var dot = true; var act: (() -> Void)? = nil }
+
+    private func isSeen(_ id: String) -> Bool {
+        let p = seen.split(separator: "|", maxSplits: 1).map(String.init)
+        return p.count == 2 && p[0] == AppModel.today && p[1].split(separator: ",").contains { $0 == id }
+    }
+    private func markSeen(_ id: String) {
+        guard !isSeen(id) else { return }
+        let p = seen.split(separator: "|", maxSplits: 1).map(String.init)
+        seen = p.count == 2 && p[0] == AppModel.today ? seen + "," + id : "\(AppModel.today)|\(id)"
+    }
+
+    private var notes: [Note] {
+        let code = Persona.code, d0 = UserDefaults.standard
+        var a: [Note] = []
+        if code == "INFP", Calendar.current.component(.weekday, from: Date()) == 1 || LaunchArgs.has("-fpLetter") {
+            a.append(Note(id: "letter", icon: "envelope.open.fill", title: "饭票的信", perk: .letter))
+        }
+        let sent = d0.double(forKey: "fp.letterDate")
+        if sent > 0, Date().timeIntervalSince1970 - sent > 30 * 86400 || LaunchArgs.has("-fpLetterBack") {
+            a.append(Note(id: "back", icon: "envelope.badge.fill", title: "一个月前的信", perk: .futureLetter))
+        }
+        if code == "ISFJ", model.hour >= 21 || LaunchArgs.has("-fpGoodnight") {
+            a.append(Note(id: "gn", icon: "moon.zzz.fill", title: "晚安卡", perk: .goodnight))
+        }
+        if Perk.idea.on { a.append(Note(id: "idea", icon: "lightbulb.fill", title: "今日灵感", perk: .idea)) }
+        if Perk.surprise.on {
+            let t = Fun.surprises[Fun.dayIndex(Fun.surprises.count)]
+            a.append(Note(id: "surprise", icon: "sparkles", title: "今日惊喜", act: { model.say(t) }))
+        }
+        if PerkStore.happyToday { a.append(Note(id: "happy", icon: "party.popper.fill", title: "今天随便吃", perk: .happy, dot: false)) }
+        if !restart.isEmpty { a.append(Note(id: "restart", icon: "arrow.counterclockwise.circle.fill", title: "重新开始第 \(PerkStore.daysSince(restart)) 天", perk: .restart, dot: false)) }
+        if code == "INFJ" || d0.object(forKey: "fp.intent.\(PerkStore.week)") != nil, !PerkStore.intent.isEmpty {
+            a.append(Note(id: "intent", icon: "heart.text.square.fill", title: "这周的意图", perk: .intent))
+        }
+        if !PerkStore.rules.isEmpty { a.append(Note(id: "rules", icon: "list.bullet.clipboard.fill", title: "我的规则", perk: .rules)) }
+        if code == "ENTJ", Lever.best(h) != nil { a.append(Note(id: "lever", icon: "arrow.up.forward.circle.fill", title: "最大提升点", perk: .lever)) }
+        if Perk.countdown.on, d0.double(forKey: "fp.goalDate") > 0 {
+            let days = max(0, Int(ceil((d0.double(forKey: "fp.goalDate") - Date().timeIntervalSince1970) / 86400)))
+            a.append(Note(id: "count", icon: "flag.checkered", title: "目标还有 \(days) 天", perk: .countdown, dot: false))
+        }
+        if Perk.hpBar.on {
+            a.append(Note(id: "hp", icon: "bolt.heart.fill", title: "蛋白 HP \(Fmt.n(h.eaten.p))/\(Fmt.n(h.T.protein))", perk: .proteinRush, dot: false))
+        }
+        if Perk.combo.on, combo >= 2 { let n = combo; a.append(Note(id: "combo", icon: "flame.fill", title: "\(n) 连击", dot: false, act: { model.say("今天连着吃完了 \(n) 顿") })) }
+        // 没看过的排前面
+        return a.filter { $0.dot && !isSeen($0.id) } + a.filter { !($0.dot && !isSeen($0.id)) }
+    }
+
+    private func notePill(_ n: Note) -> some View {
+        let new = n.dot && !isSeen(n.id)
+        return Button {
+            markSeen(n.id)
+            if let f = n.act { f() } else if let p = n.perk { bus.zoomPerk = p; bus.open = p }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: n.icon).font(.system(size: 13, weight: .bold)).foregroundStyle(new ? Warm.amber : Warm.ink2)
+                Text(n.title).font(.system(size: 13, weight: .heavy)).foregroundStyle(Warm.ink).monospacedDigit()
+            }
+            .padding(.horizontal, 14).frame(height: 44)
+            .glassCard(cornerRadius: 22, interactive: true)
+            .overlay(alignment: .topTrailing) {
+                if new { Circle().fill(Warm.amber).frame(width: 9, height: 9).shadow(color: Warm.amber.opacity(0.8), radius: 4).padding(.top, 1).padding(.trailing, 5) }
+            }
+        }
+        .buttonStyle(.press(0.95))
+        .zoomSource(id: "perk-\(n.perk?.rawValue ?? n.id)", radius: 22)
+        .accessibilityLabel(new ? "\(n.title)，有新的" : n.title)
+    }
+
+    private func rotatePill(_ r: HomeRotate) -> some View {
+        Menu {
+            Button("一直用这种", action: r.keep)
+            Button("换一种", action: r.next)
+        } label: {
+            Label("今天：\(r.name)", systemImage: "shuffle").font(.system(size: 13, weight: .heavy)).foregroundStyle(Warm.ink)
+                .padding(.horizontal, 14).frame(height: 44).glassCard(cornerRadius: 22, interactive: true)
+        }
     }
 
     private func chip(_ p: Perk) -> some View {

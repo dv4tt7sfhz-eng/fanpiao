@@ -127,16 +127,21 @@ jobs:
             shotx w-cold 24 $H -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpCold
           fi
           # 6.28 首页暖色第二轮：五种首页样式、漏记一顿、今天不一样、晚上、往下滑看状态栏
-          # 6.29 首页前 5 行的 5 版层次（深夜、INFP、有信，和用户截图一样）+ 第 5 版点开 + 「还没记」单独一张卡 + 6.28 的排法
-          if [[ "$MSG" == *"[top5]"* ]]; then
-            shotx() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $w; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
-            T="-fpHour 23.7 -fpMBTI INFP -fpLetter -fpHomeV 1"
-            shotx t-warmup 40 $H $T -fpTop 1
-            for v in 1 2 3 4 5; do shotx t-v$v 28 $H $T -fpTop $v; done
-            shotx t-v5open 28 $H $T -fpTop 5 -fpTopOpen
-            shotx t-strip 28 $H -fpHour 15.2 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpTop 1
-            shotx t-v0 28 $H $T -fpTop 0
-            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -60 > ../shots/applog.txt || true
+          # 6.33.2 首页上面固定 3 行：平时、都吃完、有信+赶早八、灵感、AI 正在排、漏记、能量条、女生模式、最下面
+          if [[ "$MSG" == *"[top3]"* ]]; then
+            W=$([ "$(uname -m)" = x86_64 ] && echo 42 || echo 17)
+            shotx() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $W; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+            shotx t-warmup $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1
+            shotx t-noon $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1
+            shotx t-done $H -fpHour 18.1 -fpEaten b,l,s,d -fpMBTI INFP -fpHomeV 1
+            shotx t-letter $H -fpHour 23.7 -fpEaten b,l -fpMBTI INFP -fpHomeV 1 -fpLetter -fpFlag early
+            shotx t-idea $H -fpHour 17.6 -fpEaten b,l,s -fpMBTI ENFP -fpHomeV 1 -fpFlag early
+            shotx t-busy $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpAIDemo -fpAIBusy
+            shotx t-miss $H -fpHour 15.2 -fpEaten b -fpMBTI INFP -fpHomeV 1
+            shotx t-hp $H -fpHour 17.6 -fpEaten b,l,s -fpMBTI ESTP -fpHomeV 1
+            shotx t-her $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpHer
+            shotx t-bottom $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpHomeScroll 1500
+            xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -40 > ../shots/applog.txt || true
             ls -la ../shots
             exit 0
           fi

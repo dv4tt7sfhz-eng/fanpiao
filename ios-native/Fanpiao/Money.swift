@@ -34,6 +34,7 @@ enum MoneyWords {
 struct HSMoneyStrip: View {
     @Environment(AppModel.self) private var model
     @State private var peek: TomorrowPeekVM?
+    @State private var ai = AIPlanner.shared
     @Environment(\.warmUI) private var warm
     /// 6.29 第 5 版：今天能花的数字做大（不铺卡）
     var big = false
@@ -77,7 +78,7 @@ struct HSMoneyStrip: View {
                     sub(h, m, spent)
                 } else {
                     Text("设一下每月饭钱").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    Text("就能算出每天能花多少，排饭按它来").font(.system(size: 12)).foregroundStyle(PS.ink3)
+                    if ai.busy != nil { busyLine } else { Text("就能算出每天能花多少，排饭按它来").font(.system(size: 12)).foregroundStyle(PS.ink3) }
                 }
             }
             Spacer(minLength: 0)
@@ -89,9 +90,20 @@ struct HSMoneyStrip: View {
         .glassCard(cornerRadius: 22, interactive: true)
     }
 
+    /// 6.33.2 AI 正在排：不另外占一行
+    private var busyLine: some View {
+        HStack(spacing: 6) {
+            ProgressView().controlSize(.mini).tint(mc)
+            Text(ai.busy == AppModel.today ? "AI 正在排今天剩下的饭…" : "AI 正在排明天的饭…").font(.system(size: 12, weight: .semibold)).foregroundStyle(mc)
+        }
+        .transition(.opacity)
+    }
+
     @ViewBuilder
     private func sub(_ h: HomeVM, _ m: MoneyVM, _ spent: Double) -> some View {
-        if let s = MoneyWords.state(m, auto: h.auto ?? ""), s.1 {
+        if ai.busy != nil {
+            busyLine
+        } else if let s = MoneyWords.state(m, auto: h.auto ?? ""), s.1 {
             HStack(spacing: 5) {
                 Circle().fill(MoneyWords.warn).frame(width: 5, height: 5).shadow(color: MoneyWords.warn, radius: 3)
                 Text(s.0).font(.system(size: 12, weight: .medium)).foregroundStyle(MoneyWords.warn.opacity(0.95)).lineLimit(1).minimumScaleFactor(0.85)

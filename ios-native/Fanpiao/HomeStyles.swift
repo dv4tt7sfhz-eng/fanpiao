@@ -142,9 +142,6 @@ struct HomeStyled: View {
     @AppStorage(Persona.catKey) private var catLvl = -1
     @AppStorage(Persona.toneKey) private var toneRaw = ""
     @AppStorage("fp.lastOpenTs") private var lastOpen = 0.0
-    /// 6.29 首页前几行用第几版层次（截图用 -fpTop）
-    @AppStorage(WarmTop.key) private var topPref = 1
-    private var topV: Int { WarmTop.forced ?? topPref }
     @State private var welcome = LaunchArgs.has("-fpWelcome")
     /// 5.8 动画触发放在全局（首页被重建时不会丢）
     @State private var fx = FXBus.shared
@@ -280,6 +277,12 @@ struct HomeStyled: View {
         }
     }
 
+    /// ENTP 每天换一种首页
+    private var rotateInfo: HomeRotate? {
+        guard Persona.rotate, LaunchArgs.value("-fpHomeV") == nil else { return nil }
+        return HomeRotate(name: style.name, keep: keepStyle, next: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { offset += 1 } })
+    }
+
     @ViewBuilder
     private func content(_ h: HomeVM) -> some View {
         let missed = missedSlot(h)
@@ -293,14 +296,14 @@ struct HomeStyled: View {
         let key = "\(D.tierOn)|\(D.missed?.slot ?? "")|\(D.f?.id ?? "-")|\(justAte ?? "")|\(d.doneMeals.count)|\(d.later.count)|\(style.rawValue)"
         VStack(spacing: 12) {
             if welcome { HSWelcome { withAnimation { welcome = false } } }
-            if Persona.rotate, LaunchArgs.value("-fpHomeV") == nil { HSRotateBar(style: style, keep: keepStyle, next: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { offset += 1 } }) }
+            if !Warm.on, let r = rotateInfo { HSRotateBar(style: style, keep: r.keep, next: r.next) }
             // 6.28 暖色首页：最上面只有一行日期，下面一条「今天能花」，然后就是下一顿（「吃了」在第一屏）；
             // 音乐、专属功能、今天不一样挪到下一顿后面
             if Warm.on && style != .ticket && style != .receipt { WarmHeader(h: h) }
             // 6.29 最上面几行单独拆出来（这一整串太长，编译器算不过来）
-            HSTopRows(h: h, d: d, topV: topV)
-            // 6.33 AI 正在排的时候，下一顿上面有一条提示
-            AIBusyStrip()
+            HSTopRows(h: h, d: d, rotate: rotateInfo)
+            // 6.33 AI 正在排的时候的提示：暖色首页写在「今天能花」那一行里，不另外占一行
+            if !Warm.on { AIBusyStrip() }
         Group {
             switch style {
             case .ticket: HSTicketHome(D: D, act: act)
@@ -314,7 +317,6 @@ struct HomeStyled: View {
         .modifier(PageTiltUnlessTi())
         .opacity(Perk.minimal.on ? 0 : 1).frame(height: Perk.minimal.on ? 0 : nil).modifier(ClipIf(on: Perk.minimal.on))
         if Perk.minimal.on { HSMinimal(D: D, act: act) }
-        if Warm.on && topV == 0 { HSPerks(h: h, d: d).padding(.top, 2) }
         }
         .background(alignment: .top) { if Perk.season.on { SeasonGlow().offset(y: 120) } }
         .padding(.horizontal, 16)
@@ -500,11 +502,11 @@ extension View {
 struct HSTopRows: View {
     let h: HomeVM
     let d: DayPlan
-    let topV: Int
+    var rotate: HomeRotate? = nil
     var body: some View {
-        if Warm.on && topV > 0 {
-            // 6.29 用户：前 5 行颜色、材质、透明度都一样，没有层次 → 5 版给他挑
-            WarmTopBlock(h: h, d: d, v: topV)
+        if Warm.on {
+            // 6.33.2 固定 3 行
+            WarmTopBlock(h: h, d: d, rotate: rotate)
         } else {
             // 5.7 场景回来了：此刻是什么场景、今天不一样
             HSSceneCard()
@@ -1532,7 +1534,6 @@ struct HSBentoHome: View {
                 }
                 .padding(.top, 4)
                 HSStylePill(act: act)
-                WarmTopPicker()
             } else {
             HStack(spacing: 12) {
                 HSTile(icon: "bolt.fill", title: "蛋白", color: PS.pro, art: "card_protein") {
