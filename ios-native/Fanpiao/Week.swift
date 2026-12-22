@@ -247,7 +247,7 @@ struct MyPage: View {
         .solidCard(22)
     }
 
-    private func group<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View {
+    private func group<V: View>(_ t: String, @ViewBuilder _ c: () -> V) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(t).font(.system(size: 14, weight: .heavy)).foregroundStyle(C.ink2).padding(.leading, 4)
             VStack(spacing: 8) { c() }

@@ -66,10 +66,10 @@ enum Ti {
 }
 
 enum PS {
-    static var bg: Color { Look.gold ? hx(0x000000) : hx(0x0c0a0b) }
+    static var bg: Color { Warm.tex ? Warm.bg : Look.gold ? hx(0x000000) : hx(0x0c0a0b) }
     /// 苹果深色模式的二级底色（systemGray6）
-    static var card: Color { Look.gold ? hx(0x1c1c1e) : hx(0x161112) }
-    static var card2: Color { Look.gold ? hx(0x2c2c2e) : hx(0x1e1618) }
+    static var card: Color { Warm.tex ? Color(hex: 0x1d1813) : Look.gold ? hx(0x1c1c1e) : hx(0x161112) }
+    static var card2: Color { Warm.tex ? Color(hex: 0x2a221a) : Look.gold ? hx(0x2c2c2e) : hx(0x1e1618) }
     static let line = Color.white.opacity(0.08)
     /// 强调色：钛与光是银白（主按钮银白底黑字），黑金是 Msats 的金黄，饭票红是原来的红
     /// 6.35 全部页换成暖色真材料：强调色是旧黄铜（按钮、图标、勾），不再是银白
