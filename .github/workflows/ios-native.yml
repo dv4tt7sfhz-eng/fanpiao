@@ -106,7 +106,7 @@ jobs:
           xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Fanpiao.app
           mkdir -p ../shots
           shot() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep 7; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
-          shotl() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep 13; xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
+          shotl() { n=$1; shift; xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 40 xcrun simctl launch "$DEV" com.fanpiao.app "$@" >/dev/null || echo "launch timeout: $n"; sleep $([ "$(uname -m)" = x86_64 ] && echo 42 || echo 15); xcrun simctl io "$DEV" screenshot "../shots/$n.png" >/dev/null; }
           shot 0-welcome -fpNoSplash -fpTab 0
           # 5.2 首页：下一顿吃什么 + 吃了；底栏上面「记一笔」
           H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
@@ -855,14 +855,7 @@ jobs:
             shotl a-today $H $N -fpAIDemo -fpRoute aiPlan -fpAIToday
             shotl a-tomorrow $H -fpHour 20.6 -fpEaten b,l -fpMBTI ENFP -fpAIDemo -fpRoute aiPlan
             shotl a-evening $H -fpHour 20.6 -fpEaten b,l -fpMBTI ENFP -fpAIDemo -fpHomeV 1
-            shotl a-connect $H $N -fpRoute aiPlan
             shotl a-change $H $N -fpAIDemo -fpChange l
-            shotl a-stock $H $N -fpRoute stock
-            shotl a-snap $H $N -fpRoute snap
-            shotl a-habits $H $N -fpRoute habits
-            shotl a-foods $H $N -fpRoute foods
-            shotl a-week $H $N -fpTab 1
-            shotl a-me $H $N -fpTab 3
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -40 > ../shots/applog.txt || true
             ls -la ../shots
             exit 0
