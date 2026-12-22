@@ -35,7 +35,7 @@ struct SheetFrame<Content: View>: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.done) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L.done) { dismiss() }.tint(warm ? Warm.ink : PS.red) } }
             .navigationDestination(for: Article.self) { ArticleView(a: $0) }
         }
         // 6.1.2 「完成」等按钮跟着配色走（黑金是金黄），不再有的页红、有的页金

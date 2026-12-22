@@ -303,10 +303,11 @@ struct WarmTopFade: View {
                 .init(color: Warm.bg.opacity(0.92), location: 0.6),
                 .init(color: Warm.bg.opacity(0), location: 1),
             ], startPoint: .top, endPoint: .bottom)
-            .frame(height: g.safeAreaInsets.top + 20)
+            .frame(height: g.safeAreaInsets.top + 16)
             .frame(maxWidth: .infinity)
+            // 6.34 修：以前整块先伸进状态栏，里面量到的状态栏高度就变成 0，只盖住最上面一条，时间下面还是会叠字
+            .offset(y: -g.safeAreaInsets.top)
         }
-        .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
     }
 }

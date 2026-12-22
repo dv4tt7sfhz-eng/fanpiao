@@ -139,6 +139,7 @@ jobs:
             shotx k-stock $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpRoute stock
             shotx k-night $H -fpHour 17.6 -fpEaten b,l,s -fpMBTI INFP -fpHomeV 1
             shotx k-morning $H -fpHour 7.6 -fpMBTI INFP -fpHomeV 1
+            shotx k-homescroll $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpHomeScroll 420
             shotx k-ai $H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1 -fpRoute aiPlan -fpAIDemo
             xcrun simctl spawn "$DEV" log show --last 9m --style compact --predicate 'process == "Fanpiao"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition" | tail -40 > ../shots/applog.txt || true
             ls -la ../shots
