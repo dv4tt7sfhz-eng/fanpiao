@@ -85,7 +85,7 @@ struct Root: View {
             if a[i + 1] == "breath" { store.logSet() }
             if a[i + 1] == "dumbbell" { store.go(4) }
             if a[i + 1] == "finish" || a[i + 1] == "record" {
-                if a[i + 1] == "finish" { store.edit { $0.session.items[0].kg = 55 } }
+                if a[i + 1] == "finish" { store.edit { for k in 0..<3 { $0.session.items[k].kg = 45 } } }
                 for k in 0..<3 { store.go(k); for _ in 0..<4 { store.logSet() } }
                 nav.finished = store.finish()
             }

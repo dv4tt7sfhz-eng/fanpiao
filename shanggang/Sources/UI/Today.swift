@@ -70,7 +70,7 @@ struct TodayPage: View {
         return "先做\(e.name)，从 \(Engine.num(k)) 公斤开始"
     }
     private func title(_ s: String) -> some View {
-        Text(s).font(.hei(s.count <= 2 ? 92 : s.count == 3 ? 84 : 66)).kerning(-2).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, s.count <= 3 ? -14 : -6)
+        Text(s).font(.hei(s.count <= 2 ? 92 : s.count == 3 ? 84 : 66)).kerning(-2).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, s.count <= 3 ? -8 : -4)
     }
     private func line(_ s: String) -> some View { Text(s).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(3).padding(.top, 2) }
 

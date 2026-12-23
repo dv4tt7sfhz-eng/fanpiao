@@ -177,7 +177,7 @@ struct ItemRow: View {
             Thumb(name: "gear-" + e.photo, size: 60)
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.name).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                Text(dose(i.sets, i.reps, e)).font(.system(size: 15)).foregroundStyle(Color.mute)
+                Text(dose(i.sets, i.reps, e)).font(.system(size: 15)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75)
             }
             Spacer(minLength: 4)
             Weight(e: e, kg: kg)
