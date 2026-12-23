@@ -235,7 +235,7 @@ struct RootView: View {
         case "sync":
             Task {
                 for _ in 0..<80 where model.home == nil { try? await Task.sleep(for: .milliseconds(100)) }
-                if let d = v("d"), let x = Link.unpack(FromShanggang.self, d) { await model.linkTake(x) }
+                if let d = v("d"), let x = GymLink.unpack(FromShanggang.self, d) { await model.linkTake(x) }
                 if v("back") != nil { model.linkSend(back: false) }
             }
         case "record":

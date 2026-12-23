@@ -26,11 +26,11 @@ extension AppModel {
     func linkPush() {
         guard let h = home, h.date == Self.today, !LaunchArgs.has("-fpDemo") else { return }
         let o = linkOut(h)
-        Self.io.async { Link.write(o, "link-fanpiao.json") }
+        Self.io.async { GymLink.write(o, "link-fanpiao.json") }
     }
     /// 打开、回到前台时：看上杠有没有新的
     func linkPull() async {
-        guard hasProfile, !LaunchArgs.has("-fpDemo"), let x = Link.read(FromShanggang.self, "link-shanggang.json") else { return }
+        guard hasProfile, !LaunchArgs.has("-fpDemo"), let x = GymLink.read(FromShanggang.self, "link-shanggang.json") else { return }
         await linkTake(x)
     }
     /// 收上杠的一份
@@ -45,7 +45,7 @@ extension AppModel {
     }
     /// 没有共用文件夹：带着数据跳到上杠
     func linkSend(back: Bool) {
-        guard let h = home, let u = URL(string: "shanggang://sync?d=\(Link.pack(linkOut(h)))" + (back ? "&back=1" : "")) else { return }
+        guard let h = home, let u = URL(string: "shanggang://sync?d=\(GymLink.pack(linkOut(h)))" + (back ? "&back=1" : "")) else { return }
         UIApplication.shared.open(u)
     }
     var gymHere: Bool { UIApplication.shared.canOpenURL(URL(string: "shanggang://today")!) }
@@ -78,7 +78,7 @@ struct GymLinkSheet: View {
             Toggle(isOn: Binding(get: { adjust }, set: { v in
                 adjust = v
                 // 马上按新的算一遍
-                if let x = Link.read(FromShanggang.self, "link-shanggang.json") ?? last { Task { await model.linkTake(x) } }
+                if let x = GymLink.read(FromShanggang.self, "link-shanggang.json") ?? last { Task { await model.linkTake(x) } }
             })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("按上杠的训练调每天吃多少")
@@ -91,7 +91,7 @@ struct GymLinkSheet: View {
             }
             .buttonStyle(.plain).foregroundStyle(.white).glassCard(cornerRadius: 25, tint: hx(0xf2a93b).opacity(0.45), interactive: true)
             .disabled(!here).opacity(here ? 1 : 0.45)
-            Text(Link.dir != nil ? "两边会自动更新，不用每次点。" : "这次安装的签名不带共用文件夹，要点一下「同步」才更新：会跳到上杠，再自己跳回来。")
+            Text(GymLink.dir != nil ? "两边会自动更新，不用每次点。" : "这次安装的签名不带共用文件夹，要点一下「同步」才更新：会跳到上杠，再自己跳回来。")
                 .font(.caption).foregroundStyle(Palette.ink3).fixedSize(horizontal: false, vertical: true)
             Text("体重和心情两边都能记，后记的算数。用掉多少是按时间和体重估的，每个人差不少。接了 Apple 健康、读得到手表的活动千卡时，用手表的数，不重复加。")
                 .font(.caption).foregroundStyle(Palette.ink3).fixedSize(horizontal: false, vertical: true)

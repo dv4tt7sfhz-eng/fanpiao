@@ -24,7 +24,7 @@ struct FromFanpiao: Codable, Equatable {
     var kg: [String: LinkValue] = [:]
     var mood: [String: LinkValue] = [:]
 }
-enum Link {
+enum GymLink {
     static let group = "group.com.fanpiao.app"       // 用饭票原来的共用文件夹
     static var dir: URL? {
         #if canImport(Darwin)
