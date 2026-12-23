@@ -24,7 +24,7 @@ final class Walk: XCTestCase {
         snap("1-训练")
         tap("多一点"); tap("第 1 组做完了"); allow()
         see("第 1 组记好了"); snap("2-歇着")
-        tap("多歇 30 秒"); tap("不歇了")
+        tap("多歇 15 秒"); tap("少歇 15 秒"); tap("不歇了")
         tap("第 2 组做完了"); see("第 2 组记好了")
         // 先回去，再接着练，组数还在
         app.buttons["先回去，训练还留着"].tap(); see("已经做了 2 组"); snap("3-练到一半"); tap("接着练")
@@ -39,9 +39,7 @@ final class Walk: XCTestCase {
         if app.buttons["不歇了"].waitForExistence(timeout: 3) { app.buttons["不歇了"].tap() }
         let log = app.buttons.matching(NSPredicate(format: "label ENDSWITH '组做完了'")).firstMatch
         XCTAssertTrue(log.waitForExistence(timeout: 8)); log.tap(); allow()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS '个动作，共'")).firstMatch.tap()
-        see("全部动作"); snap("4-全部动作")
-        tap("练到这里"); snap("5-确认"); app.buttons.matching(identifier: "练到这里").allElementsBoundByIndex.last!.tap()
+        tap("完成"); snap("5-确认"); tap("练到这里，记下来")
         see("练完了"); snap("6-练完"); tap("好了")
         see("看这次练了什么"); snap("7-今天练完")
         tap("记录"); see("最近练的"); snap("8-记录")
@@ -71,14 +69,6 @@ final class Walk: XCTestCase {
         see("原地走热身"); tap("下一段"); see("跳，第 1 个"); snap("25-有氧中"); tap("暂停"); tap("结束"); tap("结束，记下来"); see("做完了"); tap("适中"); snap("26-有氧做完"); tap("记下来")
         tap("返回"); tap("返回"); tap("记录"); see("跳绳十组"); snap("27-记录")
     }
-    // 1.2：吃喝和小组件
-    func testF_Eat() {
-        app.launch(); tap("吃喝"); see("千卡"); tap("喝一杯，250"); see("250"); tap("记一笔"); tap("食物库"); press("黄焖鸡米饭"); tap("记下来"); see("记好了"); snap("30-记一笔")
-        app.swipeDown(velocity: .fast); if app.buttons["记一笔"].firstMatch.isHittable == false { app.swipeDown(velocity: .fast) }
-        see("750"); tap("说一句"); let f = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("两个鸡蛋，一根香蕉"); see("鸡蛋"); see("香蕉"); snap("31-说一句"); tap("记下来")
-        see("千卡"); snap("32-吃喝"); tap("今天"); for _ in 0..<3 { app.swipeUp() }; see("我的小组件"); snap("33-小组件")
-        press("改"); app.buttons["拿掉"].firstMatch.tap(); tap("好了"); see("加小组件"); snap("34-改小组件")
-    }
     // 1.3：身体、我的
     func testG_Body() {
         app.launch(); tap("记录"); tap("身体"); see("昨晚睡得"); tap("记一下睡觉"); tap("几点起增加"); tap("记下来"); see("昨晚睡了"); snap("40-睡觉")
@@ -88,9 +78,18 @@ final class Walk: XCTestCase {
         press("提醒"); app.switches.element(boundBy: 1).tap(); allow(); snap("44-提醒"); tap("返回")
         press("Apple 健康"); tap("连上"); sleep(4); snap("45-健康"); tap("返回"); press("趋势"); see("这四周"); snap("46-趋势")
     }
+    // 1.4：训练页新加的：倒数、暂停、单独改一组、连着做、一次加几个
+    func testI_Train() {
+        app.launch(); tap("计划"); press("臀腿"); tap("开始训练"); snap("60-倒数"); see("第 1 组做完了")
+        tap("更多"); tap("暂停"); see("暂停了"); snap("61-暂停"); tap("接着练")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '第 3 组'")).firstMatch.tap(); see("改第 3 组"); tap("多一点"); snap("62-改一组"); tap("改好了")
+        tap("更多"); tap("和下一个连着做"); see("超级组"); tap("第 1 组做完了"); allow(); see("超级组"); snap("63-连着做")
+        tap("加动作"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("卧推"); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 0).tap(); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 1).tap(); snap("64-加动作"); tap("加上这 2 个")
+        tap("完成"); tap("不记了，直接退出"); snap("65-退出")
+    }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
     func testH_Gear() {
-        app.launch(); tap("我的"); press("AirPods"); see("点点头"); snap("50-耳机"); tap("返回"); press("Apple Watch"); see("也能记"); tap("返回"); press("放到桌面"); see("怎么放"); snap("51-桌面"); tap("返回")
+        app.launch(); tap("我的"); press("饭票"); see("吃的交给"); snap("49-饭票"); tap("返回"); press("AirPods"); see("点点头"); snap("50-耳机"); tap("返回"); press("Apple Watch"); see("也能记"); tap("返回"); press("放到桌面"); see("怎么放"); snap("51-桌面"); tap("返回")
     }
     func testE_Import() {
         app.launch(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")

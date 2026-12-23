@@ -36,28 +36,12 @@ struct TodayFace: View {
         }.foregroundStyle(Look.chalk).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 }
-struct WaterFace<B: View>: View {
-    var snap: Snap?
-    var now: Date
-    @ViewBuilder var plus: B
-    var body: some View {
-        let s = (snap ?? Snap()).on(now)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 3) { Text(Look.n(s.ml)).font(Look.num(38)).contentTransition(.numericText()); Text("/ \(Look.n(s.mlGoal))").font(.system(size: 12)).foregroundStyle(Look.soft) }.lineLimit(1).minimumScaleFactor(0.6)
-            Text("毫升").font(.system(size: 12)).foregroundStyle(Look.soft)
-            Spacer(minLength: 0)
-            HStack { VStack(alignment: .leading, spacing: 0) { Text("一杯").font(.system(size: 11)).foregroundStyle(Look.soft); Text(Look.n(s.cup)).font(Look.num(19)) }; Spacer(); plus }
-        }.foregroundStyle(Look.chalk)
-    }
-}
-struct PlusDot: View { var body: some View { Image(systemName: "plus").font(.system(size: 18, weight: .bold)).foregroundStyle(Look.ink).frame(width: 42, height: 42).background(Look.chalk, in: Circle()) } }
-struct WaterBack: View { var body: some View { GeometryReader { g in Image("w-water").resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped().overlay(LinearGradient(colors: [Look.ink.opacity(0.7), Look.ink.opacity(0.1), Look.ink.opacity(0.75)], startPoint: .top, endPoint: .bottom)) } } }
 struct RingsFace: View {
     var snap: Snap?
     var now: Date
     var body: some View {
         let s = (snap ?? Snap()).on(now)
-        let v: [(String, Double, Color)] = [("动", s.move / 30, Look.red), ("蛋白", s.pGoal > 0 ? s.p / s.pGoal : 0, Look.green), ("水", s.ml / max(1, s.mlGoal), Look.blue)]
+        let v: [(String, Double, Color)] = [("动", s.move / 30, Look.red), ("蛋白", s.pGoal > 0 ? s.p / s.pGoal : 0, Look.green), ("睡觉", (s.sleep ?? 0) / 8, Look.blue)]
         VStack(spacing: 8) {
             ZStack { ForEach(0..<3, id: \.self) { i in ring(v[i].1, v[i].2).padding(CGFloat(i) * 15) } }.frame(width: 98, height: 98)
             HStack(spacing: 8) { ForEach(0..<3, id: \.self) { i in HStack(spacing: 3) { Circle().fill(v[i].2).frame(width: 7, height: 7); Text(v[i].0).font(.system(size: 12)) } } }

@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, snap, label, talk, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
-enum Tab: String, CaseIterable { case today = "今天", plan = "计划", eat = "吃喝", records = "记录", me = "我的" }
+enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录", me = "我的" }
 enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
 
 @Observable final class Nav {
@@ -27,7 +27,6 @@ enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
             // 截图用：固定在 2026 年 12 月 23 日
             let d = Engine.cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 18, minute: 30))!
             let t0 = Date()
-            if let u = Bundle.main.url(forResource: "foods", withExtension: "txt"), let t = try? String(contentsOf: u, encoding: .utf8) { Store.demoFoods = Eat.load(t) }
             let s = Store.demo(now: d); s.clock = { d.addingTimeInterval(Date().timeIntervalSince(t0)) }
             _store = State(initialValue: s)
         } else {
@@ -64,9 +63,8 @@ struct Root: View {
                         case .aiOne: AIOnePage()
                         case .scan: ScanPage()
                         case .cardio: CardioPage()
-                        case .snap: SnapPage()
-                        case .label: SnapPage(label: true)
-                        case .talk: TalkPage()
+                        case .belt: BeltPage()
+                        case .fanpiao: FanpiaoPage()
                         case .course(let id): CoursePage(id: id)
                         case .single(let id): SinglePage(id: id)
                         case .program(let id): ProgramPage(id: id)
@@ -94,12 +92,12 @@ struct Root: View {
         }
         .fullScreenCover(isPresented: $nav.training) { TrainingPage() }
         .onAppear(perform: jump)
-        .onOpenURL { Desk.open($0, nav) }
+        .onOpenURL { if !Bridge.take($0, store) { Desk.open($0, nav) } }
         // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
         .onChange(of: phase, initial: true) { _, p in
             guard p != .inactive else { return }
             Notices.sync(store)
-            if !ProcessInfo.processInfo.arguments.contains("-sgDemo") { Wrist.shared.start(store); Desk.take(store); Desk.flush(store) }
+            if !ProcessInfo.processInfo.arguments.contains("-sgDemo") { Wrist.shared.start(store); Bridge.pull(store); Desk.flush(store) }
             if store.data.settings.health {
                 let id = p == .background ? UIApplication.shared.beginBackgroundTask() : .invalid
                 Task { await Health.shared.sync(store); if id != .invalid { UIApplication.shared.endBackgroundTask(id) } }
@@ -115,9 +113,9 @@ struct Root: View {
         func t(_ id: String) -> Template { store.template(id)! }
         switch a[i + 1] {
         case "plan": nav.tab = .plan
-        case "eat", "eatmore", "add", "goal": nav.tab = .eat
-        case "snap": nav.path = [.snap]
-        case "talk": nav.path = [.talk]
+        case "fanpiao": nav.path = [.fanpiao]
+        case "belt": nav.path = [.belt]
+        case "nolink": store.change { $0.link = nil }; nav.path = [.fanpiao]
         case "month": nav.tab = .plan; nav.planTab = .month
         case "market": nav.tab = .plan; nav.planTab = .market
         case "cardio": nav.path = [.cardio]
@@ -158,10 +156,16 @@ struct Root: View {
         case "settings": nav.path = [.settings]
         case "session": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]
         case "rest": store.change { $0.week[2] = nil }
-        case "train", "breath", "dumbbell", "body", "finish", "record", "resume":
-            let id = a[i + 1] == "body" ? "pull" : "legs"
+        case "count": store.start(t("legs")); nav.training = true
+        case "train", "breath", "dumbbell", "bodyw", "finish", "record", "resume", "super", "fixset", "pausing":
+            let id = a[i + 1] == "bodyw" ? "pull" : "legs"
+            store.change { $0.settings.count = false }
             store.start(t(id))
-            if a[i + 1] == "breath" { store.logSet() }
+            store.edit { $0.session.start = $0.session.start.addingTimeInterval(-754) }
+            if a[i + 1] == "breath" { store.logSet(); store.logSet(); store.endRest(); store.logSet() }
+            if a[i + 1] == "super" { store.toggleLink(0); store.logSet(); store.logSet(); store.afterRest(); store.logSet() }
+            if a[i + 1] == "fixset" { store.logSet(); store.endRest(); store.setPlan(2) { $0.kg += 5 }; store.setPlan(3) { $0.kg += 10; $0.reps = 5 } }
+            if a[i + 1] == "pausing" { store.logSet(); store.pause() }
             if a[i + 1] == "dumbbell" { store.go(4) }
             if a[i + 1] == "finish" || a[i + 1] == "record" {
                 if a[i + 1] == "finish" { store.edit { for k in 0..<3 { $0.session.items[k].kg = 45 } } }
@@ -209,7 +213,6 @@ struct Home: View {
                 switch nav.tab {
                 case .today: TodayPage()
                 case .plan: PlanPage()
-                case .eat: EatPage()
                 case .records: RecordsHome()
                 case .me: MePage()
                 }

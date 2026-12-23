@@ -21,12 +21,14 @@ struct MePage: View {
                     Button { nav.path.append(.load) } label: { LoadCard(l: l) }.buttonStyle(Press()).padding(.top, 22)
                     VStack(spacing: 0) {
                         go("个人情况", person, .person)
-                        go("趋势", "体重、睡觉、训练、吃喝，一张一张看", .trend(.train))
+                        go("趋势", "训练、体重、睡觉、心情，一张一张看", .trend(.train))
+                        go("饭票", d.link == nil ? "吃喝在饭票里记，两边互通" : "连着，今天练多少会告诉饭票", .fanpiao)
                         go("Apple 健康", d.settings.health ? "连上了，步数、心率、睡觉自动进来" : "接上手表和手机记的数", .health)
                         go("AirPods", d.settings.nod ? "点头记组开着" : "点点头就记一组，跑步数步频", .buds)
-                        go("Apple Watch", "手表上喝水、记组、跑步", .watch)
+                        go("Apple Watch", "手表上记组、跑步", .watch)
+                        go("蓝牙心率", d.settings.belt == nil ? "胸带、会广播心率的手环都能连" : "练的时候自动连上", .belt)
                         go("放到桌面", "小组件和灵动岛", .desk)
-                        go("提醒", d.remind.any ? remind : "练、喝水、称体重，到点叫你", .remind)
+                        go("提醒", d.remind.any ? remind : "练、称体重、睡觉，到点叫你", .remind)
                         go("动作库", "\(store.exercises.count) 个动作", .library)
                         go("肌肉恢复", store.fit.t.map { "今天适合练\($0.name)" } ?? "今天适合歇着", .recovery)
                         go("连 AI", d.settings.aiModel.isEmpty ? "还没连" : "\(d.settings.aiName)，\(d.settings.aiModel)", .ai)
@@ -40,7 +42,7 @@ struct MePage: View {
         guard let b = store.data.body else { return "身高体重、心率、要避开哪里" }
         return "\(Engine.num(b.cm)) 厘米，\(Engine.num(b.kg)) 公斤，练了\(Vital.years[min(3, max(0, store.data.person.years))].replacingOccurrences(of: "刚开始", with: "不久"))"
     }
-    private var remind: String { let r = store.data.remind; return [r.train.map { "训练 \(Vital.clock($0))" }, r.water ? "喝水" : nil, r.supp != nil ? "补剂" : nil, r.weigh != nil ? "称体重" : nil, r.bed ? "睡觉" : nil].compactMap { $0 }.joined(separator: "，") }
+    private var remind: String { let r = store.data.remind; return [r.train.map { "训练 \(Vital.clock($0))" }, r.weigh != nil ? "称体重" : nil, r.bed ? "睡觉" : nil].compactMap { $0 }.joined(separator: "，") }
     private func go(_ t: String, _ s: String, _ r: Route) -> some View { Button { nav.path.append(r) } label: { MoreRow(title: t, sub: s) }.buttonStyle(Press()) }
 }
 struct MoreRow: View {
@@ -81,7 +83,7 @@ struct PersonPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("个人情况").font(.hei(42)).padding(.top, 6).padding(.bottom, 14)
                     TextField("怎么称呼你（可以不写）", text: $name).font(.system(size: 18)).padding(.horizontal, 16).frame(height: 52).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)).submitLabel(.done).onChange(of: name) { _, v in store.change { $0.person.name = String(v.prefix(12)) } }
-                    Button { goal = true } label: { MoreRow(title: "身高、体重、年龄", sub: store.data.body.map { "\($0.male ? "男" : "女")，\(Engine.num($0.cm)) 厘米，\(Engine.num($0.kg)) 公斤，\($0.age) 岁" } ?? "还没填，填了心率和吃多少才算得准") }.buttonStyle(Press()).padding(.top, 6)
+                    Button { goal = true } label: { MoreRow(title: "身高、体重、年龄", sub: store.data.body.map { "\($0.male ? "男" : "女")，\(Engine.num($0.cm)) 厘米，\(Engine.num($0.kg)) 公斤，\($0.age) 岁" } ?? "还没填，填了心率区间才算得准") }.buttonStyle(Press()).padding(.top, 6)
                     Button { nav.path.append(.lifts) } label: { MoreRow(title: "每个动作用多重", sub: "下次训练从这个重量开始") }.buttonStyle(Press())
                     head("练了多久")
                     wrap { ForEach(Vital.years.indices, id: \.self) { i in Chip(title: Vital.years[i], on: p.years == i) { store.change { $0.person.years = i } } } }
@@ -102,7 +104,7 @@ struct PersonPage: View {
                     Text("最大心率按年龄估算（208 减去年龄的七成），每个人能差十几下。早上醒来躺着数一分钟脉搏，就是安静心率。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 8)
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $goal) { GoalSheet() }.onAppear { name = store.data.person.name }
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $goal) { BodySheet() }.onAppear { name = store.data.person.name }
     }
     private func set(_ f: (inout Person) -> Void) { store.change { f(&$0.person) } }
     private func head(_ t: String) -> some View { Text(t).font(.system(size: 20, weight: .bold)).padding(.top, 24).padding(.bottom, 12) }
@@ -151,9 +153,6 @@ struct RemindPage: View {
                     Text("提醒").font(.hei(42)).padding(.top, 6).padding(.bottom, 14)
                     row("训练", "只在排了训练的日子提醒，练过就不叫了", r.train != nil) { on in set { $0.train = on ? 18 * 60 : nil } }
                     if let t = r.train { time(t) { v in set { $0.train = v } } }
-                    row("喝水", "十点到晚上八点，两小时一次", r.water) { on in set { $0.water = on } }
-                    row("补剂", store.data.supps.isEmpty ? "先去「吃喝」里加一种" : store.data.supps.map(\.name).joined(separator: "、"), r.supp != nil) { on in set { $0.supp = on ? 9 * 60 : nil } }.disabled(store.data.supps.isEmpty).opacity(store.data.supps.isEmpty ? 0.5 : 1)
-                    if let t = r.supp { time(t) { v in set { $0.supp = v } } }
                     row("称体重", "每周一早上", r.weigh != nil) { on in set { $0.weigh = on ? 7 * 60 + 30 : nil } }
                     if let t = r.weigh { time(t) { v in set { $0.weigh = v } } }
                     row("睡觉", "\(Vital.clock(store.data.goals.sleep)) 睡，提前半小时说一声", r.bed) { on in set { $0.bed = on } }

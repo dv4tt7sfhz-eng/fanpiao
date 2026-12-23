@@ -17,7 +17,7 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
         d = UserDefaults.standard.data(forKey: "d").flatMap { try? JSONDecoder().decode(WristData.self, from: $0) } ?? WristData()
         super.init()
         if ProcessInfo.processInfo.arguments.contains("-sgDemo") {
-            var w = WristData(); w.snap.days = [.init(key: Snap.key(Date()), name: "臀腿", line: "5 个动作，大约 55 分钟", look: "legs")]; w.snap.ml = 1000; w.snap.mlGoal = 2200; w.snap.at = Date()
+            var w = WristData(); w.snap.days = [.init(key: Snap.key(Date()), name: "臀腿", line: "5 个动作，大约 55 分钟", look: "legs")]; w.snap.at = Date()
             w.lifts = [.init(id: "squat", name: "深蹲", sets: 4, reps: 8, kg: 60, done: 1), .init(id: "rdl", name: "罗马尼亚硬拉", sets: 4, reps: 10, kg: 50, done: 0), .init(id: "hipthrust", name: "臀推", sets: 4, reps: 12, kg: 70, done: 0)]
             if demo("lift") || demo("rest") { w.train = true }; if demo("rest") { w.until = Date().addingTimeInterval(74); w.lifts[0].done = 2 }
             d = w
@@ -31,7 +31,6 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
         // 手机在旁边就马上说，说不通就排队，连上了自动送
         if WCSession.default.isReachable { WCSession.default.sendMessage(["n": x], replyHandler: nil) { _ in WCSession.default.transferUserInfo(["n": x]) } } else { WCSession.default.transferUserInfo(["n": x]) }
     }
-    func drink() { var s = snap; s.ml += s.cup; d.snap = s; WKInterfaceDevice.current().play(.click); tell(.init(kind: "water", a: s.cup)) }
     func begin() { d.train = true; d.index = d.lifts.firstIndex { !$0.full } ?? 0; WKInterfaceDevice.current().play(.start); tell(.init(kind: "start")); Workout.shared.start(nil) }
     func done() {
         guard let l = lift, let i = d.lifts.firstIndex(where: { $0.id == l.id }) else { return }
@@ -105,10 +104,10 @@ extension Workout: HKLiveWorkoutBuilderDelegate {
 
 struct WatchHome: View {
     @Environment(Hand.self) private var hand
-    @State private var page = demo("water") ? 1 : demo("move") ? 2 : 0
+    @State private var page = demo("move") ? 1 : 0
     var body: some View {
         if Workout.shared.on { RunFace() } else if hand.d.train { LiftFace() } else {
-            TabView(selection: $page) { TodayTab().tag(0); WaterTab().tag(1); MoveTab().tag(2) }.tabViewStyle(.verticalPage)
+            TabView(selection: $page) { TodayTab().tag(0); MoveTab().tag(1) }.tabViewStyle(.verticalPage)
         }
     }
 }
@@ -127,20 +126,6 @@ struct TodayTab: View {
                 Text(s.done != nil ? "练完了" : d?.name ?? "上杠").font(Look.hei(36)).lineLimit(1).minimumScaleFactor(0.5)
                 Text(s.done ?? d?.line ?? "在手机上打开一次上杠").font(.system(size: 14)).foregroundStyle(Look.soft).lineLimit(2)
                 if s.done == nil, !hand.d.lifts.isEmpty { Button("开始训练") { hand.begin() }.buttonStyle(Bold()).padding(.top, 4) }
-            }.padding(.horizontal, 6)
-        }.foregroundStyle(Look.chalk)
-    }
-}
-struct WaterTab: View {
-    @Environment(Hand.self) private var hand
-    var body: some View {
-        let s = hand.snap
-        ZStack {
-            WaterBack().ignoresSafeArea()
-            VStack(spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) { Text(Look.n(s.ml)).font(Look.num(56)).contentTransition(.numericText()); Text("/ \(Look.n(s.mlGoal))").font(.system(size: 14)).foregroundStyle(Look.soft) }
-                Spacer()
-                Button("喝一杯，\(Look.n(s.cup))") { withAnimation { hand.drink() } }.buttonStyle(Bold())
             }.padding(.horizontal, 6)
         }.foregroundStyle(Look.chalk)
     }

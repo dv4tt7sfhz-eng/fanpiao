@@ -136,7 +136,7 @@ struct CardioRunPage: View {
             UIApplication.shared.isIdleTimerDisabled = true
             guard tracker == nil, let a = store.data.cardio else { return }
             let t = Tracker(store); t.start(fresh: a.elapsed(store.clock()) < 3); tracker = t
-            if a.kind == .run || a.kind == .walk { Buds.shared.start(.run) }; Heart.shared.start(a.kind, outdoors: a.outdoors, store); Live.cardio(store, km: t.km)
+            if a.kind == .run || a.kind == .walk, store.data.settings.nod || Buds.allowed { Buds.shared.start(.run) }; Heart.shared.start(a.kind, outdoors: a.outdoors, store); Live.cardio(store, km: t.km)
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; tracker?.stop(); Buds.shared.stop(); Heart.shared.stop(); Live.end() }
         .onChange(of: store.data.cardio?.pausedAt) { _, _ in if let t = tracker { Live.cardio(store, km: t.km) } }

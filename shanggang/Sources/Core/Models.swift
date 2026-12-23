@@ -34,6 +34,7 @@ struct PlanItem: Codable, Identifiable, Hashable {
     var sets: Int
     var reps: Int
     var rest: Int
+    var link: Bool?            // 和下一个动作连着做（超级组）
 }
 
 struct Template: Codable, Identifiable, Hashable {
@@ -50,6 +51,8 @@ struct SetLog: Codable, Identifiable, Hashable {
     var at: Date
 }
 
+struct SetPlan: Codable, Hashable { var kg: Double; var reps: Int }
+
 struct ExLog: Codable, Identifiable, Hashable {
     var id = UUID()
     var ex: String
@@ -59,6 +62,11 @@ struct ExLog: Codable, Identifiable, Hashable {
     var kg: Double             // 现在选的重量
     var doing: Int             // 现在选的次数
     var done: [SetLog] = []
+    var later: [Int: SetPlan]? // 后面哪一组单独改过：第几组 → 多重、几次
+    var link: Bool?            // 和下一个动作连着做
+    var memo: String?          // 备注
+    // 第 i 组（从 0 数）打算做的
+    func plan(_ i: Int) -> SetPlan { later?[i] ?? SetPlan(kg: kg, reps: doing) }
     var top: Double { done.map(\.kg).max() ?? 0 }
     var topReps: Int { done.map(\.reps).max() ?? 0 }
     var full: Bool { done.count >= sets }
@@ -129,7 +137,9 @@ struct Session: Codable, Identifiable, Hashable {
     var effort: Int?           // 感觉：1 轻松 2 适中 3 困难 4 竭尽全力
     var from: String?          // 从哪来的：手表
     var sent: Bool?            // 已经写进 Apple 健康
-    var minutes: Int { max(1, Int((end.timeIntervalSince(start) / 60).rounded())) }
+    var paused: Double?        // 中间暂停了多少秒
+    var hr: Double?            // 平均心率
+    var minutes: Int { max(1, Int(((end.timeIntervalSince(start) - (paused ?? 0)) / 60).rounded())) }
     var setCount: Int { items.reduce(0) { $0 + $1.done.count } }
 }
 
@@ -139,6 +149,8 @@ struct Active: Codable, Hashable {
     var restUntil: Date?
     var restTotal: Double = 90
     var restAfter = 0          // 刚做完第几组
+    var pausedAt: Date?
+    func elapsed(_ now: Date) -> Double { max(0, (pausedAt ?? now).timeIntervalSince(session.start) - (session.paused ?? 0)) }
 }
 
 struct Settings: Codable, Hashable {
@@ -153,6 +165,8 @@ struct Settings: Codable, Hashable {
     var sundayFirst = false        // 日历从周日开始
     var health = false             // 连了 Apple 健康
     var nod = false                // AirPods 点头记组
+    var count = true               // 开始前倒数 3、2、1
+    var belt: String?              // 连过的蓝牙心率设备
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), z = Settings()
@@ -167,6 +181,8 @@ struct Settings: Codable, Hashable {
         sundayFirst = try c.decodeIfPresent(Bool.self, forKey: .sundayFirst) ?? z.sundayFirst
         health = try c.decodeIfPresent(Bool.self, forKey: .health) ?? z.health
         nod = try c.decodeIfPresent(Bool.self, forKey: .nod) ?? z.nod
+        count = try c.decodeIfPresent(Bool.self, forKey: .count) ?? z.count
+        belt = try c.decodeIfPresent(String.self, forKey: .belt)
     }
 }
 
@@ -203,7 +219,9 @@ struct AppData: Codable {
     var remind = Remind()
     var health: [String: [String: Double]] = [:]   // 从 Apple 健康读来的，每天一份
     var gone: [UUID] = []                   // 删掉过的手表训练，不再加回来
-    static let allWidgets = ["left", "water", "coach", "streak", "muscle", "caffeine", "receipt", "rings", "supp", "hours"]
+    var link: FromFanpiao?                  // 饭票给的
+    var dropped: [String: Double] = [:]     // 删掉的体重、心情，别从饭票那边又回来
+    static let allWidgets = ["coach", "streak", "muscle", "fanpiao", "sleep", "hours", "load", "rings"]
     init() {}
     // 以后加新东西，老版本存的数据也要读得出来：没有的就用默认值，有但是坏的才报错
     init(from d: Decoder) throws {
@@ -240,5 +258,12 @@ struct AppData: Codable {
         remind = try c.decodeIfPresent(Remind.self, forKey: .remind) ?? Remind()
         health = try c.decodeIfPresent([String: [String: Double]].self, forKey: .health) ?? [:]
         gone = try c.decodeIfPresent([UUID].self, forKey: .gone) ?? []
+        link = try c.decodeIfPresent(FromFanpiao.self, forKey: .link)
+        dropped = try c.decodeIfPresent([String: Double].self, forKey: .dropped) ?? [:]
+        // 1.4 拿掉了吃喝的小组件：老数据里有的去掉，原来全是默认的就换成新的默认
+        if widgets.contains(where: { ["left", "water", "caffeine", "receipt", "supp"].contains($0) }) {
+            let keep = widgets.filter { !["left", "water", "caffeine", "receipt", "supp"].contains($0) }
+            widgets = keep + ["fanpiao", "sleep", "load"].filter { !keep.contains($0) }
+        }
     }
 }

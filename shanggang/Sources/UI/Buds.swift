@@ -21,7 +21,8 @@ import MediaPlayer
     @ObservationIgnored private var rates: [Double] = []
     @ObservationIgnored private var zero: (Double, Double)?
     @ObservationIgnored private var shown = 0.0
-    var able: Bool { m.isDeviceMotionAvailable }
+    // 在 AirPods 那一页允许过了才在跑步时用，不会一开跑就弹窗
+    static var allowed: Bool { CMHeadphoneMotionManager.authorizationStatus() == .authorized }
 
     func start(_ u: Use, _ f: ((HeadSense.Kind) -> Void)? = nil) {
         act = f; use = u; head = HeadSense(); step.clear(); rates = []; rate = nil; bounce = nil; zero = nil
@@ -59,9 +60,13 @@ extension Buds: CMHeadphoneMotionManagerDelegate {
     @ObservationIgnored private var session: NSObject?
     @ObservationIgnored private(set) var all: [Double] = []
 
+    // 蓝牙心率带的数从这里进来
+    func feed(_ v: Double) { all.append(v); at = Date(); now = v }
     func start(_ kind: CardioKind?, outdoors: Bool, _ s: Store) {
-        guard s.data.settings.health, Health.here, query == nil else { return }
+        guard !arg("-sgDemo") else { now = arg("train") || arg("breath") || arg("running") ? 142 : nil; return }
         all = []; now = nil
+        if let b = s.data.settings.belt { Belt.shared.start(last: b, look: false) }
+        guard s.data.settings.health, Health.here, query == nil else { return }
         let t = HKQuantityType(.heartRate)
         let take: @Sendable (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, Error?) -> Void = { _, xs, _, _, _ in
             let v = (xs as? [HKQuantitySample] ?? []).map { ($0.endDate, $0.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))) }
@@ -83,7 +88,7 @@ extension Buds: CMHeadphoneMotionManagerDelegate {
     func stop() {
         if let q = query { hk.stop(q); query = nil }
         if #available(iOS 26.0, *), let w = session as? HKWorkoutSession { let b = w.associatedWorkoutBuilder(); w.end(); b.discardWorkout(); session = nil }
-        now = nil; at = .distantPast
+        now = nil; at = .distantPast; if Belt.shared.name != nil { Belt.shared.drop() }
     }
     var average: Double? { all.isEmpty ? nil : (all.reduce(0, +) / Double(all.count)).rounded() }
     var top: Double? { all.max() }

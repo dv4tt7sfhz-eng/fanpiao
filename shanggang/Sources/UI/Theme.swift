@@ -198,3 +198,10 @@ struct PhotoPage<C: View>: View {
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
     }
 }
+
+func whole(_ v: Double) -> String { Engine.num(v.rounded()) }
+struct Slab<V: View>: View {   // 深色卡片
+    var pad: CGFloat = 16
+    @ViewBuilder var content: V
+    var body: some View { content.padding(pad).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: 0x101417), in: RoundedRectangle(cornerRadius: 20)).foregroundStyle(Color.chalk) }
+}

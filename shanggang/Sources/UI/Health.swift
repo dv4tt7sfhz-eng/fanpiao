@@ -1,7 +1,7 @@
 import SwiftUI
 import HealthKit
 
-// Apple 健康：读手机和手表记的数；把喝水、吃的、体重、训练写进去。
+// Apple 健康：读手机和手表记的数；把体重、训练写进去（吃喝由饭票写）。
 @MainActor @Observable final class Health {
     static let shared = Health()
     @ObservationIgnored private let hk = HKHealthStore()
@@ -22,7 +22,7 @@ import HealthKit
         (.noise, .environmentalAudioExposure, .decibelAWeightedSoundPressureLevel(), 1), (.phones, .headphoneAudioExposure, .decibelAWeightedSoundPressureLevel(), 1), (.sun, .timeInDaylight, .minute(), 1)
     ] }
     private var reads: Set<HKObjectType> { Set(nums.map { HKQuantityType($0.id) as HKObjectType } + [HKCategoryType(.sleepAnalysis), HKCategoryType(.appleStandHour), HKCategoryType(.mindfulSession), HKQuantityType(.bodyMass), HKQuantityType(.distanceCycling), HKObjectType.workoutType(), HKObjectType.stateOfMindType()]) }
-    private var writes: Set<HKSampleType> { [HKQuantityType(.dietaryWater), HKQuantityType(.dietaryEnergyConsumed), HKQuantityType(.dietaryProtein), HKQuantityType(.dietaryCarbohydrates), HKQuantityType(.dietaryFatTotal), HKQuantityType(.dietaryCaffeine), HKQuantityType(.bodyMass), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKObjectType.workoutType()] }
+    private var writes: Set<HKSampleType> { [HKQuantityType(.bodyMass), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKObjectType.workoutType()] }
 
     func connect(_ s: Store) async {
         guard Self.here else { say = "这台设备没有「健康」"; return }
@@ -71,7 +71,7 @@ import HealthKit
         s.merge(out)
         // 体重秤记的：那天自己没记才用
         if let xs = try? await HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass), predicate: range)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: hk) {
-            for x in xs where x.sourceRevision.source != .default() && !s.data.weighs.contains(where: { Engine.cal.isDate($0.at, inSameDayAs: x.startDate) }) { s.weigh((x.quantity.doubleValue(for: .gramUnit(with: .kilo)) * 10).rounded() / 10, on: x.startDate) }
+            for x in xs where x.sourceRevision.source != .default() && !s.data.weighs.contains(where: { Engine.cal.isDate($0.at, inSameDayAs: x.startDate) }) { s.weigh((x.quantity.doubleValue(for: .gramUnit(with: .kilo)) * 10).rounded() / 10, on: x.startDate, from: "健康") }
         }
         // 健康里记的心理状态：这里没选才用
         if let xs = try? await HKSampleQueryDescriptor(predicates: [.stateOfMind(range)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: hk) {
@@ -108,16 +108,8 @@ import HealthKit
     private func can(_ t: HKObjectType) -> Bool { hk.authorizationStatus(for: t) == .sharingAuthorized }
     private func push(_ s: Store) async -> Int {
         var out: [HKSample] = []
-        let now = Date(), v = s.sum(s.todayEats), day = Store.key(now), from = Engine.cal.startOfDay(for: now)
-        // 一天一条，同一个编号，改了就换掉，不会越写越多
-        let rows: [(HKQuantityTypeIdentifier, HKUnit, Double)] = [(.dietaryWater, .literUnit(with: .milli), v.ml), (.dietaryEnergyConsumed, .kilocalorie(), v.k), (.dietaryProtein, .gram(), v.p), (.dietaryCarbohydrates, .gram(), v.c), (.dietaryFatTotal, .gram(), v.f), (.dietaryCaffeine, .gramUnit(with: .milli), v.caf)]
-        for (id, u, x) in rows {
-            let t = HKQuantityType(id), k = "\(day)-\(id.rawValue)", x = x.rounded()
-            guard can(t), sent[k] != x, x > 0 || sent[k] != nil else { continue }
-            sent[k] = x
-            out.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: u, doubleValue: x), start: from, end: now, metadata: [HKMetadataKeySyncIdentifier: "shanggang-\(k)", HKMetadataKeySyncVersion: Int(now.timeIntervalSince1970)]))
-        }
-        if can(HKQuantityType(.bodyMass)) { for w in s.data.weighs where Engine.days(w.at, now) <= 3 && sent["kg-\(w.id)"] == nil {
+        let now = Date()
+        if can(HKQuantityType(.bodyMass)) { for w in s.data.weighs where w.from == nil && Engine.days(w.at, now) <= 3 && sent["kg-\(w.id)"] == nil {
             sent["kg-\(w.id)"] = w.kg; out.append(HKQuantitySample(type: HKQuantityType(.bodyMass), quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: w.kg), start: w.at, end: w.at, metadata: [HKMetadataKeySyncIdentifier: "shanggang-kg-\(w.id)", HKMetadataKeySyncVersion: 1]))
         } }
         var n = 0
@@ -149,7 +141,7 @@ struct HealthPage: View {
         let on = store.data.settings.health, n = store.clock()
         PhotoPage(name: "pulse", head: 272, ratio: 4.0 / 3, back: true, bottom: arg("healthmore")) {
             Text(on ? "身体数据" : "接上\nApple 健康").font(.hei(42)).kerning(-0.5).lineSpacing(2)
-            Text(on ? "手机和手表记的，打开上杠就会更新。只用来和自己比，不能当看病的依据。" : "手机记的步数，手表记的心率、睡觉、跑步，都会自动进来。你在上杠记的喝水、吃的、体重和训练，也会写进「健康」。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
+            Text(on ? "手机和手表记的，打开上杠就会更新。只用来和自己比，不能当看病的依据。" : "手机记的步数，手表记的心率、睡觉、跑步，都会自动进来。你在上杠记的体重和训练，也会写进「健康」。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
             if !h.say.isEmpty { Text(h.say).font(.system(size: 16)).foregroundStyle(Color.tired).lineSpacing(5).padding(.top, 14) }
             if !on { BigButton(title: h.busy ? "正在读…" : "连上") { Task { await h.connect(store) } }.disabled(h.busy).padding(.top, 22) } else {
                 ForEach(Metric.groups, id: \.self) { g in

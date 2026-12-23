@@ -3,12 +3,13 @@ import Foundation
 // 身体：睡觉、心情、体重、照片、手记、个人情况、提醒，还有从 Apple 健康读来的数。
 struct DayLog: Codable, Hashable {
     var mood: Int?                 // 1 很差 2 不太好 3 一般 4 不错 5 很好
+    var moodAt: Date?              // 什么时候选的（和饭票同步时看谁新）
     var tags: [String] = []
     var bed: Int?                  // 几点睡、几点起：从零点开始数的分钟
     var wake: Int?
     var hours: Double? { bed.flatMap { b in wake.map { Double(($0 - b + 1440) % 1440) / 60 } } }
 }
-struct Weigh: Codable, Hashable, Identifiable { var id = UUID(); var at: Date; var kg: Double }
+struct Weigh: Codable, Hashable, Identifiable { var id = UUID(); var at: Date; var kg: Double; var from: String? }
 struct Shot: Codable, Hashable, Identifiable { var id = UUID(); var at: Date; var file: String }
 struct Memo: Codable, Hashable, Identifiable { var id = UUID(); var at: Date; var text: String }
 struct Person: Codable, Hashable {
@@ -19,11 +20,11 @@ struct Person: Codable, Hashable {
 }
 struct Remind: Codable, Hashable {
     var train: Int?                // 几点提醒，nil 就是没开
-    var water = false
+    var water = false              // 1.4 起吃喝的提醒在饭票里，这两个不用了
     var supp: Int?
     var weigh: Int?
     var bed = false
-    var any: Bool { train != nil || water || supp != nil || weigh != nil || bed }
+    var any: Bool { train != nil || weigh != nil || bed }
 }
 
 // Apple 健康里的数
@@ -45,8 +46,8 @@ enum Metric: String, CaseIterable, Codable, Hashable {
 
 // 趋势里能看的
 enum Trend: String, CaseIterable, Hashable {
-    case kg = "体重", sleep = "睡觉", train = "训练", k = "吃的", p = "蛋白", water = "喝水", mood = "心情", steps = "步数", rest = "安静心率"
-    var unit: String { switch self { case .kg: "公斤"; case .sleep: "小时"; case .train: "分钟"; case .k: "千卡"; case .p: "克"; case .water: "毫升"; case .mood: "分"; case .steps: "步"; case .rest: "次/分" } }
+    case train = "训练", kg = "体重", sleep = "睡觉", mood = "心情", steps = "步数", rest = "安静心率"
+    var unit: String { switch self { case .kg: "公斤"; case .sleep: "小时"; case .train: "分钟"; case .mood: "分"; case .steps: "步"; case .rest: "次/分" } }
     var line: Bool { self == .kg || self == .rest || self == .mood }       // 画线还是画柱子
     func text(_ v: Double) -> String { switch self { case .kg, .sleep, .mood: Engine.num((v * 10).rounded() / 10); default: Engine.num(v.rounded()) } }
 }
@@ -82,6 +83,20 @@ enum Vital {
         if r < 1.3 { return ("和平时\n差不多", p < 5 ? "这个量身体习惯了，照着练。" : "比平时\(r > 1 ? "多" : "少") \(p)%，在身体习惯的范围里。") }
         if r < 1.6 { return ("比平时\n多一点", "多了 \(p)%。睡够、吃够，接下来别再往上加。") }
         return ("一下子\n多太多", "多了 \(p)%。身体要时间跟上，后面几天练轻一点，或者多歇一天。")
+    }
+
+    // 练一次大约多用掉多少千卡（已经减掉躺着也会用掉的）。粗估，只拿来调今天多吃还是少吃
+    static func burn(_ k: CardioKind?, minutes: Double, km: Double, kg: Double) -> Double {
+        let h = max(0, minutes) / 60
+        switch k {
+        case nil: return 4 * kg * h                       // 力量训练，算上组间休息
+        case .run?: return km > 0 ? 0.95 * kg * km : 8 * kg * h
+        case .walk?: return km > 0 ? 0.5 * kg * km : 2.5 * kg * h
+        case .bike?: return 5.8 * kg * h
+        case .rope?: return 9 * kg * h
+        case .stairs?: return 6.5 * kg * h
+        case .other?: return 4.5 * kg * h
+        }
     }
 
     // 体重：看几天的平均，一天一天的上下不算数
@@ -130,15 +145,15 @@ extension Store {
     func sleepWords(_ h: Double) -> String { h < 5 ? "睡太少了，今天练轻一点" : h < 6.5 ? "少了一点，中午补一会儿" : h <= 9.5 ? "睡够了" : "睡得挺久，起来动一动" }
 
     // MARK: 体重、照片、手记
-    func weigh(_ kg: Double, on d: Date? = nil) {
+    func weigh(_ kg: Double, on d: Date? = nil, from: String? = nil) {
         let at = d ?? clock()
         change { x in
             x.weighs.removeAll { Engine.cal.isDate($0.at, inSameDayAs: at) }     // 一天只留一次
-            x.weighs.append(Weigh(at: at, kg: kg)); x.weighs.sort { $0.at < $1.at }
+            x.weighs.append(Weigh(at: at, kg: kg, from: from)); x.weighs.sort { $0.at < $1.at }
             if x.body != nil, let l = x.weighs.last { x.body!.kg = l.kg }
         }
     }
-    func unweigh(_ id: UUID) { change { $0.weighs.removeAll { $0.id == id } } }
+    func unweigh(_ id: UUID) { let n = clock().timeIntervalSince1970; change { x in if let w = x.weighs.first(where: { $0.id == id }) { x.dropped["kg-" + Self.key(w.at)] = n }; x.weighs.removeAll { $0.id == id } } }
     var weighWords: String {
         guard let l = data.weighs.last else { return "每周称一两次就够了" }
         let n = clock(); guard let a = Vital.recent(data.weighs, now: n), let b = Vital.recent(data.weighs, now: n, back: 21) ?? Vital.recent(data.weighs, now: n, back: 14) else { return "\(dayWord(l.at))称的。再称几次就能看出变化" }
@@ -165,14 +180,48 @@ extension Store {
         return new.count
     }
 
+    // MARK: 和饭票互通
+    static func burn(_ s: Session, kg: Double) -> Double { s.run.map { Vital.burn($0.type, minutes: $0.minutes, km: $0.km, kg: kg) } ?? Vital.burn(nil, minutes: Double(s.minutes), km: 0, kg: kg) }
+    private func burn(_ p: Planned?, kg: Double) -> Double {
+        switch p { case .t(let t)?: Vital.burn(nil, minutes: Double(minutes(t)), km: 0, kg: kg); case .c(let c)?: Vital.burn(c.kind, minutes: Double(c.minutes), km: 0, kg: kg); case nil: 0 }
+    }
+    // 给饭票的：今天练什么、大约用掉多少，还有最近一个月的体重和心情
+    var linkOut: FromShanggang {
+        let n = clock(), kg = data.weighs.last?.kg ?? data.body?.kg ?? 65; var o = FromShanggang()
+        let today = data.sessions.filter { Engine.cal.isDate($0.end, inSameDayAs: n) }, wait = todayDone == nil && (Engine.cal.component(.hour, from: n) < 22 || active != nil) ? todayPlan : nil
+        o.at = n.timeIntervalSince1970; o.day = Self.key(n); o.done = todayDone != nil
+        o.name = todayDone?.name ?? wait?.name ?? today.last?.name
+        o.kcal = (today.reduce(0) { $0 + Self.burn($1, kg: kg) } + burn(wait, kg: kg)).rounded()
+        var m = Double(today.reduce(0) { $0 + $1.minutes }); if case .t(let t)? = wait { m += Double(minutes(t)) } else if case .c(let c)? = wait { m += Double(c.minutes) }; o.minutes = m
+        o.usual = (week(0).reduce(0) { $0 + burn(plan(on: $1), kg: kg) } / 7).rounded()
+        for w in data.weighs where Engine.days(w.at, n) <= 30 { o.kg[Self.key(w.at)] = LinkValue(v: w.kg, at: w.at.timeIntervalSince1970) }
+        for (k, l) in data.days { if let v = l.mood, let d = Self.date(k), Engine.days(d, n) <= 30 { o.mood[k] = LinkValue(v: Double(v), at: (l.moodAt ?? d).timeIntervalSince1970) } }
+        return o
+    }
+    // 收饭票的：体重、心情看谁后记的
+    @discardableResult func linkIn(_ x: FromFanpiao) -> Bool {
+        guard x != data.link else { return false }
+        if let l = data.link, x.at < l.at { return false }
+        change { $0.link = x }
+        for (k, v) in x.kg.sorted(by: { $0.key < $1.key }) {
+            guard let d = Self.date(k), v.v >= 25, v.v <= 250, v.at > (data.dropped["kg-" + k] ?? 0) else { continue }
+            let mine = data.weighs.last { Self.key($0.at) == k }
+            if mine == nil || (abs(mine!.kg - v.v) > 0.04 && v.at > mine!.at.timeIntervalSince1970) { let t = Date(timeIntervalSince1970: v.at); weigh(v.v, on: Self.key(t) == k ? t : d, from: "饭票") }
+        }
+        for (k, v) in x.mood { guard let d = Self.date(k), (1...5).contains(Int(v.v)) else { continue }
+            let l = log(on: d); if l.mood == nil && v.at > (data.dropped["mood-" + k] ?? 0) || (l.mood != nil && l.mood != Int(v.v) && v.at > (l.moodAt ?? d).timeIntervalSince1970) { setLog(on: d) { $0.mood = Int(v.v); $0.moodAt = Date(timeIntervalSince1970: v.at) } }
+        }
+        return true
+    }
+    func setMood(_ i: Int?) { let n = clock(); setLog { $0.mood = i; $0.moodAt = i == nil ? nil : n }; if i == nil { change { $0.dropped["mood-" + Self.key(n)] = n.timeIntervalSince1970 } } }
+    var eaten: FromFanpiao? { data.link.flatMap { $0.day == Self.key(clock()) ? $0 : nil } }      // 今天的才算
+
     // MARK: 趋势
     func value(_ t: Trend, on d: Date) -> Double? {
         switch t {
         case .kg: return data.weighs.last { Engine.cal.isDate($0.at, inSameDayAs: d) }?.kg
         case .sleep: return slept(on: d)?.hours
         case .train: return Double(data.sessions.filter { Engine.cal.isDate($0.end, inSameDayAs: d) }.reduce(0) { $0 + $1.minutes })
-        case .k, .p: let e = intakes(on: d).filter { $0.supp == nil || $0.k > 0 }, s = sum(e); return e.contains { $0.k > 0 } ? (t == .k ? s.k : s.p) : nil
-        case .water: let v = sum(intakes(on: d)).ml; return v > 0 ? v : nil
         case .mood: return log(on: d).mood.map(Double.init)
         case .steps: return health(.steps, on: d)
         case .rest: return health(.rest, on: d)
@@ -196,10 +245,9 @@ extension Store {
             guard let v = now, v > 0, let a = avg, a > 0 else { return }
             func s(_ x: Double) -> String { Engine.num((x * digits).rounded() / digits) }
             let d = v - a, near = abs(d) < a * 0.08
-            o.append(High(id: id, title: title, value: "\(s(v)) \(unit)", text: near ? "和前七天平均差不多" : d > 0 ? "比前七天平均多 \(s(d)) \(unit)" : "前七天平均 \(s(a)) \(unit)" + (id == "k" ? "" : "，还差 \(s(-d))"), up: near ? nil : d > 0))
+            o.append(High(id: id, title: title, value: "\(s(v)) \(unit)", text: near ? "和前七天平均差不多" : d > 0 ? "比前七天平均多 \(s(d)) \(unit)" : "前七天平均 \(s(a)) \(unit)，还差 \(s(-d))", up: near ? nil : d > 0))
         }
         for m in [Metric.steps, .km, .floors, .active, .exercise] { add(m.rawValue, m.name, health(m, on: n), before { self.health(m, on: $0) }, m.unit, digits: m == .km ? 10 : 1) }
-        add("k", "吃的", value(.k, on: n), before { self.value(.k, on: $0) }, "千卡"); add("p", "蛋白", value(.p, on: n), before { self.value(.p, on: $0) }, "克"); add("water", "喝水", value(.water, on: n), before { self.value(.water, on: $0) }, "毫升")
         // 训练按一周来比
         func week(_ w: Int) -> Double { (0..<7).reduce(0) { $0 + (Engine.cal.date(byAdding: .day, value: -(w * 7 + $1), to: n).flatMap { value(.train, on: $0) } ?? 0) } }
         let a = week(0), b = week(1); if a > 0 || b > 0 { let d = a - b; o.append(High(id: "train", title: "这七天练了", value: "\(Engine.num(a)) 分钟", text: b == 0 ? "再上一个七天没练" : abs(d) < 10 ? "和再上一个七天差不多" : "比再上一个七天\(d > 0 ? "多" : "少") \(Engine.num(abs(d))) 分钟", up: b == 0 || abs(d) < 10 ? nil : d > 0)) }
@@ -214,8 +262,6 @@ extension Store {
             let body: String; switch p { case .t(let x): body = "\(items(x).count) 个动作，大约 \(minutes(x)) 分钟"; case .c(let c): body = "\(c.minutes) 分钟，\(c.about)" }
             o.append(Nudge(id: "train-\(k)", title: "今天练\(p.name)", body: body, date: at))
         } }
-        if r.water { for h in [10, 12, 14, 16, 18, 20] { o.append(Nudge(id: "water-\(h)", title: "喝口水", body: "一杯 \(Engine.num(data.goals.cup)) 毫升，打开就能记", minute: h * 60)) } }
-        if let t = r.supp, !data.supps.isEmpty { o.append(Nudge(id: "supp", title: "今天的补剂", body: data.supps.map { "\($0.name) \($0.dose)" }.joined(separator: "，"), minute: t)) }
         if let t = r.weigh { o.append(Nudge(id: "weigh", title: "称一下体重", body: "起床后、吃早饭前称最准", minute: t, weekday: 0)) }
         if r.bed { o.append(Nudge(id: "bed", title: "该准备睡了", body: "你说好 \(Vital.clock(data.goals.sleep)) 睡，还有半小时", minute: (data.goals.sleep + 1410) % 1440)) }
         return o
@@ -233,6 +279,25 @@ extension Store {
         if l.tags.contains("不舒服") { o.append("身体不舒服就先歇着，好了再练，不会退步的。") }
         if let s = slept(on: n), s.hours < 6 { o.append("昨晚只睡了 \(Vital.hours(s.hours))。今天别加重量，练完早点睡。") }
         if let r = Vital.load(data.sessions, now: n).ratio, r >= 1.6 { o.append("这周练得比平时多很多。后面几天轻一点。") }
+        return o
+    }
+}
+extension Store {
+    // 本月练了几小时
+    var monthHours: Double { Double(data.sessions.filter { Engine.cal.isDate($0.end, equalTo: clock(), toGranularity: .month) }.reduce(0) { $0 + $1.minutes }) / 60 }
+    // 教练便签：看你最近的记录说一句，按固定规则写的
+    var coach: [String] {
+        var o = bodyCoach
+        let now = clock(), h = Engine.cal.component(.hour, from: now)
+        if let l = data.sessions.map(\.end).max() { let d = Engine.days(l, now)
+            if d >= 7 { o.append("隔了 \(d) 天。先用平时六成的重量，把感觉找回来。") } else if d == 0 { o.append("今天练过了。早点睡，肌肉是睡觉的时候长的。") } }
+        else { o.append("第一次不用练多。把动作做对，就赢了。") }
+        if streak >= 6 { o.append("已经连着动了 \(streak) 天。明天歇一天，不算偷懒。") }
+        if let f = fit.t, case .t(let t)? = todayPlan, t.id != f.id, todayDone == nil { o.append("今天排的是\(t.name)，但是身上还没歇好。换成\(f.name)也行。") }
+        if let e = eaten, !e.nonum, h >= 17, e.pGoal - e.p > 25 { o.append("饭票说蛋白还差 \(Int(e.pGoal - e.p)) 克。练完记得补上。") }
+        if case .c(let c)? = todayPlan, todayDone == nil { o.append("今天是\(c.name)。慢一点没关系，做完就行。") }
+        if case .t(let t)? = todayPlan, todayDone == nil, let i = items(t).first, let x = ex(i.ex) { o.append("今天先做\(x.name)。前两组就当热身，别着急加重量。") }
+        o += ["记不住动作要点，就点训练里的问号。", "练不动的时候，做一组也比不做强。", "睡够了，比多练一天有用。", "重量放下去的时候慢一点，效果更好。"]
         return o
     }
 }

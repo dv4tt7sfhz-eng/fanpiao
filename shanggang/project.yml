@@ -26,7 +26,7 @@ targets:
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
-        com.apple.security.application-groups: [group.com.shanggang.app]
+        com.apple.security.application-groups: [group.com.fanpiao.app]
     info:
       path: Info.plist
       properties:
@@ -41,14 +41,14 @@ targets:
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: 拍训练计划、饭菜或者成分表，认出里面的内容。
-        NSMicrophoneUsageDescription: 说一句吃了什么，帮你记下来。
-        NSSpeechRecognitionUsageDescription: 把你说的话变成字，记下吃了什么。
+        NSCameraUsageDescription: 拍手写或者打印的训练计划，认出里面的动作；拍身体变化的照片。
         NSLocationWhenInUseUsageDescription: 跑步、走路、骑车的时候量你走了多远。只存在手机里。
         NSHealthShareUsageDescription: 读步数、心率、睡觉、体重和手表记的训练，让你看到自己的变化。只存在手机里。
-        NSHealthUpdateUsageDescription: 把你在上杠记的喝水、吃的、体重和训练写进「健康」。
+        NSHealthUpdateUsageDescription: 把你在上杠记的体重和训练写进「健康」。
         NSMotionUsageDescription: 用 AirPods 认出点头和摇头，跑步时数步频。
         NSAppleMusicUsageDescription: 训练的时候控制 Apple Music 放歌。
+        NSBluetoothAlwaysUsageDescription: 连心率胸带、手环，练的时候看心率。
+        LSApplicationQueriesSchemes: [fanpiao]
         NSSupportsLiveActivities: true
         CFBundleURLTypes: [{CFBundleURLName: com.shanggang.app, CFBundleURLSchemes: [shanggang]}]
         UIBackgroundModes: [location, audio]
@@ -78,7 +78,7 @@ targets:
     entitlements:
       path: Widget.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.shanggang.app]
+        com.apple.security.application-groups: [group.com.fanpiao.app]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.shanggang.app.widget

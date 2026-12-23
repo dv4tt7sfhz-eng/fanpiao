@@ -93,28 +93,40 @@ struct ExercisePage: View {
 }
 // 选一个动作加进去
 struct PickSheet: View {
-    var pick: (Exercise) -> Void
+    var one = false                    // 只选一个，点了就走
+    var part: Part?
+    var title = "加哪些动作"
+    var pick: ([Exercise]) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var q = ""
-    @State private var part: Part?
+    @State private var from: Part?
+    @State private var gear: Gear?
+    @State private var chosen: [String] = []
+    init(one: Bool = false, part: Part? = nil, title: String = "加哪些动作", pick: @escaping ([Exercise]) -> Void) { self.one = one; self.part = part; self.title = title; self.pick = pick; _from = State(initialValue: part) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("加哪个动作").font(.hei(30)).padding(.top, 26)
-            Finder(q: $q, part: $part)
+        let hits = Finder.hits(store.exercises, q, from).filter { gear == nil || $0.gear == gear }
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.hei(30)).padding(.top, 26)
+            Finder(q: $q, part: $from)
+            HStack(spacing: 18) { ForEach(Gear.allCases, id: \.self) { g in Button { withAnimation(.snappy) { gear = gear == g ? nil : g } } label: { Text(g.name).font(.system(size: 16, weight: gear == g ? .bold : .regular)).foregroundStyle(gear == g ? Color.chalk : Color.mute).frame(height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityAddTraits(gear == g ? .isSelected : []) } }
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(Finder.hits(store.exercises, q, part)) { e in
-                        Button { pick(e); dismiss() } label: {
+                    if hits.isEmpty { Text("没有找到。换个部位或者器材试试。").font(.system(size: 16)).foregroundStyle(Color.mute).padding(.vertical, 20) }
+                    ForEach(hits) { e in
+                        let k = chosen.firstIndex(of: e.id)
+                        Button { if one { pick([e]); dismiss() } else { withAnimation(.snappy) { if let k { chosen.remove(at: k) } else { chosen.append(e.id) } } } } label: {
                             HStack(spacing: 14) {
                                 Thumb(name: "gear-" + e.photo, size: 56)
                                 VStack(alignment: .leading, spacing: 2) { Text(e.name).font(.system(size: 18, weight: .bold)); Text("练\(e.what)").font(.system(size: 15)).foregroundStyle(Color.mute) }
-                                Spacer(); Image(systemName: "plus").font(.system(size: 18, weight: .semibold))
+                                Spacer()
+                                if let k { Text("\(k + 1)").font(.num(19)).foregroundStyle(Color.ink).frame(width: 30, height: 30).background(Color.chalk, in: Circle()) } else { Image(systemName: one ? "arrow.right" : "plus").font(.system(size: 18, weight: .semibold)).frame(width: 30) }
                             }.frame(height: 72).contentShape(Rectangle())
-                        }.buttonStyle(Press())
+                        }.buttonStyle(Press()).accessibilityAddTraits(k != nil ? .isSelected : [])
                     }
-                }
+                }.padding(.bottom, 20)
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
+            if !chosen.isEmpty { BigButton(title: "加上这 \(chosen.count) 个", height: 58) { pick(chosen.compactMap(store.ex)); dismiss() }.padding(.bottom, 10) }
         }.padding(.horizontal, 24).foregroundStyle(Color.chalk).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
     }
 }

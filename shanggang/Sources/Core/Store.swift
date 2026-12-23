@@ -49,7 +49,10 @@ enum Planned: Hashable {
     var exercises: [Exercise] { Catalog.all + data.custom }
     func ex(_ id: String) -> Exercise? { Catalog.map[id] ?? data.custom.first { $0.id == id } }
     func template(_ id: String?) -> Template? { id.flatMap { i in data.templates.first { $0.id == i } } }
-    func items(_ t: Template) -> [PlanItem] { Engine.avoid(t.items.filter { ex($0.ex) != nil }, data.avoid, all: exercises) }
+    func items(_ t: Template) -> [PlanItem] {
+        let x = Engine.avoid(t.items.filter { ex($0.ex) != nil }, data.avoid, all: exercises)
+        return x.map(\.id) == t.items.map(\.id) ? x : x.map { var i = $0; i.link = nil; return i }      // 换掉过动作，超级组就拆开
+    }
     func minutes(_ t: Template) -> Int { Engine.minutes(items(t), ex) }
     func kg(_ id: String) -> Double { data.next[id] ?? ex(id)?.start ?? 0 }
     func setKg(_ id: String, _ v: Double) { change { $0.next[id] = max(0, v); $0.note[id] = nil } }
@@ -100,16 +103,56 @@ enum Planned: Hashable {
 
     // MARK: 训练中
     var active: Active? { data.active }
+    // 上一次练这个动作的记录
+    func last(_ id: String) -> ExLog? { data.sessions.last { $0.items.contains { $0.ex == id && !$0.done.isEmpty } }?.items.last { $0.ex == id && !$0.done.isEmpty } }
+    private func fresh(_ id: String, sets: Int, reps: Int, rest: Int, link: Bool? = nil) -> ExLog {
+        var l = ExLog(ex: id, sets: sets, reps: reps, rest: rest, kg: kg(id), doing: reps, link: link)
+        if let e = ex(id), let w = Engine.wave(last(id), e, sets: sets, reps: reps) { l.kg = w[0].kg; l.doing = w[0].reps; l.later = Dictionary(uniqueKeysWithValues: w.enumerated().dropFirst().map { ($0.offset, $0.element) }) }
+        return l
+    }
     func start(_ t: Template) {
         let now = clock()
-        let logs = items(t).map { i in ExLog(ex: i.ex, sets: i.sets, reps: i.reps, rest: i.rest, kg: kg(i.ex), doing: i.reps) }
+        let logs = items(t).map { fresh($0.ex, sets: $0.sets, reps: $0.reps, rest: $0.rest, link: $0.link) }
         change { $0.active = Active(session: Session(name: t.name, look: t.look, template: t.id, start: now, end: now, items: logs)) }
     }
     func edit(_ f: (inout Active) -> Void) { change { if $0.active != nil { f(&$0.active!) } } }
-    func addToActive(_ id: String) {
-        guard let e = ex(id) else { return }
+    func addToActive(_ ids: [String]) {
+        let new = ids.compactMap { id in ex(id).map { fresh(id, sets: 3, reps: $0.seconds ? 30 : 10, rest: 60) } }
+        // 插在现在这个动作后面；正好在超级组中间的话，插到这一组后面
+        edit { a in let end = Self.group(a.session.items, a.index).upperBound; a.session.items.insert(contentsOf: new, at: min(end + 1, a.session.items.count)) }
+    }
+    // 换成别的动作：组数、休息跟着原来的，做过的组留着就不能换
+    func swap(_ i: Int, _ id: String) {
+        guard let a = data.active, a.session.items.indices.contains(i), a.session.items[i].done.isEmpty, let e = ex(id) else { return }
+        let o = a.session.items[i], x = fresh(id, sets: o.sets, reps: e.seconds ? 30 : (ex(o.ex)?.seconds == true ? 10 : o.reps), rest: o.rest, link: o.link)
+        edit { $0.session.items[i] = x }
+    }
+    func removeFromActive(_ i: Int) {
         edit { a in
-            a.session.items.insert(ExLog(ex: id, sets: 3, reps: e.seconds ? 30 : 10, rest: 60, kg: self.kg(id), doing: e.seconds ? 30 : 10), at: min(a.index + 1, a.session.items.count))
+            guard a.session.items.count > 1, a.session.items.indices.contains(i) else { return }
+            if i > 0, a.session.items[i].link != true { a.session.items[i - 1].link = nil }
+            a.session.items.remove(at: i); a.restUntil = nil
+            if a.index > i || a.index >= a.session.items.count { a.index = max(0, a.index - 1) }
+        }
+    }
+    // MARK: 超级组：连着的几个动作，一轮做完再歇
+    static func group(_ xs: [ExLog], _ i: Int) -> ClosedRange<Int> {
+        guard xs.indices.contains(i) else { return i...i }
+        var a = i, b = i
+        while a > 0, xs[a - 1].link == true { a -= 1 }
+        while b < xs.count - 1, xs[b].link == true { b += 1 }
+        return a...b
+    }
+    func toggleLink(_ i: Int) { edit { a in guard i < a.session.items.count - 1 else { return }; a.session.items[i].link = a.session.items[i].link == true ? nil : true } }
+
+    // 第 i 组改成多重、几次：做完的改记录，现在这组改数字，后面的单独记着
+    func setPlan(_ i: Int, _ f: (inout SetPlan) -> Void) {
+        edit { a in
+            var l = a.session.items[a.index]
+            if i < l.done.count { var p = SetPlan(kg: l.done[i].kg, reps: l.done[i].reps); f(&p); l.done[i].kg = max(0, p.kg); l.done[i].reps = max(1, p.reps) }
+            else if i == l.done.count { var p = SetPlan(kg: l.kg, reps: l.doing); f(&p); l.kg = max(0, p.kg); l.doing = max(1, p.reps); l.later?[i] = nil }
+            else { var p = l.plan(i); f(&p); l.later = (l.later ?? [:]).merging([i: SetPlan(kg: max(0, p.kg), reps: max(1, p.reps))]) { $1 } }
+            a.session.items[a.index] = l
         }
     }
     // 记一组。返回 true 表示要歇
@@ -118,24 +161,45 @@ enum Planned: Hashable {
         let now = clock()
         var rest = false
         edit { a in
-            var l = a.session.items[a.index]
+            let i = a.index
+            var l = a.session.items[i]
             l.done.append(SetLog(kg: l.kg, reps: l.doing, at: now))
-            a.session.items[a.index] = l
+            // 下一组单独改过，就换成那组的数
+            if let n = l.later?[l.done.count] { l.kg = n.kg; l.doing = n.reps; l.later?[l.done.count] = nil }
+            a.session.items[i] = l
             a.session.end = now
             a.restAfter = l.done.count
-            // 整场最后一组做完就不用歇了
-            if a.session.items.allSatisfy(\.full) { a.restUntil = nil } else {
-                a.restTotal = Double(max(15, l.rest)); a.restUntil = now.addingTimeInterval(a.restTotal); rest = true
-            }
+            let g = Self.group(a.session.items, i)
+            if a.session.items.allSatisfy(\.full) { a.restUntil = nil }                       // 整场最后一组做完就不用歇了
+            else if let n = g.first(where: { $0 > i && !a.session.items[$0].full && a.session.items[$0].done.count < l.done.count }) { a.index = n; a.restUntil = nil }   // 超级组：马上做下一个
+            else { a.restTotal = Double(max(15, l.rest)); a.restUntil = now.addingTimeInterval(a.restTotal); rest = true }
         }
         return rest
+    }
+    // 歇完：超级组回到这一轮最少的那个；这个动作做满了就去下一个
+    func afterRest() {
+        endRest()
+        guard let a = data.active, a.session.items.indices.contains(a.index) else { return }
+        let g = Self.group(a.session.items, a.index), left = g.filter { !a.session.items[$0].full }
+        if g.count > 1, let n = left.min(by: { a.session.items[$0].done.count < a.session.items[$1].done.count }) { if n != a.index { go(n) } }
+        else if a.session.items[a.index].full, let n = nextIndex { go(n) }
+    }
+    func pause() { let n = clock(); edit { if $0.pausedAt == nil { $0.pausedAt = n } } }
+    func unpause() {
+        let n = clock()
+        edit { a in guard let p = a.pausedAt else { return }; let d = n.timeIntervalSince(p); a.session.paused = (a.session.paused ?? 0) + d; a.restUntil = a.restUntil?.addingTimeInterval(d); a.pausedAt = nil }
     }
     // 刚记的那组不算，撤回来
     @discardableResult func undoSet() -> Bool {
         guard let a = data.active, let i = a.session.items.indices.filter({ !a.session.items[$0].done.isEmpty }).max(by: { a.session.items[$0].done.last!.at < a.session.items[$1].done.last!.at }) else { return false }
-        edit { $0.session.items[i].done.removeLast(); $0.index = i; $0.restUntil = nil }; return true
+        edit { a in
+            var l = a.session.items[i]; let r = l.done.removeLast()
+            if l.kg != r.kg || l.doing != r.reps { l.later = (l.later ?? [:]).merging([l.done.count + 1: SetPlan(kg: l.kg, reps: l.doing)]) { x, _ in x } }
+            l.kg = r.kg; l.doing = r.reps; a.session.items[i] = l; a.index = i; a.restUntil = nil
+        }
+        return true
     }
-    func moreRest(_ s: Double) { edit { a in if let u = a.restUntil { a.restUntil = u.addingTimeInterval(s); a.restTotal = max(a.restTotal, u.addingTimeInterval(s).timeIntervalSince(self.clock())) } } }
+    func moreRest(_ s: Double) { let n = clock(); edit { a in if let u = a.restUntil { let v = max(n.addingTimeInterval(1), u.addingTimeInterval(s)); a.restUntil = v; a.restTotal = max(a.restTotal, v.timeIntervalSince(n)) } } }
     func endRest() { edit { $0.restUntil = nil } }
     func go(_ i: Int) { edit { a in if a.session.items.indices.contains(i) { a.index = i; a.restUntil = nil } } }
     // 下一个还没做满的动作：先往后找，再从头找
@@ -147,9 +211,11 @@ enum Planned: Hashable {
     func cancel() { change { $0.active = nil } }
 
     // 练完：存下来，算纪录，算下次用多重
-    @discardableResult func finish() -> Session? {
+    @discardableResult func finish(hr: Double? = nil) -> Session? {
+        if data.active?.pausedAt != nil { unpause() }
         guard let a = data.active else { return nil }
-        var s = a.session
+        var s = a.session; s.hr = hr
+        for k in s.items.indices { s.items[k].later = nil }
         s.items = s.items.filter { !$0.done.isEmpty }
         guard !s.items.isEmpty else { cancel(); return nil }
         s.end = s.items.flatMap(\.done).map(\.at).max() ?? clock()
@@ -274,7 +340,6 @@ enum Planned: Hashable {
     func setEffort(_ id: UUID, _ e: Int?) { change { d in if let k = d.sessions.firstIndex(where: { $0.id == id }) { d.sessions[k].effort = e } } }
 
     // MARK: 截图用的样子（只有带 -sgDemo 打开才用，不会存进真数据）
-    static var demoFoods: [Food] = []
     static func demo(now: Date) -> Store {
         let s = Store(file: nil)
         s.clock = { now }
@@ -296,12 +361,7 @@ enum Planned: Hashable {
         s.addRun(km: 5, minutes: 34, on: at(3, 18))
         s.data.sessions[0].effort = 3; for k in s.data.sessions.indices { s.data.sessions[k].effort = [2, 3, 1, 4, 2, 3][k % 6] }
         s.data.next = ["squat": 60, "rdl": 50, "hipthrust": 70, "legext": 30, "bulgarian": 10, "lunge": 10, "sumo": 20, "calf": 40, "bench": 47.5, "row": 50]
-        func ate(_ id: String, _ n: Double, _ h: Int, _ m: Int) { if let x = Store.demoFoods.first(where: { $0.id == id }) { s.data.eats.append(Eat.make(x, n, at: c.date(bySettingHour: h, minute: m, second: 0, of: now)!)) } }
-        s.data.body = BodyInfo(male: true, cm: 175, kg: 68, age: 20, move: 1, aim: 1); s.data.goals = Eat.goals(s.data.body!, keep: Goals()).g
-        ate("o_baozi", 2, 7, 40); ate("milk", 1, 7, 42); ate("D1", 1, 9, 10); ate("c_rice", 1, 12, 5); ate("c_meat", 1, 12, 6); ate("c_veg", 1, 12, 7); ate("banana", 1, 16, 0)
-        for h in [8, 10, 13, 15] { s.data.eats.append(Intake(at: c.date(bySettingHour: h, minute: 30, second: 0, of: now)!, meal: .snack, name: "水", amount: "250 毫升", ml: 250)) }
-        s.data.supps = [Supp(id: "s1", name: "肌酸", dose: "5 克"), Supp(id: "s2", name: "乳清蛋白粉", dose: "1 勺", k: 120, p: 23, c: 3, f: 1.5)]
-        s.data.eats.append(Intake(at: c.date(bySettingHour: 8, minute: 0, second: 0, of: now)!, meal: .morning, name: "肌酸", amount: "5 克", supp: "s1"))
+        s.data.body = BodyInfo(male: true, cm: 175, kg: 68, age: 20, move: 1, aim: 1)
         // 身体
         let kgs = [69.4, 69.1, 69.3, 68.9, 68.8, 69.0, 68.6, 68.5, 68.6]
         for (i, w) in kgs.enumerated() { s.data.weighs.append(Weigh(at: at(28 - i * 7 / 2, 7), kg: w)) }
@@ -313,12 +373,12 @@ enum Planned: Hashable {
             if k % 6 == 0 { h["vo2"] = 44.2 - Double(k) / 14 }
             s.data.health[d] = h
             if k < 20, k % 4 != 3 { s.data.days[d] = DayLog(mood: [4, 4, 3, 3, 5, 4, 2][k % 7], tags: k == 0 ? ["身上酸"] : []) }
-            if k > 0 { s.data.eats.append(Intake(at: at(k, 12), meal: .noon, name: "食堂", amount: "一天", k: 1900 + r(3, 420), p: 82 + r(4, 40), c: 240, f: 60, ml: 1300 + r(5, 900))) }
         }
         s.data.memos = [Memo(at: at(6, 21), text: "卧推第四组有人帮我看着，心里踏实多了。"), Memo(at: at(1, 21), text: "划船终于找到背发力的感觉：先沉肩，再拉。")]
         s.data.shots = [Shot(at: at(27, 20), file: "asset:shoulder"), Shot(at: at(13, 20), file: "asset:arm"), Shot(at: at(1, 20), file: "asset:pushup")]
         s.data.person = Person(name: "", years: 2); s.data.settings.health = true
-        s.data.remind = Remind(train: 17 * 60 + 30, water: true)
+        s.data.remind = Remind(train: 17 * 60 + 30, bed: true)
+        s.data.link = FromFanpiao(at: now.timeIntervalSince1970, day: Store.key(now), kcal: 1333, kcalGoal: 2150, p: 74, pGoal: 118, ml: 1250, mlGoal: 1700, next: "晚餐：鸡胸肉、米饭、西兰花")
         s.data.note = ["squat": "上次 57.5 公斤都做满了，这次加 2.5 公斤"]
         return s
     }

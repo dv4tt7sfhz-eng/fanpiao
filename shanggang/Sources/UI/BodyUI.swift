@@ -83,7 +83,7 @@ struct BodyPage: View {
             title("今天感觉", "趋势") { nav.path.append(.trend(.mood)) }
             HStack(spacing: 6) {
                 ForEach(1...5, id: \.self) { i in
-                    Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.setLog { $0.mood = $0.mood == i ? nil : i } } } label: {
+                    Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.setMood(l.mood == i ? nil : i) } } label: {
                         Text(Vital.moods[i - 1]).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(l.mood == i ? Color.ink : Color.chalk).frame(maxWidth: .infinity).frame(height: 48).background(l.mood == i ? Color.chalk : Color.slate, in: RoundedRectangle(cornerRadius: 14))
                     }.buttonStyle(Press()).accessibilityAddTraits(l.mood == i ? .isSelected : [])
                 }

@@ -90,8 +90,8 @@ struct ScanPage: View {
         .fullScreenCover(isPresented: $camera) { Camera { im in camera = false; if let im { read(im) } }.ignoresSafeArea() }
         .onChange(of: item) { _, i in guard let i else { return }; Task { if let d = try? await i.loadTransferable(type: Data.self), let im = UIImage(data: d) { read(im) } else { say = "这张图打不开" }; item = nil } }
         .sheet(isPresented: Binding(get: { fix != nil }, set: { if !$0 { fix = nil } })) {
-            PickSheet { e in
-                guard let l = fix else { return }
+            PickSheet(one: true, title: "它是哪个动作") { xs in
+                guard let l = fix, let e = xs.first else { return }
                 // 用原来那行里的组数次数
                 let x = PlanText.parse(e.name + " " + l, store.exercises).found.first
                 if !found.contains(where: { $0.ex == e.id }) { found.append(FoundItem(ex: e.id, sets: x?.sets ?? 3, reps: x?.reps ?? 10, kg: x?.kg)) }

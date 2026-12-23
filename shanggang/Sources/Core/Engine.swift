@@ -55,6 +55,9 @@ enum Engine {
         }
         let w = log.top
         let work = log.done.filter { $0.kg >= w - 0.001 }
+        // 一组比一组重（或轻）的练法：记住这个走法，下次照着来，不按「每组都一样」算
+        let kgs = log.done.map(\.kg)
+        if (kgs.max() ?? 0) - (kgs.min() ?? 0) > 0.1 { return Step(kg: w, fails: 0, note: "上次从 \(num(kgs[0])) 做到最重 \(num(w)) 公斤") }
         let ok = work.count >= log.sets && work.allSatisfy { $0.reps >= log.reps }
         if ok { return Step(kg: w + e.step, fails: 0, note: "上次 \(num(w)) 公斤都做满了，这次加 \(num(e.step)) 公斤") }
         let f = fails + 1
@@ -65,6 +68,13 @@ enum Engine {
             if kg < w { return Step(kg: kg, fails: 0, note: "连着 3 次没做满，先退到 \(num(kg)) 公斤，练稳了再加") }
         }
         return Step(kg: w, fails: f, note: "上次 \(num(w)) 公斤没做满，这次还用这个重量")
+    }
+
+    // 上次是一组一个重量的，这次照着排好：都做满就整体加一点
+    static func wave(_ last: ExLog?, _ e: Exercise, sets: Int, reps: Int) -> [SetPlan]? {
+        guard let l = last, l.done.count >= 2, let hi = l.done.map(\.kg).max(), let lo = l.done.map(\.kg).min(), hi - lo > 0.1 else { return nil }
+        let up = l.done.count >= l.sets && l.done.allSatisfy { $0.reps >= min(l.reps, 3) } && l.done.filter { $0.kg == hi }.allSatisfy { $0.reps >= l.done.map(\.reps).min()! } ? e.step : 0
+        return (0..<sets).map { i in let d = l.done[min(i, l.done.count - 1)]; return SetPlan(kg: d.kg + up, reps: d.reps) }
     }
 
     // 以前最好的成绩（不算这一次）

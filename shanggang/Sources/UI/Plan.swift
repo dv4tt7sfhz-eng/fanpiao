@@ -268,6 +268,11 @@ struct TemplatePage: View {
     var body: some View {
         if let t = store.template(id) { page(t).onAppear { if ProcessInfo.processInfo.arguments.contains("edit") { name = t.name; editing = true } } } else { Color.ink.ignoresSafeArea().onAppear { dismiss() } }
     }
+    // 这套主要练到哪里：组数多的排前面
+    private func hits(_ xs: [PlanItem]) -> [String] {
+        var c: [Muscle: Int] = [:]; for i in xs { for m in store.ex(i.ex)?.main ?? [] { c[m, default: 0] += i.sets } }
+        return c.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.rawValue < $1.key.rawValue }.prefix(3).map(\.key.rawValue)
+    }
     private func page(_ t: Template) -> some View {
         let shown = editing ? t.items.filter { store.ex($0.ex) != nil } : store.items(t)
         return ZStack(alignment: .bottom) {
@@ -279,6 +284,7 @@ struct TemplatePage: View {
                         TextField("名字", text: $name).font(.hei(44)).submitLabel(.done).onSubmit(rename)
                     } else { Text(t.name).font(.hei(t.name.count <= 3 ? 60 : 48)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6) }
                     Text(shown.isEmpty ? "还没有动作，点下面加几个" : "\(shown.count) 个动作，大约 \(Engine.minutes(shown, store.ex)) 分钟").font(.system(size: 16)).foregroundStyle(Color.soft)
+                    if !editing, !shown.isEmpty { Text("主要练" + hits(shown).joined(separator: "、")).font(.system(size: 16)).foregroundStyle(Color.soft) }
                     if !editing, let a = store.data.avoid, Set(shown.map(\.ex)) != Set(t.items.map(\.ex)) { Text("现在避开\(a.rawValue)，换掉了几个动作").font(.system(size: 15)).foregroundStyle(Color.tired) }
                 }.plain()
                 ForEach(shown) { i in
@@ -315,8 +321,8 @@ struct TemplatePage: View {
             }.padding(.horizontal, 12)
         }
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-        .sheet(item: $pick) { i in ItemSheet(item: i, saved: t.items.contains { $0.id == i.id && $0.ex == i.ex }) { n in change { x in if let k = x.items.firstIndex(where: { $0.id == n.id }) { x.items[k] = n } } } }
-        .sheet(isPresented: $adding) { PickSheet { e in change { $0.items.append(PlanItem(ex: e.id, sets: 3, reps: e.seconds ? 30 : 10, rest: 60)) } } }
+        .sheet(item: $pick) { i in ItemSheet(item: i, saved: t.items.contains { $0.id == i.id && $0.ex == i.ex }, next: t.items.firstIndex { $0.id == i.id }.flatMap { k in t.items.indices.contains(k + 1) ? store.ex(t.items[k + 1].ex)?.name : nil }) { n in change { x in if let k = x.items.firstIndex(where: { $0.id == n.id }) { x.items[k] = n } } } }
+        .sheet(isPresented: $adding) { PickSheet { xs in change { x in for e in xs { x.items.append(PlanItem(ex: e.id, sets: 3, reps: e.seconds ? 30 : 10, rest: 60)) } } } }
         .confirmationDialog("删掉「\(t.name)」？练过的记录还在。", isPresented: $remove, titleVisibility: .visible) {
             Button("删掉", role: .destructive) { store.change { d in d.templates.removeAll { $0.id == id }; d.week = d.week.map { $0 == id ? nil : $0 }; d.dates = d.dates.filter { $0.value != id } }; dismiss() }
         }
@@ -369,6 +375,7 @@ struct StepRow: View {
 struct ItemSheet: View {
     @State var item: PlanItem
     var saved: Bool
+    var next: String?
     var save: (PlanItem) -> Void
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -382,13 +389,14 @@ struct ItemSheet: View {
                 StepRow(title: "几组", value: "\(item.sets)", minus: { set { $0.sets = max(1, $0.sets - 1) } }, plus: { set { $0.sets = min(10, $0.sets + 1) } })
                 StepRow(title: e.seconds ? "每组几秒" : e.perSide ? "每边几次" : "每组几次", value: "\(item.reps)", minus: { set { $0.reps = max(1, $0.reps - r) } }, plus: { set { $0.reps = min(300, $0.reps + r) } })
                 StepRow(title: "组间歇几秒", value: "\(item.rest)", minus: { set { $0.rest = max(15, $0.rest - 15) } }, plus: { set { $0.rest = min(300, $0.rest + 15) } })
+                if let next { Toggle(isOn: Binding(get: { item.link == true }, set: { v in set { $0.link = v ? true : nil } })) { VStack(alignment: .leading, spacing: 1) { Text("和\(next)连着做").font(.system(size: 17)).lineLimit(1); Text("一个做完马上做下一个，一轮完了再歇").font(.system(size: 13)).foregroundStyle(Color.mute) } }.tint(Color(hex: 0x2C9A57)).frame(height: 60) }
             } else { Text("这是为了避开不舒服的地方换上来的动作，组数次数跟着原来的走。").font(.system(size: 15)).foregroundStyle(Color.mute) }
             if e.gear != .body || e.step > 0 {
                 StepRow(title: e.gear == .body ? "挂多重（公斤）" : e.gear == .dumbbell ? "每只多重（公斤）" : "下次多重（公斤）", value: Engine.num(store.kg(e.id)), minus: { store.setKg(e.id, store.kg(e.id) - k) }, plus: { store.setKg(e.id, store.kg(e.id) + k) })
             }
             Spacer(minLength: 8)
             BigButton(title: "好了", height: 56) { dismiss() }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(470)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(next == nil ? 470 : 530)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
     }
     private func set(_ f: (inout PlanItem) -> Void) { f(&item); save(item) }
 }

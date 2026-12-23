@@ -1,6 +1,5 @@
 import WidgetKit
 import SwiftUI
-import AppIntents
 import ActivityKit
 
 struct Entry: TimelineEntry { var date: Date; var snap: Snap? }
@@ -13,15 +12,7 @@ struct Source: TimelineProvider {
         let e = [Entry(date: n, snap: s)] + (1...3).compactMap { Snap.cal.date(byAdding: .day, value: $0, to: z).map { Entry(date: $0, snap: s) } }
         f(Timeline(entries: e, policy: .atEnd))
     }
-    static var sample: Snap { var s = Snap(); s.days = [.init(key: Snap.key(Date()), name: "臀腿", line: "5 个动作，大约 55 分钟", look: "legs")]; s.streak = 3; s.week = [true, true, true, false, false, false, false]; s.ml = 1000; s.p = 62; s.pGoal = 109; s.move = 22; return s }
-}
-// 不打开 App 就记一杯水
-struct DrinkIntent: AppIntent {
-    static let title: LocalizedStringResource = "喝一杯水"
-    func perform() async throws -> some IntentResult {
-        if let s = Snap.read() { var x = s.on(Date()); x.ml += x.cup; x.write(); Snap.set(Snap.sips() + [.init(at: Date(), ml: x.cup)]) }
-        return .result()
-    }
+    static var sample: Snap { var s = Snap(); s.days = [.init(key: Snap.key(Date()), name: "臀腿", line: "5 个动作，大约 55 分钟", look: "legs")]; s.streak = 3; s.week = [true, true, true, false, false, false, false]; s.p = 62; s.pGoal = 109; s.move = 22; s.sleep = 7.5; return s }
 }
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
@@ -40,21 +31,8 @@ struct TodayEntry: View {
         }
     }
 }
-struct WaterWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "water", provider: Source()) { WaterEntry(e: $0) }.configurationDisplayName("喝水").description("点加号就记一杯，不用打开上杠。").supportedFamilies([.systemSmall, .accessoryCircular])
-    }
-}
-struct WaterEntry: View {
-    var e: Entry
-    @Environment(\.widgetFamily) private var f
-    var body: some View {
-        if f == .accessoryCircular { let s = (e.snap ?? Snap()).on(e.date); Gauge(value: min(1, s.ml / max(1, s.mlGoal))) { Image(systemName: "drop.fill") } currentValueLabel: { Text(String(format: "%.1f", s.ml / 1000)) }.gaugeStyle(.accessoryCircular).containerBackground(.clear, for: .widget).widgetURL(URL(string: "shanggang://eat")) }
-        else { WaterFace(snap: e.snap, now: e.date) { Button(intent: DrinkIntent()) { PlusDot() }.buttonStyle(.plain) }.containerBackground(for: .widget) { ZStack { Look.ink; WaterBack() } }.widgetURL(URL(string: "shanggang://eat")) }
-    }
-}
 struct RingsWidget: Widget {
-    var body: some WidgetConfiguration { StaticConfiguration(kind: "rings", provider: Source()) { e in RingsFace(snap: e.snap, now: e.date).containerBackground(Look.c(0x101417), for: .widget).widgetURL(URL(string: "shanggang://eat")) }.configurationDisplayName("三个圆环").description("今天动了多少、蛋白、喝水。").supportedFamilies([.systemSmall]) }
+    var body: some WidgetConfiguration { StaticConfiguration(kind: "rings", provider: Source()) { e in RingsFace(snap: e.snap, now: e.date).containerBackground(Look.c(0x101417), for: .widget).widgetURL(URL(string: "shanggang://body")) }.configurationDisplayName("三个圆环").description("今天动了多少、蛋白够不够、睡得够不够。").supportedFamilies([.systemSmall]) }
 }
 struct DayWidget: Widget {
     var body: some WidgetConfiguration { StaticConfiguration(kind: "day", provider: Source()) { e in DayFace(snap: e.snap, now: e.date).containerBackground(for: .widget) { DayBack() }.widgetURL(URL(string: "shanggang://plan")) }.configurationDisplayName("日历").description("连着动了几天。").supportedFamilies([.systemSmall]).contentMarginsDisabled() }
@@ -78,4 +56,4 @@ struct LiftLive: Widget {
         if let a = s.from, let b = s.until, b > a { Text(timerInterval: a...b, countsDown: true).monospacedDigit() } else if let a = s.since { Text(a, style: .timer).monospacedDigit() } else { Text(s.big ?? "") }
     }
 }
-@main struct ShanggangWidgets: WidgetBundle { var body: some Widget { TodayWidget(); WaterWidget(); RingsWidget(); DayWidget(); LiftLive() } }
+@main struct ShanggangWidgets: WidgetBundle { var body: some Widget { TodayWidget(); RingsWidget(); DayWidget(); LiftLive() } }

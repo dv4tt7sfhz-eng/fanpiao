@@ -5,7 +5,7 @@ xcrun simctl privacy "$DEV" grant location $ID || true
 shot() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" $ID >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl launch "$DEV" $ID "$@" >/dev/null || echo "打不开：$n"; sleep "$w"; xcrun simctl io "$DEV" screenshot "$OUT/$n.png" >/dev/null; }
 W=6; [ "$(uname -m)" = x86_64 ] && W=14
 shot 00-warm 30 -sgDemo -sgPage today
-PAGES=${3:-body bodymore me healthmore load buds watch desk train breath running widgets}
+PAGES=${3:-today widgets count train breath super fixset pausing dumbbell fanpiao nolink belt buds watch desk template me running}
 for p in $PAGES; do shot "$p" $W -sgDemo -sgPage $p; done
 xcrun simctl spawn "$DEV" log show --last 8m --style compact --predicate 'process == "Shanggang"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition|constraint" | tail -40 > "$OUT/log.txt" || true
 ls -la "$OUT"

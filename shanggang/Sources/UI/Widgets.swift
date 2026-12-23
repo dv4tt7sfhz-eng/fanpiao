@@ -5,7 +5,7 @@ struct WidgetBoard: View {
     @Environment(Store.self) private var store
     @State private var edit = false
     @State private var add = false
-    static let names: [(id: String, name: String)] = [("left", "还能吃多少"), ("water", "喝水"), ("coach", "教练便签"), ("streak", "日历"), ("muscle", "肌肉恢复"), ("caffeine", "咖啡因"), ("receipt", "食堂小票"), ("rings", "三个圆环"), ("supp", "补剂"), ("hours", "本月训练"), ("sleep", "睡觉"), ("weight", "体重"), ("load", "这周练得多不多")]
+    static let names: [(id: String, name: String)] = [("coach", "教练便签"), ("streak", "日历"), ("muscle", "肌肉恢复"), ("fanpiao", "饭票"), ("sleep", "睡觉"), ("hours", "本月训练"), ("load", "这周练得多不多"), ("rings", "三个圆环"), ("weight", "体重")]
     var body: some View {
         let ws = store.data.widgets.filter { w in Self.names.contains { $0.id == w } }
         VStack(alignment: .leading, spacing: 12) {
@@ -31,8 +31,7 @@ struct WidgetBoard: View {
     private func round(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: i).font(.system(size: 16, weight: .bold)).foregroundStyle(i == "minus" ? Color.white : Color.ink).frame(width: 44, height: 44).background(i == "minus" ? Color(hex: 0xD2342D) : Color.chalk, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(l) }
     @ViewBuilder private func tile(_ w: String) -> some View {
         switch w {
-        case "left": LeftTile(); case "water": WaterTile(); case "coach": CoachTile(); case "streak": StreakTile(); case "muscle": MuscleTile()
-        case "caffeine": CaffeineTile(); case "receipt": ReceiptTile(); case "rings": RingsTile(); case "supp": SuppTile(); case "sleep": SleepTile(); case "weight": WeightTile(); case "load": LoadTile(); default: HoursTile()
+        case "coach": CoachTile(); case "streak": StreakTile(); case "muscle": MuscleTile(); case "fanpiao": FanpiaoTile(); case "sleep": SleepTile(); case "weight": WeightTile(); case "load": LoadTile(); case "rings": RingsTile(); default: HoursTile()
         }
     }
 }
@@ -40,37 +39,6 @@ private struct Tile<V: View>: View {
     var title: String
     @ViewBuilder var content: V
     var body: some View { VStack(alignment: .leading, spacing: 0) { Text(title).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.mute); content }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color(hex: 0x101417)) }
-}
-struct LeftTile: View {
-    @Environment(Store.self) private var store
-    @Environment(Nav.self) private var nav
-    @State private var add = false
-    var body: some View {
-        let s = store.sum(store.todayEats), k = store.data.goals.k
-        Tile(title: k == nil ? "今天吃了" : (k! >= s.k ? "还能吃" : "多吃了")) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) { Text(whole(k.map { abs($0 - s.k) } ?? s.k)).font(.num(48)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6); Text("千卡").font(.system(size: 14)).foregroundStyle(Color.mute) }
-            Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                Button { nav.path.append(.snap) } label: { Image(systemName: "camera.fill").font(.system(size: 16)).frame(width: 48, height: 42).background(Color.slate, in: Capsule()) }.accessibilityLabel("拍照认菜")
-                Button { add = true } label: { Text("记一笔").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 42).background(Color.chalk, in: Capsule()) }
-            }.buttonStyle(Press())
-        }.sheet(isPresented: $add) { AddSheet(tab: .often) }
-    }
-}
-struct WaterTile: View {
-    @Environment(Store.self) private var store
-    var body: some View {
-        let ml = store.sum(store.todayEats).ml, g = store.data.goals
-        ZStack {
-            Cover(name: "water"); LinearGradient(colors: [Color.ink.opacity(0.65), Color.ink.opacity(0.1), Color.ink.opacity(0.7)], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) { Text(whole(ml)).font(.num(36)).contentTransition(.numericText()); Text("/ \(whole(g.ml)) 毫升").font(.system(size: 13)).foregroundStyle(Color.soft).lineLimit(1).minimumScaleFactor(0.7) }
-                Spacer(minLength: 0)
-                HStack { b("minus", "少一杯水") { store.drink(-g.cup) }; Spacer(); Text(whole(g.cup)).font(.num(20)).foregroundStyle(Color.soft); Spacer(); b("plus", "喝一杯水") { store.drink(g.cup) } }
-            }.padding(14)
-        }
-    }
-    private func b(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button { Feel.tap(store.data.settings); withAnimation(.snappy) { f() } } label: { Image(systemName: i).font(.system(size: 17, weight: .bold)).foregroundStyle(i == "plus" ? Color.ink : Color.chalk).frame(width: 44, height: 44).background(i == "plus" ? Color.chalk : Color.slate, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(l) }
 }
 // 一张撕下来的纸，用胶带贴着
 struct CoachTile: View {
@@ -122,60 +90,14 @@ struct MuscleTile: View {
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
-struct CaffeineTile: View {
-    @Environment(Store.self) private var store
-    @State private var add = false
-    var body: some View {
-        let mg = store.sum(store.todayEats).caf, g = store.data.goals, bed = store.bed(store.clock()), last = bed.addingTimeInterval(-8 * 3600), late = store.clock() >= last
-        Button { add = true } label: {
-            ZStack(alignment: .topLeading) {
-                Cover(name: "coffee"); LinearGradient(colors: [Color.ink.opacity(0.7), Color.ink.opacity(0.05), Color.ink.opacity(0.8)], startPoint: .top, endPoint: .bottom)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) { Text(whole(mg)).font(.num(36)); Text("/ \(whole(g.caf)) 毫克").font(.system(size: 13)).foregroundStyle(Color.soft) }
-                    Spacer(minLength: 0)
-                    Text(mg > g.caf ? "别再喝了" : late ? "现在喝会影响睡觉" : "\(hm(last)) 以前喝").font(.system(size: 14, weight: .bold)).foregroundStyle(mg > g.caf || late ? Color.tired : Color.chalk).lineLimit(1).minimumScaleFactor(0.7)
-                    if mg > 0 { Text("睡时还剩 \(whole(store.caffeineAtBed)) 毫克").font(.system(size: 13)).foregroundStyle(Color.soft) }
-                }.padding(14)
-            }
-        }.buttonStyle(Press()).sheet(isPresented: $add) { AddSheet(tab: .drink) }
-    }
-}
-// 食堂小票
-struct ReceiptTile: View {
-    @Environment(Store.self) private var store
-    @Environment(Nav.self) private var nav
-    var body: some View {
-        let xs = store.todayEats.filter { $0.supp == nil && $0.name != "水" }, sum = xs.reduce(0) { $0 + $1.k }, c = Engine.cal.dateComponents([.month, .day], from: store.clock()), ink = Color(hex: 0x1A1D1F)
-        Button { nav.tab = .eat } label: {
-            ZStack(alignment: .top) {
-                Color(hex: 0x101417)
-                VStack(spacing: 4) {
-                    HStack { Text("上杠食堂").font(.system(size: 14, weight: .bold)); Spacer(); Text(String(format: "%02d/%02d", c.month ?? 1, c.day ?? 1)).font(.num(15)) }
-                    dash
-                    if xs.isEmpty { Text("今天还没记").font(.system(size: 13)).padding(.vertical, 10) }
-                    ForEach(xs.suffix(xs.count > 3 ? 2 : 3)) { x in HStack { Text(x.name).lineLimit(1); Spacer(minLength: 4); Text(whole(x.k)).font(.num(15)) }.font(.system(size: 13)) }
-                    if xs.count > 3 { Text("还有 \(xs.count - 2) 样").font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .leading) }
-                    Spacer(minLength: 0); dash
-                    HStack { Text("合计").font(.system(size: 14, weight: .bold)); Spacer(); Text("\(whole(sum))").font(.num(20)) }
-                }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 13).frame(maxHeight: .infinity).background(Color(hex: 0xECEDE8)).clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 9)
-            }
-        }.buttonStyle(Press()).accessibilityElement(children: .combine)
-    }
-    private var dash: some View { Line().stroke(Color(hex: 0x8B9297), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1).padding(.vertical, 2) }
-}
-struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: .init(x: r.minX, y: r.midY)); $0.addLine(to: .init(x: r.maxX, y: r.midY)) } } }
-struct Torn: Shape {   // 下边撕成锯齿
-    func path(in r: CGRect) -> Path { var p = Path(); let n = 13, w = r.width / CGFloat(n); p.move(to: r.origin); p.addLine(to: .init(x: r.maxX, y: r.minY)); p.addLine(to: .init(x: r.maxX, y: r.maxY - 6))
-        for i in 0..<n { let x = r.maxX - CGFloat(i) * w; p.addLine(to: .init(x: x - w / 2, y: r.maxY)); p.addLine(to: .init(x: x - w, y: r.maxY - 6)) }; p.closeSubpath(); return p }
-}
 struct RingsTile: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
     var body: some View {
-        let s = store.sum(store.todayEats), g = store.data.goals
+        let e = store.eaten, h = store.slept(on: store.clock())?.hours ?? 0
         let min = store.data.sessions.filter { Engine.days($0.end, store.clock()) == 0 }.reduce(0) { $0 + $1.minutes }
-        let v: [(String, Double, UInt32)] = [("动", Double(min) / 30, 0xD2342D), ("蛋白", g.p > 0 ? s.p / g.p : 0, 0x2C9A57), ("水", s.ml / Swift.max(1, g.ml), 0x2F6FE4)]
-        Button { nav.tab = .eat } label: {
+        let v: [(String, Double, UInt32)] = [("动", Double(min) / 30, 0xD2342D), ("蛋白", (e?.pGoal ?? 0) > 0 && e?.nonum != true ? e!.p / e!.pGoal : 0, 0x2C9A57), ("睡觉", h / 8, 0x2F6FE4)]
+        Button { nav.tab = .records; nav.recTab = .body } label: {
             VStack(spacing: 8) {
                 ZStack { ForEach(0..<3, id: \.self) { i in ring(v[i].1, Color(hex: v[i].2)).padding(CGFloat(i) * 17) } }.frame(width: 112, height: 112)
                 HStack(spacing: 9) { ForEach(0..<3, id: \.self) { i in HStack(spacing: 4) { Circle().fill(Color(hex: v[i].2)).frame(width: 8, height: 8); Text(v[i].0).font(.system(size: 13)) } } }
@@ -183,23 +105,6 @@ struct RingsTile: View {
         }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel(v.map { "\($0.0)完成了 \(Int(Swift.min($0.1, 9) * 100))%" }.joined(separator: "，"))
     }
     private func ring(_ p: Double, _ c: Color) -> some View { ZStack { Circle().stroke(c.opacity(0.22), lineWidth: 13); Circle().trim(from: 0, to: Swift.min(1, p)).stroke(c, style: StrokeStyle(lineWidth: 13, lineCap: .round)).rotationEffect(.degrees(-90)) }.padding(6.5) }
-}
-struct SuppTile: View {
-    @Environment(Store.self) private var store
-    @State private var edit = false
-    var body: some View {
-        let ss = store.data.supps
-        ZStack(alignment: .topLeading) {
-            Cover(name: "supp"); LinearGradient(colors: [Color.ink.opacity(0.72), Color.ink.opacity(0.5), Color.ink.opacity(0.85)], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("补剂").font(.system(size: 15, weight: .medium)).foregroundStyle(Color.soft)
-                Spacer(minLength: 0)
-                if ss.isEmpty { Button { edit = true } label: { Text("加一种").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 42).background(Color.chalk, in: Capsule()) } }
-                ForEach(ss.prefix(3)) { s in let on = store.took(s) != nil
-                    Button { Feel.tap(store.data.settings); withAnimation(.snappy) { store.take(s) } } label: { HStack(spacing: 8) { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 20)).foregroundStyle(on ? Color(hex: 0x42B873) : Color.chalk); Text(s.name).font(.system(size: 15, weight: .medium)).lineLimit(1); Spacer(minLength: 0) }.frame(height: 34).contentShape(Rectangle()) } }
-            }.buttonStyle(Press()).padding(14)
-        }.sheet(isPresented: $edit) { SuppSheet() }
-    }
 }
 // 本月练了几小时：一把钢尺，红线指着现在
 struct HoursTile: View {
@@ -270,4 +175,31 @@ struct LoadTile: View {
             }
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }
+}
+
+// 饭票：今天吃了多少，点一下过去记
+struct FanpiaoTile: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    var body: some View {
+        let e = store.eaten, ink = Color(hex: 0x1A1D1F)
+        Button { if e == nil { nav.path.append(.fanpiao) } else { Bridge.open() } } label: {
+            ZStack(alignment: .top) {
+                Color(hex: 0x101417)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack { Text("饭票").font(.system(size: 15, weight: .bold)); Spacer(); if e != nil { Text("去记").font(.system(size: 13)) } }
+                    Line().stroke(Color(hex: 0x8B9297), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1).padding(.vertical, 3)
+                    if let e {
+                        if e.nonum { Text(e.next.map { "下一顿\n\($0)" } ?? "今天的都吃好了").font(.system(size: 15, weight: .medium)).lineLimit(4) }
+                        else {
+                            HStack(alignment: .firstTextBaseline, spacing: 3) { Text(whole(e.kcal)).font(.num(34)).lineLimit(1).minimumScaleFactor(0.6); Text("/ \(whole(e.kcalGoal)) 千卡").font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.7) }
+                            row("蛋白", "\(whole(e.p)) / \(whole(e.pGoal)) 克"); row("喝水", "\(whole(e.ml)) 毫升")
+                        }
+                    } else { Text("吃喝都在饭票里记。连上以后，这里能看今天吃了多少。").font(.system(size: 14, weight: .medium)).lineSpacing(3) }
+                    Spacer(minLength: 0)
+                }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 13).frame(maxHeight: .infinity).background(Color(hex: 0xECEDE8)).clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 9)
+            }
+        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+    }
+    private func row(_ a: String, _ b: String) -> some View { HStack { Text(a); Spacer(minLength: 2); Text(b).font(.num(15)) }.font(.system(size: 13)).lineLimit(1) }
 }
