@@ -402,20 +402,78 @@ enum WarmObj {
 
     /// 水杯：模型里的水在 SceneKit 里是全透明的（看着像空杯子），在杯子里加半杯看得见的水：暖灯透过来是琥珀色
     static func water(_ n: SCNNode) {
-        guard let cup = n.childNodes.first, cup.childNode(withName: "amberWater", recursively: false) == nil else { return }
-        let m = SCNMaterial(); m.lightingModel = .physicallyBased
-        m.diffuse.contents = UIColor(red: 1, green: 0.90, blue: 0.74, alpha: 1)
-        m.emission.contents = UIColor(red: 0.16, green: 0.11, blue: 0.06, alpha: 1)
-        m.metalness.contents = 0.0; m.roughness.contents = 0.05
-        m.transparency = 0.24; m.writesToDepthBuffer = false
-        // 杯子下窄上宽，水跟着杯壁
-        let body = SCNCone(topRadius: 0.535, bottomRadius: 0.42, height: 0.92); body.radialSegmentCount = 64
-        let w = TiObjBuild.node(body, m, SCNVector3(0, -0.40, 0)); w.name = "amberWater"; w.renderingOrder = -2
+        guard let cup = n.childNodes.first, cup.childNode(withName: "clearWater", recursively: false) == nil else { return }
+        // 模型自带的那份水几乎看不见，还会盖在新的水前面：藏掉
+        cup.enumerateHierarchy { x, _ in
+            guard let g = x.geometry, !g.materials.isEmpty else { return }
+            if g.materials.allSatisfy({ ($0.name ?? "").hasPrefix("Water") }) { x.isHidden = true }
+        }
+        let none = SCNMaterial(); none.lightingModel = .constant; none.colorBufferWriteMask = []; none.writesToDepthBuffer = false
+        // 水身：贴着杯子内壁，下窄上宽。写深度，杯子后壁就不会再给水蒙一层白
+        let body = SCNCone(topRadius: 0.63, bottomRadius: 0.60, height: 0.91); body.radialSegmentCount = 96
+        let side = waterMat(waterSide); side.writesToDepthBuffer = true
+        body.materials = [side, none, none]
+        let w = SCNNode(geometry: body); w.position = SCNVector3(0, -0.33, 0); w.name = "clearWater"; w.renderingOrder = -2
         cup.addChildNode(w)
-        let sm = SCNMaterial(); sm.lightingModel = .constant; sm.diffuse.contents = UIColor(red: 1, green: 0.94, blue: 0.82, alpha: 1); sm.transparency = 0.34; sm.writesToDepthBuffer = false
-        let top = TiObjBuild.node(TiObjBuild.cyl(0.53, 0.006), sm, SCNVector3(0, 0.06, 0)); top.renderingOrder = -1
-        cup.addChildNode(top)
+        // 水面：几乎透明，只有边上一圈亮线
+        let top = SCNCylinder(radius: 0.63, height: 0.004); top.radialSegmentCount = 96
+        let face = waterMat(waterTop); face.writesToDepthBuffer = false
+        top.materials = [none, face, none]
+        let t = SCNNode(geometry: top); t.position = SCNVector3(0, 0.127, 0); t.renderingOrder = -1
+        cup.addChildNode(t)
     }
+
+    /// 水后面的压花玻璃（缩小一点，线条挤在一起时不会闪）
+    private static let waterBack: UIImage? = {
+        guard let i = UIImage(named: "bg_drink_w") else { return nil }
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        let z = CGSize(width: 603, height: 663)
+        return UIGraphicsImageRenderer(size: z, format: f).image { _ in i.draw(in: CGRect(origin: .zero, size: z)) }
+    }()
+
+    private static func waterMat(_ code: String) -> SCNMaterial {
+        let m = SCNMaterial(); m.lightingModel = .constant
+        m.diffuse.contents = UIColor.white
+        m.shaderModifiers = [.fragment: code]
+        if code == waterSide, let i = waterBack { m.setValue(SCNMaterialProperty(contents: i), forKey: "backTex") }
+        return m
+    }
+
+    /// 6.36 水会把背后的灯光弯过来：左右颠倒、越靠边挤得越紧，两边暗、杯底聚一片光。
+    /// 颜色按眼睛看到的（伽马）算，最后再转回线性；画面底是透明的，要先乘好透明度
+    private static let waterSide = """
+    #pragma arguments
+    texture2d<float> backTex;
+    #pragma transparent
+    #pragma body
+    constexpr sampler bs(filter::linear, address::clamp_to_edge);
+    float4 lp = scn_node.inverseModelViewTransform * float4(_surface.position, 1.0);
+    float x = normalize((scn_node.modelViewTransform * float4(lp.x, 0.0, lp.z, 0.0)).xyz).x;
+    float h = clamp(lp.y / 0.91 + 0.5, 0.0, 1.0);
+    float2 uv = float2(0.64 - (x * 0.22 + x * x * x * 0.176), 0.40 - h * 0.26);
+    float3 c = pow(max(backTex.sample(bs, uv).rgb, float3(0.0)), float3(1.0 / 2.2));
+    float l = dot(c, float3(0.3, 0.6, 0.1));
+    c = mix(l * float3(1.0, 0.97, 0.91), c, 0.66) * 1.25 + 0.03 * float3(1.0, 0.94, 0.84);
+    c *= 1.0 - 0.62 * smoothstep(0.70, 1.0, abs(x));
+    float a1 = (x - 0.70) / 0.03, a2 = (x + 0.78) / 0.022, a3 = (x + 0.25) / 0.34, a4 = h / 0.13;
+    c += (exp(-a1 * a1) * smoothstep(0.0, 0.15, h) * 0.6 + exp(-a2 * a2) * 0.35) * float3(1.0, 0.95, 0.86);
+    c += exp(-a3 * a3) * exp(-a4 * a4) * 0.34 * float3(1.0, 0.90, 0.72);
+    float a = 0.9;
+    _output.color = float4(pow(clamp(c, 0.0, 1.0) * a, float3(2.2)), a);
+    """
+
+    private static let waterTop = """
+    #pragma transparent
+    #pragma body
+    float4 lp = scn_node.inverseModelViewTransform * float4(_surface.position, 1.0);
+    float rr = length(lp.xz) / 0.63;
+    float cz = (scn_node.modelViewTransform * float4(0.0, 0.0, 0.0, 1.0)).z;
+    float far = clamp((cz - _surface.position.z) / 0.63, -1.0, 1.0);
+    float ring = smoothstep(0.95, 0.985, rr) * (0.45 + 0.4 * smoothstep(-1.0, 0.2, -far));
+    float a = clamp(0.06 + 0.26 * smoothstep(-0.1, 1.0, far) + ring, 0.0, 0.9);
+    float3 c = mix(float3(1.0, 0.93, 0.82), float3(1.0, 0.96, 0.88), ring);
+    _output.color = float4(pow(c * a, float3(2.2)), a);
+    """
 
     /// 别的物件形状不动，整个染成旧黄铜（冷白的光也变暖）
     static func brass(_ n: SCNNode) {

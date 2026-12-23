@@ -668,7 +668,7 @@ struct LookPicker: View {
             Text("配色").font(.system(size: 15, weight: .bold))
             HStack(spacing: 8) {
                 // 用 Color(hex:)，不经过 hx()：在钛金属配色里，黑金那格也要显示真的金色
-                swatch("ti", "钛与光", "黑底、玻璃、钛银", [Color(hex: 0x000000), Color(hex: 0xd9dade), Color(hex: 0xff375f)])
+                swatch("ti", "真材料", "木头、皮革、黄铜", [Color(hex: 0x3a2413), Color(hex: 0xc9a25e), Color(hex: 0xf2a93b)])
                 swatch("gold", "黑金", "纯黑、金黄", [Color(hex: 0x000000), Color(hex: 0x1c1c1e), Color(hex: 0xfec500)])
                 swatch("red", "饭票红", "原来的红色", [Color(hex: 0x0c0a0b), Color(hex: 0xe8434c), Color(hex: 0xa9d38f)])
             }

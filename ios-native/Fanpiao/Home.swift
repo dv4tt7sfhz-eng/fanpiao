@@ -20,7 +20,7 @@ struct SlotPick: Identifiable, Hashable {
 /// 设置里还能换「黑金」（6.0，照着 Msats）和「饭票红」（最早的）。
 enum Look {
     static let key = "fp.look"
-    /// "ti" 钛与光、"gold" 黑金、"red" 饭票红
+    /// "ti" 真材料（6.36 前叫钛与光）、"gold" 黑金、"red" 饭票红
     static var mode: String {
         if let v = LaunchArgs.value("-fpLook") { return v }
         _ = migrated
@@ -32,6 +32,12 @@ enum Look {
         if !d.bool(forKey: "fp.look65") {
             if d.string(forKey: key) != "red" { d.set("ti", forKey: key) }
             d.set(true, forKey: "fp.look65")
+        }
+        // 6.36 新贴图只在 "ti" 这套里有：之前选了黑金、饭票红的，升级时换过来一次；之后设置里选什么就是什么
+        if let v = LaunchArgs.value("-fpOldLook") { d.set(v, forKey: key); d.removeObject(forKey: "fp.look636") } // 截图用：装作以前选过
+        if !d.bool(forKey: "fp.look636") {
+            d.set("ti", forKey: key)
+            d.set(true, forKey: "fp.look636")
         }
         return true
     }()

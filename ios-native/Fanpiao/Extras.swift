@@ -36,6 +36,7 @@ struct SheetFrame<Content: View>: View {
                     .environment(\.warmUI, warm)
                     .environment(\.warmTex, card)
             }
+            .defaultScrollAnchor(LaunchArgs.has("-fpBottom") ? .bottom : .top)
             .background {
                 if warm {
                     WarmPageBG(top: topArt)

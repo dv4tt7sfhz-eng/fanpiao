@@ -24,19 +24,19 @@ H="-fpNoSplash -fpDemo -fpFresh -fpSeed"
 B="$H -fpHour 11.6 -fpEaten b -fpMBTI INFP -fpHomeV 1"
 case "$G" in
 1)
-  shot z-warmup $B
-  shot z-new $B -fpRoute new
-  shot z-water $B -fpRoute drinks
-  shot z-tea $B -fpRoute tea
-  shot z-noon $B ;;
+  shot y-warmup $B
+  shot y-water $B -fpRoute drinks
+  shot y-upgrade $B -fpOldLook gold -fpTab 3
+  shot y-style $B -fpRoute homeStyle -fpBottom
+  shot y-new $B -fpRoute new ;;
 2)
-  shot z-warmup2 $B
-  shot z-water2 $B -fpRoute drinks
-  shot z-new2 $B -fpRoute new
-  shot z-foods $B -fpRoute foods ;;
+  shot y-warmup2 $B
+  shot y-water2 $B -fpRoute drinks
+  shot y-red $B -fpOldLook red
+  shot y-goldme $B -fpLook gold -fpTab 3 ;;
 3)
-  shot z-warmup3 $B
-  shot z-gold -fpNoSplash -fpDemo -fpFresh -fpSeed -fpHour 11.6 -fpEaten b -fpHomeV 1 -fpCold ;;
+  shot y-warmup3 $B
+  shot y-goldwater $B -fpLook gold -fpRoute drinks ;;
 esac
 xcrun simctl terminate "$DEV" com.fanpiao.app >/dev/null 2>&1
 ls "$OUT"; exit 0
