@@ -80,18 +80,20 @@ final class Walk: XCTestCase {
         press("Apple 健康"); tap("连上"); sleep(4); snap("45-健康"); tap("返回"); press("趋势"); see("这四周"); snap("46-趋势")
     }
     // 1.4：训练页新加的：倒数、暂停、单独改一组、连着做、一次加几个
+    // 点完等动画走完，和人的速度差不多
+    private func go(_ s: String, _ line: UInt = #line) { tap(s, line); usleep(900_000) }
     func testI_Train() {
-        app.launch(); tap("计划")
+        app.launch(); go("计划")
         let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '臀腿' AND NOT label CONTAINS '练完了'")).firstMatch
         XCTAssertTrue(d.waitForExistence(timeout: 12), "这周没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
-        tap("开始训练"); snap("60-倒数"); see("第 1 组做完了")
+        go("开始训练"); snap("60-倒数"); see("第 1 组做完了")
         // 倒数还在的时候点哪儿都是「跳过倒数」，等它走完
         let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1)
-        tap("更多"); tap("暂停"); see("暂停了"); snap("61-暂停"); tap("接着练")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '第 3 组'")).firstMatch.tap(); see("改第 3 组"); tap("多一点"); snap("62-改一组"); tap("改好了")
-        tap("更多"); tap("和下一个连着做"); see("超级组"); tap("第 1 组做完了"); allow(); see("超级组"); snap("63-连着做")
-        tap("更多"); tap("再加几个动作"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("卧推"); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 0).tap(); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 1).tap(); snap("64-加动作"); tap("加上这 2 个")
-        tap("完成"); tap("不记了，直接退出"); snap("65-退出")
+        go("更多"); go("暂停"); see("暂停了"); snap("61-暂停"); go("接着练")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '第 3 组'")).firstMatch.tap(); see("改第 3 组"); go("多一点"); snap("62-改一组"); go("改好了")
+        go("更多"); go("和下一个连着做"); see("超级组"); go("第 1 组做完了"); allow(); see("超级组"); snap("63-连着做")
+        go("更多"); go("再加几个动作"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("卧推"); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 0).tap(); usleep(700_000); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 1).tap(); usleep(700_000); snap("64-加动作"); go("加上这 2 个")
+        go("完成"); go("不记了，直接退出"); snap("65-退出")
     }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
     func testH_Gear() {
