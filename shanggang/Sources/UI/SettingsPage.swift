@@ -1,0 +1,59 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct Backup: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+}
+struct SettingsPage: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    @State private var out = false
+    @State private var into = false
+    @State private var wipe = false
+    @State private var say = ""
+    @State private var incoming: Data?
+    var body: some View {
+        let s = store.data.settings
+        VStack(alignment: .leading, spacing: 0) {
+            BackButton().padding(.leading, -12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("设置").font(.hei(42)).padding(.top, 6).padding(.bottom, 14)
+                    StepRow(title: "杠铃杆多重（公斤）", value: Engine.num(s.bar), minus: { set { $0.bar = max(5, $0.bar - 2.5) } }, plus: { set { $0.bar = min(30, $0.bar + 2.5) } })
+                    toggle("声音", "拍手、铁片、歇够了的提示", \.sound)
+                    toggle("震动", "记一组、歇够了的时候", \.buzz)
+                    toggle("开场", "打开时先放一次拍镁粉", \.opening)
+                    Button { nav.path.append(.ai) } label: { row("连 AI", s.aiModel.isEmpty ? "还没连" : "\(s.aiName)，\(s.aiModel)") }.buttonStyle(Press())
+                    Button { out = true } label: { row("备份", "把所有记录存成一个文件") }.buttonStyle(Press())
+                    Button { into = true } label: { row("从备份恢复", "会换掉现在的记录") }.buttonStyle(Press())
+                    Button { wipe = true } label: { row("全部清空", "记录、训练、设置都没有了", red: true) }.buttonStyle(Press())
+                    if !say.isEmpty { Text(say).font(.system(size: 16)).foregroundStyle(Color.tired).padding(.top, 10) }
+                    Text("上杠 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")。数据只存在这台手机里。").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 26)
+                }.padding(.bottom, 30)
+            }.scrollIndicators(.hidden)
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+            .fileExporter(isPresented: $out, document: Backup(data: store.export()), contentType: .json, defaultFilename: "上杠备份") { r in if case .failure = r { say = "没存成，再试一次" } else { say = "备份存好了" } }
+            .fileImporter(isPresented: $into, allowedContentTypes: [.json]) { r in
+                guard case .success(let u) = r else { return }
+                let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+                incoming = try? Data(contentsOf: u); if incoming == nil { say = "这个文件打不开" }
+            }
+            .confirmationDialog("用这个备份换掉现在所有的记录？", isPresented: Binding(get: { incoming != nil }, set: { if !$0 { incoming = nil } }), titleVisibility: .visible) {
+                Button("换掉", role: .destructive) { say = store.restore(incoming ?? Data()) ? "恢复好了" : "这不是上杠的备份，什么都没改"; incoming = nil }
+            }
+            .confirmationDialog("全部清空？没有备份的话找不回来。", isPresented: $wipe, titleVisibility: .visible) { Button("清空", role: .destructive) { store.wipe(); say = "清空了" } }
+    }
+    private func set(_ f: (inout Settings) -> Void) { store.change { f(&$0.settings) } }
+    private func toggle(_ t: String, _ d: String, _ k: WritableKeyPath<Settings, Bool>) -> some View {
+        Toggle(isOn: Binding(get: { store.data.settings[keyPath: k] }, set: { v in set { $0[keyPath: k] = v } })) {
+            VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 17)); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute) }
+        }.tint(Color(hex: 0x2C9A57)).frame(height: 66)
+    }
+    private func row(_ t: String, _ d: String, red: Bool = false) -> some View {
+        HStack { VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 17)).foregroundStyle(red ? Color(hex: 0xFF7A70) : Color.chalk); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 66).contentShape(Rectangle())
+    }
+}

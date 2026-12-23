@@ -1,0 +1,148 @@
+import SwiftUI
+
+enum Route: Hashable { case template(String), library, recovery, aiPlan, exercise(String), session(UUID), settings, ai }
+enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录" }
+
+@Observable final class Nav {
+    var tab = Tab.today
+    var path: [Route] = []
+    var training = false
+    var finished: Session?
+}
+
+@main struct ShanggangApp: App {
+    @State private var store: Store
+    @State private var nav = Nav()
+    init() {
+        Feel.prepare()
+        let a = ProcessInfo.processInfo.arguments
+        if a.contains("-sgDemo") {
+            // 截图用：固定在 2026 年 12 月 23 日
+            let d = Engine.cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 18, minute: 30))!
+            let t0 = Date()
+            let s = Store.demo(now: d); s.clock = { d.addingTimeInterval(Date().timeIntervalSince(t0)) }
+            _store = State(initialValue: s)
+        } else {
+            let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            _store = State(initialValue: Store(file: dir.appendingPathComponent("上杠.json")))
+        }
+    }
+    var body: some Scene {
+        WindowGroup { Root().environment(store).environment(nav).preferredColorScheme(.dark).tint(Color.chalk).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
+    }
+}
+
+struct Root: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    @State private var opening = true
+    var body: some View {
+        @Bindable var nav = nav
+        ZStack {
+            Color.ink.ignoresSafeArea()
+            NavigationStack(path: $nav.path) {
+                Home().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { r in
+                    Group {
+                        switch r {
+                        case .template(let id): TemplatePage(id: id)
+                        case .library: LibraryPage()
+                        case .recovery: RecoveryPage()
+                        case .aiPlan: AIPlanPage()
+                        case .exercise(let id): ExercisePage(id: id)
+                        case .session(let id): SessionPage(id: id)
+                        case .settings: SettingsPage()
+                        case .ai: AISetupPage()
+                        }
+                    }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden()
+                }
+            }
+            if opening { Opening { withAnimation(.easeOut(duration: 0.45)) { opening = false } }.transition(.opacity).zIndex(2) }
+        }
+        .fullScreenCover(isPresented: $nav.training) { TrainingPage() }
+        .onAppear(perform: jump)
+    }
+    // 截图时直接跳到某一页
+    private func jump() {
+        let a = ProcessInfo.processInfo.arguments
+        guard a.contains("-sgDemo"), let i = a.firstIndex(of: "-sgPage"), i + 1 < a.count else { if !store.data.settings.opening, store.data.entered { opening = false }; return }
+        opening = a[i + 1] == "opening"
+        if a[i + 1] == "opening" { store.change { $0.entered = false } }
+        func t(_ id: String) -> Template { store.template(id)! }
+        switch a[i + 1] {
+        case "plan": nav.tab = .plan
+        case "records": nav.tab = .records
+        case "template": nav.path = [.template("legs")]
+        case "library": nav.path = [.library]
+        case "exercise": nav.path = [.library, .exercise("squat")]
+        case "recovery": nav.path = [.recovery]
+        case "ai": nav.path = [.aiPlan]
+        case "settings": nav.path = [.settings]
+        case "session": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]
+        case "rest": store.change { $0.week[2] = nil }
+        case "train", "breath", "dumbbell", "body", "finish", "record", "resume":
+            let id = a[i + 1] == "body" ? "pull" : "legs"
+            store.start(t(id))
+            if a[i + 1] == "breath" { store.logSet() }
+            if a[i + 1] == "dumbbell" { store.go(4) }
+            if a[i + 1] == "finish" || a[i + 1] == "record" {
+                if a[i + 1] == "finish" { store.edit { $0.session.items[0].kg = 55 } }
+                for k in 0..<3 { store.go(k); for _ in 0..<4 { store.logSet() } }
+            }
+            if a[i + 1] == "resume" { store.logSet(); store.endRest() } else { nav.training = true }
+        default: break
+        }
+    }
+}
+
+// 打开：拍一次镁粉，然后直接到“今天”。点一下就跳过。
+struct Opening: View {
+    @Environment(Store.self) private var store
+    var done: () -> Void
+    @State private var gone = false
+    private var first: Bool { !store.data.entered }
+    private func leave() { guard !gone else { return }; gone = true; if first { store.change { $0.entered = true } }; done() }
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Backdrop(name: "opening", video: "clip01", loop: false, sound: store.data.settings.sound, stops: [stop(0, 0.3), stop(0.85, 0.52), stop(1, 0.62)], onEnd: { if !first { leave() } })
+            VStack(alignment: .leading, spacing: 0) {
+                Text("上杠").font(.hei(128)).kerning(-6).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Color.chalk)
+                Text("今天练什么，打开就知道").font(.system(size: 19)).foregroundStyle(Color.soft).padding(.leading, 4)
+                BigButton(title: "进去", action: leave).padding(.top, 72).opacity(first ? 1 : 0).disabled(!first)
+            }.padding(.horizontal, 24).padding(.bottom, 24)
+        }
+        .contentShape(Rectangle()).onTapGesture { if !first { leave() } }
+        .task {
+            // 没有视频，或者视频没放起来，也不能卡在这里
+            let has = Bundle.main.url(forResource: "clip01", withExtension: "mp4") != nil
+            try? await Task.sleep(for: .seconds(has ? 7 : 1.3))
+            if !first { leave() }
+        }
+        .accessibilityAction { leave() }
+    }
+}
+
+struct Home: View {
+    @Environment(Nav.self) private var nav
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                switch nav.tab {
+                case .today: TodayPage()
+                case .plan: PlanPage()
+                case .records: RecordsPage()
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(Tab.allCases, id: \.self) { t in
+                    Button { nav.tab = t } label: {
+                        Text(t.rawValue).font(.system(size: 17, weight: nav.tab == t ? .bold : .regular)).foregroundStyle(nav.tab == t ? Color.chalk : Color(hex: 0x9AA3AB))
+                            .frame(maxWidth: .infinity).frame(height: 52).contentShape(Rectangle())
+                    }.buttonStyle(Press()).accessibilityAddTraits(nav.tab == t ? .isSelected : [])
+                }
+            }.padding(.horizontal, 24).background(Color.ink.ignoresSafeArea())
+        }
+        .background(Color.ink.ignoresSafeArea())
+    }
+}

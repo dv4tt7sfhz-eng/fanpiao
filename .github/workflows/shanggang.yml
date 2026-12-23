@@ -1,0 +1,49 @@
+# 上杠 iPhone 版：编出没签名的安装包，并在模拟器里截图
+name: 上杠 iPhone 版
+on:
+  push:
+    branches: [shanggang]
+  workflow_dispatch:
+concurrency: { group: shanggang, cancel-in-progress: true }
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: 选 Xcode 26，生成工程
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); echo "用 $X"; sudo xcode-select -s "$X"; xcodebuild -version
+          brew install xcodegen && cd shanggang && xcodegen generate
+      - name: 编译真机版（不签名）
+        run: |
+          cd shanggang
+          xcodebuild -project Shanggang.xcodeproj -scheme Shanggang -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > ../build.log 2>&1 || { grep -E "error:" ../build.log | sort -u | head -60; exit 1; }
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Shanggang.app Payload/ && zip -qry ../shanggang-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: build-log, path: build.log, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        with: { name: shanggang-ipa, path: shanggang-unsigned.ipa, retention-days: 30 }
+      - name: 模拟器截图
+        timeout-minutes: 30
+        run: |
+          cd shanggang
+          xcodebuild -project Shanggang.xcodeproj -scheme Shanggang -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build > ../sim.log 2>&1 || { grep -E "error:" ../sim.log | sort -u; exit 1; }
+          pick() { xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          w=sys.argv[1:]; d=json.load(sys.stdin)['devices']
+          c=[(k,x) for k,v in d.items() if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')]
+          for n in w:
+              for k,x in sorted(c,key=lambda t:t[0],reverse=True):
+                  if x['name']==n: print(x['udid']); raise SystemExit
+          print(c[0][1]['udid'] if c else '')" "$@"; }
+          DEV=$(pick "iPhone 17 Pro" "iPhone 17" "iPhone 16 Pro"); echo "模拟器 $DEV"; test -n "$DEV"
+          for try in 1 2 3; do xcrun simctl boot "$DEV" || true; perl -e 'alarm shift; exec @ARGV' 240 xcrun simctl bootstatus "$DEV" -b && break; xcrun simctl shutdown "$DEV" || true; sleep 5; done
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
+          bash shots.sh "$DEV" ../shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots, retention-days: 14 }

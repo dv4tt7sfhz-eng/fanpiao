@@ -1,0 +1,159 @@
+import SwiftUI
+import AVFoundation
+import UIKit
+
+extension Color {
+    init(hex: UInt32) { self.init(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, opacity: 1) }
+    static let ink = Color(hex: 0x050607)      // 底
+    static let chalk = Color(hex: 0xF1F2EE)    // 粉笔白：字和主要按钮
+    static let slate = Color(hex: 0x1E2327)    // 次要按钮
+    static let soft = Color(hex: 0xD5D9DB)
+    static let mute = Color(hex: 0xA3ACB3)
+    static let tired = Color(hex: 0xE9B51E)    // 还没歇好
+}
+extension Font {
+    static func hei(_ s: CGFloat) -> Font { .custom("ShanggangHei-Black", fixedSize: s) }
+    static func num(_ s: CGFloat) -> Font { .custom("BarlowCondensed-SemiBold", fixedSize: s) }
+}
+
+struct Press: ButtonStyle {
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.scaleEffect(c.isPressed ? 0.965 : 1).opacity(c.isPressed ? 0.86 : 1).animation(.easeOut(duration: 0.14), value: c.isPressed)
+    }
+}
+// 大按钮：白的是主要的，灰的是次要的
+struct BigButton: View {
+    var title: String
+    var main = true
+    var height: CGFloat = 60
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 19, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(main ? Color.ink : Color.chalk).frame(maxWidth: .infinity).frame(height: height)
+                .background(main ? Color.chalk : Color.slate, in: Capsule())
+        }.buttonStyle(Press())
+    }
+}
+struct Chip: View {
+    var title: String
+    var on: Bool
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 16, weight: .medium)).lineLimit(1).fixedSize()
+                .foregroundStyle(on ? Color.ink : Color.chalk).padding(.horizontal, 18).frame(height: 44)
+                .background(on ? Color.chalk : Color.slate, in: Capsule())
+        }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+struct RoundButton: View {
+    var icon: String
+    var label: String
+    var w: CGFloat = 60
+    var h: CGFloat = 60
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.chalk).frame(width: w, height: h).background(Color.slate, in: Capsule())
+        }.buttonStyle(Press()).buttonRepeatBehavior(.enabled).accessibilityLabel(label)
+    }
+}
+struct BackButton: View {
+    @Environment(\.dismiss) private var dismiss
+    var label = "返回"
+    var action: (() -> Void)?
+    var body: some View {
+        Button { if let action { action() } else { dismiss() } } label: {
+            Image(systemName: "chevron.left").font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.chalk).frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityLabel(label)
+    }
+}
+
+// 顶上的大照片：有视频就放视频，没有就放同一张照片
+struct Backdrop: View {
+    var name: String
+    var video: String?
+    var loop = true
+    var sound = false
+    var lift: CGFloat = 0                      // 往上挪多少
+    var ratio: CGFloat = 16.0 / 9.0
+    var stops: [Gradient.Stop]
+    var onEnd: (() -> Void)?
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = w * ratio
+            ZStack(alignment: .top) {
+                Color.ink
+                Image(name).resizable().scaledToFill().frame(width: w, height: h).clipped()
+                    .overlay { if let video, let u = Bundle.main.url(forResource: video, withExtension: "mp4") { Clip(url: u, loop: loop, sound: sound, onEnd: onEnd).id(video) } }
+                    .offset(y: -lift)
+                LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom).frame(height: g.size.height)
+            }.frame(width: w, height: g.size.height, alignment: .top).clipped()
+        }.ignoresSafeArea().accessibilityHidden(true)
+    }
+}
+func stop(_ o: Double, _ at: Double) -> Gradient.Stop { .init(color: Color.ink.opacity(o), location: at) }
+
+// 放视频：背景的循环放、不出声；开场和练完的放一遍、出声
+struct Clip: UIViewRepresentable {
+    var url: URL
+    var loop: Bool
+    var sound: Bool
+    var onEnd: (() -> Void)?
+    final class V: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var pl: AVPlayerLayer { layer as! AVPlayerLayer }
+        var looper: AVPlayerLooper?
+        var tokens: [NSObjectProtocol] = []
+        var watch: NSKeyValueObservation?
+    }
+    func makeUIView(context: Context) -> V {
+        let v = V(); v.isUserInteractionEnabled = false; v.alpha = 0
+        let p = AVQueuePlayer(); p.isMuted = !sound; p.preventsDisplaySleepDuringVideoPlayback = false; p.audiovisualBackgroundPlaybackPolicy = .pauses
+        let item = AVPlayerItem(url: url)
+        if loop { v.looper = AVPlayerLooper(player: p, templateItem: item) } else { p.actionAtItemEnd = .pause; p.insert(item, after: nil) }
+        v.pl.player = p; v.pl.videoGravity = .resizeAspectFill
+        v.watch = v.pl.observe(\.isReadyForDisplay, options: [.initial, .new]) { l, _ in
+            if l.isReadyForDisplay { DispatchQueue.main.async { UIView.animate(withDuration: 0.25) { v.alpha = 1 } } }
+        }
+        let c = NotificationCenter.default
+        if !loop, let onEnd { v.tokens.append(c.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { _ in onEnd() }) }
+        v.tokens.append(c.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak p] _ in if loop { p?.play() } })
+        // 系统里开了“减弱动态效果”就停在第一帧
+        if !(loop && UIAccessibility.isReduceMotionEnabled) { p.play() }
+        return v
+    }
+    func updateUIView(_ v: V, context: Context) {}
+    static func dismantleUIView(_ v: V, coordinator: ()) {
+        v.tokens.forEach { NotificationCenter.default.removeObserver($0) }; v.watch = nil; v.looper?.disableLooping(); v.pl.player?.pause(); v.pl.player = nil
+    }
+}
+
+// 声音和震动
+enum Feel {
+    private static var player: AVAudioPlayer?
+    static func prepare() { try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers]) }   // 不打断你自己放的歌，静音键管用
+    static func tap(_ s: Settings) { if s.buzz { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() } }
+    static func tick(_ s: Settings) { if s.buzz { UISelectionFeedbackGenerator().selectionChanged() } }
+    static func restOver(_ s: Settings) {
+        if s.buzz { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        guard s.sound, let u = Bundle.main.url(forResource: "clink", withExtension: "wav") else { return }
+        player = try? AVAudioPlayer(contentsOf: u); player?.play()
+    }
+}
+
+// 藏了系统的顶栏以后，从左边往右滑还能返回
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+    override open func viewDidLoad() { super.viewDidLoad(); interactivePopGestureRecognizer?.delegate = self }
+    public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
+}
+
+func photo(_ look: String) -> String { ["legs", "push", "pull", "rest", "run"].contains(look) ? look : "legs" }
+func video(_ look: String) -> String? { ["legs": "clip02", "push": "clip03", "pull": "clip04", "rest": "clip05"][look] }
+func dayText(_ d: Date, now: Date) -> String {
+    let n = Engine.days(d, now)
+    if n == 0 { return "今天" }; if n == 1 { return "昨天" }
+    if n < 7, n > 0 { return Engine.dayNames[Engine.weekday(d)] }
+    let c = Engine.cal.dateComponents([.month, .day], from: d); return "\(c.month ?? 1) 月 \(c.day ?? 1) 日"
+}

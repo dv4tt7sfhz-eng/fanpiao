@@ -1,0 +1,5 @@
+.DS_Store
+shanggang/*.xcodeproj
+shanggang/Info.plist
+shanggang/build
+shanggang/simbuild

@@ -1,0 +1,106 @@
+import SwiftUI
+
+struct TodayPage: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    @State private var picking = false
+    @State private var drop = false
+
+    private var done: Session? { store.finished(on: store.clock()) }
+    private var look: String { store.active?.session.look ?? done?.look ?? store.todayPlan?.look ?? "rest" }
+    private var date: String {
+        let n = store.clock(), c = Engine.cal.dateComponents([.month, .day], from: n)
+        return "\(c.month ?? 1) 月 \(c.day ?? 1) 日，\(Engine.dayNames[store.today])"
+    }
+    var body: some View {
+        ZStack {
+            Backdrop(name: photo(look), video: nav.training ? nil : video(look), stops: [stop(0.7, 0), stop(0, 0.16), stop(0, 0.33), stop(0.8, 0.52), stop(1, 0.68)])
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(date).font(.system(size: 17, weight: .medium))
+                    Spacer()
+                    Button { nav.path.append(.settings) } label: { Image(systemName: "gearshape").font(.system(size: 21)).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel("设置")
+                }.padding(.trailing, -8)
+                Spacer(minLength: 20)
+                main
+                next.padding(.top, 26)
+            }.foregroundStyle(Color.chalk).padding(.horizontal, 24).padding(.bottom, 14)
+        }
+        .confirmationDialog("今天想练哪套", isPresented: $picking, titleVisibility: .visible) {
+            ForEach(store.data.templates) { t in Button(t.name) { begin(t) } }
+        }
+        .confirmationDialog("不要这次训练了？已经记的组也会没有。", isPresented: $drop, titleVisibility: .visible) {
+            Button("不要了", role: .destructive) { store.cancel() }
+            Button("留着", role: .cancel) {}
+        }
+    }
+    private func begin(_ t: Template) { Feel.tap(store.data.settings); store.start(t); nav.training = true }
+
+    @ViewBuilder private var main: some View {
+        if let a = store.active {
+            title(a.session.name)
+            line("练到一半，已经做了 \(a.session.setCount) 组")
+            line("接着做\(store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex)?.name ?? "下一个动作")")
+            BigButton(title: "接着练") { nav.training = true }.padding(.top, 20)
+            Button("不要这次训练了") { drop = true }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44)
+        } else if let s = done {
+            title("练完了")
+            line("\(s.name)，\(s.setCount) 组，用了 \(s.minutes) 分钟")
+            line(s.records.isEmpty ? "今天够了，好好吃饭睡觉" : "\(s.records.compactMap { store.ex($0)?.name }.prefix(2).joined(separator: "、"))破了纪录")
+            BigButton(title: "看这次练了什么", main: false) { nav.path.append(.session(s.id)) }.padding(.top, 20)
+        } else if let t = store.todayPlan {
+            let it = store.items(t)
+            Button { nav.path.append(.template(t.id)) } label: { title(t.name) }.buttonStyle(Press()).accessibilityHint("看动作")
+            line("\(it.count) 个动作，大约 \(store.minutes(t)) 分钟")
+            if let f = it.first, let e = store.ex(f.ex) { line(firstLine(e)) }
+            BigButton(title: "开始训练") { begin(t) }.padding(.top, 20)
+        } else {
+            title("休息")
+            line(store.trainingDays == 0 ? "这周还没安排训练" : "今天不练，让肌肉长一长")
+            line(store.trainingDays == 0 ? "去「计划」里排一周" : "想动一动，可以慢跑或者散步")
+            BigButton(title: store.trainingDays == 0 ? "去排一周" : "今天还是想练", main: store.trainingDays == 0) {
+                if store.trainingDays == 0 { nav.path.append(.aiPlan) } else { picking = true }
+            }.padding(.top, 20)
+        }
+    }
+    private func firstLine(_ e: Exercise) -> String {
+        let k = store.kg(e.id)
+        if e.gear == .body { return "先做\(e.name)" }
+        if store.data.next[e.id] == nil { return e.gear == .barbell && k <= store.data.settings.bar ? "先做\(e.name)，从空杆开始" : "先做\(e.name)，从 \(Engine.num(k)) 公斤开始" }
+        return "先做\(e.name)，从 \(Engine.num(k)) 公斤开始"
+    }
+    private func title(_ s: String) -> some View {
+        Text(s).font(.hei(s.count <= 2 ? 92 : s.count == 3 ? 84 : 66)).kerning(-2).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, 4)
+    }
+    private func line(_ s: String) -> some View { Text(s).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(3).padding(.top, 2) }
+
+    @ViewBuilder private var next: some View {
+        let up = store.upcoming(3)
+        if !up.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("接下来").font(.system(size: 15, weight: .medium)).foregroundStyle(Color(hex: 0xB4BBC0))
+                HStack(spacing: 8) {
+                    ForEach(up, id: \.day) { u in
+                        Button { nav.path.append(.template(u.t.id)) } label: { NextCard(day: u.day == (store.today + 1) % 7 ? "明天" : Engine.dayNames[u.day], name: u.t.name, look: u.t.look) }.buttonStyle(Press())
+                    }
+                }
+            }
+        }
+    }
+}
+struct NextCard: View {
+    var day: String, name: String, look: String
+    var body: some View {
+        Color.slate.frame(height: 84).overlay {
+            GeometryReader { g in
+                Image(photo(look)).resizable().scaledToFill().frame(width: g.size.width * 1.3).brightness(0.09).contrast(1.15)
+                    .offset(x: -g.size.width * 0.15, y: look == "legs" ? -g.size.width * 0.18 : -g.size.width * 0.12)
+            }
+        }
+        .overlay { LinearGradient(colors: [Color.ink.opacity(0), Color.ink.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.2), endPoint: .bottom) }
+        .overlay(alignment: .bottomLeading) {
+            VStack(alignment: .leading, spacing: 1) { Text(day); Text(name).lineLimit(1).minimumScaleFactor(0.7) }.font(.system(size: 14, weight: .bold)).padding(.horizontal, 10).padding(.bottom, 8)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12)).foregroundStyle(Color.chalk).accessibilityElement(children: .combine)
+    }
+}
