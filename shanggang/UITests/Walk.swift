@@ -85,6 +85,8 @@ final class Walk: XCTestCase {
         let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '臀腿' AND NOT label CONTAINS '练完了'")).firstMatch
         XCTAssertTrue(d.waitForExistence(timeout: 12), "这周没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
         tap("开始训练"); snap("60-倒数"); see("第 1 组做完了")
+        // 倒数还在的时候点哪儿都是「跳过倒数」，等它走完
+        let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1)
         tap("更多"); tap("暂停"); see("暂停了"); snap("61-暂停"); tap("接着练")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '第 3 组'")).firstMatch.tap(); see("改第 3 组"); tap("多一点"); snap("62-改一组"); tap("改好了")
         tap("更多"); tap("和下一个连着做"); see("超级组"); tap("第 1 组做完了"); allow(); see("超级组"); snap("63-连着做")
