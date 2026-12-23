@@ -18,11 +18,12 @@ export function bmrOf(p) {
 }
 
 // day.activeKcal：今天手表上的活动千卡（可不填）
+// day.trainDelta：「上杠」告诉的，今天练的比平时一天多（少）用掉多少千卡。有手表的数就不加，手表已经算进去了
 export function targetsOf(p, day = {}) {
   const bmr = bmrOf(p);
   const rest = p.restKcal > 500 ? p.restKcal : bmr;
   const hasWatch = Number.isFinite(day.activeKcal) && day.activeKcal >= 0;
-  const tdee = Math.round(hasWatch ? rest + day.activeKcal : bmr * (p.activity || 1.375));
+  const tdee = Math.round(hasWatch ? rest + day.activeKcal : bmr * (p.activity || 1.375) + (Number.isFinite(day.trainDelta) ? day.trainDelta : 0));
   const goal = p.age < 18 && p.goal === "cut" ? "keep" : p.goal || "keep";
   let adj = 0;
   if (goal === "gain") adj = Math.min(350, Math.max(150, Math.round(tdee * 0.1)));

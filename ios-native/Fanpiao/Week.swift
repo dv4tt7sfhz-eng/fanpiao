@@ -197,6 +197,7 @@ struct MyPage: View {
                     row("externaldrive.fill", "备份和恢复", "换手机、重装前存一份", .backup)
                     row("square.and.arrow.up.on.square", "导出全部数据", "一张表，Excel、WPS 都能打开", .export)
                     row("square.grid.2x2.fill", "桌面小组件", "不打开 App 也能看下一顿吃什么", .widgets)
+                    row("dumbbell.fill", "上杠", model.home?.x?.act.train == nil ? "和健身 App 互通：练得多，多排一点吃的" : "连着：练得多，多排一点吃的", .gym)
                     row("heart.fill", "Apple 健康", healthText, .health)
                     row("sparkles", "这次更新了什么", "", .whatsNew, zoom: false)
                 }

@@ -92,7 +92,7 @@ final class AppModel {
     }
 
     /// 存文件放在后台的一条队列上（按顺序写，不会乱）
-    private static let io = DispatchQueue(label: "fanpiao.save", qos: .utility)
+    static let io = DispatchQueue(label: "fanpiao.save", qos: .utility)
     private func save() {
         let s = state, f = file
         Self.io.async { try? s.write(to: f, atomically: true, encoding: .utf8) }
@@ -268,6 +268,7 @@ final class AppModel {
                     if snap.save() { DispatchQueue.main.async { WidgetCenter.shared.reloadAllTimelines() } }
                 }
                 // 5.4 Apple 健康：停 2 秒再写（连着记好几样只写一次）
+                linkPush()
                 healthTask?.cancel()
                 healthTask = Task {
                     try? await Task.sleep(for: .seconds(2))
@@ -350,7 +351,7 @@ final class AppModel {
     func addWeight(_ kg: Double) async {
         let prev = stats?.w.last?.kg
         if let r = try? await engine.call("addWeight", [.raw(state), .num(kg)], as: StateOnly.self) {
-            adopt(r.S)
+            adopt(r.S); linkPush()
             if HealthSync.available, HealthSync.on { let d = Self.today; Task { await HealthSync.shared.writeWeight(kg, date: d) } }
             if let prev, kg - prev >= 0.3 { show(.water) } else { say("记下了：\(Fmt.one(kg)) kg") }
         }

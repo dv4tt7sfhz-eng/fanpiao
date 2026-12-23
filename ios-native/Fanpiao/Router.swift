@@ -9,7 +9,7 @@ enum Route: Identifiable, Hashable {
     case article(Int)
     // 5.4 喝水、咖啡因、补剂（0/1/2 是哪一页）；打卡；导出；Apple 健康；桌面小组件
     case drinks(Int)
-    case habits, export, health, widgets
+    case habits, export, health, widgets, gym
     // 5.5 首页样式（四选一）
     case homeStyle
     // 5.6 饭票人格、提醒预览
@@ -37,7 +37,7 @@ enum Route: Identifiable, Hashable {
             "profile": .profile, "ai": .importAI, "school": .school, "badges": .achievements, "level": .level,
             "themes": .themes, "settings": .settings, "weight": .weight, "notice": .notice, "article": .article(0),
             "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup, "new": .whatsNew,
-            "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "widgets": .widgets, "homeStyle": .homeStyle,
+            "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "gym": .gym, "widgets": .widgets, "homeStyle": .homeStyle,
             "persona": .persona, "pushPreview": .pushPreview, "money": .money, "herDays": .herDays, "aiPlan": .aiPlan
         ]
         return all[s]
@@ -103,6 +103,7 @@ struct RouteView: View {
         case .habits: HabitsSheet()
         case .export: ExportSheet()
         case .health: HealthSheet()
+        case .gym: GymLinkSheet()
         case .widgets: WidgetsSheet()
         case .homeStyle: HomeStyleSheet()
         case .persona: PersonaSheet()

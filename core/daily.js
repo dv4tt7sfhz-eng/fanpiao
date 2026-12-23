@@ -8,6 +8,7 @@ const pad = (n) => String(n).padStart(2, "0");
 /** "08:30" → 8.5；不合法 → null */
 export const hm = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || "")); return m ? +m[1] + +m[2] / 60 : null; };
 const fmt = (h) => { h = ((h % 24) + 24) % 24; let H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H = (H + 1) % 24; M = 0; } return `${pad(H)}:${pad(M)}`; };
+const nowSec = () => Math.floor(Date.now() / 1000), dayStart = (d) => Math.floor(new Date(d + "T00:00:01").getTime() / 1000);
 export const MOODS = ["很差", "不太好", "一般", "不错", "很好"];
 const HALF_LIFE = 5; // 咖啡因在身体里的半衰期，一般 4–6 小时，按 5 小时估
 const CUT_BEFORE = 8; // 睡前 8 小时以后最好别再喝
@@ -68,7 +69,7 @@ export function dailyView(S, d, T, byId) {
     supp: { whey: r1(whey), wheyP: r1((wf.p || 0)), wheyU: wf.u || "勺", items: P.supps.map((s) => ({ id: s.id, n: s.n, protein: s.id === "whey", done: s.id === "whey" ? whey > 0 : !!(day.supp && day.supp[s.id]) })) },
     mood: day.mood && day.mood.v ? { v: day.mood.v, n: MOODS[day.mood.v - 1] || "", tags: day.mood.tags || [] } : null,
     habits: P.habits.map((h) => ({ id: h.id, n: h.n, auto: h.auto || "", done: habitDone(S, P, h, d, byId, Tp), streak: habitStreak(S, P, h, d, byId, Tp) })),
-    act: { kcal: Number.isFinite(day.activeKcal) ? day.activeKcal : null, src: day.actSrc || "" },
+    act: { kcal: Number.isFinite(day.activeKcal) ? day.activeKcal : null, src: day.actSrc || "", train: day.train || null, delta: Number.isFinite(day.trainDelta) ? day.trainDelta : 0 },
   };
 }
 
@@ -155,7 +156,26 @@ export function dailyApi({ home, replan, norm }) {
       return { S, v: home(S, d) }; },
     suppTick: (S, d, id) => { S = norm(S); const day = dayOf(S, d); day.supp = { ...(day.supp || {}) }; day.supp[id] = !day.supp[id]; if (!day.supp[id]) delete day.supp[id]; return { S, v: home(S, d) }; },
     moodSet: (S, d, v, tags) => { S = norm(S); const day = dayOf(S, d); const x = Math.round(+v || 0);
-      day.mood = x >= 1 && x <= 5 ? { v: x, tags: Array.isArray(tags) ? tags.slice(0, 6).map(String) : [] } : null; return { S, v: home(S, d) }; },
+      day.mood = x >= 1 && x <= 5 ? { v: x, tags: Array.isArray(tags) ? tags.slice(0, 6).map(String) : [], at: nowSec() } : null; return { S, v: home(S, d) }; },
+    // 和「上杠」（自己的健身 App）互通：收它给的体重、心情、今天练什么。同一天两边都记了，后记的算数
+    linkIn: (S, d, x, adjust) => { S = norm(S); const got = { kg: false, mood: false, train: false }; x = x && typeof x === "object" ? x : {};
+      const ok = (k, v) => /^\d{4}-\d{2}-\d{2}$/.test(k) && v && Number.isFinite(+v.v) && Number.isFinite(+v.at);
+      for (const [k, v] of Object.entries(x.kg || {})) { if (!ok(k, v) || +v.v < 25 || +v.v > 250) continue; const mine = S.weights.find((w) => w.d === k);
+        if (!mine || (Math.abs(mine.kg - v.v) > 0.04 && +v.at > (mine.at || 0))) { S.weights = S.weights.filter((w) => w.d !== k).concat([{ d: k, kg: r1(+v.v), at: +v.at }]).sort((a, b) => (a.d < b.d ? -1 : 1)); got.kg = true; } }
+      if (got.kg && S.profile) S.profile.weight = S.weights[S.weights.length - 1].kg;
+      for (const [k, v] of Object.entries(x.mood || {})) { const m = Math.round(+(v && v.v)); if (!ok(k, v) || m < 1 || m > 5 || (k !== d && !S.days[k])) continue; const day = dayOf(S, k), mine = day.mood;
+        if (!mine || !mine.v || (mine.v !== m && +v.at > (mine.at || 0))) { day.mood = { v: m, tags: (mine && mine.tags) || [], at: +v.at }; got.mood = true; } }
+      if (x.day === d) { const day = dayOf(S, d), k = Math.max(0, Math.min(2500, Math.round(+x.kcal || 0))), u = Math.max(0, Math.min(1500, Math.round(+x.usual || 0)));
+        let delta = adjust === false || (S.profile && S.profile.kcalOverride > 800) ? 0 : Math.max(-250, Math.min(400, Math.round((k - u) / 10) * 10)); if (Math.abs(delta) < 30) delta = 0;
+        const t = { n: x.name ? String(x.name).slice(0, 16) : "", done: !!x.done, kcal: k, min: Math.round(+x.minutes || 0), usual: u };
+        if (JSON.stringify(day.train || null) !== JSON.stringify(t) || (day.trainDelta || 0) !== delta) { const moved = (day.trainDelta || 0) !== delta; day.train = t; day.trainDelta = delta; got.train = moved;
+          // 今天还一口没吃、也不是 AI 排的：按新的目标重新排
+          if (moved && day.src !== "ai" && day.plan && !SLOTS.some((s) => (day.plan.meals[s] || []).some((i) => i.done))) day.plan = null; } }
+      return { S, v: home(S, d), got }; },
+    linkOut: (S, d) => { S = norm(S); const from = Object.keys(S.days).sort().slice(-30), kg = {}, mood = {};
+      for (const w of S.weights.slice(-30)) kg[w.d] = { v: w.kg, at: w.at || dayStart(w.d) };
+      for (const k of from) { const m = S.days[k] && S.days[k].mood; if (m && m.v) mood[k] = { v: m.v, at: m.at || dayStart(k) }; }
+      return { kg, mood }; },
     habitTick: (S, d, id) => { S = norm(S); const day = dayOf(S, d); day.habit = { ...(day.habit || {}) }; day.habit[id] = !day.habit[id]; if (!day.habit[id]) delete day.habit[id]; return { S, v: home(S, d) }; },
     // 喝水目标、杯子大小、咖啡因上限、几点睡、补剂清单、习惯清单
     dailySet: (S, d, patch) => { S = norm(S); const keep = ["water", "cup", "cafMax", "sleep", "supps", "habits"]; const p = {};

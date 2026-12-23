@@ -204,10 +204,11 @@ struct RootView: View {
         .task(id: model.hasProfile) {
             guard model.hasProfile else { return }
             try? await Task.sleep(for: .seconds(2))
+            await model.linkPull()
             await model.aiAuto()
         }
         .onChange(of: phase) { _, p in
-            if p == .active { Task { await model.refresh(); await model.loadNow(); await model.healthRefresh(); await model.aiAuto() } }
+            if p == .active { Task { await model.refresh(); await model.loadNow(); await model.healthRefresh(); await model.linkPull(); await model.aiAuto() } }
             if p == .background { AIPlanner.schedule() }
         }
         // 5.4 桌面小组件点进来：fanpiao://eat?slot=l&d=… 记上这一顿；fanpiao://water 喝了一杯水；fanpiao://record 打开记一笔
@@ -229,6 +230,13 @@ struct RootView: View {
                 let ml = Double(v("ml") ?? "") ?? (model.home?.x?.water.cup ?? 250)
                 await model.waterAdd(ml)
                 model.say("记上了：喝水 \(Fmt.n(ml)) 毫升")
+            }
+        // 6.37 上杠跳过来的：收下它的，要的话再带着饭票的跳回去
+        case "sync":
+            Task {
+                for _ in 0..<80 where model.home == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                if let d = v("d"), let x = Link.unpack(FromShanggang.self, d) { await model.linkTake(x) }
+                if v("back") != nil { model.linkSend(back: false) }
             }
         case "record":
             Task {

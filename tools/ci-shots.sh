@@ -34,6 +34,12 @@ case "$G" in
   shot y-water2 $B -fpRoute drinks
   shot y-red $B -fpOldLook red
   shot y-goldme $B -fpLook gold -fpTab 3 ;;
+link)
+  shot l-warmup $B
+  shot l-gym $B -fpRoute gym -fpLinkDemo
+  shot l-me $B -fpTab 3
+  shot l-home $B
+  shot l-new $B -fpRoute new ;;
 3)
   shot y-warmup3 $B
   shot y-goldwater $B -fpLook gold -fpRoute drinks ;;

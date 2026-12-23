@@ -66,4 +66,16 @@ const good = { meals: {
   assert.ok(l.items.filter((x) => x.id !== "c_rice").every((x) => Number.isInteger(x.qty)), JSON.stringify(l.items.map((x) => [x.n, x.qty]))); ok("食堂的菜都是整份");
   for (let i = 1; i <= 6; i++) for (const o of FP("mealOpts", r.S, day(i), "l").v.opts) assert.ok(o.meal.items.some((x) => !/米饭|杂粮饭|馒头|面包/.test(x.n)), o.n + ":" + o.meal.items.map((x) => x.n)); ok("换一个：每个选择都有菜");
 }
+{ // 和「上杠」互通：今天练得多多吃一点，休息少吃一点；体重、心情看谁后记的
+  const d = day(1), base = FP("home", blank(), d).v.T.kcal, now = 1800000000;
+  let r = FP("linkIn", blank(), d, { day: d, name: "臀腿", minutes: 60, kcal: 280, usual: 190, kg: { [d]: { v: 68.2, at: now } }, mood: { [d]: { v: 4, at: now } } }, true);
+  assert.ok(r.got.train && r.got.kg && r.got.mood); assert.equal(r.v.x.act.delta, 90); assert.equal(r.v.x.act.train.n, "臀腿"); assert.equal(r.v.x.mood.v, 4); assert.equal(FP("records", r.S, 7).weights.at(-1).kg, 68.2);
+  const w0 = FP("linkIn", blank(), d, { day: d, kcal: 190, usual: 190, kg: { [d]: { v: 68.2, at: now } } }, true); assert.ok(r.v.T.kcal > w0.v.T.kcal + 60, `${r.v.T.kcal} ${w0.v.T.kcal} ${base}`); ok("练得多的那天多排一点吃的");
+  const same = FP("linkIn", r.S, d, { day: d, name: "臀腿", minutes: 60, kcal: 280, usual: 190, kg: { [d]: { v: 68.2, at: now } }, mood: { [d]: { v: 4, at: now } } }, true); assert.ok(!same.got.train && !same.got.kg && !same.got.mood); ok("一样的再收一次什么都不变");
+  const rest = FP("linkIn", r.S, d, { day: d, kcal: 0, usual: 190 }, true); assert.equal(rest.v.x.act.delta, -190); assert.ok(rest.v.T.kcal < w0.v.T.kcal); const off = FP("linkIn", r.S, d, { day: d, kcal: 0, usual: 190 }, false); assert.equal(off.v.x.act.delta, 0); ok("休息少一点；关掉就不调");
+  const old = FP("linkIn", r.S, d, { day: day(2), kg: { [d]: { v: 90, at: 5 } }, mood: { [d]: { v: 1, at: 5 } } }, true); assert.equal(FP("records", old.S, 7).weights.at(-1).kg, 68.2); assert.equal(old.v.x.mood.v, 4); assert.equal(old.v.x.act.delta, 90); ok("早先记的盖不掉后记的，别的日子的训练不算今天");
+  const big = FP("linkIn", blank(), d, { day: d, kcal: 99999, usual: 0 }, true); assert.equal(big.v.x.act.delta, 400); for (const x of [null, "x", 3, { kg: { x: 1, [d]: { v: 9999, at: 1 } }, mood: { [d]: { v: 77, at: 1 } } }, { kg: null }]) assert.ok(FP("linkIn", blank(), d, x, true).S); ok("乱来的数据不会坏");
+  const m = FP("moodSet", r.S, d, 2, []); const o = FP("linkOut", m.S, d); assert.equal(o.mood[d].v, 2); assert.ok(o.mood[d].at > 1700000000); assert.equal(o.kg[d].v, 68.2); assert.equal(o.kg[d].at, now); const a = FP("addWeight", r.S, 67.9); assert.ok(Object.values(FP("linkOut", a.S, d).kg).some((x) => x.v === 67.9 && x.at > 1700000000)); ok("给回去的带着时间");
+  const watch = FP("setActive", r.S, d, 500); assert.equal(FP("setActive", w0.S, d, 500).v.T.kcal, watch.v.T.kcal); ok("有手表的数就不重复加");
+}
 console.log("ALL PASS");

@@ -268,7 +268,7 @@ const api = {
   setProfile: (S, prof) => { S = norm(S); const fresh = !S.profile; S.profile = { ...(S.profile || {}), ...prof }; if (fresh && !S.weights.length) S.weights = [{ d: dateStr(), kg: prof.weight }];
     const t = S.days[dateStr()]; if (t && t.plan && !planItems(t.plan, true).length) t.plan = null; return { S }; },
   setPrefs: (S, prefs) => { S = norm(S); S.prefs = { ...S.prefs, ...prefs }; const t = S.days[dateStr()]; if (t && t.plan && !planItems(t.plan, true).length) t.plan = null; return { S }; },
-  addWeight: (S, kg) => { S = norm(S); const d = dateStr(); S.weights = S.weights.filter((w) => w.d !== d).concat([{ d, kg }]).sort((a, b) => (a.d < b.d ? -1 : 1)); if (S.profile) S.profile.weight = kg; return { S }; },
+  addWeight: (S, kg) => { S = norm(S); const d = dateStr(); S.weights = S.weights.filter((w) => w.d !== d).concat([{ d, kg, at: Math.floor(Date.now() / 1000) }]).sort((a, b) => (a.d < b.d ? -1 : 1)); if (S.profile) S.profile.weight = kg; return { S }; },
   records: (S, n) => { S = norm(S); const today = dateStr(); const out = [];
     for (let i = (n || 7) - 1; i >= 0; i--) { const d = addDays(today, -i); const day = S.days[d]; const { byId, T } = ctx(norm(JSON.parse(JSON.stringify(S))), d);
       const te = day && day.plan ? sumItems(planItems(day.plan, true), (id) => byId[id]) : { kcal: 0, p: 0, f: 0, cb: 0, cost: 0, na: 0, fb: 0, veg: 0 }; out.push({ d, T: tgt(T), e: tot(te), x: dayMini(S, d, byId, T.protein) }); }

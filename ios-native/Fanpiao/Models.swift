@@ -487,7 +487,11 @@ struct ActVM: Codable, Hashable, Sendable {
     /// 今天手表上的活动千卡（Apple 健康），nil = 没用
     var kcal: Double?
     var src: String
+    /// 6.37 上杠告诉的：今天练什么；目标因此多（少）了多少千卡
+    var train: GymVM?
+    var delta: Double?
 }
+struct GymVM: Codable, Hashable, Sendable { var n: String; var done: Bool; var kcal: Double; var min: Double; var usual: Double? }
 struct DayMini: Codable, Hashable, Sendable {
     var w: Double
     var wg: Double

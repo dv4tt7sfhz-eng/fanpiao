@@ -134,6 +134,7 @@ jobs:
             bash ../tools/ci-shots.sh "$DEV" ../shots 1
             exit 0
           fi
+          if [[ "$MSG" == *"[link]"* ]]; then bash ../tools/ci-shots.sh "$DEV" ../shots link; exit 0; fi
           # 6.34 真材料贴图：首页（早 / 午 / 晚 / 都吃完）、这周、我的柜子
           if [[ "$MSG" == *"[tex]"* ]]; then
             W=$([ "$(uname -m)" = x86_64 ] && echo 42 || echo 17)

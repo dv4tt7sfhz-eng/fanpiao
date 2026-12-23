@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "6.36.0"
-    CURRENT_PROJECT_VERSION: "136"
+    MARKETING_VERSION: "6.37.0"
+    CURRENT_PROJECT_VERSION: "137"
 targets:
   Fanpiao:
     type: application
@@ -60,6 +60,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true
+        # 6.37 看手机上有没有装上杠
+        LSApplicationQueriesSchemes: [shanggang]
         CFBundleURLTypes:
           - CFBundleURLName: com.fanpiao.app
             CFBundleURLSchemes: [fanpiao]
