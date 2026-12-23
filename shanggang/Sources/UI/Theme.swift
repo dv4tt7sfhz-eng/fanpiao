@@ -79,6 +79,7 @@ struct Backdrop: View {
     var lift: CGFloat = 0                      // 往上挪多少
     var ratio: CGFloat = 16.0 / 9.0
     var stops: [Gradient.Stop]
+    var flat = false                           // 放在会滚动的页面里时，不自己伸到屏幕顶
     var onEnd: (() -> Void)?
     var body: some View {
         GeometryReader { g in
@@ -90,9 +91,11 @@ struct Backdrop: View {
                     .offset(y: -lift)
                 LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom).frame(height: g.size.height)
             }.frame(width: w, height: g.size.height, alignment: .top).clipped()
-        }.ignoresSafeArea().accessibilityHidden(true)
+        }.ignoresSafeArea(edges: flat ? [] : .all).accessibilityHidden(true)
     }
 }
+// 截图时用的开关
+func arg(_ s: String) -> Bool { let a = ProcessInfo.processInfo.arguments; return a.contains("-sgDemo") && a.contains(s) }
 func stop(_ o: Double, _ at: Double) -> Gradient.Stop { .init(color: Color.ink.opacity(o), location: at) }
 
 // 放视频：背景的循环放、不出声；开场和练完的放一遍、出声

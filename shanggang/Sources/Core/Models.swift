@@ -179,6 +179,14 @@ struct AppData: Codable {
     var program: Joined?                    // 正在跟的多周计划
     var challenges: [Joined] = []
     var cardio: ActiveCardio?
+    var eats: [Intake] = []
+    var foods: [Food] = []                  // 自己加的食物
+    var supps: [Supp] = []
+    var combos: [Combo] = []
+    var body: Body?
+    var goals = Goals()
+    var widgets: [String] = AppData.allWidgets
+    static let allWidgets = ["left", "water", "coach", "streak", "muscle", "caffeine", "receipt", "rings", "supp", "hours"]
     init() {}
     // 以后加新东西，老版本存的数据也要读得出来：没有的就用默认值，有但是坏的才报错
     init(from d: Decoder) throws {
@@ -200,5 +208,12 @@ struct AppData: Codable {
         program = try c.decodeIfPresent(Joined.self, forKey: .program)
         challenges = try c.decodeIfPresent([Joined].self, forKey: .challenges) ?? []
         cardio = try c.decodeIfPresent(ActiveCardio.self, forKey: .cardio)
+        eats = try c.decodeIfPresent([Intake].self, forKey: .eats) ?? []
+        foods = try c.decodeIfPresent([Food].self, forKey: .foods) ?? []
+        supps = try c.decodeIfPresent([Supp].self, forKey: .supps) ?? []
+        combos = try c.decodeIfPresent([Combo].self, forKey: .combos) ?? []
+        body = try c.decodeIfPresent(Body.self, forKey: .body)
+        goals = try c.decodeIfPresent(Goals.self, forKey: .goals) ?? Goals()
+        widgets = try c.decodeIfPresent([String].self, forKey: .widgets) ?? AppData.allWidgets
     }
 }

@@ -71,6 +71,14 @@ final class Walk: XCTestCase {
         see("原地走热身"); tap("下一段"); see("跳，第 1 个"); snap("25-有氧中"); tap("暂停"); tap("结束"); tap("结束，记下来"); see("做完了"); tap("适中"); snap("26-有氧做完"); tap("记下来")
         tap("返回"); tap("返回"); tap("记录"); see("跳绳十组"); snap("27-记录")
     }
+    // 1.2：吃喝和小组件
+    func testF_Eat() {
+        app.launch(); tap("吃喝"); see("千卡"); tap("喝一杯，250"); see("250"); tap("记一笔"); tap("食物库"); press("黄焖鸡米饭"); tap("记下来"); see("记好了"); snap("30-记一笔")
+        app.swipeDown(velocity: .fast); if app.buttons["记一笔"].firstMatch.isHittable == false { app.swipeDown(velocity: .fast) }
+        see("750"); tap("说一句"); let f = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("两个鸡蛋，一根香蕉"); see("鸡蛋"); see("香蕉"); snap("31-说一句"); tap("记下来")
+        see("千卡"); snap("32-吃喝"); tap("今天"); for _ in 0..<3 { app.swipeUp() }; see("我的小组件"); snap("33-小组件")
+        press("改"); app.buttons["拿掉"].firstMatch.tap(); tap("好了"); see("加小组件"); snap("34-改小组件")
+    }
     func testE_Import() {
         app.launch(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")
         let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.tap(); e.typeText("深蹲 4x8 60kg\n臀推 3x12\n怪动作 3x10"); tap("认一下")

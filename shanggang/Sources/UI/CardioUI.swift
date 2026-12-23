@@ -53,7 +53,8 @@ func effortColor(_ e: Int?) -> Color { switch e { case 1: Color(hex: 0x2C9A57); 
         let n = store.clock(); a.km = km
         if let s = a.split(now: n) { store.editCardio { $0.km = a.km; $0.splits = a.splits }; if a.kind != .bike || a.splits.count % 5 == 0 { say("\(a.splits.count) 公里，这一公里 \(spoken(s))") } }
         if let c = course {
-            if a.phase < c.phases.count, c.phases[a.phase].km == 0 {
+            if a.phase >= c.phases.count { over = true; return }   // 上次走完了没来得及记
+            if c.phases[a.phase].km == 0 {
                 let l = Int(a.left(c.phases[a.phase], now: n).rounded(.up))
                 if (1...3).contains(l), l != beeped { beeped = l; Feel.tick(store.data.settings) }
             }

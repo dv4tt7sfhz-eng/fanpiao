@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "3"
 targets:
   Shanggang:
     type: application
@@ -32,7 +32,9 @@ targets:
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: 拍一张训练计划，认出里面的动作。
+        NSCameraUsageDescription: 拍训练计划、饭菜或者成分表，认出里面的内容。
+        NSMicrophoneUsageDescription: 说一句吃了什么，帮你记下来。
+        NSSpeechRecognitionUsageDescription: 把你说的话变成字，记下吃了什么。
         NSLocationWhenInUseUsageDescription: 跑步、走路、骑车的时候量你走了多远。只存在手机里。
         UIBackgroundModes: [location, audio]
     settings:

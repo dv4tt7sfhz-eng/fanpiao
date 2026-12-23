@@ -266,6 +266,7 @@ enum Planned: Hashable {
     func setEffort(_ id: UUID, _ e: Int?) { change { d in if let k = d.sessions.firstIndex(where: { $0.id == id }) { d.sessions[k].effort = e } } }
 
     // MARK: 截图用的样子（只有带 -sgDemo 打开才用，不会存进真数据）
+    static var demoFoods: [Food] = []
     static func demo(now: Date) -> Store {
         let s = Store(file: nil)
         s.clock = { now }
@@ -287,6 +288,12 @@ enum Planned: Hashable {
         s.addRun(km: 5, minutes: 34, on: at(3, 18))
         s.data.sessions[0].effort = 3; for k in s.data.sessions.indices { s.data.sessions[k].effort = [2, 3, 1, 4, 2, 3][k % 6] }
         s.data.next = ["squat": 60, "rdl": 50, "hipthrust": 70, "legext": 30, "bulgarian": 10, "lunge": 10, "sumo": 20, "calf": 40, "bench": 47.5, "row": 50]
+        func ate(_ id: String, _ n: Double, _ h: Int, _ m: Int) { if let x = Store.demoFoods.first(where: { $0.id == id }) { s.data.eats.append(Eat.make(x, n, at: c.date(bySettingHour: h, minute: m, second: 0, of: now)!)) } }
+        s.data.body = Body(male: true, cm: 175, kg: 68, age: 20, move: 1, aim: 1); s.data.goals = Eat.goals(s.data.body!, keep: Goals()).g
+        ate("o_baozi", 2, 7, 40); ate("milk", 1, 7, 42); ate("D1", 1, 9, 10); ate("c_rice", 1, 12, 5); ate("c_meat", 1, 12, 6); ate("c_veg", 1, 12, 7); ate("banana", 1, 16, 0)
+        for h in [8, 10, 13, 15] { s.data.eats.append(Intake(at: c.date(bySettingHour: h, minute: 30, second: 0, of: now)!, meal: .snack, name: "水", amount: "250 毫升", ml: 250)) }
+        s.data.supps = [Supp(id: "s1", name: "肌酸", dose: "5 克"), Supp(id: "s2", name: "乳清蛋白粉", dose: "1 勺", k: 120, p: 23, c: 3, f: 1.5)]
+        s.data.eats.append(Intake(at: c.date(bySettingHour: 8, minute: 0, second: 0, of: now)!, meal: .morning, name: "肌酸", amount: "5 克", supp: "s1"))
         s.data.note = ["squat": "上次 57.5 公斤都做满了，这次加 2.5 公斤"]
         return s
     }

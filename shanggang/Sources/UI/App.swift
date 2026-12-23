@@ -1,8 +1,8 @@
 import SwiftUI
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String) }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, snap, label, talk, cardio, course(String), single(String), program(String), article(String) }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
-enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录" }
+enum Tab: String, CaseIterable { case today = "今天", plan = "计划", eat = "吃喝", records = "记录" }
 
 @Observable final class Nav {
     var tab = Tab.today
@@ -23,6 +23,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
             // 截图用：固定在 2026 年 12 月 23 日
             let d = Engine.cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 18, minute: 30))!
             let t0 = Date()
+            if let u = Bundle.main.url(forResource: "foods", withExtension: "txt"), let t = try? String(contentsOf: u, encoding: .utf8) { Store.demoFoods = Eat.load(t) }
             let s = Store.demo(now: d); s.clock = { d.addingTimeInterval(Date().timeIntervalSince(t0)) }
             _store = State(initialValue: s)
         } else {
@@ -55,6 +56,9 @@ struct Root: View {
                         case .aiOne: AIOnePage()
                         case .scan: ScanPage()
                         case .cardio: CardioPage()
+                        case .snap: SnapPage()
+                        case .label: SnapPage(label: true)
+                        case .talk: TalkPage()
                         case .course(let id): CoursePage(id: id)
                         case .single(let id): SinglePage(id: id)
                         case .program(let id): ProgramPage(id: id)
@@ -81,6 +85,9 @@ struct Root: View {
         func t(_ id: String) -> Template { store.template(id)! }
         switch a[i + 1] {
         case "plan": nav.tab = .plan
+        case "eat", "eatmore", "add", "goal": nav.tab = .eat
+        case "snap": nav.path = [.snap]
+        case "talk": nav.path = [.talk]
         case "month": nav.tab = .plan; nav.planTab = .month
         case "market": nav.tab = .plan; nav.planTab = .market
         case "cardio": nav.path = [.cardio]
@@ -158,6 +165,7 @@ struct Home: View {
                 switch nav.tab {
                 case .today: TodayPage()
                 case .plan: PlanPage()
+                case .eat: EatPage()
                 case .records: RecordsPage()
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
