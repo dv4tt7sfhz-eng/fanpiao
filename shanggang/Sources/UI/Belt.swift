@@ -14,7 +14,8 @@ import CoreBluetooth
     @ObservationIgnored private var p: CBPeripheral?
     @ObservationIgnored private var want: UUID?
     @ObservationIgnored private var all: [UUID: CBPeripheral] = [:]
-    static let service = CBUUID(string: "180D"), rate = CBUUID(string: "2A37")
+    nonisolated(unsafe) static let service = CBUUID(string: "180D")
+    nonisolated(unsafe) static let rate = CBUUID(string: "2A37")
 
     // look：打开找设备那一页；不是的话只连上次连过的
     func start(last: String?, look: Bool) {

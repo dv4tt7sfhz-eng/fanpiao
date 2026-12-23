@@ -205,3 +205,8 @@ struct Slab<V: View>: View {   // 深色卡片
     @ViewBuilder var content: V
     var body: some View { content.padding(pad).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: 0x101417), in: RoundedRectangle(cornerRadius: 20)).foregroundStyle(Color.chalk) }
 }
+struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: .init(x: r.minX, y: r.midY)); $0.addLine(to: .init(x: r.maxX, y: r.midY)) } } }
+struct Torn: Shape {   // 下边撕成锯齿
+    func path(in r: CGRect) -> Path { var p = Path(); let n = 13, w = r.width / CGFloat(n); p.move(to: r.origin); p.addLine(to: .init(x: r.maxX, y: r.minY)); p.addLine(to: .init(x: r.maxX, y: r.maxY - 6))
+        for i in 0..<n { let x = r.maxX - CGFloat(i) * w; p.addLine(to: .init(x: x - w / 2, y: r.maxY)); p.addLine(to: .init(x: x - w, y: r.maxY - 6)) }; p.closeSubpath(); return p }
+}
