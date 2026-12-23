@@ -304,7 +304,7 @@ struct CoursePage: View {
             PhaseBar(phases: c.phases).frame(height: 64).padding(.top, 22)
             VStack(spacing: 0) {
                 ForEach(Array(groups(c).enumerated()), id: \.offset) { _, g in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) { Circle().fill(effortColor(g.2)).frame(width: 9, height: 9); Text(g.0).font(.system(size: 17, weight: .medium)); Spacer(); Text(g.1).font(.system(size: 16)).foregroundStyle(Color.mute) }.frame(minHeight: 42)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) { Circle().fill(effortColor(g.2)).frame(width: 9, height: 9); Text(g.0).font(.system(size: 17, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 8); Text(g.1).font(.system(size: 16)).foregroundStyle(Color.mute).lineLimit(1).fixedSize() }.frame(minHeight: 42)
                 }
             }.padding(.top, 14)
             if c.kind.hasDistance {
@@ -328,7 +328,7 @@ struct CoursePage: View {
         while i < ps.count {
             var n = 1
             while i + 2 * n + 1 < ps.count, base(ps[i + 2 * n].name) == base(ps[i].name), base(ps[i + 2 * n + 1].name) == base(ps[i + 1].name), ps[i + 2 * n].level == ps[i].level { n += 1 }
-            if n > 1 { out.append(("\(base(ps[i].name))，再\(base(ps[i + 1].name))", "\(amount(ps[i])) + \(amount(ps[i + 1]))，\(n) 次", ps[i].level)); i += 2 * n }
+            if n > 1 { out.append((base(ps[i].name), base(ps[i].name).contains("米") ? "一共 \(n) 次" : "\(amount(ps[i]))，一共 \(n) 次", ps[i].level)); out.append(("中间\(base(ps[i + 1].name))", amount(ps[i + 1]), ps[i + 1].level)); i += 2 * n }
             else { out.append((ps[i].name, amount(ps[i]), ps[i].level)); i += 1 }
         }
         return out

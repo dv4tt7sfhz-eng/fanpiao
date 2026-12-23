@@ -74,6 +74,6 @@ final class Walk: XCTestCase {
     func testE_Import() {
         app.launch(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")
         let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.tap(); e.typeText("深蹲 4x8 60kg\n臀推 3x12\n怪动作 3x10"); tap("认一下")
-        see("认出了 2 个动作"); see("怪动作"); snap("28-导入"); tap("加进我的训练"); see("开始训练"); see("60"); snap("29-导入好了")
+        see("认出了 2 个动作"); see("怪动作"); snap("28-导入"); tap("加进我的训练"); see("开始训练"); see("臀推"); see("换掉了几个动作"); snap("29-导入好了")
     }
 }

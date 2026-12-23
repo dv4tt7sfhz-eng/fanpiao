@@ -8,7 +8,7 @@ struct Cover: View {
         Color.slate.overlay(alignment: tall ? .top : .center) {
             GeometryReader { g in
                 let w = max(g.size.width, g.size.height * (tall ? 9.0 / 16 : 0.75)), h = w * (tall ? 16.0 / 9 : 4.0 / 3)
-                Image(name).resizable().frame(width: w, height: h).offset(x: (g.size.width - w) / 2, y: tall ? -min(h - g.size.height, w * 0.1) : -(h - g.size.height) * 0.45)
+                Image(name).resizable().frame(width: w, height: h).offset(x: (g.size.width - w) / 2, y: tall ? -min(h - g.size.height, w * 0.1) : -(h - g.size.height) * 0.2)
             }
         }.clipped().accessibilityHidden(true)
     }
@@ -173,11 +173,12 @@ struct ProgramPage: View {
 }
 struct ArticlePage: View {
     var id: String
+    @Environment(Nav.self) private var nav
     var body: some View {
-        let a = Market.articles.first { $0.id == id } ?? Market.articles[0]
+        let k = Market.articles.firstIndex { $0.id == id } ?? 0, a = Market.articles[k], n = Market.articles[(k + 1) % Market.articles.count]
         DetailShell(photoName: a.photo, id: a.id, share: a.title + "\n" + a.body.joined(separator: "\n")) {
             Text(a.title).font(.hei(40)).kerning(-0.5).fixedSize(horizontal: false, vertical: true)
             ForEach(Array(a.body.enumerated()), id: \.offset) { _, p in Text(p).font(.system(size: 18)).foregroundStyle(Color.soft).lineSpacing(8).padding(.top, 18) }
-        } bottom: { EmptyView() }
+        } bottom: { BigButton(title: "下一篇：\(n.title)", main: false, height: 54) { nav.path.removeLast(); nav.path.append(.article(n.id)) } }
     }
 }

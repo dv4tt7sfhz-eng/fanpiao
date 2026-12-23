@@ -279,6 +279,7 @@ struct TemplatePage: View {
                         TextField("名字", text: $name).font(.hei(44)).submitLabel(.done).onSubmit(rename)
                     } else { Text(t.name).font(.hei(t.name.count <= 3 ? 60 : 48)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6) }
                     Text(shown.isEmpty ? "还没有动作，点下面加几个" : "\(shown.count) 个动作，大约 \(Engine.minutes(shown, store.ex)) 分钟").font(.system(size: 16)).foregroundStyle(Color.soft)
+                    if !editing, let a = store.data.avoid, Set(shown.map(\.ex)) != Set(t.items.map(\.ex)) { Text("现在避开\(a.rawValue)，换掉了几个动作").font(.system(size: 15)).foregroundStyle(Color.tired) }
                 }.plain()
                 ForEach(shown) { i in
                     if let e = store.ex(i.ex) {
