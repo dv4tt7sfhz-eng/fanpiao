@@ -11,7 +11,8 @@ import MediaPlayer
     private(set) var denied = false
     private(set) var rate: Double?                     // 每分钟几步
     private(set) var bounce: Double?                   // 上下晃几厘米
-    private(set) var pitch = 0.0, yaw = 0.0
+    private(set) var pitch = 0.0
+    private(set) var yaw = 0.0
     @ObservationIgnored private let m = CMHeadphoneMotionManager()
     @ObservationIgnored private var head = HeadSense()
     @ObservationIgnored private var step = StepSense()
