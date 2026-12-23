@@ -86,7 +86,7 @@ jobs:
         timeout-minutes: 45
         run: |
           cd shanggang; DEV=$(cat ../dev.txt); xcrun simctl boot "$DEV" || true; xcrun simctl uninstall "$DEV" com.shanggang.app || true
-          R=0; ONLY=""; if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testA_Walk -only-testing:ShanggangUITests/Walk/testI_Train"; fi
+          R=0; ONLY=""; if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testA_Walk -only-testing:ShanggangUITests/Walk/testB_Finish -only-testing:ShanggangUITests/Walk/testI_Train"; fi
           xcodebuild test $ONLY -project Shanggang.xcodeproj -scheme Walk -destination "id=$DEV" -derivedDataPath walkbuild -resultBundlePath ../walk.xcresult CODE_SIGNING_ALLOWED=NO > ../walk.log 2>&1 || R=$?
           grep -E "error:|Test Case|\*\* TEST" ../walk.log | sort -u | head -40 || true
           mkdir -p ../shots/walk; xcrun xcresulttool export attachments --path ../walk.xcresult --output-path ../shots/walk || true
