@@ -187,7 +187,7 @@ struct SuppSheet: View {
 struct GoalSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var b = Body()
+    @State private var b = BodyInfo()
     @State private var g = Goals()
     @State private var hand = false
     var body: some View {
@@ -221,7 +221,7 @@ struct GoalSheet: View {
                 Button(hand ? "帮我算" : "自己填数字") { if !hand { g = r.g }; withAnimation(.snappy) { hand.toggle() } }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 46)
             }.padding(24).padding(.top, 6)
         }.foregroundStyle(Color.chalk).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible).presentationDetents([.large])
-        .onAppear { b = store.data.body ?? Body(); g = store.data.goals }
+        .onAppear { b = store.data.body ?? BodyInfo(); g = store.data.goals }
     }
     private func pick(_ t: String, _ xs: [String], _ on: Int, _ f: @escaping (Int) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 8) { Text(t).font(.system(size: 17)); HStack(spacing: 8) { ForEach(xs.indices, id: \.self) { i in Button { f(i) } label: { Text(xs[i]).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(on == i ? Color.ink : Color.chalk).frame(maxWidth: .infinity).frame(height: 46).background(on == i ? Color.chalk : Color.slate, in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(Press()).accessibilityAddTraits(on == i ? .isSelected : []) } } }.padding(.vertical, 8)

@@ -30,7 +30,7 @@ struct Intake: Codable, Hashable, Identifiable {
 }
 struct Supp: Codable, Hashable, Identifiable { var id: String, name: String, dose: String; var k = 0.0, p = 0.0, c = 0.0, f = 0.0, caf = 0.0 }
 struct Combo: Codable, Hashable, Identifiable { var id: String, name: String, items: [Intake] }
-struct Body: Codable, Hashable { var male = true; var cm = 172.0; var kg = 65.0; var age = 20; var move = 1; var aim = 0 }   // aim：-1 减脂 0 保持 1 增肌
+struct BodyInfo: Codable, Hashable { var male = true; var cm = 172.0; var kg = 65.0; var age = 20; var move = 1; var aim = 0 }   // aim：-1 减脂 0 保持 1 增肌
 struct Goals: Codable, Hashable { var k: Double?; var p = 0.0, c = 0.0, f = 0.0; var ml = 1800.0; var caf = 400.0; var sleep = 23 * 60 + 30; var cup = 250.0 }
 
 enum Eat {
@@ -46,7 +46,7 @@ enum Eat {
         return Intake(at: at, meal: meal ?? .at(at), name: x.name, amount: x.amount(n), k: x.k * r, p: x.p * r, c: x.c * r, f: x.f * r, ml: x.ml * r, caf: x.caf * r, food: x.id, n: n)
     }
     // 每天该吃多少（Mifflin-St Jeor 公式）。偏瘦、没满 18 岁的不减
-    static func goals(_ b: Body, keep g: Goals) -> (g: Goals, note: String?) {
+    static func goals(_ b: BodyInfo, keep g: Goals) -> (g: Goals, note: String?) {
         let bmr = 10 * b.kg + 6.25 * b.cm - 5 * Double(b.age) + (b.male ? 5 : -161)
         let all = bmr * [1.3, 1.45, 1.6, 1.75][min(3, max(0, b.move))]
         let bmi = b.kg / pow(b.cm / 100, 2)

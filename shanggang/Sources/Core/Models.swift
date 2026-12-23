@@ -183,7 +183,7 @@ struct AppData: Codable {
     var foods: [Food] = []                  // 自己加的食物
     var supps: [Supp] = []
     var combos: [Combo] = []
-    var body: Body?
+    var body: BodyInfo?
     var goals = Goals()
     var widgets: [String] = AppData.allWidgets
     static let allWidgets = ["left", "water", "coach", "streak", "muscle", "caffeine", "receipt", "rings", "supp", "hours"]
@@ -212,7 +212,7 @@ struct AppData: Codable {
         foods = try c.decodeIfPresent([Food].self, forKey: .foods) ?? []
         supps = try c.decodeIfPresent([Supp].self, forKey: .supps) ?? []
         combos = try c.decodeIfPresent([Combo].self, forKey: .combos) ?? []
-        body = try c.decodeIfPresent(Body.self, forKey: .body)
+        body = try c.decodeIfPresent(BodyInfo.self, forKey: .body)
         goals = try c.decodeIfPresent(Goals.self, forKey: .goals) ?? Goals()
         widgets = try c.decodeIfPresent([String].self, forKey: .widgets) ?? AppData.allWidgets
     }
