@@ -8,7 +8,8 @@ struct Moon: View {
     var off = false
     var body: some View {
         Image("moon").resizable().scaledToFit().clipShape(Circle())
-            .overlay { Shade(lit: arg("cut-shade") ? 1 : lit).fill(Color.ink.opacity(0.94)).blur(radius: 5) }
+            // 明暗交界要软一点：叠七层，一层比一层窄（不用模糊，省电，老机器也画得出来）
+            .overlay { ZStack { ForEach(0..<7, id: \.self) { i in Shade(lit: min(1, lit + Double(i) * 0.013)).fill(Color.ink.opacity(0.33)) } } }
             .clipShape(Circle()).overlay { Circle().strokeBorder(Color.chalk.opacity(0.08), lineWidth: 1) }
             .opacity(off ? 0.28 : 1).accessibilityHidden(true)
     }
@@ -42,12 +43,12 @@ struct BodyPage: View {
         let s = store.slept(on: store.clock())
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if !arg("cut-head") { head(s) }
-                if !arg("cut-mood") { mood.padding(.top, 26) }
-                if !arg("cut-weight") { weight.padding(.top, 26) }
-                if !arg("cut-highs") { highs.padding(.top, 28) }
-                if !arg("cut-shots") { shots.padding(.top, 28) }
-                if !arg("cut-memos") { memos.padding(.top, 28) }
+                head(s)
+                mood.padding(.top, 26)
+                weight.padding(.top, 26)
+                highs.padding(.top, 28)
+                shots.padding(.top, 28)
+                memos.padding(.top, 28)
             }.padding(.horizontal, 24).padding(.bottom, 28)
         }.scrollIndicators(.hidden).defaultScrollAnchor(arg("bodymore") ? .bottom : .top).topFade(48).ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
         .sheet(isPresented: $sleep) { SleepSheet() }.sheet(isPresented: $weigh) { WeighSheet() }

@@ -36,7 +36,6 @@ jobs:
         with: { name: "shanggang-ipa${{ matrix.sfx }}", path: shanggang-unsigned.ipa, retention-days: 30 }
       # 手表 App 单独编；编不过也不影响手机的安装包
       - name: 编手表版，放进「带手表」的安装包
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
         continue-on-error: true
         timeout-minutes: 25
         run: |
@@ -66,13 +65,11 @@ jobs:
           xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
           echo "$DEV" > ../dev.txt
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* ]]; then echo "这次不截图"; exit 0; fi
-          if [[ "$(git log -1 --pretty=%B)" == *"[probe]"* ]]; then PROBE="none shade head mood weight highs shots memos" bash shots.sh "$DEV" ../shots; exit 0; fi
           bash shots.sh "$DEV" ../shots
           SE=$(xcrun simctl create 小屏 "iPhone SE (3rd generation)" 2>/dev/null || true); echo "小屏 $SE"
           if [ -n "$SE" ]; then xcrun simctl shutdown "$DEV"; xcrun simctl boot "$SE"; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$SE" -b; xcrun simctl install "$SE" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
-            bash shots.sh "$SE" ../shots/se "today body me trend load person remind shots"; xcrun simctl shutdown "$SE"; fi
+            bash shots.sh "$SE" ../shots/se "body me buds desk train running"; xcrun simctl shutdown "$SE"; fi
       - name: 手表截图
-        if: ${{ !contains(github.event.head_commit.message, '[probe]') }}
         continue-on-error: true
         timeout-minutes: 25
         run: |
@@ -83,7 +80,7 @@ jobs:
           xcrun simctl install "$W" watchsim/Build/Products/Debug-watchsimulator/ShanggangWatch.app
           for p in today water move lift rest; do xcrun simctl terminate "$W" com.shanggang.app.watchkitapp || true; xcrun simctl launch "$W" com.shanggang.app.watchkitapp -sgDemo $p; sleep 12; xcrun simctl io "$W" screenshot ../shots/watch/$p.png; done; xcrun simctl shutdown "$W"
       - name: 像人一样点一遍
-        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[probe]') }}
+        if: ${{ !cancelled() }}
         timeout-minutes: 45
         run: |
           cd shanggang; DEV=$(cat ../dev.txt); xcrun simctl boot "$DEV" || true; xcrun simctl uninstall "$DEV" com.shanggang.app || true
