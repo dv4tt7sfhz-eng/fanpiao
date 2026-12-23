@@ -88,6 +88,10 @@ final class Walk: XCTestCase {
         press("提醒"); app.switches.element(boundBy: 1).tap(); allow(); snap("44-提醒"); tap("返回")
         press("Apple 健康"); tap("连上"); sleep(4); snap("45-健康"); tap("返回"); press("趋势"); see("这四周"); snap("46-趋势")
     }
+    // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
+    func testH_Gear() {
+        app.launch(); tap("我的"); press("AirPods"); see("点点头"); snap("50-耳机"); tap("返回"); press("Apple Watch"); see("也能记"); tap("返回"); press("放到桌面"); see("怎么放"); snap("51-桌面"); tap("返回")
+    }
     func testE_Import() {
         app.launch(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")
         let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.tap(); e.typeText("深蹲 4x8 60kg\n臀推 3x12\n怪动作 3x10"); tap("认一下")

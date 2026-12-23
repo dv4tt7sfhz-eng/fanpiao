@@ -30,10 +30,22 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > ../build.log 2>&1 || { grep -E "error:" ../build.log | sort -u | head -60; exit 1; }
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Shanggang.app Payload/ && zip -qry ../shanggang-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with: { name: "build-log${{ matrix.sfx }}", path: build.log, retention-days: 14 }
       - uses: actions/upload-artifact@v4
         with: { name: "shanggang-ipa${{ matrix.sfx }}", path: shanggang-unsigned.ipa, retention-days: 30 }
+      # 手表 App 单独编；编不过也不影响手机的安装包
+      - name: 编手表版，放进「带手表」的安装包
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          cd shanggang
+          xcodebuild -project Shanggang.xcodeproj -scheme ShanggangWatch -configuration Release -sdk watchos -destination 'generic/platform=watchOS' -derivedDataPath watchbuild \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > ../watch.log 2>&1 || { grep -E "error:" ../watch.log | sort -u | head -40; exit 1; }
+          mkdir -p Payload/Shanggang.app/Watch && cp -R watchbuild/Build/Products/Release-watchos/ShanggangWatch.app Payload/Shanggang.app/Watch/ && zip -qry ../shanggang-watch-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "shanggang-watch${{ matrix.sfx }}", path: "*watch*.*", retention-days: 30 }
       - name: 模拟器截图
         timeout-minutes: 55
         run: |
@@ -57,8 +69,18 @@ jobs:
           SE=$(xcrun simctl create 小屏 "iPhone SE (3rd generation)" 2>/dev/null || true); echo "小屏 $SE"
           if [ -n "$SE" ]; then xcrun simctl shutdown "$DEV"; xcrun simctl boot "$SE"; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$SE" -b; xcrun simctl install "$SE" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
             bash shots.sh "$SE" ../shots/se "today body me trend load person remind shots"; xcrun simctl shutdown "$SE"; fi
+      - name: 手表截图
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          cd shanggang; mkdir -p ../shots/watch
+          xcodebuild -project Shanggang.xcodeproj -scheme ShanggangWatch -configuration Debug -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' -derivedDataPath watchsim CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) build > ../watchsim.log 2>&1 || { grep -E "error:" ../watchsim.log | sort -u; exit 1; }
+          W=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k,v in d.items() if 'watchOS' in k for x in v];print(sorted(c,key=lambda t:t[0])[-1][1]['udid'] if c else '')"); echo "手表 $W"; test -n "$W"
+          xcrun simctl shutdown all || true; xcrun simctl boot "$W"; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$W" -b
+          xcrun simctl install "$W" watchsim/Build/Products/Debug-watchsimulator/ShanggangWatch.app
+          for p in today water move lift rest; do xcrun simctl terminate "$W" com.shanggang.app.watchkitapp || true; xcrun simctl launch "$W" com.shanggang.app.watchkitapp -sgDemo $p; sleep 12; xcrun simctl io "$W" screenshot ../shots/watch/$p.png; done; xcrun simctl shutdown "$W"
       - name: 像人一样点一遍
-        if: always()
+        if: ${{ !cancelled() }}
         timeout-minutes: 45
         run: |
           cd shanggang; DEV=$(cat ../dev.txt); xcrun simctl boot "$DEV" || true; xcrun simctl uninstall "$DEV" com.shanggang.app || true
@@ -68,5 +90,5 @@ jobs:
           mkdir -p ../shots/walk; xcrun xcresulttool export attachments --path ../walk.xcresult --output-path ../shots/walk || true
           cp ../walk.log ../shots/walk/log.txt; exit $R
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with: { name: "shots${{ matrix.sfx }}", path: shots, retention-days: 14 }

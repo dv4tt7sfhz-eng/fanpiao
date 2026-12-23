@@ -140,6 +140,13 @@ check(head(40) { t in (-25 * (1 - cos(2 * .pi * 0.35 * t)) / 2, 0) }.isEmpty, "�
 check(head(12) { t in (nods(t, 2, 2, 2, 22) + nods(t, 7, 2, 2, 22), 0) } == [.nod, .nod], "两组")
 for spm in [150.0, 165, 172, 180, 195] { var s = StepSense(); var g = SystemRandomNumberGenerator(); let f = spm / 60, A = 0.04 * pow(2 * Double.pi * f, 2) / 9.81; for i in 0..<250 { let t = Double(i) / 25; s.feed(A * cos(2 * .pi * f * t) + 0.25 * cos(4 * .pi * f * t) + Double.random(in: -0.15...0.15, using: &g), at: t) }; let r = s.now; check(r != nil && abs(r!.rate - spm) < 4 && abs(r!.bounce - 8) < 1.5, "步频 \(spm) → \(String(describing: r))") }
 var still = StepSense(); for i in 0..<250 { still.feed(Double.random(in: -0.03...0.03), at: Double(i) / 25) }; check(still.now == nil, "站着不动")
+// 撤回一组
+let un = Store(file: nil); un.clock = { now }; un.start(un.template("legs")!); check(!un.undoSet(), "没做过没得撤"); un.logSet(); now += 60; un.endRest(); un.go(1); un.logSet(); check(un.undoSet() && un.active!.index == 1 && un.active!.session.items[1].done.isEmpty && un.active!.restUntil == nil, "撤回最后那组"); check(un.undoSet() && un.active!.index == 0 && un.active!.session.setCount == 0, "再撤一组")
+var called = 0; un.changed = { called += 1 }; un.drink(250); check(called == 1, "改了会通知")
+// 小组件过了零点
+var sn = Snap(); sn.at = day(2026, 12, 23, 22); sn.ml = 900; sn.p = 50; sn.done = "臀腿"; sn.streak = 4; sn.week = [true, true, true, false, false, false, false]; sn.days = (0..<7).map { .init(key: Snap.key(day(2026, 12, 23 + $0)), name: "第\($0)天", line: "", look: "legs") }
+check(sn.on(day(2026, 12, 23, 23)) == sn, "同一天不变"); let s1 = sn.on(day(2026, 12, 24, 1)); check(s1.ml == 0 && s1.done == nil && s1.streak == 4 && s1.week[2] && s1.day(day(2026, 12, 24, 1))?.name == "第1天", "第二天"); check(sn.on(day(2026, 12, 28)).week.allSatisfy { !$0 } && sn.on(day(2026, 12, 28)).streak == 0, "下周一"); check(!sn.on(day(2027, 1, 20)).week.contains(true) && sn.day(day(2027, 1, 20)) == nil, "很久没开")
+let wd = WristData(snap: sn, lifts: [.init(id: "squat", name: "深蹲", sets: 4, reps: 8, kg: 60, done: 4)], train: true); check(try! JSONDecoder().decode(WristData.self, from: JSONEncoder().encode(wd)) == wd && wd.lifts[0].full, "手表数据")
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

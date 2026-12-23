@@ -15,6 +15,7 @@ enum Planned: Hashable {
     @ObservationIgnored private let file: URL?
     @ObservationIgnored var clock: () -> Date = { Date() }
     @ObservationIgnored private(set) var broken = false
+    @ObservationIgnored var changed: (() -> Void)?       // 改了数据：小组件和手表也要跟着变
 
     init(file: URL?) {
         self.file = file
@@ -31,6 +32,7 @@ enum Planned: Hashable {
     // 先改副本再放回去：改的时候还要读别的数据，直接改会闪退
     func change(_ f: (inout AppData) -> Void) { var d = data; f(&d); data = d; save() }
     func save() {
+        changed?()
         guard let file, let d = try? Self.encoder.encode(data) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? d.write(to: file, options: .atomic)
@@ -126,6 +128,11 @@ enum Planned: Hashable {
             }
         }
         return rest
+    }
+    // 刚记的那组不算，撤回来
+    @discardableResult func undoSet() -> Bool {
+        guard let a = data.active, let i = a.session.items.indices.filter({ !a.session.items[$0].done.isEmpty }).max(by: { a.session.items[$0].done.last!.at < a.session.items[$1].done.last!.at }) else { return false }
+        edit { $0.session.items[i].done.removeLast(); $0.index = i; $0.restUntil = nil }; return true
     }
     func moreRest(_ s: Double) { edit { a in if let u = a.restUntil { a.restUntil = u.addingTimeInterval(s); a.restTotal = max(a.restTotal, u.addingTimeInterval(s).timeIntervalSince(self.clock())) } } }
     func endRest() { edit { $0.restUntil = nil } }
@@ -256,10 +263,10 @@ enum Planned: Hashable {
     }
     func editCardio(_ f: (inout ActiveCardio) -> Void) { change { if $0.cardio != nil { f(&$0.cardio!) } } }
     func cancelCardio() { change { $0.cardio = nil } }
-    @discardableResult func finishCardio(km: Double?, effort: Int?) -> Session? {
+    @discardableResult func finishCardio(km: Double?, effort: Int?, cadence: Double? = nil, hr: Double? = nil, top: Double? = nil) -> Session? {
         guard let a = data.cardio else { return nil }
         let n = clock(), min = a.elapsed(n) / 60
-        let s = Session(name: a.name, look: a.photo, start: a.start, end: n, run: RunLog(km: km ?? a.km, minutes: min, kind: a.kind, splits: a.splits.isEmpty ? nil : a.splits), effort: effort)
+        let s = Session(name: a.name, look: a.photo, start: a.start, end: n, run: RunLog(km: km ?? a.km, minutes: min, kind: a.kind, splits: a.splits.isEmpty ? nil : a.splits, cadence: cadence, hr: hr, top: top), effort: effort)
         change { $0.sessions.append(s); $0.cardio = nil }
         return s
     }

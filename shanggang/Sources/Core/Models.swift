@@ -74,6 +74,9 @@ struct RunLog: Codable, Hashable {
     var minutes: Double
     var kind: CardioKind?          // 1.0 存的没有这一项，当成跑步
     var splits: [Double]?          // 每公里用了几秒
+    var cadence: Double?           // 每分钟几步（耳机数的）
+    var hr: Double?                // 平均心率、最高心率
+    var top: Double?
     var type: CardioKind { kind ?? .run }
 }
 struct Phase: Codable, Hashable {
@@ -149,6 +152,7 @@ struct Settings: Codable, Hashable {
     var voice = true               // 有氧课用说话来提醒
     var sundayFirst = false        // 日历从周日开始
     var health = false             // 连了 Apple 健康
+    var nod = false                // AirPods 点头记组
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), z = Settings()
@@ -162,6 +166,7 @@ struct Settings: Codable, Hashable {
         voice = try c.decodeIfPresent(Bool.self, forKey: .voice) ?? z.voice
         sundayFirst = try c.decodeIfPresent(Bool.self, forKey: .sundayFirst) ?? z.sundayFirst
         health = try c.decodeIfPresent(Bool.self, forKey: .health) ?? z.health
+        nod = try c.decodeIfPresent(Bool.self, forKey: .nod) ?? z.nod
     }
 }
 

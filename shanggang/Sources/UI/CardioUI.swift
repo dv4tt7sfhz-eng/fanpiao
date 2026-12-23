@@ -136,8 +136,12 @@ struct CardioRunPage: View {
             UIApplication.shared.isIdleTimerDisabled = true
             guard tracker == nil, let a = store.data.cardio else { return }
             let t = Tracker(store); t.start(fresh: a.elapsed(store.clock()) < 3); tracker = t
+            if a.kind == .run || a.kind == .walk { Buds.shared.start(.run) }; Heart.shared.start(a.kind, outdoors: a.outdoors, store); Live.cardio(store, km: t.km)
         }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; tracker?.stop() }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; tracker?.stop(); Buds.shared.stop(); Heart.shared.stop(); Live.end() }
+        .onChange(of: store.data.cardio?.pausedAt) { _, _ in if let t = tracker { Live.cardio(store, km: t.km) } }
+        .onChange(of: store.data.cardio?.phase) { _, _ in if let t = tracker { Live.cardio(store, km: t.km) } }
+        .onChange(of: Int((tracker?.km ?? 0) * 10)) { _, _ in if let t = tracker { Live.cardio(store, km: t.km) } }
         .onChange(of: phase) { _, p in if p == .background, let a = store.data.cardio { CardioNotice.plan(a, now: store.clock()) } else if p == .active { CardioNotice.cancel() } }
     }
     private func page(_ a: ActiveCardio, _ t: Tracker) -> some View {
@@ -145,7 +149,7 @@ struct CardioRunPage: View {
             Backdrop(name: photo(a.photo), stops: [stop(0.45, 0), stop(0.12, 0.14), stop(0.4, 0.3), stop(0.93, 0.5), stop(1, 0.62)])
             VStack(spacing: 0) {
                 HStack {
-                    Text(a.name).font(.system(size: 17, weight: .medium)); Spacer()
+                    Text(a.name).font(.system(size: 17, weight: .medium)); MusicButton(); Spacer()
                     if a.outdoors { Text(t.gps == .good ? "定位好了" : t.gps == .denied ? "没开定位，不算距离" : "正在找定位").font(.system(size: 15)).foregroundStyle(t.gps == .good ? Color.soft : Color.tired) }
                 }.frame(height: 44)
                 Spacer()
@@ -164,6 +168,7 @@ struct CardioRunPage: View {
                             if t.course != nil { stat("用了", clockText(e)) }
                             if a.outdoors { stat("公里", String(format: "%.2f", t.km)); stat("每公里", t.km > 0.05 ? clockText(e / t.km) : "0:00") }
                         }.padding(.top, 30)
+                        extra(store.zones)
                     }
                 }
                 Spacer()
@@ -178,6 +183,17 @@ struct CardioRunPage: View {
             Button("结束，记下来") { if a.pausedAt == nil { t.pause() }; saving = true }
             Button("不记了，直接丢掉", role: .destructive) { t.stop(); store.cancelCardio(); dismiss() }
             Button("接着来", role: .cancel) {}
+        }
+    }
+    // 耳机和手表量的：步频、上下晃、心率
+    @ViewBuilder private func extra(_ z: [Vital.Zone]) -> some View {
+        let b = Buds.shared, h = Heart.shared.now
+        if b.rate != nil || h != nil {
+            HStack(alignment: .top, spacing: 0) {
+                if let h { stat(z.last { Int(h) >= $0.lo }?.name ?? "心率", whole(h)) }
+                if let r = b.rate { stat("步每分钟", whole(r)) }
+                if let c = b.bounce { stat("厘米上下晃", String(format: "%.1f", c)) }
+            }.padding(.top, 16)
         }
     }
     private func with(_ a: ActiveCardio, _ km: Double) -> ActiveCardio { var x = a; x.km = km; return x }
@@ -236,7 +252,7 @@ struct CardioDone: View {
                 if a.kind.hasDistance, !a.outdoors || km < 0.05 { StepRow(title: "大约几公里（可以不填）", value: Engine.num(km), minus: { km = max(0, km - 0.5) }, plus: { km = min(200, km + 0.5) }).padding(.top, 6) }
                 Text("这次感觉怎么样").font(.system(size: 17, weight: .bold)).padding(.top, 18).padding(.bottom, 10)
                 EffortPick(value: $effort)
-                BigButton(title: "记下来", height: 64) { store.finishCardio(km: km, effort: effort); close() }.padding(.top, 22)
+                BigButton(title: "记下来", height: 64) { store.finishCardio(km: km, effort: effort, cadence: Buds.shared.average, hr: Heart.shared.average, top: Heart.shared.top); close() }.padding(.top, 22)
             }.padding(.horizontal, 24).padding(.bottom, 16)
         }.onAppear { end = store.clock(); if a.pausedAt == nil { let n = end; store.editCardio { $0.pausedAt = n } } }
     }

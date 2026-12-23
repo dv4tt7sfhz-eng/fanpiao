@@ -12,6 +12,9 @@ struct TrainingPage: View {
     @State private var typing = false
     @State private var typed = ""
     @State private var tip = false
+    @State private var buds = Buds.shared
+    @State private var budsPage = false
+    @State private var flash = ""
 
     var body: some View {
         ZStack {
@@ -20,8 +23,12 @@ struct TrainingPage: View {
             else { Color.ink.ignoresSafeArea().onAppear { dismiss() } }
         }
         .foregroundStyle(Color.chalk).preferredColorScheme(.dark)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; listen(); Heart.shared.start(nil, outdoors: false, store) }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; buds.stop(); Heart.shared.stop(); if store.active == nil { Live.end() } }
+        .onChange(of: store.active, initial: true) { _, _ in Live.train(store) }
+        .onChange(of: store.data.settings.nod) { _, _ in listen() }
+        .sheet(isPresented: $budsPage, onDismiss: listen) { BudsPage(sheet: true) }
+        .overlay(alignment: .top) { if !flash.isEmpty { Text(flash).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 20).frame(height: 44).background(Color.chalk, in: Capsule()).padding(.top, 6).transition(.move(edge: .top).combined(with: .opacity)) } }
         // 歇够了：前台响一下震一下，后台由通知来提醒
         .task(id: store.active?.restUntil) {
             guard let u = store.active?.restUntil else { RestNotice.cancel(); return }
@@ -32,6 +39,23 @@ struct TrainingPage: View {
             if s > -2, phase == .active { Feel.restOver(store.data.settings) }
             withAnimation(.snappy) { over() }
         }
+    }
+    // 戴着 AirPods：连点两下头记一组，连摇两下头撤回
+    private func listen() {
+        guard store.data.settings.nod else { buds.stop(); return }
+        buds.stop()
+        buds.start(.sets) { k in
+            guard nav.finished == nil, let a = store.active, a.session.items.indices.contains(a.index), !list, !ending, fix == nil, !tip else { return }
+            let l = a.session.items[a.index]
+            if k == .shake { if store.undoSet() { Feel.tap(store.data.settings); tell("撤回了") }; return }
+            if a.restUntil != nil { return }                       // 歇着的时候点头不算，免得多记
+            if l.full { if let n = store.nextIndex { withAnimation(.snappy) { store.go(n) }; tell("下一个，" + (store.ex(a.session.items[n].ex)?.name ?? "")) }; return }
+            tell("第 \(l.done.count + 1) 组记好了"); log()
+        }
+    }
+    private func tell(_ s: String) {
+        if store.data.settings.voice { Voice.say(s) }
+        withAnimation(.snappy) { flash = s }; Task { try? await Task.sleep(for: .seconds(1.8)); withAnimation(.snappy) { if flash == s { flash = "" } } }
     }
     // 不歇了：这个动作做满了就直接去下一个
     private func over() {
@@ -56,10 +80,12 @@ struct TrainingPage: View {
                     HStack {
                         BackButton(label: "先回去，训练还留着") { dismiss() }
                         Spacer()
+                        MusicButton()
+                        Button { budsPage = true } label: { Image(systemName: "airpodspro").font(.system(size: 19)).foregroundStyle(store.data.settings.nod && buds.worn ? Color(hex: 0x42B873) : Color.chalk).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel("耳机，点头记组")
                         Button { list = true } label: {
-                            HStack(spacing: 6) { Text("第 \(a.index + 1) 个动作，共 \(a.session.items.count) 个"); Image(systemName: "list.bullet").font(.system(size: 14, weight: .semibold)) }
+                            HStack(spacing: 6) { Text("\(a.index + 1)/\(a.session.items.count)").font(.num(22)); Image(systemName: "list.bullet").font(.system(size: 16, weight: .semibold)) }
                                 .font(.system(size: 16, weight: .medium)).frame(height: 44)
-                        }.accessibilityHint("看全部动作")
+                        }.accessibilityLabel("第 \(a.index + 1) 个动作，共 \(a.session.items.count) 个").accessibilityHint("看全部动作")
                     }.padding(.leading, -12)
                     Spacer(minLength: 6).frame(maxHeight: small ? 20 : 92)
                     HStack(alignment: .firstTextBaseline) {

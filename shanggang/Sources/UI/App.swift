@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, snap, label, talk, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, snap, label, talk, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
 enum Tab: String, CaseIterable { case today = "今天", plan = "计划", eat = "吃喝", records = "记录", me = "我的" }
 enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
@@ -31,7 +31,9 @@ enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
             _store = State(initialValue: s)
         } else {
             let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            _store = State(initialValue: Store(file: dir.appendingPathComponent("上杠.json")))
+            let s = Store(file: dir.appendingPathComponent("上杠.json"))
+            s.changed = { [weak s] in Task { @MainActor in if let s { Desk.changed(s) } } }
+            _store = State(initialValue: s)
         }
     }
     var body: some Scene {
@@ -78,6 +80,9 @@ struct Root: View {
                         case .remind: RemindPage()
                         case .shots: ShotsPage()
                         case .memos: MemosPage()
+                        case .buds: BudsPage()
+                        case .watch: WatchPage()
+                        case .desk: DeskPage()
                         case .ai: AISetupPage()
                         }
                     }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden()
@@ -87,10 +92,12 @@ struct Root: View {
         }
         .fullScreenCover(isPresented: $nav.training) { TrainingPage() }
         .onAppear(perform: jump)
+        .onOpenURL { Desk.open($0, nav) }
         // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
         .onChange(of: phase, initial: true) { _, p in
             guard p != .inactive else { return }
             Notices.sync(store)
+            if !ProcessInfo.processInfo.arguments.contains("-sgDemo") { Wrist.shared.start(store); Desk.take(store); Desk.flush(store) }
             if store.data.settings.health {
                 let id = p == .background ? UIApplication.shared.beginBackgroundTask() : .invalid
                 Task { await Health.shared.sync(store); if id != .invalid { UIApplication.shared.endBackgroundTask(id) } }
@@ -137,6 +144,9 @@ struct Root: View {
         case "health", "healthmore": nav.path = [.health]
         case "nohealth": store.change { $0.settings.health = false }; nav.path = [.health]
         case "remind": nav.path = [.remind]
+        case "buds": nav.path = [.buds]
+        case "watch": nav.path = [.watch]
+        case "desk": nav.path = [.desk]
         case "shots": nav.path = [.shots]
         case "template", "edit": nav.path = [.template("legs")]
         case "library": nav.path = [.library]

@@ -130,6 +130,8 @@ struct SessionPage: View {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) { Text(Engine.num((r.km * 100).rounded() / 100)).font(.num(88)); Text("公里").font(.system(size: 20, weight: .medium)) }
                                 Text("每公里 \(spoken(r.minutes * 60 / r.km))").font(.system(size: 18)).foregroundStyle(Color.soft)
                             }
+                            let more = [r.hr.map { "平均心率 \(whole($0))" }, r.top.map { "最高 \(whole($0))" }, r.cadence.map { "一分钟 \(whole($0)) 步" }].compactMap { $0 }
+                            if !more.isEmpty { Text(more.joined(separator: "，")).font(.system(size: 17)).foregroundStyle(Color.soft).padding(.top, 4) }
                             if let sp = r.splits, !sp.isEmpty {
                                 let slow = sp.max() ?? 1
                                 VStack(spacing: 0) { ForEach(sp.indices, id: \.self) { i in
