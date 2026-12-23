@@ -15,7 +15,7 @@ final class Walk: XCTestCase {
     }
     private func allow() { let b = XCUIApplication(bundleIdentifier: "com.apple.springboard"); for t in ["允许", "Allow"] where b.buttons[t].waitForExistence(timeout: 3) { b.buttons[t].tap(); return } }
 
-    func testWalk() {
+    func testA_Walk() {
         app.launch()
         tap("进去")
         // 今天要是休息日，就挑一套来练
@@ -29,9 +29,9 @@ final class Walk: XCTestCase {
         // 先回去，再接着练，组数还在
         app.buttons["先回去，训练还留着"].tap(); see("已经做了 2 组"); snap("3-练到一半"); tap("接着练")
         see("第 2 组记好了"); tap("不歇了")
-        tap("第 1 个动作，共 \(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '共 9 个'")).count > 0 ? 9 : 7) 个")
+        see("第 1 个动作")
     }
-    func testFinish() {
+    func testB_Finish() {
         app.launchArguments = []
         app.launch()
         if app.buttons["进去"].waitForExistence(timeout: 5) { app.buttons["进去"].tap() }

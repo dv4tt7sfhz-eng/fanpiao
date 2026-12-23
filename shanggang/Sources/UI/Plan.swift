@@ -41,12 +41,12 @@ struct PlanPage: View {
     }
     @ViewBuilder private func row(_ d: Int) -> some View {
         let t = store.template(store.data.week[d]), now = d == store.today
-        let did = d <= store.today && store.finished(on: store.dateOf(weekday: d)) != nil
-        let dim = t == nil || (did && !now)
+        let done = d <= store.today ? store.finished(on: store.dateOf(weekday: d)) : nil, did = done != nil
+        let dim = (t == nil || did) && !now
         let color: Color = now ? .ink : dim ? Color(hex: 0x9AA3AB) : .chalk
         let label = HStack(spacing: 0) {
             Text(Engine.dayNames[d]).frame(width: 62, alignment: .leading)
-            Text(t?.name ?? "休息").fontWeight(.bold)
+            Text(editing ? t?.name ?? "休息" : done?.name ?? t?.name ?? "休息").fontWeight(.bold)
             Spacer()
             if editing { Image(systemName: "chevron.up.chevron.down").font(.system(size: 13, weight: .semibold)) }
             else { Text(did ? "练完了" : now ? "今天" : t.map { "\(store.items($0).count) 个动作" } ?? "").font(.system(size: 15)).foregroundStyle(now ? Color.ink : Color.mute) }
@@ -57,6 +57,7 @@ struct PlanPage: View {
                     ForEach(store.data.templates) { x in Button(x.name) { store.change { $0.week[d] = x.id } } }
                     Button("休息") { store.change { $0.week[d] = nil } }
                 } label: { label }
+            } else if let done { Button { nav.path.append(.session(done.id)) } label: { label }.buttonStyle(Press())
             } else if let t { Button { nav.path.append(.template(t.id)) } label: { label }.buttonStyle(Press()) } else { label }
         }.padding(.horizontal, -16)
     }
