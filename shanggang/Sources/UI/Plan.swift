@@ -107,7 +107,7 @@ struct TemplatePage: View {
     @State private var remove = false
     @State private var swap = false
     var body: some View {
-        if let t = store.template(id) { page(t) } else { Color.ink.ignoresSafeArea().onAppear { dismiss() } }
+        if let t = store.template(id) { page(t).onAppear { if ProcessInfo.processInfo.arguments.contains("edit") { name = t.name; editing = true } } } else { Color.ink.ignoresSafeArea().onAppear { dismiss() } }
     }
     private func page(_ t: Template) -> some View {
         let shown = editing ? t.items.filter { store.ex($0.ex) != nil } : store.items(t)
@@ -197,7 +197,7 @@ struct StepRow: View {
     var plus: () -> Void
     var body: some View {
         HStack(spacing: 10) {
-            Text(title).font(.system(size: 17)); Spacer()
+            Text(title).font(.system(size: 17)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 4)
             RoundButton(icon: "minus", label: "\(title)减少", w: 48, h: 44, action: minus)
             Text(value).font(.num(26)).frame(minWidth: 62).lineLimit(1).minimumScaleFactor(0.7).monospacedDigit()
             RoundButton(icon: "plus", label: "\(title)增加", w: 48, h: 44, action: plus)

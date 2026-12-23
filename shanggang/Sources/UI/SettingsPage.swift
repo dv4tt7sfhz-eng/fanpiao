@@ -23,7 +23,7 @@ struct SettingsPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("设置").font(.hei(42)).padding(.top, 6).padding(.bottom, 14)
-                    StepRow(title: "杠铃杆多重（公斤）", value: Engine.num(s.bar), minus: { set { $0.bar = max(5, $0.bar - 2.5) } }, plus: { set { $0.bar = min(30, $0.bar + 2.5) } })
+                    StepRow(title: "杆多重（公斤）", value: Engine.num(s.bar), minus: { set { $0.bar = max(5, $0.bar - 2.5) } }, plus: { set { $0.bar = min(30, $0.bar + 2.5) } })
                     toggle("声音", "拍手、铁片、歇够了的提示", \.sound)
                     toggle("震动", "记一组、歇够了的时候", \.buzz)
                     toggle("开场", "打开时先放一次拍镁粉", \.opening)

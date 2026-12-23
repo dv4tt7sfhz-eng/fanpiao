@@ -70,7 +70,7 @@ struct TodayPage: View {
         return "先做\(e.name)，从 \(Engine.num(k)) 公斤开始"
     }
     private func title(_ s: String) -> some View {
-        Text(s).font(.hei(s.count <= 2 ? 92 : s.count == 3 ? 84 : 66)).kerning(-2).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, 4)
+        Text(s).font(.hei(s.count <= 2 ? 92 : s.count == 3 ? 84 : 66)).kerning(-2).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, s.count <= 3 ? -14 : -6)
     }
     private func line(_ s: String) -> some View { Text(s).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(3).padding(.top, 2) }
 
@@ -94,7 +94,7 @@ struct NextCard: View {
         Color.slate.frame(height: 84).overlay {
             GeometryReader { g in
                 Image(photo(look)).resizable().scaledToFill().frame(width: g.size.width * 1.3).brightness(0.09).contrast(1.15)
-                    .offset(x: -g.size.width * 0.15, y: look == "legs" ? -g.size.width * 0.18 : -g.size.width * 0.12)
+                    .offset(x: -g.size.width * 0.15, y: -g.size.width * (look == "legs" ? 0.18 : look == "push" ? 0.36 : 0.12))
             }
         }
         .overlay { LinearGradient(colors: [Color.ink.opacity(0), Color.ink.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.2), endPoint: .bottom) }

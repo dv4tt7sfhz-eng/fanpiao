@@ -185,7 +185,7 @@ struct RecoveryPage: View {
             let ago = x.last.map { $0 == 0 ? "今天刚练过" : $0 == 1 ? "昨天练过" : "\($0) 天前练过" } ?? "最近没练过"
             return x.days > 0 ? ("\(m.rawValue)再歇 \(x.days) 天", "\(ago)，还没长好，先别专门练它。") : ("\(m.rawValue)歇好了", "\(ago)，今天可以练。")
         }
-        let front = [Muscle.chest, .core].map { "\($0.rawValue)" + ((r[$0]?.days ?? 0) > 0 ? "还要歇 \(r[$0]!.days) 天" : "歇好了") }.joined(separator: "，")
+        let front = [Muscle.chest, .core].map { ($0 == .core ? "肚子" : $0.rawValue) + ((r[$0]?.days ?? 0) > 0 ? "还要歇 \(r[$0]!.days) 天" : "歇好了") }.joined(separator: "，")
         guard let t = fit.t else { return ("今天适合歇着", "大部分地方都刚练过。正面看不到的：\(front)。") }
         return ("今天适合练\(t.name)", (fit.tired.isEmpty ? "全身都歇好了。" : fit.tired.map(\.rawValue).joined(separator: "、") + "还没歇好，先放一放。") + "正面看不到的：\(front)。")
     }

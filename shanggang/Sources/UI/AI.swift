@@ -88,7 +88,7 @@ struct AIPlanPage: View {
             }.padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 12).background(Color.ink.ignoresSafeArea())
         }
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-        .onAppear { ai = AI.ready(store.data.settings); if avoid == nil { avoid = store.data.avoid } }.onDisappear { job?.cancel() }
+        .onAppear { ai = AI.ready(store.data.settings); if avoid == nil { avoid = store.data.avoid }; if ProcessInfo.processInfo.arguments.contains("aidone") { avoid = .knee; draft = rules() } }.onDisappear { job?.cancel() }
     }
     private var ask: some View {
         VStack(alignment: .leading, spacing: 0) {

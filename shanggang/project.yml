@@ -40,3 +40,19 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGNING_ALLOWED: NO
+  ShanggangUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: Shanggang}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shanggang.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  Shanggang:
+    build: { targets: { Shanggang: all } }
+  Walk:
+    build: { targets: { Shanggang: all, ShanggangUITests: [test] } }
+    test: { targets: [ShanggangUITests] }

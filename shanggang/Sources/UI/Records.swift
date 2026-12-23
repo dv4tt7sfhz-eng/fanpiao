@@ -53,7 +53,7 @@ struct SessionRow: View {
     @Environment(Store.self) private var store
     var body: some View {
         HStack(spacing: 14) {
-            Thumb(name: photo(s.look), size: 68, top: true)
+            Thumb(name: photo(s.look), size: 68, top: s.run == nil)
             VStack(alignment: .leading, spacing: 3) {
                 Text(s.name).font(.system(size: 18, weight: .bold))
                 Text("\(dayText(s.end, now: store.clock()))，\(s.run == nil ? "练" : "跑")了 \(s.minutes) 分钟" + (s.records.isEmpty ? "" : "，破了纪录")).font(.system(size: 15)).foregroundStyle(Color.mute)
@@ -115,7 +115,7 @@ struct SessionPage: View {
                                     Thumb(name: "gear-" + e.photo, size: 60)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(e.name + (s.records.contains(e.id) ? "，新纪录" : "")).font(.system(size: 18, weight: .bold))
-                                        Text(l.done.map { $0.kg == 0 ? "\($0.reps) \(e.seconds ? "秒" : "次")" : "\(Engine.num($0.kg)) × \($0.reps)" }.joined(separator: "，")).font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
+                                        Text(brief(l.done, e)).font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
                                     }
                                     Spacer(minLength: 0)
                                 }.padding(.vertical, 9)
@@ -129,6 +129,12 @@ struct SessionPage: View {
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
             .confirmationDialog("删掉这次记录？删了就找不回来。", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { dismiss(); store.removeSession(id) } }
     }
+}
+// 57.5 公斤：8、8、8、8 次
+func brief(_ d: [SetLog], _ e: Exercise) -> String {
+    var g: [(Double, [Int])] = []
+    for s in d { if let k = g.last?.0, k == s.kg { g[g.count - 1].1.append(s.reps) } else { g.append((s.kg, [s.reps])) } }
+    return g.map { ($0.0 == 0 ? "" : "\(Engine.num($0.0)) 公斤：") + $0.1.map(String.init).joined(separator: "、") + (e.seconds ? " 秒" : " 次") }.joined(separator: "\n")
 }
 struct RunSheet: View {
     @Environment(Store.self) private var store

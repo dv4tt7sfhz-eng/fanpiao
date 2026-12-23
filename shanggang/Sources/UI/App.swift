@@ -71,11 +71,11 @@ struct Root: View {
         switch a[i + 1] {
         case "plan": nav.tab = .plan
         case "records": nav.tab = .records
-        case "template": nav.path = [.template("legs")]
+        case "template", "edit": nav.path = [.template("legs")]
         case "library": nav.path = [.library]
         case "exercise": nav.path = [.library, .exercise("squat")]
         case "recovery": nav.path = [.recovery]
-        case "ai": nav.path = [.aiPlan]
+        case "ai", "aidone": nav.path = [.aiPlan]
         case "settings": nav.path = [.settings]
         case "session": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]
         case "rest": store.change { $0.week[2] = nil }
@@ -87,6 +87,7 @@ struct Root: View {
             if a[i + 1] == "finish" || a[i + 1] == "record" {
                 if a[i + 1] == "finish" { store.edit { $0.session.items[0].kg = 55 } }
                 for k in 0..<3 { store.go(k); for _ in 0..<4 { store.logSet() } }
+                nav.finished = store.finish()
             }
             if a[i + 1] == "resume" { store.logSet(); store.endRest() } else { nav.training = true }
         default: break

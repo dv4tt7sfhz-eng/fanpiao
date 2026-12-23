@@ -144,12 +144,11 @@ struct TrainingPage: View {
         HStack {
             RoundButton(icon: "minus", label: "少一点", action: minus)
             Spacer()
-            Button { tap?() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(value).font(.num(small ? 84 : 104)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(unit).font(.system(size: 20, weight: .medium))
-                }.frame(height: small ? 84 : 100)
-            }.buttonStyle(.plain).disabled(tap == nil).accessibilityLabel("\(value) \(unit)").accessibilityHint(tap == nil ? "" : "点一下直接输入")
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(value).font(.num(small ? 84 : 104)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                Text(unit).font(.system(size: 20, weight: .medium))
+            }.frame(height: small ? 84 : 100).contentShape(Rectangle()).onTapGesture { tap?() }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(value) \(unit)").accessibilityHint(tap == nil ? "" : "点一下直接输入").accessibilityAddTraits(tap == nil ? [] : .isButton)
             Spacer()
             RoundButton(icon: "plus", label: "多一点", action: plus)
         }
@@ -170,14 +169,14 @@ struct TrainingPage: View {
             let p = Engine.plates(l.kg, bar: store.data.settings.bar)
             VStack(spacing: 8) {
                 BarbellView(plates: p.side, h: h).padding(.horizontal, -24)
-                Text(plateText(l.kg, p)).font(.system(size: 16)).foregroundStyle(Color(hex: 0xC3C9CD)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                Text(plateText(l.kg, p)).font(.system(size: 16)).foregroundStyle(Color(hex: 0xC3C9CD)).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             }
         case .dumbbell:
             VStack(spacing: 8) { DumbbellView(kg: l.kg).frame(height: h); caption(e.id == "sumo" || e.id == "overhead" ? "两手一起拿一个" : e.perSide ? "每只的重量，一边做完换另一边" : "每只的重量") }
         case .machine:
             VStack(spacing: 8) { StackView(kg: l.kg, step: max(1, e.step)).frame(height: h); caption("插销插到这个重量") }
         case .body:
-            VStack(spacing: 8) { Image("gear-" + e.photo).resizable().scaledToFill().frame(width: h * 1.5, height: h).clipShape(RoundedRectangle(cornerRadius: 14)); caption(e.seconds ? "撑住，腰一塌就停" : "用自己的体重") }.frame(maxWidth: .infinity)
+            VStack(spacing: 8) { Image("gear-" + e.photo).resizable().scaledToFill().frame(width: h * 1.5, height: h, alignment: e.photo == "pull" ? .top : .center).clipShape(RoundedRectangle(cornerRadius: 14)); caption(e.seconds ? "撑住，腰一塌就停" : "用自己的体重") }.frame(maxWidth: .infinity)
         }
     }
     private func caption(_ s: String) -> some View { Text(s).font(.system(size: 16)).foregroundStyle(Color(hex: 0xC3C9CD)).frame(maxWidth: .infinity) }
