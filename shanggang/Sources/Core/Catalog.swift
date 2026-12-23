@@ -1,6 +1,6 @@
 import Foundation
 
-// 动作库和三套现成的训练。照片只有 9 张器材，所以只收得到照片的动作。
+// 动作库和三套现成的训练。照片按器材分，只收有照片的动作。
 enum Catalog {
     static let all: [Exercise] = [
         // 腿、臀
@@ -26,7 +26,7 @@ enum Catalog {
               how: ["两脚站得比肩宽很多，脚尖朝外。", "两手一起拿一个哑铃，垂在两腿中间。", "直着往下蹲，再站起来，在上面夹一下屁股。"]),
         .init(id: "calf", name: "杠铃提踵", part: .leg, what: "小腿", main: [.leg], gear: .barbell, photo: "rack", start: 20, step: 5, stress: [.waist],
               how: ["扛着杠铃站直，前脚掌踩稳。", "脚跟尽量抬高，停一秒。", "慢慢放下。"]),
-        .init(id: "bridge", name: "臀桥", part: .leg, what: "臀", main: [.glute], gear: .body, photo: "gym", start: 0, step: 0,
+        .init(id: "bridge", name: "臀桥", part: .leg, what: "臀", main: [.glute], gear: .body, photo: "mat", start: 0, step: 0,
               how: ["躺在垫子上，膝盖弯起来，脚踩地。", "把屁股顶起来，夹紧停一秒。", "慢慢放下，屁股快碰到地就再顶。"]),
         // 胸
         .init(id: "bench", name: "卧推", part: .chest, what: "胸、手臂后侧", main: [.chest], also: [.arm, .shoulder], gear: .barbell, photo: "bench", start: 20, step: 2.5,
@@ -37,7 +37,7 @@ enum Catalog {
               how: ["躺在平凳上，哑铃举在胸口上面。", "慢慢往下放，放到大臂和凳子差不多平。", "往上往里推，两个哑铃不要撞。"]),
         .init(id: "fly", name: "哑铃飞鸟", part: .chest, what: "胸", main: [.chest], gear: .dumbbell, photo: "db", start: 5, step: 1, stress: [.shoulder],
               how: ["躺着，手臂微微弯，像抱着一棵大树。", "两手往两边打开，感到胸拉开就停。", "用胸的力抱回来。这个动作不用重。"]),
-        .init(id: "pushup", name: "俯卧撑", part: .chest, what: "胸、手臂后侧", main: [.chest], also: [.arm, .core], gear: .body, photo: "gym", start: 0, step: 0,
+        .init(id: "pushup", name: "俯卧撑", part: .chest, what: "胸、手臂后侧", main: [.chest], also: [.arm, .core], gear: .body, photo: "push", start: 0, step: 0,
               how: ["手比肩宽一点，身体从头到脚一条直线。", "往下放到胸快碰到地。", "推起来，肚子一直绷紧，腰不要塌。"]),
         // 背
         .init(id: "pullup", name: "引体向上", part: .back, what: "背、手臂前侧", main: [.back], also: [.arm], gear: .body, photo: "pull", start: 0, step: 2.5,
@@ -75,10 +75,27 @@ enum Catalog {
         // 腹
         .init(id: "legraise", name: "悬垂举腿", part: .core, what: "肚子", main: [.core], gear: .body, photo: "pull", start: 0, step: 0,
               how: ["抓住单杠挂着，身体不要晃。", "用肚子的力把腿抬起来，抬到和地面差不多平。", "慢慢放下。太难就先弯着膝盖抬。"]),
-        .init(id: "crunch", name: "卷腹", part: .core, what: "肚子", main: [.core], gear: .body, photo: "gym", start: 0, step: 0, stress: [.waist],
+        .init(id: "crunch", name: "卷腹", part: .core, what: "肚子", main: [.core], gear: .body, photo: "mat", start: 0, step: 0, stress: [.waist],
               how: ["躺在垫子上，膝盖弯起来。", "用肚子的力把肩膀卷离地面，腰还贴着地。", "慢慢放下，手不要拉脖子。"]),
-        .init(id: "plank", name: "平板支撑", part: .core, what: "肚子、腰", main: [.core], gear: .body, seconds: true, photo: "gym", start: 0, step: 0,
-              how: ["小臂撑地，手肘在肩膀正下面。", "从头到脚一条直线，肚子和屁股绷紧。", "正常呼吸，腰一塌就停。"])
+        .init(id: "plank", name: "平板支撑", part: .core, what: "肚子、腰", main: [.core], gear: .body, seconds: true, photo: "mat", start: 0, step: 0,
+              how: ["小臂撑地，手肘在肩膀正下面。", "从头到脚一条直线，肚子和屁股绷紧。", "正常呼吸，腰一塌就停。"]),
+        // 徒手：不用器械，宿舍里就能做
+        .init(id: "airsquat", name: "徒手深蹲", part: .leg, what: "大腿、臀", main: [.leg, .glute], gear: .body, photo: "mat", start: 0, step: 0, stress: [.knee],
+              how: ["两脚和肩一样宽，手放在胸前。", "屁股往后往下坐，蹲到大腿和地面差不多平。", "站起来，膝盖对着脚尖。"]),
+        .init(id: "bwlunge", name: "徒手弓步蹲", part: .leg, what: "大腿、臀", main: [.leg, .glute], gear: .body, perSide: true, photo: "mat", start: 0, step: 0, stress: [.knee],
+              how: ["往前迈一大步。", "直着往下蹲，后面的膝盖快碰到地就停。", "前脚用力站回来，换另一边。"]),
+        .init(id: "narrowpush", name: "窄距俯卧撑", part: .arm, what: "手臂后侧、胸", main: [.arm, .chest], gear: .body, photo: "push", start: 0, step: 0,
+              how: ["手和肩一样宽，手肘贴近身体。", "往下放到胸快碰到地。", "推起来。太难就把膝盖放在地上做。"]),
+        .init(id: "superman", name: "俯卧两头起", part: .back, what: "后背、臀", main: [.back], also: [.glute], gear: .body, photo: "mat", start: 0, step: 0, stress: [.waist],
+              how: ["趴在垫子上，手往前伸直。", "手和脚同时抬离地面一点点，停一秒。", "慢慢放下，不要猛地往上甩。"]),
+        .init(id: "climber", name: "登山跑", part: .core, what: "肚子、心肺", main: [.core], also: [.leg], gear: .body, seconds: true, photo: "push", start: 0, step: 0,
+              how: ["像俯卧撑一样撑好，手在肩膀正下面。", "两条腿轮流往胸前收，像在原地跑。", "屁股不要抬高，一直呼吸。"]),
+        .init(id: "burpee", name: "波比跳", part: .core, what: "全身、心肺", main: [.core, .leg], also: [.chest], gear: .body, photo: "push", start: 0, step: 0, stress: [.knee, .waist],
+              how: ["蹲下，手撑地，两脚往后跳成撑的姿势。", "两脚跳回来，站起来往上跳一下。", "落地要轻，膝盖微微弯。楼下有人就不跳，改成走回来。"]),
+        .init(id: "sideplank", name: "侧平板支撑", part: .core, what: "腰两边", main: [.core], gear: .body, seconds: true, perSide: true, photo: "mat", start: 0, step: 0, stress: [.shoulder],
+              how: ["侧躺，小臂撑地，手肘在肩膀正下面。", "把腰抬起来，从头到脚一条直线。", "撑到时间换另一边。"]),
+        .init(id: "liftleg", name: "仰卧抬腿", part: .core, what: "肚子下面", main: [.core], gear: .body, photo: "mat", start: 0, step: 0, stress: [.waist],
+              how: ["躺平，手放在屁股两边。", "两腿并拢抬起来，抬到和地面垂直。", "慢慢放下，脚不要碰地。腰一直贴着地。"])
     ]
     static let map = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 

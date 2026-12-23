@@ -64,7 +64,54 @@ struct ExLog: Codable, Identifiable, Hashable {
     var full: Bool { done.count >= sets }
 }
 
-struct RunLog: Codable, Hashable { var km: Double; var minutes: Double }
+// 有氧：种类、一段一段的课
+enum CardioKind: String, Codable, CaseIterable, Hashable {
+    case run = "跑步", walk = "走路", bike = "骑车", rope = "跳绳", stairs = "爬楼"
+    var hasDistance: Bool { self == .run || self == .walk || self == .bike }
+}
+struct RunLog: Codable, Hashable {
+    var km: Double
+    var minutes: Double
+    var kind: CardioKind?          // 1.0 存的没有这一项，当成跑步
+    var splits: [Double]?          // 每公里用了几秒
+    var type: CardioKind { kind ?? .run }
+}
+struct Phase: Codable, Hashable {
+    var name: String
+    var seconds: Double = 0
+    var km: Double = 0             // 大于 0 就按距离算，不按时间
+    var level: Int                 // 1 轻松 2 适中 3 困难 4 竭尽全力
+}
+struct Course: Identifiable, Hashable {
+    var id: String
+    var name: String
+    var kind: CardioKind
+    var photo: String
+    var level: String
+    var effort: Int
+    var about: String
+    var phases: [Phase]
+    var minutes: Int { Int((phases.reduce(0) { $0 + ($1.km > 0 ? $1.km * 330 : $1.seconds) } / 60).rounded()) }
+    var isTest: Bool { phases.contains { $0.km > 0 } }
+}
+// 正在做的有氧：存下来，App 被关掉也能接着
+struct ActiveCardio: Codable, Hashable {
+    var course: String?
+    var name: String
+    var photo: String
+    var kind: CardioKind
+    var outdoors: Bool
+    var start: Date
+    var pausedAt: Date?
+    var paused: Double = 0
+    var km: Double = 0
+    var splits: [Double] = []
+    var phase = 0
+    var phaseAt: Double = 0        // 这一段从第几秒开始
+    var phaseKm: Double = 0        // 这一段从第几公里开始
+    func elapsed(_ now: Date) -> Double { max(0, (pausedAt ?? now).timeIntervalSince(start) - paused) }
+}
+struct Joined: Codable, Hashable { var id: String; var start: Date }
 
 struct Session: Codable, Identifiable, Hashable {
     var id = UUID()
@@ -76,6 +123,7 @@ struct Session: Codable, Identifiable, Hashable {
     var items: [ExLog] = []
     var run: RunLog?
     var records: [String] = [] // 破了纪录的动作
+    var effort: Int?           // 感觉：1 轻松 2 适中 3 困难 4 竭尽全力
     var minutes: Int { max(1, Int((end.timeIntervalSince(start) / 60).rounded())) }
     var setCount: Int { items.reduce(0) { $0 + $1.done.count } }
 }
@@ -96,6 +144,21 @@ struct Settings: Codable, Hashable {
     var aiName = ""
     var aiBase = ""
     var aiModel = ""
+    var voice = true               // 有氧课用说话来提醒
+    var sundayFirst = false        // 日历从周日开始
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self), z = Settings()
+        bar = try c.decodeIfPresent(Double.self, forKey: .bar) ?? z.bar
+        sound = try c.decodeIfPresent(Bool.self, forKey: .sound) ?? z.sound
+        buzz = try c.decodeIfPresent(Bool.self, forKey: .buzz) ?? z.buzz
+        opening = try c.decodeIfPresent(Bool.self, forKey: .opening) ?? z.opening
+        aiName = try c.decodeIfPresent(String.self, forKey: .aiName) ?? ""
+        aiBase = try c.decodeIfPresent(String.self, forKey: .aiBase) ?? ""
+        aiModel = try c.decodeIfPresent(String.self, forKey: .aiModel) ?? ""
+        voice = try c.decodeIfPresent(Bool.self, forKey: .voice) ?? z.voice
+        sundayFirst = try c.decodeIfPresent(Bool.self, forKey: .sundayFirst) ?? z.sundayFirst
+    }
 }
 
 struct AppData: Codable {
@@ -111,4 +174,31 @@ struct AppData: Codable {
     var active: Active?
     var custom: [Exercise] = []
     var settings = Settings()
+    var dates: [String: String] = [:]       // 只改某一天：2026-12-25 → 训练、课的编号，或者 rest
+    var liked: [String] = []                // 市场里收藏的
+    var program: Joined?                    // 正在跟的多周计划
+    var challenges: [Joined] = []
+    var cardio: ActiveCardio?
+    init() {}
+    // 以后加新东西，老版本存的数据也要读得出来：没有的就用默认值，有但是坏的才报错
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        entered = try c.decodeIfPresent(Bool.self, forKey: .entered) ?? false
+        templates = try c.decodeIfPresent([Template].self, forKey: .templates) ?? Catalog.templates
+        week = try c.decodeIfPresent([String?].self, forKey: .week) ?? Catalog.week
+        avoid = try c.decodeIfPresent(Joint.self, forKey: .avoid)
+        next = try c.decodeIfPresent([String: Double].self, forKey: .next) ?? [:]
+        fails = try c.decodeIfPresent([String: Int].self, forKey: .fails) ?? [:]
+        note = try c.decodeIfPresent([String: String].self, forKey: .note) ?? [:]
+        sessions = try c.decodeIfPresent([Session].self, forKey: .sessions) ?? []
+        active = try c.decodeIfPresent(Active.self, forKey: .active)
+        custom = try c.decodeIfPresent([Exercise].self, forKey: .custom) ?? []
+        settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
+        dates = try c.decodeIfPresent([String: String].self, forKey: .dates) ?? [:]
+        liked = try c.decodeIfPresent([String].self, forKey: .liked) ?? []
+        program = try c.decodeIfPresent(Joined.self, forKey: .program)
+        challenges = try c.decodeIfPresent([Joined].self, forKey: .challenges) ?? []
+        cardio = try c.decodeIfPresent(ActiveCardio.self, forKey: .cardio)
+    }
 }

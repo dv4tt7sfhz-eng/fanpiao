@@ -366,11 +366,12 @@ struct FinishPage: View {
     var s: Session
     var close: () -> Void
     @Environment(Store.self) private var store
+    @State private var effort: Int?
     private var first: Exercise? { s.records.first.flatMap(store.ex) }
     var body: some View {
         let pr = !s.records.isEmpty
         ZStack(alignment: .bottomLeading) {
-            Backdrop(name: pr ? "record" : "done", video: pr ? "clip08" : "clip07", loop: false, sound: store.data.settings.sound, stops: [stop(0.25, 0), stop(0, 0.14), stop(0, 0.4), stop(0.86, 0.6), stop(1, 0.74)])
+            Backdrop(name: pr ? "record" : "done", video: pr ? "clip08" : "clip07", loop: false, sound: store.data.settings.sound, stops: [stop(0.25, 0), stop(0, 0.14), stop(0, 0.34), stop(0.88, 0.52), stop(1, 0.66)])
             VStack(alignment: .leading, spacing: 0) {
                 Text(pr ? "破纪录了" : "练完了").font(.hei(pr ? 72 : 84)).kerning(-2).lineLimit(1).minimumScaleFactor(0.6)
                 if let e = first, let l = s.items.first(where: { $0.ex == e.id }) {
@@ -378,7 +379,9 @@ struct FinishPage: View {
                 }
                 Text("\(s.name)，\(s.setCount) 组，用了 \(s.minutes) 分钟").font(.system(size: 17)).foregroundStyle(Color.soft).padding(.top, 6)
                 Text(nextTime).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(4).padding(.top, 4)
-                BigButton(title: "好了", height: 64, action: close).padding(.top, 26)
+                Text("这次感觉怎么样").font(.system(size: 17, weight: .bold)).padding(.top, 18).padding(.bottom, 10)
+                EffortPick(value: $effort).onChange(of: effort) { _, e in store.setEffort(s.id, e) }
+                BigButton(title: "好了", height: 64, action: close).padding(.top, 20)
             }.padding(.horizontal, 24).padding(.bottom, 16)
         }.background(Color.ink.ignoresSafeArea())
     }

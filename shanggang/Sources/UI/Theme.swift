@@ -82,7 +82,7 @@ struct Backdrop: View {
     var onEnd: (() -> Void)?
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, h = w * ratio
+            let w = g.size.width, h = w * (wide.contains(name) ? 1.5 : ratio)
             ZStack(alignment: .top) {
                 Color.ink
                 Image(name).resizable().scaledToFill().frame(width: w, height: h).clipped()
@@ -149,7 +149,10 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
 }
 
-func photo(_ look: String) -> String { ["legs", "push", "pull", "rest", "run"].contains(look) ? look : "legs" }
+let looks: Set<String> = ["legs", "push", "pull", "rest", "run", "arm", "shoulder", "stairs", "stretch", "pushup", "bike", "rope", "longroad", "interval", "morning", "night", "barbell"]
+func photo(_ look: String) -> String { looks.contains(look) ? look : "legs" }
+// 3:4 的照片，放大一点铺满上半屏
+let wide: Set<String> = ["run", "arm", "shoulder", "stairs", "stretch", "pushup", "bike", "rope", "longroad", "interval", "morning", "night"]
 func video(_ look: String) -> String? { ["legs": "clip02", "push": "clip03", "pull": "clip04", "rest": "clip05"][look] }
 func dayText(_ d: Date, now: Date) -> String {
     let n = Engine.days(d, now)

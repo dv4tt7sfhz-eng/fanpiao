@@ -47,9 +47,33 @@ final class Walk: XCTestCase {
         tap("记录"); see("最近练的"); snap("8-记录")
         tap("计划"); tap("恢复"); see("今天适合"); snap("9-恢复"); tap("返回")
         tap("动作库"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 5)); f.tap(); f.typeText("lat"); see("没有找到这个动作"); tap("清空"); tap("返回")
-        tap("让 AI 重排"); tap("5 天"); tap("膝盖"); tap("排好给我看"); see("排好了，练 5 天"); snap("10-排好"); tap("就用这个"); see("这周练 5 天"); see("现在避开会压到膝盖的动作"); snap("11-新计划")
+        tap("AI 重排"); tap("5 天"); tap("膝盖"); tap("排好给我看"); see("排好了，练 5 天"); snap("10-排好"); tap("就用这个"); see("这周练 5 天"); see("现在避开会压到膝盖的动作"); snap("11-新计划")
         // 关掉重开，都还在
         app.terminate(); app.launch()
         tap("计划"); see("这周练 5 天"); tap("记录"); see("最近练的"); snap("12-重开")
+    }
+    private func press(_ s: String, _ line: UInt = #line) {
+        let b = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 12), "找不到：\(s)", line: line)
+        for _ in 0..<8 where !b.isHittable { app.swipeUp(velocity: .slow) }
+        b.tap()
+    }
+    // 1.1：日历、市场、跟计划、有氧、导入
+    func testC_Plan() {
+        app.launch(); tap("计划"); tap("下一周"); see("下周练"); snap("20-下周"); tap("上一周")
+        tap("日历"); see("竭尽全力"); snap("21-日历")
+        tap("市场"); tap("多周计划"); press("从三公里到五公里"); see("第一周"); tap("收藏"); tap("跟着练"); tap("下周一开始"); see("天以后开始"); snap("22-跟计划")
+        tap("市场"); tap("收藏"); see("从三公里到五公里")
+        let f = app.textFields.firstMatch; f.tap(); f.typeText("宿舍"); press("宿舍徒手练全身"); see("徒手深蹲"); tap("加入我的训练"); see("已经加了"); snap("23-单次训练"); tap("返回")
+    }
+    func testD_Cardio() {
+        app.launch(); tap("计划"); tap("有氧"); see("直接开始"); press("跳绳十组"); see("脚离地"); snap("24-课"); tap("开始")
+        see("原地走热身"); tap("下一段"); see("跳，第 1 个"); snap("25-有氧中"); tap("暂停"); tap("结束"); tap("结束，记下来"); see("做完了"); tap("适中"); snap("26-有氧做完"); tap("记下来")
+        tap("返回"); tap("返回"); tap("记录"); see("跳绳十组"); snap("27-记录")
+    }
+    func testE_Import() {
+        app.launch(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")
+        let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.tap(); e.typeText("深蹲 4x8 60kg\n臀推 3x12\n怪动作 3x10"); tap("认一下")
+        see("认出了 2 个动作"); see("怪动作"); snap("28-导入"); tap("加进我的训练"); see("开始训练"); see("60"); snap("29-导入好了")
     }
 }

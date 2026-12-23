@@ -38,7 +38,7 @@ struct RecordsPage: View {
                     HStack {
                         Text("最近练的").font(.system(size: 15, weight: .medium)).foregroundStyle(Color(hex: 0xB4BBC0))
                         Spacer()
-                        Button("记一次跑步") { running = true }.font(.system(size: 15, weight: .medium)).frame(height: 44)
+                        Button("补记有氧") { running = true }.font(.system(size: 15, weight: .medium)).frame(height: 44)
                     }.padding(.top, 16)
                     ForEach(store.data.sessions.sorted { $0.end > $1.end }.prefix(30)) { s in
                         Button { nav.path.append(.session(s.id)) } label: { SessionRow(s: s) }.buttonStyle(Press())
@@ -53,10 +53,10 @@ struct SessionRow: View {
     @Environment(Store.self) private var store
     var body: some View {
         HStack(spacing: 14) {
-            Thumb(name: photo(s.look), size: 68, top: s.run == nil)
+            Cover(name: photo(s.look)).brightness(0.05).frame(width: 68, height: 68).clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 3) {
                 Text(s.name).font(.system(size: 18, weight: .bold))
-                Text("\(dayText(s.end, now: store.clock()))，\(s.run == nil ? "练" : "跑")了 \(s.minutes) 分钟" + (s.records.isEmpty ? "" : "，破了纪录")).font(.system(size: 15)).foregroundStyle(Color.mute)
+                Text("\(dayText(s.end, now: store.clock()))，\(s.run == nil ? "练" : s.run!.type == .run ? "跑" : "动")了 \(s.minutes) 分钟" + (s.records.isEmpty ? "" : "，破了纪录")).font(.system(size: 15)).foregroundStyle(Color.mute)
             }
             Spacer()
         }.frame(height: 80).contentShape(Rectangle())
@@ -102,13 +102,22 @@ struct SessionPage: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 110)
-                        Text(s.run == nil ? s.name : "跑步").font(.hei(56)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(s.name).font(.hei(s.name.count > 5 ? 42 : 56)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6)
                         Text("\(dayText(s.end, now: store.clock()))，用了 \(s.minutes) 分钟" + (s.run == nil ? "，\(s.setCount) 组" : "")).font(.system(size: 16)).foregroundStyle(Color.soft).padding(.bottom, 18)
                         if let r = s.run {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) { Text(Engine.num(r.km)).font(.num(88)); Text("公里").font(.system(size: 20, weight: .medium)) }
-                            let pace = Int((r.minutes * 60 / max(0.01, r.km)).rounded())
-                            Text("每公里 \(pace / 60) 分 \(pace % 60) 秒").font(.system(size: 18)).foregroundStyle(Color.soft)
+                            if r.km > 0 {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(Engine.num((r.km * 100).rounded() / 100)).font(.num(88)); Text("公里").font(.system(size: 20, weight: .medium)) }
+                                Text("每公里 \(spoken(r.minutes * 60 / r.km))").font(.system(size: 18)).foregroundStyle(Color.soft)
+                            }
+                            if let sp = r.splits, !sp.isEmpty {
+                                let slow = sp.max() ?? 1
+                                VStack(spacing: 0) { ForEach(sp.indices, id: \.self) { i in
+                                    HStack(spacing: 12) { Text("第 \(i + 1) 公里").font(.system(size: 16)).frame(width: 92, alignment: .leading); GeometryReader { g in Capsule().fill(Color.chalk.opacity(0.85)).frame(width: max(6, g.size.width * sp[i] / slow)).frame(maxHeight: .infinity) }.frame(height: 8); Text(clockText(sp[i])).font(.num(22)).frame(width: 56, alignment: .trailing) }.frame(height: 38)
+                                } }.padding(.top, 14)
+                            }
                         }
+                        Text("感觉怎么样").font(.system(size: 17, weight: .bold)).padding(.top, s.run == nil ? 0 : 18).padding(.bottom, 10)
+                        EffortPick(value: Binding(get: { s.effort }, set: { store.setEffort(s.id, $0) })).padding(.bottom, 14)
                         ForEach(s.items) { l in
                             if let e = store.ex(l.ex) {
                                 HStack(alignment: .top, spacing: 14) {
@@ -142,14 +151,16 @@ struct RunSheet: View {
     @State private var km = 5.0
     @State private var min = 30.0
     @State private var day = Date()
+    @State private var kind = CardioKind.run
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("记一次跑步").font(.hei(30))
-            StepRow(title: "跑了几公里", value: Engine.num(km), minus: { km = max(0.5, km - 0.5) }, plus: { km = Swift.min(100, km + 0.5) })
+            Text("补记有氧").font(.hei(30))
+            ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(CardioKind.allCases, id: \.self) { k in Chip(title: k.rawValue, on: kind == k) { kind = k } } }.padding(.horizontal, 24) }.scrollIndicators(.hidden).padding(.horizontal, -24).padding(.vertical, 6)
+            if kind.hasDistance { StepRow(title: "几公里", value: Engine.num(km), minus: { km = max(0, km - 0.5) }, plus: { km = Swift.min(200, km + 0.5) }) }
             StepRow(title: "用了几分钟", value: Engine.num(min), minus: { min = max(1, min - 1) }, plus: { min = Swift.min(900, min + 1) })
-            DatePicker("哪天跑的", selection: $day, in: ...store.clock(), displayedComponents: [.date]).font(.system(size: 17)).frame(height: 56).environment(\.locale, Locale(identifier: "zh_CN"))
+            DatePicker("哪天", selection: $day, in: ...store.clock(), displayedComponents: [.date]).font(.system(size: 17)).frame(height: 56).environment(\.locale, Locale(identifier: "zh_CN"))
             Spacer(minLength: 8)
-            BigButton(title: "记下来", height: 56) { store.addRun(km: km, minutes: min, on: day); dismiss() }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(390)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible).onAppear { day = store.clock() }
+            BigButton(title: "记下来", height: 56) { store.addRun(km: kind.hasDistance ? km : 0, minutes: min, on: day, kind: kind); dismiss() }
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(460)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible).onAppear { day = store.clock() }
     }
 }

@@ -33,8 +33,8 @@ for n in 3...6 { for g in Engine.Goal.allCases { let w = Engine.schedule(days: n
 let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sg-\(UUID())"); let f = dir.appendingPathComponent("上杠.json")
 var now = day(2026, 12, 23, 19)
 let s = Store(file: f); s.clock = { now }
-check(s.todayPlan?.id == "legs", "周三是臀腿"); check(s.upcoming(3).map { $0.t.id } == ["push", "pull", "legs"], "接下来"); check(s.trainingDays == 6, "6 天")
-s.start(s.todayPlan!); check(s.active?.session.items.count == 9, "9 个动作")
+check(s.todayPlan?.id == "legs", "周三是臀腿"); check(s.upcoming(3).map { $0.p.id } == ["push", "pull", "legs"], "接下来"); check(s.trainingDays == 6, "6 天")
+s.start(s.template(s.todayPlan!.id)!); check(s.active?.session.items.count == 9, "9 个动作")
 check(s.logSet(), "要歇"); check(s.active?.restUntil == now.addingTimeInterval(90), "歇 90 秒")
 s.moreRest(30); check(s.active?.restUntil == now.addingTimeInterval(120) && s.active?.restTotal == 120, "多歇")
 s.endRest(); now += 60
@@ -47,9 +47,9 @@ check(s.nextIndex == nil, "都做完了")
 let one = s.finish()!; check(one.setCount == 31, "31 组，得到 \(one.setCount)"); check(one.records.isEmpty, "第一次不算纪录"); check(s.active == nil, "收工"); check(s.kg("squat") == 22.5, "下次 22.5"); check(s.finished(on: now) != nil, "今天练完")
 var r = s.recovery; check(r[.leg]!.days == 3 && r[.glute]!.days == 3, "腿歇 3 天 \(r[.leg]!)"); check(r[.chest]!.days == 0, "胸没练"); check(s.fit.t?.id != "legs", "今天不再练腿")
 now = day(2026, 12, 26, 19); check(s.recovery[.leg]!.days == 0, "周六腿歇好"); check(s.fit.t?.id == "legs", "周六练腿")
-s.start(s.todayPlan!); s.logSet(); let two = s.finish()!; check(two.records == ["squat"], "破纪录 \(two.records)"); check(two.items.count == 1, "没做的不记")
+s.start(s.template(s.todayPlan!.id)!); s.logSet(); let two = s.finish()!; check(two.records == ["squat"], "破纪录 \(two.records)"); check(two.items.count == 1, "没做的不记")
 let c = Engine.curve(sq, s.data.sessions); check(c.points.map(\.v) == [20, 22.5], "曲线"); check(Engine.headline("深蹲", c.points, c.kind) == ("深蹲这几天", "多了 2.5 公斤"), "\(Engine.headline("深蹲", c.points, c.kind))")
-s.start(s.todayPlan!); check(s.finish() == nil && s.active == nil, "一组没做不存")
+s.start(s.template(s.todayPlan!.id)!); check(s.finish() == nil && s.active == nil, "一组没做不存")
 s.addRun(km: 5, minutes: 30, on: now); check(s.data.sessions.count == 3 && s.finished(on: day(2026, 12, 27)) == nil, "跑步")
 // 演示数据和设计稿对得上
 let demo = Store.demo(now: wed); let dc = Engine.curve(sq, demo.data.sessions); check(Engine.headline("深蹲", dc.points, dc.kind).0 == "深蹲三周", Engine.headline("深蹲", dc.points, dc.kind).0)
@@ -62,6 +62,34 @@ check(fails(okJSON, 4) != nil, "天数不对"); check(fails("不行", 3) != nil,
 s.apply(dft, avoid: nil); check(s.trainingDays == 3 && s.data.templates.count == 6, "用上 AI"); s.apply(dft, avoid: nil); check(s.data.templates.count == 6, "再用不重复")
 s.apply(WeekDraft(why: "", week: Engine.schedule(days: 4, goal: .all), made: [], byAI: false), avoid: .knee); check(s.items(s.template("legs")!).allSatisfy { !Catalog.map[$0.ex]!.stress.contains(.knee) }, "避开膝盖")
 check(!AIPlan.prompt(days: 4, goal: .leg, avoid: .knee, words: "", sessions: s.data.sessions, all: Catalog.all, now: now).contains("squat=深蹲"), "提示词里没有深蹲")
+// ===== 1.1：老数据、日历、有氧、市场、导入 =====
+let old = Store(file: URL(fileURLWithPath: CommandLine.arguments[1])); check(!old.broken, "1.0.0 的数据读得出来"); check(old.data.sessions.count == 13 && old.active?.session.items[0].done.count == 1 && old.data.avoid == .knee && old.data.custom.count == 1 && old.data.settings.aiModel == "x" && old.data.settings.voice && old.data.next["squat"] == 60, "老数据一样都不少 \(old.data.sessions.count)")
+for c in Cardio.all { check(!c.phases.isEmpty && c.phases.allSatisfy { ($0.seconds > 0) != ($0.km > 0) && (1...4).contains($0.level) }, c.name) }
+check(Set(Cardio.all.map(\.id)).count == Cardio.all.count, "课编号"); check(Cardio.map["r-fartlek"]!.minutes == 33 && Cardio.map["r-60"]!.minutes == 60, "分钟 \(Cardio.map["r-fartlek"]!.minutes)")
+for x in Market.singles { check(x.items.count >= 5 && x.items.allSatisfy { Catalog.map[$0.ex] != nil }, x.name); print(x.name, Engine.minutes(x.items) { Catalog.map[$0] }, "分钟") }
+for g in Market.programs { check(g.weeks.allSatisfy { $0.count == 7 }, g.name); for w in g.weeks { for id in w.compactMap({ $0 }) { check(Market.map[id] != nil || Cardio.map[id] != nil || Catalog.templates.contains { $0.id == id }, "\(g.name) 里的 \(id)") } }; print(g.name, g.weeks.count, "周，每周", g.perWeek) }
+check(Catalog.map["bridge"]!.photo == "mat" && Catalog.map["pushup"]!.photo == "push", "照片")
+now = day(2026, 12, 23, 19)
+let p = Store(file: nil); p.clock = { now }
+check(p.trainingDays == 6 && p.plan(on: day(2026, 12, 21)) == nil, "每周安排"); p.set("r-60", on: day(2026, 12, 27)); check(p.plan(on: day(2026, 12, 27))?.name == "长慢跑一小时" && p.plan(on: day(2027, 1, 3))?.id == "push", "只改一天"); p.set(nil, on: now); check(p.todayPlan == nil && p.trainingDays == 5, "今天改成休息")
+p.set("legs", every: 2); check(p.todayPlan?.id == "legs", "每周改了就盖掉"); check(p.plan(on: day(2026, 12, 27))?.id == "r-60", "别的日子不动"); p.unset(on: day(2026, 12, 27)); check(p.plan(on: day(2026, 12, 27))?.id == "push", "改回去")
+check(Store.key(p.week(-1)[0]) == "2026-12-14" && Store.key(p.week(1)[6]) == "2027-01-03" && Store.key(p.nextMonday) == "2026-12-28", "上周下周")
+let g3 = Market.programs.first { $0.id == "g-3to5" }!; p.follow(g3, from: p.nextMonday); check(p.plan(on: day(2026, 12, 28))?.id == "r-wake" && p.plan(on: day(2026, 12, 29)) == nil && p.plan(on: day(2027, 2, 7))?.id == "r-5k", "跟计划"); check(p.following?.week == 1, "第一周"); now = day(2027, 1, 6); check(p.following?.week == 2 && p.following?.done == false, "第二周"); now = day(2027, 2, 8); check(p.following?.done == true, "跟完了"); now = day(2026, 12, 23, 19); p.unfollow(); check(p.plan(on: day(2026, 12, 28)) == nil, "不跟了")
+p.follow(Market.programs.first { $0.id == "g-ul4" }!, from: p.nextMonday); check(p.template("m-upA") != nil && p.template("m-squat") != nil, "用到的训练加进来"); p.unfollow()
+// 有氧
+p.startCardio(Cardio.map["r-30"], kind: .run, outdoors: true); now += 600; p.editCardio { $0.pausedAt = now }; now += 300; check(p.data.cardio!.elapsed(now) == 600, "暂停不算"); p.editCardio { $0.paused += now.timeIntervalSince($0.pausedAt!); $0.pausedAt = nil }; now += 600; check(p.data.cardio!.elapsed(now) == 1200, "接着算")
+let rs = p.finishCardio(km: 3.5, effort: 2)!; check(rs.run!.minutes == 20 && rs.run!.km == 3.5 && p.data.cardio == nil && rs.effort == 2, "有氧存下来"); check(p.todayDone == nil && p.finished(on: now) != nil, "安排的是力量，跑步不算练完"); check(p.streak == 1, "连着 1 天")
+for c in Market.challenges { p.join(c) }; check(p.progress(Market.challenges[2])!.now == 3.5 && p.progress(Market.challenges[0])!.now == 1 && p.progress(Market.challenges[1])!.now == 0, "活动进度")
+// 认文字
+let (fi, le) = PlanText.parse("臀腿日\n深蹲 4×8 60kg\n1. 罗马尼亚硬拉 4组 每组10次 50公斤\n臀推 10次x4组\n哑铃侧平举 ３＊１２\n平板支撑 3组 45秒\n龙门架夹胸 4x12\n哑铃卧推 12 x 3\n引体向上 做到力竭\n今天状态不错", Catalog.all)
+print(fi.map { "\($0.ex) \($0.sets)x\($0.reps) \($0.kg ?? 0)" }, le)
+check(fi.map(\.ex) == ["squat", "rdl", "hipthrust", "lateral", "plank", "dbbench", "pullup"], "认动作"); check(fi[0].sets == 4 && fi[0].reps == 8 && fi[0].kg == 60, "深蹲"); check(fi[1].sets == 4 && fi[1].reps == 10 && fi[1].kg == 50, "硬拉"); check(fi[2].sets == 4 && fi[2].reps == 10, "次在前"); check(fi[3].sets == 3 && fi[3].reps == 12, "全角"); check(fi[4].sets == 3 && fi[4].reps == 45, "秒"); check(fi[5].sets == 3 && fi[5].reps == 12, "12x3"); check(le == ["龙门架夹胸 4x12"], "不认识的留下 \(le)")
+// 分享口令来回一趟
+let cu = Exercise(id: "my-1", name: "壶铃摇摆", part: .leg, what: "臀", main: [.glute], gear: .dumbbell, photo: "db", start: 5, step: 1, custom: true)
+let st = Template(id: "a", name: "我的腿", look: "legs", items: [PlanItem(ex: "squat", sets: 5, reps: 5, rest: 120), PlanItem(ex: "my-1", sets: 3, reps: 15, rest: 60)])
+let code = ShareCode.make(st) { $0 == "my-1" ? cu : Catalog.map[$0] }; print(code); let back = ShareCode.read("哥们看这个\n" + code + "\n不错吧")!; check(back.t.name == "我的腿" && back.t.items.map(\.ex) == ["squat", "my-1"] && back.t.items[0].rest == 120 && back.custom.first?.name == "壶铃摇摆", "口令"); check(ShareCode.read("SG1-乱写") == nil && ShareCode.read("SG1-abcd") == nil && ShareCode.read("") == nil, "乱口令")
+let nid = p.add(back.t, custom: back.custom); check(p.template(nid)?.items.count == 2 && p.ex("my-1") != nil && p.items(p.template(nid)!).count == 2, "加进来")
+let one1 = try! AIPlan.readOne(#"{"name":"练肩","items":[{"id":"dbpress","sets":4,"reps":10},{"id":"lateral","sets":3,"reps":15},{"id":"xx","sets":1,"reps":1}]}"#, avoid: nil, all: Catalog.all); check(one1.items.count == 2 && one1.name == "练肩", "AI 一套"); let one2 = try! AIPlan.readOne("好的，给你：\n深蹲 4x8\n臀推 3x12\n", avoid: nil, all: Catalog.all); check(one2.items.count == 2 && one2.look == "legs", "AI 回普通字也行")
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

@@ -6,8 +6,8 @@ struct TodayPage: View {
     @State private var picking = false
     @State private var drop = false
 
-    private var done: Session? { store.finished(on: store.clock()) }
-    private var look: String { store.active?.session.look ?? done?.look ?? store.todayPlan?.look ?? "rest" }
+    private var done: Session? { store.todayDone }
+    private var look: String { store.active?.session.look ?? store.data.cardio?.photo ?? done?.look ?? store.todayPlan?.look ?? "rest" }
     private var date: String {
         let n = store.clock(), c = Engine.cal.dateComponents([.month, .day], from: n)
         return "\(c.month ?? 1) 月 \(c.day ?? 1) 日，\(Engine.dayNames[store.today])"
@@ -27,7 +27,8 @@ struct TodayPage: View {
             }.foregroundStyle(Color.chalk).padding(.horizontal, 24).padding(.bottom, 14)
         }
         .confirmationDialog("今天想练哪套", isPresented: $picking, titleVisibility: .visible) {
-            ForEach(store.data.templates) { t in Button(t.name) { begin(t) } }
+            ForEach(store.data.templates.prefix(8)) { t in Button(t.name) { begin(t) } }
+            Button("做有氧") { nav.path.append(.cardio) }
         }
         .confirmationDialog("不要这次训练了？已经记的组也会没有。", isPresented: $drop, titleVisibility: .visible) {
             Button("不要了", role: .destructive) { store.cancel() }
@@ -43,17 +44,26 @@ struct TodayPage: View {
             line("接着做\(store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex)?.name ?? "下一个动作")")
             BigButton(title: "接着练") { nav.training = true }.padding(.top, 20)
             Button("不要这次训练了") { drop = true }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44)
+        } else if let c = store.data.cardio {
+            title(c.name)
+            line("做到一半，用了 \(clockText(c.elapsed(store.clock())))")
+            BigButton(title: "接着来") { nav.cardio = true }.padding(.top, 20)
         } else if let s = done {
             title("练完了")
-            line("\(s.name)，\(s.setCount) 组，用了 \(s.minutes) 分钟")
+            line(s.run == nil ? "\(s.name)，\(s.setCount) 组，用了 \(s.minutes) 分钟" : "\(s.name)，用了 \(s.minutes) 分钟")
             line(s.records.isEmpty ? "今天够了，好好吃饭睡觉" : "\(s.records.compactMap { store.ex($0)?.name }.prefix(2).joined(separator: "、"))破了纪录")
             BigButton(title: "看这次练了什么", main: false) { nav.path.append(.session(s.id)) }.padding(.top, 20)
-        } else if let t = store.todayPlan {
+        } else if case .t(let t)? = store.todayPlan {
             let it = store.items(t)
             Button { nav.path.append(.template(t.id)) } label: { title(t.name) }.buttonStyle(Press()).accessibilityHint("看动作")
             line("\(it.count) 个动作，大约 \(store.minutes(t)) 分钟")
             if let f = it.first, let e = store.ex(f.ex) { line(firstLine(e)) }
             BigButton(title: "开始训练") { begin(t) }.padding(.top, 20)
+        } else if case .c(let c)? = store.todayPlan {
+            Button { nav.path.append(.course(c.id)) } label: { title(c.name) }.buttonStyle(Press()).accessibilityHint("看这节课")
+            line("\(c.isTest ? "大约 " : "")\(c.minutes) 分钟，\(effortNames[c.effort - 1])")
+            line(c.about)
+            BigButton(title: "去看这节课") { nav.path.append(.course(c.id)) }.padding(.top, 20)
         } else {
             title("休息")
             line(store.trainingDays == 0 ? "这周还没安排训练" : "今天不练，让肌肉长一长")
@@ -80,22 +90,25 @@ struct TodayPage: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("接下来").font(.system(size: 15, weight: .medium)).foregroundStyle(Color(hex: 0xB4BBC0))
                 HStack(spacing: 8) {
-                    ForEach(up, id: \.day) { u in
-                        Button { nav.path.append(.template(u.t.id)) } label: { NextCard(day: u.day == (store.today + 1) % 7 ? "明天" : Engine.dayNames[u.day], name: u.t.name, look: u.t.look) }.buttonStyle(Press())
+                    ForEach(up, id: \.date) { u in
+                        Button { nav.path.append(u.p.route) } label: { NextCard(day: Engine.days(store.clock(), u.date) == 1 ? "明天" : Engine.dayNames[Engine.weekday(u.date)], name: u.p.name, look: u.p.look) }.buttonStyle(Press())
                     }
                 }
             }
         }
     }
 }
+extension Planned { var route: Route { switch self { case .t(let t): .template(t.id); case .c(let c): .course(c.id) } } }
 struct NextCard: View {
     var day: String, name: String, look: String
     var body: some View {
         Color.slate.frame(height: 84).overlay {
-            GeometryReader { g in
-                Image(photo(look)).resizable().scaledToFill().frame(width: g.size.width * 1.3).brightness(0.09).contrast(1.15)
-                    .offset(x: -g.size.width * 0.15, y: -g.size.width * (look == "legs" ? 0.18 : look == "push" ? 0.36 : 0.12))
-            }
+            if ["legs", "push", "pull"].contains(look) {
+                GeometryReader { g in
+                    Image(photo(look)).resizable().scaledToFill().frame(width: g.size.width * 1.3).brightness(0.09).contrast(1.15)
+                        .offset(x: -g.size.width * 0.15, y: -g.size.width * (look == "legs" ? 0.18 : look == "push" ? 0.36 : 0.12))
+                }
+            } else { Cover(name: photo(look)).brightness(0.05) }
         }
         .overlay { LinearGradient(colors: [Color.ink.opacity(0), Color.ink.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.2), endPoint: .bottom) }
         .overlay(alignment: .bottomLeading) {

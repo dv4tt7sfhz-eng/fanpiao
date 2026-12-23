@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   Shanggang:
     type: application
@@ -32,6 +32,9 @@ targets:
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: 拍一张训练计划，认出里面的动作。
+        NSLocationWhenInUseUsageDescription: 跑步、走路、骑车的时候量你走了多远。只存在手机里。
+        UIBackgroundModes: [location, audio]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.shanggang.app

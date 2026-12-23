@@ -1,6 +1,14 @@
 import Foundation
 import Observation
 
+// 安排在某一天的：一套训练，或者一节有氧课
+enum Planned: Hashable {
+    case t(Template), c(Course)
+    var id: String { switch self { case .t(let t): t.id; case .c(let c): c.id } }
+    var name: String { switch self { case .t(let t): t.name; case .c(let c): c.name } }
+    var look: String { switch self { case .t(let t): t.look; case .c(let c): c.photo } }
+}
+
 // 上杠：所有数据都存在手机里的一个文件，改了就存。
 @Observable final class Store {
     private(set) var data: AppData
@@ -44,12 +52,46 @@ import Observation
     func setKg(_ id: String, _ v: Double) { change { $0.next[id] = max(0, v); $0.note[id] = nil } }
 
     var today: Int { Engine.weekday(clock()) }
-    var todayPlan: Template? { template(data.week[today]) }
-    var trainingDays: Int { data.week.filter { template($0) != nil }.count }
-    func finished(on d: Date) -> Session? { data.sessions.filter { $0.run == nil && Engine.cal.isDate($0.end, inSameDayAs: d) }.max { $0.end < $1.end } }
+    // MARK: 哪天做什么：先看这一天有没有单独改过，再看每周的安排
+    static func key(_ d: Date) -> String { let c = Engine.cal.dateComponents([.year, .month, .day], from: d); return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0) }
+    func planned(_ id: String?) -> Planned? {
+        guard let id else { return nil }
+        if let t = template(id) { return .t(t) }
+        if let c = Cardio.map[id] { return .c(c) }
+        return Market.map[id].map { .t(Template(id: $0.id, name: $0.name, look: $0.photo, items: $0.items)) }
+    }
+    func plan(on d: Date) -> Planned? {
+        if let x = data.dates[Self.key(d)] { return planned(x) }
+        return planned(data.week[Engine.weekday(d)])
+    }
+    func changed(on d: Date) -> Bool { data.dates[Self.key(d)] != nil }
+    func set(_ id: String?, on d: Date) { change { $0.dates[Self.key(d)] = id ?? "rest" } }
+    func set(_ id: String?, every wd: Int) {
+        change { x in x.week[wd] = id
+            // 每周都改了，这周以后单独改过的同一天就跟着走
+            x.dates = x.dates.filter { k, _ in guard let d = Self.date(k) else { return false }; return !(Engine.weekday(d) == wd && Engine.days(self.clock(), d) >= 0) } }
+    }
+    func unset(on d: Date) { change { $0.dates[Self.key(d)] = nil } }
+    static func date(_ k: String) -> Date? { let p = k.split(separator: "-").compactMap { Int($0) }; return p.count == 3 ? Engine.cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12)) : nil }
+    // 第几周的七天（0 是这周）
+    func week(_ off: Int) -> [Date] { (0..<7).map { Engine.cal.date(byAdding: .day, value: $0 - today + off * 7, to: clock()) ?? clock() } }
+
+    var todayPlan: Planned? { plan(on: clock()) }
+    var trainingDays: Int { week(0).filter { plan(on: $0) != nil }.count }
+    // 这一天练完了什么：先看力量，没有再看有氧
+    func finished(on d: Date) -> Session? {
+        let s = data.sessions.filter { Engine.cal.isDate($0.end, inSameDayAs: d) }
+        return s.filter { $0.run == nil }.max { $0.end < $1.end } ?? s.max { $0.end < $1.end }
+    }
+    // 今天该做的做完没有：安排的是力量，光跑步不算
+    var todayDone: Session? {
+        guard let s = finished(on: clock()) else { return nil }
+        if case .t = todayPlan, s.run != nil { return nil }
+        return s
+    }
     // 今天以后的几个训练日
-    func upcoming(_ n: Int) -> [(day: Int, t: Template)] {
-        (1...7).compactMap { k in let d = (today + k) % 7; return template(data.week[d]).map { (d, $0) } }.prefix(n).map { ($0.0, $0.1) }
+    func upcoming(_ n: Int) -> [(date: Date, p: Planned)] {
+        (1...10).compactMap { k in Engine.cal.date(byAdding: .day, value: k, to: clock()).flatMap { d in plan(on: d).map { (d, $0) } } }.prefix(n).map { ($0.0, $0.1) }
     }
     func dateOf(weekday d: Int) -> Date { Engine.cal.date(byAdding: .day, value: d - today, to: clock()) ?? clock() }
 
@@ -113,8 +155,9 @@ import Observation
         }
         return s
     }
-    func addRun(km: Double, minutes: Double, on d: Date) {
-        change { $0.sessions.append(Session(name: "跑步 \(Engine.num(km)) 公里", look: "run", start: d.addingTimeInterval(-minutes * 60), end: d, run: RunLog(km: km, minutes: minutes))) }
+    func addRun(km: Double, minutes: Double, on d: Date, kind: CardioKind = .run) {
+        let look: [CardioKind: String] = [.run: "run", .walk: "longroad", .bike: "bike", .rope: "rope", .stairs: "stairs"]
+        change { $0.sessions.append(Session(name: kind.rawValue + (km > 0 ? " \(Engine.num(km)) 公里" : ""), look: look[kind] ?? "run", start: d.addingTimeInterval(-minutes * 60), end: d, run: RunLog(km: km, minutes: minutes, kind: kind))) }
     }
     func removeSession(_ id: UUID) { change { $0.sessions.removeAll { $0.id == id } } }
 
@@ -130,8 +173,8 @@ import Observation
             let top = c.values.max() ?? 0
             return !c.contains { $0.value * 2 >= top && tired.contains($0.key) }
         }
-        if let t = todayPlan, ok(t) { return (t, tired) }
-        return (upcoming(6).map(\.t).first(where: ok) ?? data.templates.first(where: ok), tired)
+        if case .t(let t)? = todayPlan, ok(t) { return (t, tired) }
+        return (upcoming(6).compactMap { if case .t(let t) = $0.p { return t }; return nil }.first(where: ok) ?? data.templates.first(where: ok), tired)
     }
 
     // MARK: 排一周
@@ -143,8 +186,84 @@ import Observation
                 if let t = Catalog.templates.first(where: { $0.id == id }) { x.templates.append(t) }
             }
             x.week = d.week; x.avoid = avoid
+            // 重新排了一周，以后单独改过的日子和正在跟的计划都不要了
+            x.dates = x.dates.filter { k, _ in Self.date(k).map { Engine.days(self.clock(), $0) < 0 } ?? false }; x.program = nil
         }
     }
+
+    // MARK: 自己的训练：新建、从市场加进来、导入
+    @discardableResult func add(_ t: Template, custom: [Exercise] = []) -> String {
+        var t = t; if t.id.isEmpty || data.templates.contains(where: { $0.id == t.id }) { t.id = "my-\(UUID().uuidString.prefix(8))" }
+        for k in t.items.indices { t.items[k].id = UUID() }
+        change { d in d.templates.append(t); for e in custom where !d.custom.contains(where: { $0.id == e.id }) && Catalog.map[e.id] == nil { d.custom.append(e) } }
+        return t.id
+    }
+    func mine(_ s: Single) -> Template { Template(id: s.id, name: String(s.name.prefix(12)), look: s.photo, items: s.items) }
+    func liked(_ id: String) -> Bool { data.liked.contains(id) }
+    func like(_ id: String) { change { d in if let i = d.liked.firstIndex(of: id) { d.liked.remove(at: i) } else { d.liked.append(id) } } }
+
+    // 多周计划：把每一天写进日历
+    func follow(_ g: Program, from start: Date) {
+        change { d in
+            d.dates = d.dates.filter { k, _ in Self.date(k).map { Engine.days(self.clock(), $0) < 0 } ?? false }
+            for (w, days) in g.weeks.enumerated() { for (i, id) in days.enumerated() {
+                guard let day = Engine.cal.date(byAdding: .day, value: w * 7 + i, to: start) else { continue }
+                d.dates[Self.key(day)] = id ?? "rest"
+                // 用到的训练也加进「我的训练」，可以自己改
+                if let id, let s = Market.map[id], !d.templates.contains(where: { $0.id == id }) { d.templates.append(self.mine(s)) }
+                if let id, let t = Catalog.templates.first(where: { $0.id == id }), !d.templates.contains(where: { $0.id == id }) { d.templates.append(t) }
+            } }
+            d.program = Joined(id: g.id, start: Engine.cal.startOfDay(for: start))
+        }
+    }
+    func unfollow() { change { d in d.program = nil; d.dates = d.dates.filter { k, _ in Self.date(k).map { Engine.days(self.clock(), $0) < 0 } ?? false } } }
+    var following: (g: Program, week: Int, done: Bool)? {
+        guard let j = data.program, let g = Market.programs.first(where: { $0.id == j.id }) else { return nil }
+        let n = Engine.days(j.start, clock()); return (g, max(0, n) / 7 + 1, n >= g.weeks.count * 7)
+    }
+    var nextMonday: Date { Engine.cal.date(byAdding: .day, value: 7 - today, to: clock()) ?? clock() }
+
+    // 活动
+    func progress(_ c: Challenge) -> (now: Double, left: Int)? {
+        guard let j = data.challenges.first(where: { $0.id == c.id }) else { return nil }
+        let end = Engine.cal.date(byAdding: .day, value: c.days, to: j.start) ?? j.start
+        let s = data.sessions.filter { $0.end >= j.start && $0.end < end }
+        let v: Double
+        switch c.kind {
+        case .lifts: v = Double(s.filter { $0.run == nil }.count)
+        case .km: v = s.compactMap { $0.run }.filter { $0.type == .run || $0.type == .walk }.reduce(0) { $0 + $1.km }
+        case .early: v = Double(Set(s.filter { Engine.cal.component(.hour, from: $0.start) < 9 }.map { Self.key($0.start) }).count)
+        case .streak:
+            let days = Set(s.map { Engine.days(j.start, $0.end) }); var best = 0, run = 0
+            for k in 0..<c.days { run = days.contains(k) ? run + 1 : 0; best = max(best, run) }
+            v = Double(best)
+        }
+        return (v, max(0, Engine.days(clock(), end)))
+    }
+    func join(_ c: Challenge) { change { d in d.challenges.removeAll { $0.id == c.id }; d.challenges.append(Joined(id: c.id, start: Engine.cal.startOfDay(for: self.clock()))) } }
+    func leave(_ c: Challenge) { change { $0.challenges.removeAll { $0.id == c.id } } }
+    // 连着动了几天（今天还没动，就从昨天往回数）
+    var streak: Int {
+        let days = Set(data.sessions.map { Engine.days($0.end, clock()) }); var k = days.contains(0) ? 0 : 1, n = 0
+        while days.contains(k) { n += 1; k += 1 }
+        return n
+    }
+
+    // MARK: 有氧
+    func startCardio(_ c: Course?, kind: CardioKind, outdoors: Bool) {
+        let n = clock()
+        change { $0.cardio = ActiveCardio(course: c?.id, name: c?.name ?? kind.rawValue, photo: c?.photo ?? "run", kind: kind, outdoors: outdoors, start: n) }
+    }
+    func editCardio(_ f: (inout ActiveCardio) -> Void) { change { if $0.cardio != nil { f(&$0.cardio!) } } }
+    func cancelCardio() { change { $0.cardio = nil } }
+    @discardableResult func finishCardio(km: Double?, effort: Int?) -> Session? {
+        guard let a = data.cardio else { return nil }
+        let n = clock(), min = a.elapsed(n) / 60
+        let s = Session(name: a.name, look: a.photo, start: a.start, end: n, run: RunLog(km: km ?? a.km, minutes: min, kind: a.kind, splits: a.splits.isEmpty ? nil : a.splits), effort: effort)
+        change { $0.sessions.append(s); $0.cardio = nil }
+        return s
+    }
+    func setEffort(_ id: UUID, _ e: Int?) { change { d in if let k = d.sessions.firstIndex(where: { $0.id == id }) { d.sessions[k].effort = e } } }
 
     // MARK: 截图用的样子（只有带 -sgDemo 打开才用，不会存进真数据）
     static func demo(now: Date) -> Store {
@@ -166,6 +285,7 @@ import Observation
         for (k, w) in [(27, 40.0), (20, 40.0), (13, 42.5), (6, 45.0)] { add("push", k, ["bench": w, "dbpress": 10]) }
         for (k, w) in [(22, 40.0), (15, 42.5), (8, 45.0), (1, 47.5)] { add("pull", k, ["row": w, "pulldown": 40]) }
         s.addRun(km: 5, minutes: 34, on: at(3, 18))
+        s.data.sessions[0].effort = 3; for k in s.data.sessions.indices { s.data.sessions[k].effort = [2, 3, 1, 4, 2, 3][k % 6] }
         s.data.next = ["squat": 60, "rdl": 50, "hipthrust": 70, "legext": 30, "bulgarian": 10, "lunge": 10, "sumo": 20, "calf": 40, "bench": 47.5, "row": 50]
         s.data.note = ["squat": "上次 57.5 公斤都做满了，这次加 2.5 公斤"]
         return s

@@ -1,12 +1,15 @@
 import SwiftUI
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, exercise(String), session(UUID), settings, ai }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String) }
+enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
 enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录" }
 
 @Observable final class Nav {
     var tab = Tab.today
     var path: [Route] = []
     var training = false
+    var cardio = false
+    var planTab = PlanTab.week
     var finished: Session?
 }
 
@@ -39,7 +42,7 @@ struct Root: View {
     var body: some View {
         @Bindable var nav = nav
         ZStack {
-            Color.ink.ignoresSafeArea()
+            Color.ink.ignoresSafeArea().fullScreenCover(isPresented: $nav.cardio) { CardioRunPage() }
             NavigationStack(path: $nav.path) {
                 Home().toolbar(.hidden, for: .navigationBar).navigationDestination(for: Route.self) { r in
                     Group {
@@ -48,6 +51,14 @@ struct Root: View {
                         case .library: LibraryPage()
                         case .recovery: RecoveryPage()
                         case .aiPlan: AIPlanPage()
+                        case .askWeek: AIPlanPage(outside: true)
+                        case .aiOne: AIOnePage()
+                        case .scan: ScanPage()
+                        case .cardio: CardioPage()
+                        case .course(let id): CoursePage(id: id)
+                        case .single(let id): SinglePage(id: id)
+                        case .program(let id): ProgramPage(id: id)
+                        case .article(let id): ArticlePage(id: id)
                         case .exercise(let id): ExercisePage(id: id)
                         case .session(let id): SessionPage(id: id)
                         case .settings: SettingsPage()
@@ -70,6 +81,23 @@ struct Root: View {
         func t(_ id: String) -> Template { store.template(id)! }
         switch a[i + 1] {
         case "plan": nav.tab = .plan
+        case "month": nav.tab = .plan; nav.planTab = .month
+        case "market": nav.tab = .plan; nav.planTab = .market
+        case "cardio": nav.path = [.cardio]
+        case "course": nav.path = [.course("r-8x400")]
+        case "single": nav.path = [.single("m-dorm")]
+        case "program": nav.path = [.program("g-3to5")]
+        case "article": nav.path = [.article("t-weight")]
+        case "ask": nav.path = [.askWeek]
+        case "aione": nav.path = [.aiOne]
+        case "scan": nav.path = [.scan]
+        case "follow": store.follow(Market.programs[1], from: store.nextMonday); nav.tab = .plan
+        case "courseday": store.set("r-60", on: store.clock())
+        case "running", "rundone":
+            store.startCardio(Cardio.map["r-fartlek"], kind: .run, outdoors: false)
+            store.editCardio { $0.start = $0.start.addingTimeInterval(-560); $0.km = 1.4 }
+            if a[i + 1] == "rundone" { store.editCardio { $0.start = $0.start.addingTimeInterval(-1800); $0.outdoors = true; $0.km = 6.2; $0.phase = 18 } }
+            nav.cardio = true
         case "records": nav.tab = .records
         case "template", "edit": nav.path = [.template("legs")]
         case "library": nav.path = [.library]

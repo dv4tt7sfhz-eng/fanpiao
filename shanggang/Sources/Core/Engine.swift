@@ -88,7 +88,7 @@ enum Engine {
             for s in sessions where s.end <= now {
                 var load = 0.0
                 for l in s.items { if let e = find(l.ex) { load += Double(l.done.count) * (e.main.contains(m) ? 1 : e.also.contains(m) ? 0.5 : 0) } }
-                if let r = s.run, m == .leg { load += r.km >= 10 ? 8 : r.km >= 5 ? 3 : 1 }
+                if let r = s.run, m == .leg { load += r.type == .walk ? 1 : r.km >= 10 || r.minutes >= 75 ? 8 : r.km >= 5 || r.minutes >= 40 ? 3 : 1 }
                 guard load >= 1 else { continue }
                 if last == nil || s.end > last! { last = s.end }
                 let big = m == .leg || m == .glute || m == .back || m == .chest
@@ -183,6 +183,38 @@ enum AIPlan {
         {"why":"一两句简单的中文，说为什么这样排","week":[{"day":1,"name":"臀腿","items":[{"id":"squat","sets":4,"reps":8}]}]}
         day 是 1 到 7（1 是周一）。休息的天不用写。name 不超过 6 个字。
         """
+    }
+
+    // 只做一套
+    static func onePrompt(_ words: String, avoid: Joint?, all: [Exercise]) -> String {
+        let list = all.filter { a in avoid.map { !a.stress.contains($0) } ?? true }.map { "\($0.id)=\($0.name)（\($0.part.rawValue)，\($0.gear.name)\($0.seconds ? "，按秒" : "")）" }.joined(separator: "，")
+        return """
+        你是健身教练。给一个大学生配一套训练。
+        他的要求：\(words.isEmpty ? "随便，练全身" : words)
+        \(avoid.map { "不舒服、要避开：\($0.rawValue)。" } ?? "")
+        要求：3 到 8 个动作，大动作放前面。每个动作 2 到 5 组，每组 5 到 20 次；按秒的动作每组 20 到 90 秒。
+        只能用下面这些动作的编号，不能自己编。
+        动作：\(list)
+        只回一个 JSON，不要别的字：
+        {"name":"不超过 6 个字的名字","items":[{"id":"squat","sets":4,"reps":8}]}
+        """
+    }
+    static func readOne(_ text: String, avoid: Joint?, all: [Exercise]) throws -> Template {
+        struct One: Decodable { var name: String?; var items: [Raw.Item] }
+        guard let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}"), a < b, let r = try? JSONDecoder().decode(One.self, from: Data(text[a...b].utf8)) else {
+            // 没按格式回，就当成普通文字来认
+            let f = PlanText.parse(text, all).found
+            guard f.count >= 2 else { throw Bad(why: "AI 回的内容看不懂") }
+            let its = PlanText.items(f, all); return Template(id: "", name: "AI 配的", look: look(its, Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { x, _ in x })), items: its)
+        }
+        let map = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { x, _ in x })
+        var its: [PlanItem] = []
+        for i in r.items { guard let e = map[i.id], !its.contains(where: { $0.ex == i.id }) else { continue }
+            if let avoid, e.stress.contains(avoid) { continue }
+            its.append(PlanItem(ex: e.id, sets: min(5, max(1, i.sets)), reps: e.seconds ? min(120, max(15, i.reps)) : min(30, max(3, i.reps)), rest: e.gear == .barbell && e.part != .arm ? 90 : 60)) }
+        guard its.count >= 2 else { throw Bad(why: "AI 用的动作这里都没有") }
+        let n = String((r.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(8))
+        return Template(id: "", name: n.isEmpty ? "AI 配的" : n, look: look(its, map), items: Array(its.prefix(9)))
     }
 
     private struct Raw: Decodable { var why: String?; var week: [Day]
