@@ -11,6 +11,7 @@ enum Planned: Hashable {
 
 // 上杠：所有数据都存在手机里的一个文件，改了就存。
 @Observable final class Store {
+    static var shared: Store?                      // Siri 和快捷指令用
     private(set) var data: AppData
     @ObservationIgnored private let file: URL?
     @ObservationIgnored var clock: () -> Date = { Date() }

@@ -30,6 +30,7 @@ struct SettingsPage: View {
                     toggle("开场", "打开时先放一次拍镁粉", \.opening)
                     toggle("日历从周日开始", "关掉就从周一开始", \.sundayFirst)
                     Button { nav.path.append(.ai) } label: { row("连 AI", s.aiModel.isEmpty ? "还没连" : "\(s.aiName)，\(s.aiModel)") }.buttonStyle(Press())
+                    VStack(alignment: .leading, spacing: 2) { Text("对 Siri 说").font(.system(size: 17)); Text("「上杠记一杯水」「上杠今天练什么」「上杠开始训练」").font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.7) }.frame(height: 66)
                     Button { out = true } label: { row("备份", "把所有记录存成一个文件，照片不在里面") }.buttonStyle(Press())
                     Button { into = true } label: { row("从备份恢复", "会换掉现在的记录") }.buttonStyle(Press())
                     Button { wipe = true } label: { row("全部清空", "记录、训练、设置都没有了", red: true) }.buttonStyle(Press())

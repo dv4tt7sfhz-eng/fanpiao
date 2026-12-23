@@ -26,7 +26,11 @@ struct Snap: Codable, Equatable {
 
     // 存在 App 和小组件共用的文件夹里。自己签名装的，证书没有这个权限就拿不到
     static let group = "group.com.shanggang.app"
+    #if canImport(Darwin)
     static var dir: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) }
+    #else
+    static var dir: URL? { nil }       // 在电脑上测的时候
+    #endif
     static func read() -> Snap? { dir.flatMap { try? Data(contentsOf: $0.appendingPathComponent("snap.json")) }.flatMap { try? JSONDecoder().decode(Snap.self, from: $0) } }
     func write() { if let u = Self.dir?.appendingPathComponent("snap.json"), let d = try? JSONEncoder().encode(self) { try? d.write(to: u, options: .atomic) } }
     // 在小组件上点了喝水：先记在这里，下次打开 App 再记进去

@@ -7,6 +7,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", eat = "
 enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
 
 @Observable final class Nav {
+    static var shared: Nav?
     var tab = Tab.today
     var path: [Route] = []
     var training = false
@@ -18,7 +19,7 @@ enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
 
 @main struct ShanggangApp: App {
     @State private var store: Store
-    @State private var nav = Nav()
+    @State private var nav: Nav
     init() {
         Feel.prepare()
         let a = ProcessInfo.processInfo.arguments
@@ -33,8 +34,9 @@ enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
             let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             let s = Store(file: dir.appendingPathComponent("上杠.json"))
             s.changed = { [weak s] in Task { @MainActor in if let s { Desk.changed(s) } } }
-            _store = State(initialValue: s)
+            _store = State(initialValue: s); Store.shared = s
         }
+        let n = Nav(); _nav = State(initialValue: n); Nav.shared = n
     }
     var body: some Scene {
         WindowGroup { Root().environment(store).environment(nav).preferredColorScheme(.dark).tint(Color.chalk).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
