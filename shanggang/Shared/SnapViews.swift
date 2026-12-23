@@ -11,7 +11,8 @@ enum Look {
     static func photo(_ s: String) -> String { small.contains(s) ? s : "barbell" }
 }
 struct TodayBack: View {
-    var snap: Snap, now: Date
+    var snap: Snap
+    var now: Date
     var body: some View {
         let d = snap.day(now)
         GeometryReader { g in
@@ -21,7 +22,8 @@ struct TodayBack: View {
     }
 }
 struct TodayFace: View {
-    var snap: Snap?, now: Date
+    var snap: Snap?
+    var now: Date
     var wide = false
     var body: some View {
         let s = snap?.on(now), d = s?.day(now)
@@ -35,7 +37,8 @@ struct TodayFace: View {
     }
 }
 struct WaterFace<B: View>: View {
-    var snap: Snap?, now: Date
+    var snap: Snap?
+    var now: Date
     @ViewBuilder var plus: B
     var body: some View {
         let s = (snap ?? Snap()).on(now)
@@ -50,7 +53,8 @@ struct WaterFace<B: View>: View {
 struct PlusDot: View { var body: some View { Image(systemName: "plus").font(.system(size: 18, weight: .bold)).foregroundStyle(Look.ink).frame(width: 42, height: 42).background(Look.chalk, in: Circle()) } }
 struct WaterBack: View { var body: some View { GeometryReader { g in Image("w-water").resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped().overlay(LinearGradient(colors: [Look.ink.opacity(0.7), Look.ink.opacity(0.1), Look.ink.opacity(0.75)], startPoint: .top, endPoint: .bottom)) } } }
 struct RingsFace: View {
-    var snap: Snap?, now: Date
+    var snap: Snap?
+    var now: Date
     var body: some View {
         let s = (snap ?? Snap()).on(now)
         let v: [(String, Double, Color)] = [("动", s.move / 30, Look.red), ("蛋白", s.pGoal > 0 ? s.p / s.pGoal : 0, Look.green), ("水", s.ml / max(1, s.mlGoal), Look.blue)]
@@ -62,7 +66,8 @@ struct RingsFace: View {
     private func ring(_ p: Double, _ c: Color) -> some View { ZStack { Circle().stroke(c.opacity(0.24), lineWidth: 11); Circle().trim(from: 0, to: min(1, p)).stroke(c, style: StrokeStyle(lineWidth: 11, lineCap: .round)).rotationEffect(.degrees(-90)) }.padding(5.5) }
 }
 struct DayFace: View {
-    var snap: Snap?, now: Date
+    var snap: Snap?
+    var now: Date
     var body: some View {
         let s = (snap ?? Snap()).on(now), c = Snap.cal, wd = (c.component(.weekday, from: now) + 5) % 7
         VStack(spacing: 0) {
