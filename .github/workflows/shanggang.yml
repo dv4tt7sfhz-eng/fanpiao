@@ -2,9 +2,9 @@
 name: 上杠 iPhone 版
 on:
   push:
-    branches: [shanggang]
+    branches: [shanggang, shanggang-next]
   workflow_dispatch:
-concurrency: { group: shanggang, cancel-in-progress: true }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 jobs:
   # 两种机器同时排，哪台先排上、先编完就用哪台的；macos-15 的文件名后面带 -15
   ios:
