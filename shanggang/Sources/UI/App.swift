@@ -226,7 +226,7 @@ struct Home: View {
                             .frame(maxWidth: .infinity).frame(height: 52).contentShape(Rectangle())
                     }.buttonStyle(Press()).accessibilityAddTraits(nav.tab == t ? .isSelected : [])
                 }
-            }.padding(.horizontal, 14).background(Color.ink.ignoresSafeArea())
+            }.padding(.horizontal, 14).background(Color.ink.ignoresSafeArea().contentShape(Rectangle()).onTapGesture {})
         }
         .background(Color.ink.ignoresSafeArea())
     }

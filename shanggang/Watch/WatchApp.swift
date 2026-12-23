@@ -180,7 +180,8 @@ struct LiftFace: View {
             let left = max(0, u.timeIntervalSince(x.date)), s = Int(left.rounded(.up))
             VStack(spacing: 6) {
                 Text(hand.lift.map { $0.full ? "\($0.name)做完了" : "第 \($0.done) 组记好了" } ?? "").font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                ZStack { Circle().stroke(Look.slate, lineWidth: 8); Circle().trim(from: 0, to: min(1, left / max(1, hand.d.total))).stroke(Look.chalk, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90)); Text(String(format: "%d:%02d", s / 60, s % 60)).font(Look.num(40)).monospacedDigit() }.padding(4)
+                Text(String(format: "%d:%02d", s / 60, s % 60)).font(Look.num(64)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).frame(maxHeight: .infinity)
+                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Look.slate); Capsule().fill(Look.chalk).frame(width: g.size.width * min(1, left / max(1, hand.d.total))) } }.frame(height: 5).padding(.horizontal, 24).padding(.bottom, 6)
                 HStack(spacing: 8) { Button("撤回") { hand.undo() }.buttonStyle(Bold(main: false)); Button("不歇了") { withAnimation { hand.rested(true) } }.buttonStyle(Bold()) }
             }.onChange(of: s) { _, v in if v == 0 { withAnimation { hand.rested(false) } } }
         }

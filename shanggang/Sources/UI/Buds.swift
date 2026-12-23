@@ -13,7 +13,8 @@ import MediaPlayer
     private(set) var bounce: Double?                   // 上下晃几厘米
     private(set) var pitch = 0.0
     private(set) var yaw = 0.0
-    @ObservationIgnored private let m = CMHeadphoneMotionManager()
+    // 用到的时候才建：光是建出来、或者叫它停，系统就会弹「运动与健身」的询问
+    @ObservationIgnored private var m: CMHeadphoneMotionManager?
     @ObservationIgnored private var head = HeadSense()
     @ObservationIgnored private var step = StepSense()
     @ObservationIgnored private var use = Use.off
@@ -27,11 +28,13 @@ import MediaPlayer
     func start(_ u: Use, _ f: ((HeadSense.Kind) -> Void)? = nil) {
         act = f; use = u; head = HeadSense(); step.clear(); rates = []; rate = nil; bounce = nil; zero = nil
         let s = CMHeadphoneMotionManager.authorizationStatus(); denied = s == .denied || s == .restricted
-        guard m.isDeviceMotionAvailable, !denied, !m.isDeviceMotionActive else { return }
+        guard !denied else { return }
+        let m = self.m ?? CMHeadphoneMotionManager(); self.m = m
+        guard m.isDeviceMotionAvailable, !m.isDeviceMotionActive else { return }
         m.delegate = self
         m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in guard let d else { return }; MainActor.assumeIsolated { self?.got(d) } }
     }
-    func stop() { m.stopDeviceMotionUpdates(); use = .off; act = nil; worn = false }
+    func stop() { if let m, m.isDeviceMotionActive { m.stopDeviceMotionUpdates() }; use = .off; act = nil; worn = false }
     var average: Double? { rates.isEmpty ? nil : (rates.reduce(0, +) / Double(rates.count)).rounded() }
 
     private func got(_ d: CMDeviceMotion) {
