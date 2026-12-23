@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.3.0"
+    CURRENT_PROJECT_VERSION: "4"
 targets:
   Shanggang:
     type: application
@@ -18,6 +18,11 @@ targets:
       - path: Sources
       - path: Resources
         excludes: ["Fonts/*.txt"]
+    entitlements:
+      path: Shanggang.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     info:
       path: Info.plist
       properties:
@@ -36,6 +41,8 @@ targets:
         NSMicrophoneUsageDescription: 说一句吃了什么，帮你记下来。
         NSSpeechRecognitionUsageDescription: 把你说的话变成字，记下吃了什么。
         NSLocationWhenInUseUsageDescription: 跑步、走路、骑车的时候量你走了多远。只存在手机里。
+        NSHealthShareUsageDescription: 读步数、心率、睡觉、体重和手表记的训练，让你看到自己的变化。只存在手机里。
+        NSHealthUpdateUsageDescription: 把你在上杠记的喝水、吃的、体重和训练写进「健康」。
         UIBackgroundModes: [location, audio]
     settings:
       base:

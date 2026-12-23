@@ -79,6 +79,15 @@ final class Walk: XCTestCase {
         see("千卡"); snap("32-吃喝"); tap("今天"); for _ in 0..<3 { app.swipeUp() }; see("我的小组件"); snap("33-小组件")
         press("改"); app.buttons["拿掉"].firstMatch.tap(); tap("好了"); see("加小组件"); snap("34-改小组件")
     }
+    // 1.3：身体、我的
+    func testG_Body() {
+        app.launch(); tap("记录"); tap("身体"); see("昨晚睡得"); tap("记一下睡觉"); tap("几点起增加"); tap("记下来"); see("昨晚睡了"); snap("40-睡觉")
+        tap("不错"); press("记体重"); tap("加 1 公斤"); tap("记下来"); see("公斤"); snap("41-体重")
+        press("写一条"); let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.typeText("今天很顺"); tap("存下来"); see("今天很顺"); snap("42-手记")
+        tap("我的"); press("个人情况"); press("半年到两年"); press("膝盖"); see("拼命"); snap("43-个人情况"); tap("返回")
+        press("提醒"); app.switches.element(boundBy: 1).tap(); allow(); snap("44-提醒"); tap("返回")
+        press("Apple 健康"); tap("连上"); sleep(4); snap("45-健康"); tap("返回"); press("趋势"); see("这四周"); snap("46-趋势")
+    }
     func testE_Import() {
         app.launch(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")
         let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.tap(); e.typeText("深蹲 4x8 60kg\n臀推 3x12\n怪动作 3x10"); tap("认一下")

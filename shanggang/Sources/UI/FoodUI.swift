@@ -58,7 +58,7 @@ struct EatPage: View {
                     Button { goal = true } label: { Text("改目标").font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 48) }.padding(.top, 8)
                 }.padding(.horizontal, 24).padding(.bottom, 24)
             }
-        }.scrollIndicators(.hidden).defaultScrollAnchor(arg("eatmore") ? .bottom : .top).ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.scrollIndicators(.hidden).defaultScrollAnchor(arg("eatmore") ? .bottom : .top).topFade().ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
         .sheet(item: $add) { AddSheet(tab: $0) }.sheet(isPresented: $goal) { GoalSheet() }
         .onAppear { Foods.shared.load(); if arg("add") { add = .lib }; if arg("goal") { goal = true } }
     }
@@ -378,7 +378,7 @@ struct SnapPage: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(label ? "拍成分表" : got.isEmpty ? "拍一下这顿饭" : "看到了 \(got.count) 样").font(.hei(40)).kerning(-0.5).lineLimit(1).minimumScaleFactor(0.6)
                     if let image { Image(uiImage: image).resizable().scaledToFill().frame(height: got.isEmpty ? 300 : 180).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 18)) }
-                    else { Text(label ? "把包装背面的营养成分表拍清楚，字要正、要亮。在手机里认，不用联网。" : ai ? "\(store.data.settings.aiName) 会看照片，估出有什么、多少热量。只是估的，能改能删。" : "认菜要用 AI 看照片。先连一个会看图的 AI，或者把照片拿去问豆包，再把回答粘贴回来。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6) }
+                    else { Cover(name: label ? "supp" : "food", y: 0.45).frame(height: 230).clipShape(RoundedRectangle(cornerRadius: 18)); Text(label ? "把包装背面的营养成分表拍清楚，字要正、要亮。在手机里认，不用联网。" : ai ? "\(store.data.settings.aiName) 会看照片，估出有什么、多少热量。只是估的，能改能删。" : "认菜要用 AI 看照片。先连一个会看图的 AI，或者把照片拿去问豆包，再把回答粘贴回来。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6) }
                     if busy { HStack(spacing: 10) { ProgressView(); Text(label ? "正在认字" : "正在看照片").font(.system(size: 16)) } }
                     ForEach(got) { x in HStack { VStack(alignment: .leading, spacing: 2) { Text(x.name).font(.system(size: 18, weight: .bold)); Text(x.amount + "，蛋白 \(whole(x.p)) 克").font(.system(size: 15)).foregroundStyle(Color.mute) }; Spacer(); Text(whole(x.k)).font(.num(28)); Text("千卡").font(.system(size: 14)).foregroundStyle(Color.mute); Button { withAnimation(.snappy) { got.removeAll { $0.id == x.id } } } label: { Image(systemName: "xmark").foregroundStyle(Color.mute).frame(width: 40, height: 44) }.accessibilityLabel("去掉\(x.name)") }.frame(height: 58) }
                     if !say.isEmpty { Text(say).font(.system(size: 16)).foregroundStyle(Color.tired).lineSpacing(5) }
@@ -440,6 +440,7 @@ struct TalkPage: View {
     @Environment(Nav.self) private var nav
     @State private var ear = Ear()
     @State private var words = ""
+    @FocusState private var typing: Bool
     var body: some View {
         let r = Eat.hear(words, Foods.shared.list(store))
         VStack(alignment: .leading, spacing: 0) {
@@ -448,7 +449,7 @@ struct TalkPage: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("说一句").font(.hei(44)).kerning(-0.5)
                     Text("像平时说话那样，比如：中午吃了一碗米饭，两个鸡蛋，喝了一杯拿铁。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6)
-                    TextField("也可以打字", text: $words, axis: .vertical).font(.system(size: 20, weight: .medium)).lineLimit(3...6).padding(16).background(Color.slate, in: RoundedRectangle(cornerRadius: 16))
+                    TextField("也可以打字", text: $words, axis: .vertical).focused($typing).font(.system(size: 20, weight: .medium)).lineLimit(3...6).padding(16).background(Color.slate, in: RoundedRectangle(cornerRadius: 16))
                     if !ear.say.isEmpty { Text(ear.say).font(.system(size: 16)).foregroundStyle(Color.tired) }
                     ForEach(r.found) { h in let e = Eat.make(h.food, h.n, at: store.clock(), meal: h.meal); HStack { VStack(alignment: .leading, spacing: 2) { Text(h.food.name).font(.system(size: 18, weight: .bold)); Text("\(e.meal.rawValue)，\(h.food.amount(h.n))").font(.system(size: 15)).foregroundStyle(Color.mute) }; Spacer(); Text(whole(e.k)).font(.num(28)); Text("千卡").font(.system(size: 14)).foregroundStyle(Color.mute) }.frame(height: 56) }
                     if !r.left.isEmpty { Text("没听懂：" + r.left.joined(separator: "、")).font(.system(size: 16)).foregroundStyle(Color.tired) }
@@ -456,7 +457,7 @@ struct TalkPage: View {
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
             VStack(spacing: 10) {
                 if !r.found.isEmpty { BigButton(title: "记下来") { ear.stop(); store.eat(r.found.map { Eat.make($0.food, $0.n, at: store.clock(), meal: $0.meal) }); nav.path.removeLast() } }
-                BigButton(title: ear.on ? "说完了" : "按一下，开始说", main: r.found.isEmpty, height: 60) { Feel.tap(store.data.settings); ear.on ? ear.stop() : ear.start() }
+                if !typing || ear.on { BigButton(title: ear.on ? "说完了" : "按一下，开始说", main: r.found.isEmpty, height: 60) { Feel.tap(store.data.settings); ear.on ? ear.stop() : ear.start() } }
             }.padding(.bottom, 12)
         }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
         .onChange(of: ear.text) { _, t in words = t }.onDisappear { ear.stop() }

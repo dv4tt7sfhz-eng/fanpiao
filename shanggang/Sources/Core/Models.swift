@@ -66,7 +66,7 @@ struct ExLog: Codable, Identifiable, Hashable {
 
 // 有氧：种类、一段一段的课
 enum CardioKind: String, Codable, CaseIterable, Hashable {
-    case run = "跑步", walk = "走路", bike = "骑车", rope = "跳绳", stairs = "爬楼"
+    case run = "跑步", walk = "走路", bike = "骑车", rope = "跳绳", stairs = "爬楼", other = "别的运动"
     var hasDistance: Bool { self == .run || self == .walk || self == .bike }
 }
 struct RunLog: Codable, Hashable {
@@ -124,6 +124,8 @@ struct Session: Codable, Identifiable, Hashable {
     var run: RunLog?
     var records: [String] = [] // 破了纪录的动作
     var effort: Int?           // 感觉：1 轻松 2 适中 3 困难 4 竭尽全力
+    var from: String?          // 从哪来的：手表
+    var sent: Bool?            // 已经写进 Apple 健康
     var minutes: Int { max(1, Int((end.timeIntervalSince(start) / 60).rounded())) }
     var setCount: Int { items.reduce(0) { $0 + $1.done.count } }
 }
@@ -146,6 +148,7 @@ struct Settings: Codable, Hashable {
     var aiModel = ""
     var voice = true               // 有氧课用说话来提醒
     var sundayFirst = false        // 日历从周日开始
+    var health = false             // 连了 Apple 健康
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), z = Settings()
@@ -158,6 +161,7 @@ struct Settings: Codable, Hashable {
         aiModel = try c.decodeIfPresent(String.self, forKey: .aiModel) ?? ""
         voice = try c.decodeIfPresent(Bool.self, forKey: .voice) ?? z.voice
         sundayFirst = try c.decodeIfPresent(Bool.self, forKey: .sundayFirst) ?? z.sundayFirst
+        health = try c.decodeIfPresent(Bool.self, forKey: .health) ?? z.health
     }
 }
 
@@ -186,6 +190,14 @@ struct AppData: Codable {
     var body: BodyInfo?
     var goals = Goals()
     var widgets: [String] = AppData.allWidgets
+    var days: [String: DayLog] = [:]        // 每天的睡觉和心情
+    var weighs: [Weigh] = []
+    var shots: [Shot] = []                  // 照片存在手机的文件夹里，这里只记名字
+    var memos: [Memo] = []
+    var person = Person()
+    var remind = Remind()
+    var health: [String: [String: Double]] = [:]   // 从 Apple 健康读来的，每天一份
+    var gone: [UUID] = []                   // 删掉过的手表训练，不再加回来
     static let allWidgets = ["left", "water", "coach", "streak", "muscle", "caffeine", "receipt", "rings", "supp", "hours"]
     init() {}
     // 以后加新东西，老版本存的数据也要读得出来：没有的就用默认值，有但是坏的才报错
@@ -215,5 +227,13 @@ struct AppData: Codable {
         body = try c.decodeIfPresent(BodyInfo.self, forKey: .body)
         goals = try c.decodeIfPresent(Goals.self, forKey: .goals) ?? Goals()
         widgets = try c.decodeIfPresent([String].self, forKey: .widgets) ?? AppData.allWidgets
+        days = try c.decodeIfPresent([String: DayLog].self, forKey: .days) ?? [:]
+        weighs = try c.decodeIfPresent([Weigh].self, forKey: .weighs) ?? []
+        shots = try c.decodeIfPresent([Shot].self, forKey: .shots) ?? []
+        memos = try c.decodeIfPresent([Memo].self, forKey: .memos) ?? []
+        person = try c.decodeIfPresent(Person.self, forKey: .person) ?? Person()
+        remind = try c.decodeIfPresent(Remind.self, forKey: .remind) ?? Remind()
+        health = try c.decodeIfPresent([String: [String: Double]].self, forKey: .health) ?? [:]
+        gone = try c.decodeIfPresent([UUID].self, forKey: .gone) ?? []
     }
 }

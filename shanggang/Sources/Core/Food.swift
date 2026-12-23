@@ -191,6 +191,7 @@ extension Store {
     var coach: [String] {
         var o: [String] = []
         let now = clock(), h = Engine.cal.component(.hour, from: now), e = sum(todayEats), g = data.goals
+        o += bodyCoach
         if let l = data.sessions.map(\.end).max() { let d = Engine.days(l, now)
             if d >= 7 { o.append("隔了 \(d) 天。先用平时六成的重量，把感觉找回来。") } else if d == 0 { o.append("今天练过了。早点睡，肌肉是睡觉的时候长的。") } }
         else { o.append("第一次不用练多。把动作做对，就赢了。") }

@@ -1,5 +1,26 @@
 import SwiftUI
 
+// 记录：左边看训练，右边看身体
+struct RecordsHome: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    var body: some View {
+        ZStack(alignment: .top) {
+            switch nav.recTab { case .train: RecordsPage(); case .body: BodyPage() }
+            HStack {
+                HStack(spacing: 0) {
+                    ForEach(RecTab.allCases, id: \.self) { t in
+                        Button { Feel.tick(store.data.settings); withAnimation(.snappy) { nav.recTab = t } } label: {
+                            Text(t.rawValue).font(.system(size: 16, weight: .medium)).foregroundStyle(nav.recTab == t ? Color.ink : Color.chalk).padding(.horizontal, 18).frame(height: 38).background(nav.recTab == t ? Color.chalk : .clear, in: Capsule()).contentShape(Rectangle())
+                        }.buttonStyle(Press()).accessibilityAddTraits(nav.recTab == t ? .isSelected : [])
+                    }
+                }.padding(3).background(.ultraThinMaterial, in: Capsule())
+                Spacer()
+            }.padding(.horizontal, 20).padding(.top, 4)
+        }
+    }
+}
+
 struct RecordsPage: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
@@ -45,7 +66,7 @@ struct RecordsPage: View {
                     }
                 }.padding(.horizontal, 24).padding(.bottom, 24)
             }
-        }.scrollIndicators(.hidden).ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $running) { RunSheet() }
+        }.scrollIndicators(.hidden).topFade().ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $running) { RunSheet() }
     }
 }
 struct SessionRow: View {
@@ -103,7 +124,7 @@ struct SessionPage: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 110)
                         Text(s.name).font(.hei(s.name.count > 5 ? 42 : 56)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6)
-                        Text("\(dayText(s.end, now: store.clock()))，用了 \(s.minutes) 分钟" + (s.run == nil ? "，\(s.setCount) 组" : "")).font(.system(size: 16)).foregroundStyle(Color.soft).padding(.bottom, 18)
+                        Text("\(dayText(s.end, now: store.clock()))，用了 \(s.minutes) 分钟" + (s.setCount > 0 ? "，\(s.setCount) 组" : "") + (s.from.map { "，\($0)记的" } ?? "")).font(.system(size: 16)).foregroundStyle(Color.soft).padding(.bottom, 18)
                         if let r = s.run {
                             if r.km > 0 {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) { Text(Engine.num((r.km * 100).rounded() / 100)).font(.num(88)); Text("公里").font(.system(size: 20, weight: .medium)) }

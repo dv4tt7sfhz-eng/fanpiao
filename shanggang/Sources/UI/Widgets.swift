@@ -5,7 +5,7 @@ struct WidgetBoard: View {
     @Environment(Store.self) private var store
     @State private var edit = false
     @State private var add = false
-    static let names: [(id: String, name: String)] = [("left", "还能吃多少"), ("water", "喝水"), ("coach", "教练便签"), ("streak", "日历"), ("muscle", "肌肉恢复"), ("caffeine", "咖啡因"), ("receipt", "食堂小票"), ("rings", "三个圆环"), ("supp", "补剂"), ("hours", "本月训练")]
+    static let names: [(id: String, name: String)] = [("left", "还能吃多少"), ("water", "喝水"), ("coach", "教练便签"), ("streak", "日历"), ("muscle", "肌肉恢复"), ("caffeine", "咖啡因"), ("receipt", "食堂小票"), ("rings", "三个圆环"), ("supp", "补剂"), ("hours", "本月训练"), ("sleep", "睡觉"), ("weight", "体重"), ("load", "这周练得多不多")]
     var body: some View {
         let ws = store.data.widgets.filter { w in Self.names.contains { $0.id == w } }
         VStack(alignment: .leading, spacing: 12) {
@@ -32,7 +32,7 @@ struct WidgetBoard: View {
     @ViewBuilder private func tile(_ w: String) -> some View {
         switch w {
         case "left": LeftTile(); case "water": WaterTile(); case "coach": CoachTile(); case "streak": StreakTile(); case "muscle": MuscleTile()
-        case "caffeine": CaffeineTile(); case "receipt": ReceiptTile(); case "rings": RingsTile(); case "supp": SuppTile(); default: HoursTile()
+        case "caffeine": CaffeineTile(); case "receipt": ReceiptTile(); case "rings": RingsTile(); case "supp": SuppTile(); case "sleep": SleepTile(); case "weight": WeightTile(); case "load": LoadTile(); default: HoursTile()
         }
     }
 }
@@ -150,14 +150,14 @@ struct ReceiptTile: View {
             ZStack(alignment: .top) {
                 Color(hex: 0x101417)
                 VStack(spacing: 4) {
-                    Text("上杠食堂").font(.system(size: 15, weight: .bold)); Text(String(format: "%02d/%02d", c.month ?? 1, c.day ?? 1)).font(.num(14))
+                    HStack { Text("上杠食堂").font(.system(size: 14, weight: .bold)); Spacer(); Text(String(format: "%02d/%02d", c.month ?? 1, c.day ?? 1)).font(.num(15)) }
                     dash
                     if xs.isEmpty { Text("今天还没记").font(.system(size: 13)).padding(.vertical, 10) }
-                    ForEach(xs.suffix(3)) { x in HStack { Text(x.name).lineLimit(1); Spacer(minLength: 4); Text(whole(x.k)).font(.num(15)) }.font(.system(size: 13)) }
-                    if xs.count > 3 { Text("还有 \(xs.count - 3) 样").font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .leading) }
+                    ForEach(xs.suffix(xs.count > 3 ? 2 : 3)) { x in HStack { Text(x.name).lineLimit(1); Spacer(minLength: 4); Text(whole(x.k)).font(.num(15)) }.font(.system(size: 13)) }
+                    if xs.count > 3 { Text("还有 \(xs.count - 2) 样").font(.system(size: 12)).frame(maxWidth: .infinity, alignment: .leading) }
                     Spacer(minLength: 0); dash
                     HStack { Text("合计").font(.system(size: 14, weight: .bold)); Spacer(); Text("\(whole(sum))").font(.num(20)) }
-                }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 14).frame(maxHeight: .infinity).background(Color(hex: 0xECEDE8)).clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 10)
+                }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 13).frame(maxHeight: .infinity).background(Color(hex: 0xECEDE8)).clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 9)
             }
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }
@@ -222,6 +222,51 @@ struct HoursTile: View {
                         Rectangle().fill(Color(hex: 0xD2342D)).frame(width: 2.5).position(x: g.size.width / 2, y: g.size.height / 2)
                     }
                 }.frame(height: 46).clipShape(RoundedRectangle(cornerRadius: 6)).padding(.horizontal, -6)
+            }
+        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+    }
+}
+
+// 昨晚睡了多久：月亮缺多少就是差多少
+struct SleepTile: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    var body: some View {
+        let s = store.slept(on: store.clock())
+        Button { nav.tab = .records; nav.recTab = .body } label: {
+            ZStack(alignment: .bottomLeading) {
+                Color(hex: 0x090B0D)
+                Moon(lit: Vital.moon(s?.hours ?? 8), off: s == nil).frame(width: 128).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).offset(x: 22, y: -14)
+                VStack(alignment: .leading, spacing: 2) { Text("昨晚睡了").font(.system(size: 14)).foregroundStyle(Color.soft); Text(s.map { Vital.hours($0.hours) } ?? "还没记").font(.system(size: 19, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7) }.padding(14).shadow(color: .black, radius: 6)
+            }
+        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+    }
+}
+struct WeightTile: View {
+    @Environment(Store.self) private var store
+    @State private var add = false
+    var body: some View {
+        Button { add = true } label: {
+            ZStack(alignment: .topLeading) {
+                Cover(name: "scale"); LinearGradient(colors: [Color.ink.opacity(0.75), Color.ink.opacity(0.15), Color.ink.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 0) {
+                    if let l = store.data.weighs.last { HStack(alignment: .firstTextBaseline, spacing: 4) { Text(Engine.num(l.kg)).font(.num(40)); Text("公斤").font(.system(size: 13)).foregroundStyle(Color.soft) } } else { Text("体重").font(.system(size: 18, weight: .bold)) }
+                    Spacer(minLength: 0); Text(store.weighWords).font(.system(size: 14, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading)
+                }.padding(14)
+            }
+        }.buttonStyle(Press()).sheet(isPresented: $add) { WeighSheet() }.accessibilityElement(children: .combine)
+    }
+}
+struct LoadTile: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    var body: some View {
+        let l = Vital.load(store.data.sessions, now: store.clock()), hi = max(l.days.max() ?? 1, 1)
+        Button { nav.path.append(.load) } label: {
+            Tile(title: "这周练得") {
+                Text(l.ratio == nil ? "再练两周能比" : Vital.words(l).0.replacingOccurrences(of: "\n", with: "").replacingOccurrences(of: "这周练得", with: "")).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 3)
+                Spacer(minLength: 6)
+                HStack(alignment: .bottom, spacing: 7) { ForEach(l.days.indices, id: \.self) { i in RoundedRectangle(cornerRadius: 4).fill(Color.chalk.opacity(l.days[i] > 0 ? 1 : 0.2)).frame(maxWidth: .infinity).frame(height: max(5, 74 * l.days[i] / hi)) } }
             }
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }

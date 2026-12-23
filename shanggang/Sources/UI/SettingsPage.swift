@@ -30,7 +30,7 @@ struct SettingsPage: View {
                     toggle("开场", "打开时先放一次拍镁粉", \.opening)
                     toggle("日历从周日开始", "关掉就从周一开始", \.sundayFirst)
                     Button { nav.path.append(.ai) } label: { row("连 AI", s.aiModel.isEmpty ? "还没连" : "\(s.aiName)，\(s.aiModel)") }.buttonStyle(Press())
-                    Button { out = true } label: { row("备份", "把所有记录存成一个文件") }.buttonStyle(Press())
+                    Button { out = true } label: { row("备份", "把所有记录存成一个文件，照片不在里面") }.buttonStyle(Press())
                     Button { into = true } label: { row("从备份恢复", "会换掉现在的记录") }.buttonStyle(Press())
                     Button { wipe = true } label: { row("全部清空", "记录、训练、设置都没有了", red: true) }.buttonStyle(Press())
                     if !say.isEmpty { Text(say).font(.system(size: 16)).foregroundStyle(Color.tired).padding(.top, 10) }
@@ -45,9 +45,9 @@ struct SettingsPage: View {
                 incoming = try? Data(contentsOf: u); if incoming == nil { say = "这个文件打不开" }
             }
             .confirmationDialog("用这个备份换掉现在所有的记录？", isPresented: Binding(get: { incoming != nil }, set: { if !$0 { incoming = nil } }), titleVisibility: .visible) {
-                Button("换掉", role: .destructive) { say = store.restore(incoming ?? Data()) ? "恢复好了" : "这不是上杠的备份，什么都没改"; incoming = nil }
+                Button("换掉", role: .destructive) { let ok = store.restore(incoming ?? Data()); if ok { store.change { $0.shots.removeAll { !$0.file.hasPrefix("asset:") && !FileManager.default.fileExists(atPath: Shots.dir.appendingPathComponent($0.file).path) } } }; say = ok ? "恢复好了" : "这不是上杠的备份，什么都没改"; incoming = nil }
             }
-            .confirmationDialog("全部清空？没有备份的话找不回来。", isPresented: $wipe, titleVisibility: .visible) { Button("清空", role: .destructive) { store.wipe(); say = "清空了" } }
+            .confirmationDialog("全部清空？照片也会删掉，没有备份的话找不回来。", isPresented: $wipe, titleVisibility: .visible) { Button("清空", role: .destructive) { for x in store.data.shots { Shots.remove(x, store) }; store.wipe(); Notices.sync(store); say = "清空了" } }
     }
     private func set(_ f: (inout Settings) -> Void) { store.change { f(&$0.settings) } }
     private func toggle(_ t: String, _ d: String, _ k: WritableKeyPath<Settings, Bool>) -> some View {

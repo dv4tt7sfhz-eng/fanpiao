@@ -109,6 +109,37 @@ e.eat([Eat.make(rice, 1, at: now), Eat.make(rice, 2, at: now)]); check(e.recent(
 let ai = Eat.readAI("好的 {\"items\":[{\"name\":\"红烧肉\",\"grams\":150,\"k\":600,\"p\":15,\"c\":8,\"f\":56},{\"name\":\"米饭\",\"k\":99999}]}", at: now)!; check(ai.count == 2 && ai[0].k == 600 && ai[1].k == 3000, "AI 认菜"); check(Eat.readAI("不知道", at: now) == nil, "AI 乱回")
 Store.demoFoods = foods; let dm = Store.demo(now: day(2026, 12, 23, 18)); print("示例今天", dm.sum(dm.todayEats)); print(dm.coach.prefix(4).joined(separator: "\n")); check(!dm.coach.isEmpty && !Store(file: nil).coach.isEmpty, "便签")
 check(old.data.eats.isEmpty && old.data.widgets == AppData.allWidgets, "老数据没有吃喝也行")
+// ===== 1.3：身体 =====
+now = day(2026, 12, 23, 18); let h = Store(file: nil); h.clock = { now }
+h.setLog { $0.bed = 23 * 60 + 40; $0.wake = 7 * 60 + 10 }; check(h.slept(on: now)!.hours == 7.5 && h.slept(on: now)!.mine, "睡了 7.5"); check(Vital.hours(7.5) == "7 小时 30 分" && Vital.hours(8) == "8 小时" && Vital.hours(0.5) == "30 分钟", "时间怎么说")
+h.setLog { $0.bed = nil; $0.wake = nil }; check(h.data.days.isEmpty, "清掉就不留空的"); h.merge([Store.key(now): ["sleep": 6, "steps": 5000]]); check(h.slept(on: now)!.hours == 6 && !h.slept(on: now)!.mine, "用健康的"); h.merge([Store.key(now): ["steps": 6000]]); check(h.health(.sleep, on: now) == 6 && h.health(.steps, on: now) == 6000, "合并")
+h.merge([Store.key(day(2026, 5, 1)): ["steps": 1]]); check(h.data.health.count == 1, "太久的不留")
+let n8 = Vital.nights([(day(2026, 12, 22, 23), day(2026, 12, 23, 3)), (day(2026, 12, 23, 2), day(2026, 12, 23, 7)), (day(2026, 12, 22, 23), day(2026, 12, 23, 1)), (day(2026, 12, 23, 13), day(2026, 12, 23, 14))]); check(n8.count == 1 && n8["2026-12-23"]!.hours == 9 && n8["2026-12-23"]!.bed == 23 * 60 && n8["2026-12-23"]!.wake == 7 * 60, "睡觉合起来 \(n8)")
+check(Vital.nights([(day(2026, 12, 23, 1), day(2026, 12, 23, 8)), (day(2026, 12, 23, 23), day(2026, 12, 24, 6))]).count == 2, "两晚")
+let z = Vital.zones(age: 20, rest: 60, max: nil); check(z.count == 5 && z[0].lo == 127 && z[4].hi == 194 && zip(z, z.dropFirst()).allSatisfy { $0.hi + 1 == $1.lo }, "心率区间 \(z.map { "\($0.lo)-\($0.hi)" })"); check(Vital.zones(age: 20, rest: nil, max: 200)[4].hi == 200, "自己测的")
+h.weigh(70, on: day(2026, 12, 1)); h.weigh(69.8, on: day(2026, 12, 2)); h.weigh(69, on: now); h.weigh(68.9, on: now); check(h.data.weighs.count == 3 && h.data.weighs.last!.kg == 68.9, "一天一次"); check(h.weighWords.contains("少了 1 公斤"), h.weighWords); h.change { $0.body = BodyInfo() }; h.weigh(68); check(h.data.body!.kg == 68, "身体数据跟着变")
+h.memo("  今天很顺  "); check(h.data.memos.first?.text == "今天很顺", "手记"); h.memo("", id: h.data.memos[0].id); check(h.data.memos.isEmpty, "清空就是删"); h.memo("   "); check(h.data.memos.isEmpty, "空的不记")
+let l0 = Vital.load([], now: now); check(l0.usual == nil && Vital.words(l0).0.contains("再练"), "没数据")
+func ses(_ ago: Int, _ m: Int, _ e: Int?) -> Session { let t = now.addingTimeInterval(-Double(ago) * 86400 - 3600); return Session(name: "x", look: "legs", start: t.addingTimeInterval(-Double(m) * 60), end: t, effort: e) }
+let l1 = Vital.load([ses(0, 60, 3), ses(8, 60, 2), ses(15, 60, 2)], now: now); check(l1.week == 420 && l1.usual == 300 && abs(l1.ratio! - 1.4) < 0.001 && l1.days[6] == 420 && Vital.words(l1).0.contains("多一点"), "负荷 \(l1)"); check(Vital.words(Vital.load([ses(0, 90, 4), ses(1, 60, 4), ses(8, 60, 2), ses(15, 60, 2)], now: now)).0.contains("多太多"), "多太多")
+// 手表的训练：重复的、删掉过的不再加
+let w1 = Session(name: "跑步", look: "run", start: now.addingTimeInterval(-3600), end: now.addingTimeInterval(-1800), run: RunLog(km: 5, minutes: 30, kind: .run), from: "手表"); check(h.bring([w1]) == 1 && h.bring([w1]) == 0, "带进来一次"); var w2 = w1; w2.id = UUID(); check(h.bring([w2]) == 0, "同一段时间"); h.removeSession(w1.id); check(h.data.sessions.isEmpty && h.bring([w1]) == 0, "删掉就不再来")
+// 提醒
+let al = Store(file: nil); al.clock = { now }; check(al.alerts.isEmpty, "没开"); al.change { $0.remind = Remind(train: 17 * 60, water: true, supp: 480, weigh: 450, bed: true); $0.goals.sleep = 20 }
+let as1 = al.alerts; check(as1.count < 64 && !as1.contains { $0.id == "train-0" } && !as1.contains { $0.id == "supp" } && as1.first { $0.id == "bed" }!.minute == 1430, "提醒 \(as1.count)"); check(as1.filter { $0.id.hasPrefix("train") }.allSatisfy { $0.date! > now && al.plan(on: $0.date!) != nil }, "只在练的日子")
+let dh = Store.demo(now: day(2026, 12, 23, 18)); print(dh.highs.map { "\($0.title) \($0.value)，\($0.text)" }.joined(separator: "\n")); print(dh.weighWords, Vital.words(Vital.load(dh.data.sessions, now: day(2026, 12, 23, 18)))); check(dh.highs.count >= 7, "亮点")
+for t in Trend.allCases { for n in [28, 84, 182] { let s = dh.series(t, days: n); check(s.count == (n == 28 ? 28 : n / 7) && s.contains { $0.v != nil }, "趋势 \(t.rawValue) \(n)") } }
+check(Set(Metric.allCases.map(\.group)) == Set(Metric.groups), "分组"); check(old.data.weighs.isEmpty && old.data.remind == Remind() && old.data.person.years == 0, "老数据没有身体也行")
+h.setLog { $0.mood = 1 }; for k in 1...2 { h.setLog(on: now.addingTimeInterval(-86400 * Double(k))) { $0.mood = 2 } }; check(h.coach.first!.contains("信得过的人"), "连着难受")
+// ===== 1.4：点头、摇头、步频 =====
+func head(_ secs: Double, _ f: (Double) -> (Double, Double)) -> [HeadSense.Kind] { var s = HeadSense(), o: [HeadSense.Kind] = []; for i in 0..<Int(secs * 25) { let t = Double(i) / 25, v = f(t); if let k = s.feed(pitch: v.0, yaw: v.1, at: t) { o.append(k) } }; return o }
+func nods(_ t: Double, _ from: Double, _ n: Double, _ hz: Double, _ deg: Double) -> Double { let u = t - from; return u >= 0 && u < n / hz ? -deg * (1 - cos(2 * .pi * hz * u)) / 2 : 0 }
+check(head(6) { t in (nods(t, 2, 2, 2, 22), 0) } == [.nod], "点两下 \(head(6) { t in (nods(t, 2, 2, 2, 22), 0) })"); check(head(6) { t in (nods(t, 2, 3, 2.4, 18), 3 * sin(t * 5)) } == [.nod], "点三下也只算一次")
+check(head(6) { t in (nods(t, 2, 1, 1.6, 25), 0) }.isEmpty, "点一下不算"); check(head(6) { t in (0, t > 2 && t < 3.2 ? 25 * sin(2 * .pi * 2 * (t - 2)) : 0) } == [.shake], "摇头")
+check(head(40) { t in (-25 * (1 - cos(2 * .pi * 0.35 * t)) / 2, 0) }.isEmpty, "慢慢做深蹲不算"); check(head(30) { t in (4 * sin(2 * .pi * 2.7 * t), 5 * sin(2 * .pi * 1.35 * t)) }.isEmpty, "跑步颠着不算"); check(head(10) { t in (0, t < 5 ? 0 : 80) }.isEmpty, "转头看一眼不算"); check(head(6) { t in (0, 179 + (t > 2 && t < 3.2 ? 25 * sin(2 * .pi * 2 * (t - 2)) : 0) > 180 ? 179 + 25 * sin(2 * .pi * 2 * (t - 2)) - 360 : 179 + (t > 2 && t < 3.2 ? 25 * sin(2 * .pi * 2 * (t - 2)) : 0)) } == [.shake], "角度跳过去也认得")
+check(head(12) { t in (nods(t, 2, 2, 2, 22) + nods(t, 7, 2, 2, 22), 0) } == [.nod, .nod], "两组")
+for spm in [150.0, 165, 172, 180, 195] { var s = StepSense(); var g = SystemRandomNumberGenerator(); let f = spm / 60, A = 0.04 * pow(2 * Double.pi * f, 2) / 9.81; for i in 0..<250 { let t = Double(i) / 25; s.feed(A * cos(2 * .pi * f * t) + 0.25 * cos(4 * .pi * f * t) + Double.random(in: -0.15...0.15, using: &g), at: t) }; let r = s.now; check(r != nil && abs(r!.rate - spm) < 4 && abs(r!.bounce - 8) < 1.5, "步频 \(spm) → \(String(describing: r))") }
+var still = StepSense(); for i in 0..<250 { still.feed(Double.random(in: -0.03...0.03), at: Double(i) / 25) }; check(still.now == nil, "站着不动")
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

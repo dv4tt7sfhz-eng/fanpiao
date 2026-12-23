@@ -22,8 +22,7 @@ struct TodayPage: View {
                 HStack {
                     Text(date).font(.system(size: 17, weight: .medium))
                     Spacer()
-                    Button { nav.path.append(.settings) } label: { Image(systemName: "gearshape").font(.system(size: 21)).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel("设置")
-                }.padding(.trailing, -8)
+                }.frame(height: 44)
                 Spacer(minLength: 20)
                 main
                 next.padding(.top, 26)
@@ -31,7 +30,7 @@ struct TodayPage: View {
              WidgetBoard().padding(.top, 10).padding(.bottom, 24)
             }.foregroundStyle(Color.chalk).padding(.horizontal, 24).padding(.top, g.safeAreaInsets.top)
           }
-        }.scrollIndicators(.hidden).defaultScrollAnchor(arg("widgets") ? .bottom : .top).ignoresSafeArea(edges: .top)
+        }.scrollIndicators(.hidden).defaultScrollAnchor(arg("widgets") ? .bottom : .top).topFade().ignoresSafeArea(edges: .top)
         }
         .confirmationDialog("今天想练哪套", isPresented: $picking, titleVisibility: .visible) {
             ForEach(store.data.templates.prefix(8)) { t in Button(t.name) { begin(t) } }

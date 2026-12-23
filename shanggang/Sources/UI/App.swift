@@ -1,8 +1,10 @@
 import SwiftUI
+import UIKit
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, snap, label, talk, cardio, course(String), single(String), program(String), article(String) }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, snap, label, talk, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
-enum Tab: String, CaseIterable { case today = "今天", plan = "计划", eat = "吃喝", records = "记录" }
+enum Tab: String, CaseIterable { case today = "今天", plan = "计划", eat = "吃喝", records = "记录", me = "我的" }
+enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
 
 @Observable final class Nav {
     var tab = Tab.today
@@ -10,6 +12,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", eat = "
     var training = false
     var cardio = false
     var planTab = PlanTab.week
+    var recTab = RecTab.train
     var finished: Session?
 }
 
@@ -40,6 +43,7 @@ struct Root: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
     @State private var opening = true
+    @Environment(\.scenePhase) private var phase
     var body: some View {
         @Bindable var nav = nav
         ZStack {
@@ -66,6 +70,14 @@ struct Root: View {
                         case .exercise(let id): ExercisePage(id: id)
                         case .session(let id): SessionPage(id: id)
                         case .settings: SettingsPage()
+                        case .trend(let t): TrendPage(t: t)
+                        case .load: LoadPage()
+                        case .person: PersonPage()
+                        case .lifts: LiftsPage()
+                        case .health: HealthPage()
+                        case .remind: RemindPage()
+                        case .shots: ShotsPage()
+                        case .memos: MemosPage()
                         case .ai: AISetupPage()
                         }
                     }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden()
@@ -75,6 +87,15 @@ struct Root: View {
         }
         .fullScreenCover(isPresented: $nav.training) { TrainingPage() }
         .onAppear(perform: jump)
+        // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
+        .onChange(of: phase, initial: true) { _, p in
+            guard p != .inactive else { return }
+            Notices.sync(store)
+            if store.data.settings.health {
+                let id = p == .background ? UIApplication.shared.beginBackgroundTask() : .invalid
+                Task { await Health.shared.sync(store); if id != .invalid { UIApplication.shared.endBackgroundTask(id) } }
+            }
+        }
     }
     // 截图时直接跳到某一页
     private func jump() {
@@ -106,6 +127,17 @@ struct Root: View {
             if a[i + 1] == "rundone" { store.editCardio { $0.start = $0.start.addingTimeInterval(-1800); $0.outdoors = true; $0.km = 6.2; $0.phase = 18 } }
             nav.cardio = true
         case "records": nav.tab = .records
+        case "body", "bodymore", "sleep": nav.tab = .records; nav.recTab = .body
+        case "me", "memore": nav.tab = .me
+        case "trend": nav.path = [.trend(.sleep)]
+        case "trendkg": nav.path = [.trend(.kg)]
+        case "load": nav.path = [.load]
+        case "person": nav.path = [.person]
+        case "lifts": nav.path = [.lifts]
+        case "health", "healthmore": nav.path = [.health]
+        case "nohealth": store.change { $0.settings.health = false }; nav.path = [.health]
+        case "remind": nav.path = [.remind]
+        case "shots": nav.path = [.shots]
         case "template", "edit": nav.path = [.template("legs")]
         case "library": nav.path = [.library]
         case "exercise": nav.path = [.library, .exercise("squat")]
@@ -166,7 +198,8 @@ struct Home: View {
                 case .today: TodayPage()
                 case .plan: PlanPage()
                 case .eat: EatPage()
-                case .records: RecordsPage()
+                case .records: RecordsHome()
+                case .me: MePage()
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -178,7 +211,7 @@ struct Home: View {
                             .frame(maxWidth: .infinity).frame(height: 52).contentShape(Rectangle())
                     }.buttonStyle(Press()).accessibilityAddTraits(nav.tab == t ? .isSelected : [])
                 }
-            }.padding(.horizontal, 24).background(Color.ink.ignoresSafeArea())
+            }.padding(.horizontal, 14).background(Color.ink.ignoresSafeArea())
         }
         .background(Color.ink.ignoresSafeArea())
     }

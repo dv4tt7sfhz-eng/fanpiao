@@ -156,10 +156,10 @@ enum Planned: Hashable {
         return s
     }
     func addRun(km: Double, minutes: Double, on d: Date, kind: CardioKind = .run) {
-        let look: [CardioKind: String] = [.run: "run", .walk: "longroad", .bike: "bike", .rope: "rope", .stairs: "stairs"]
+        let look: [CardioKind: String] = [.run: "run", .walk: "longroad", .bike: "bike", .rope: "rope", .stairs: "stairs", .other: "morning"]
         change { $0.sessions.append(Session(name: kind.rawValue + (km > 0 ? " \(Engine.num(km)) 公里" : ""), look: look[kind] ?? "run", start: d.addingTimeInterval(-minutes * 60), end: d, run: RunLog(km: km, minutes: minutes, kind: kind))) }
     }
-    func removeSession(_ id: UUID) { change { $0.sessions.removeAll { $0.id == id } } }
+    func removeSession(_ id: UUID) { change { x in if x.sessions.contains(where: { $0.id == id && $0.from != nil }) { x.gone.append(id) }; x.sessions.removeAll { $0.id == id } } }
 
     // MARK: 恢复
     var recovery: [Muscle: Engine.Rest] { Engine.recovery(data.sessions, now: clock(), ex) }
@@ -294,6 +294,23 @@ enum Planned: Hashable {
         for h in [8, 10, 13, 15] { s.data.eats.append(Intake(at: c.date(bySettingHour: h, minute: 30, second: 0, of: now)!, meal: .snack, name: "水", amount: "250 毫升", ml: 250)) }
         s.data.supps = [Supp(id: "s1", name: "肌酸", dose: "5 克"), Supp(id: "s2", name: "乳清蛋白粉", dose: "1 勺", k: 120, p: 23, c: 3, f: 1.5)]
         s.data.eats.append(Intake(at: c.date(bySettingHour: 8, minute: 0, second: 0, of: now)!, meal: .morning, name: "肌酸", amount: "5 克", supp: "s1"))
+        // 身体
+        let kgs = [69.4, 69.1, 69.3, 68.9, 68.8, 69.0, 68.6, 68.5, 68.6]
+        for (i, w) in kgs.enumerated() { s.data.weighs.append(Weigh(at: at(28 - i * 7 / 2, 7), kg: w)) }
+        for k in 0..<28 {
+            let r = { (a: Int, b: Int) in Double((k * 37 + a * 53 + k * k * 11) % b) }, d = Store.key(at(k, 12)), sl = 6.4 + r(1, 19) / 10
+            var h: [String: Double] = ["steps": k == 0 ? 6240 : 6800 + r(2, 5200), "km": k == 0 ? 4.6 : 4.8 + r(2, 38) / 10, "floors": 4 + r(3, 9), "active": k == 0 ? 318 : 360 + r(4, 260), "exercise": k == 0 ? 24 : 22 + r(5, 46), "stand": 8 + r(6, 5), "rest": 58 + r(7, 5) + Double(k) / 9, "walk": 94 + r(8, 9), "hrv": 52 + r(9, 24), "sleep": k == 0 ? 7.5 : sl]
+            h["bed"] = Double((23 * 60 + 10 + Int(r(1, 70))) % 1440); h["wake"] = 7 * 60 + r(4, 50); if k == 0 { h["bed"] = 1420; h["wake"] = 430 }
+            for (n, v) in [("oxygen", 97 + r(1, 3)), ("breath", 14 + r(2, 3)), ("temp", 35.6 + r(3, 8) / 10), ("noise", 58 + r(4, 12)), ("phones", 66 + r(5, 12)), ("sun", 20 + r(6, 60))] { h[n] = v }
+            if k % 6 == 0 { h["vo2"] = 44.2 - Double(k) / 14 }
+            s.data.health[d] = h
+            if k < 20, k % 4 != 3 { s.data.days[d] = DayLog(mood: [4, 4, 3, 3, 5, 4, 2][k % 7], tags: k == 0 ? ["身上酸"] : []) }
+            if k > 0 { s.data.eats.append(Intake(at: at(k, 12), meal: .noon, name: "食堂", amount: "一天", k: 1900 + r(3, 420), p: 82 + r(4, 40), c: 240, f: 60, ml: 1300 + r(5, 900))) }
+        }
+        s.data.memos = [Memo(at: at(6, 21), text: "卧推第四组有人帮我看着，心里踏实多了。"), Memo(at: at(1, 21), text: "划船终于找到背发力的感觉：先沉肩，再拉。")]
+        s.data.shots = [Shot(at: at(27, 20), file: "asset:shoulder"), Shot(at: at(13, 20), file: "asset:arm"), Shot(at: at(1, 20), file: "asset:pushup")]
+        s.data.person = Person(name: "", years: 2); s.data.settings.health = true
+        s.data.remind = Remind(train: 17 * 60 + 30, water: true)
         s.data.note = ["squat": "上次 57.5 公斤都做满了，这次加 2.5 公斤"]
         return s
     }

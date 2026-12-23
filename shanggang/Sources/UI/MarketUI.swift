@@ -3,12 +3,13 @@ import SwiftUI
 // 裁好的封面
 struct Cover: View {
     var name: String
+    var y: CGFloat = 0.2           // 横着裁的时候，从上面多少的地方开始露
     var body: some View {
         let tall = ["legs", "push", "pull", "rest", "between", "done", "record", "opening", "barbell", "gym"].contains(name)
         Color.slate.overlay(alignment: tall ? .top : .center) {
             GeometryReader { g in
                 let w = max(g.size.width, g.size.height * (tall ? 9.0 / 16 : 0.75)), h = w * (tall ? 16.0 / 9 : 4.0 / 3)
-                Image(name).resizable().frame(width: w, height: h).offset(x: (g.size.width - w) / 2, y: tall ? -min(h - g.size.height, w * 0.1) : -(h - g.size.height) * 0.2)
+                Image(name).resizable().frame(width: w, height: h).offset(x: (g.size.width - w) / 2, y: tall ? -min(h - g.size.height, w * 0.1) : -(h - g.size.height) * y)
             }
         }.clipped().accessibilityHidden(true)
     }
