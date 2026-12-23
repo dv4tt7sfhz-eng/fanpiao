@@ -30,9 +30,9 @@ jobs:
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Shanggang.app Payload/ && zip -qry ../shanggang-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: build-log${{ matrix.sfx }}, path: build.log, retention-days: 14 }
+        with: { name: "build-log${{ matrix.sfx }}", path: build.log, retention-days: 14 }
       - uses: actions/upload-artifact@v4
-        with: { name: shanggang-ipa${{ matrix.sfx }}, path: shanggang-unsigned.ipa, retention-days: 30 }
+        with: { name: "shanggang-ipa${{ matrix.sfx }}", path: shanggang-unsigned.ipa, retention-days: 30 }
       - name: 模拟器截图
         timeout-minutes: 30
         run: |
@@ -68,4 +68,4 @@ jobs:
           cp ../walk.log ../shots/walk/log.txt; exit $R
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: shots${{ matrix.sfx }}, path: shots, retention-days: 14 }
+        with: { name: "shots${{ matrix.sfx }}", path: shots, retention-days: 14 }
