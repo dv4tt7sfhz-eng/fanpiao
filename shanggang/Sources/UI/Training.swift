@@ -145,6 +145,7 @@ struct TrainingPage: View {
                     if l.done.isEmpty { Button("换成别的动作", systemImage: "arrow.triangle.2.circlepath") { sheet = .swap } }
                     Button("再加一组", systemImage: "plus") { store.edit { $0.session.items[$0.index].sets = max($0.session.items[$0.index].sets, $0.session.items[$0.index].done.count) + 1 } }
                     if l.sets > max(1, l.done.count) { Button("少做一组", systemImage: "minus") { store.edit { $0.session.items[$0.index].sets -= 1 }; pick = nil } }
+                    Button("再加几个动作", systemImage: "plus") { sheet = .add }
                     if a.index < a.session.items.count - 1 { Button(l.link == true ? "和下一个拆开" : "和下一个连着做", systemImage: l.link == true ? "link.badge.minus" : "link") { withAnimation(.snappy) { store.toggleLink(a.index) } } }
                     Button(l.memo == nil ? "写备注" : "改备注", systemImage: "square.and.pencil") { sheet = .memo }
                     if a.session.setCount > 0 { Button("撤回上一组", systemImage: "arrow.uturn.backward") { withAnimation(.snappy) { _ = store.undoSet() } } }
@@ -325,7 +326,7 @@ struct TrainingPage: View {
     }
     private func paused(_ a: Active) -> some View {
         ZStack {
-            Color.ink.opacity(0.9).ignoresSafeArea()
+            Color.ink.opacity(0.97).ignoresSafeArea()
             VStack(spacing: 14) {
                 Text("暂停了").font(.hei(64)); Text("练了 \(clockText(a.elapsed(store.clock())))，做了 \(a.session.setCount) 组").font(.system(size: 18)).foregroundStyle(Color.soft)
                 BigButton(title: "接着练", height: 64) { withAnimation { store.unpause() } }.padding(.top, 24)

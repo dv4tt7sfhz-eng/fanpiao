@@ -59,7 +59,7 @@ struct BeltPage: View {
     @State private var b = Belt.shared
     var body: some View {
         PhotoPage(name: "pulse", head: 280, back: !sheet) {
-            Text("练的时候\n看心率").font(.hei(42)).kerning(-0.5).lineSpacing(2)
+            Text("练的时候\n看心率").font(.hei(42)).kerning(-0.5).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             Text("心率胸带、臂带都能连。手表和手环也行，先在它自己的设置里打开「心率广播」（佳明、华为、小米、OPPO 的多数都有；Apple Watch 没有，要用健康那一页）。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
             if let n = b.name {
                 Slab { HStack { VStack(alignment: .leading, spacing: 3) { Text(n).font(.system(size: 18, weight: .bold)); Text(b.beat == nil ? "连上了，等第一个数" : "连着").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); if let v = b.beat { Text(whole(v)).font(.num(48)).contentTransition(.numericText()) }; Image(systemName: "heart.fill").foregroundStyle(Color(hex: 0xD2342D)) } }.padding(.top, 20)

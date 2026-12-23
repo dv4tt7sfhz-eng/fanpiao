@@ -113,7 +113,7 @@ struct BudsPage: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(b.denied ? "没有允许读动作" : !b.worn ? "还没连上耳机" : said.isEmpty ? "试一下：连着点两下头" : said).font(.system(size: 20, weight: .bold)).contentTransition(.opacity)
                     if b.worn { HStack { Spacer(); face; Spacer() }.frame(height: 128) }
-                    Text(b.denied ? "去「设置 → 上杠 → 运动与健身」打开。" : b.worn ? "这个圆跟着你的头动。认出 \(count) 次。" : "戴上 AirPods Pro、AirPods 3 以后的，或者 AirPods Max，这里就会动。").font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
+                    Text(b.denied ? "去「设置 → 上杠 → 运动与健身」打开。" : b.worn ? "这个圆跟着你的头动。认出 \(count) 次。" : "戴上 AirPods Pro、AirPods 3 以后的，或者 AirPods Max，这里就会动。").font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 }
             }.padding(.top, 10)
             Text("跑步的时候").font(.system(size: 20, weight: .bold)).padding(.top, 26)

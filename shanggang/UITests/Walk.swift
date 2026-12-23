@@ -88,7 +88,7 @@ final class Walk: XCTestCase {
         tap("更多"); tap("暂停"); see("暂停了"); snap("61-暂停"); tap("接着练")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '第 3 组'")).firstMatch.tap(); see("改第 3 组"); tap("多一点"); snap("62-改一组"); tap("改好了")
         tap("更多"); tap("和下一个连着做"); see("超级组"); tap("第 1 组做完了"); allow(); see("超级组"); snap("63-连着做")
-        tap("加动作"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("卧推"); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 0).tap(); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 1).tap(); snap("64-加动作"); tap("加上这 2 个")
+        tap("更多"); tap("再加几个动作"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("卧推"); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 0).tap(); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 1).tap(); snap("64-加动作"); tap("加上这 2 个")
         tap("完成"); tap("不记了，直接退出"); snap("65-退出")
     }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
