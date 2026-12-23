@@ -14,8 +14,9 @@ jobs:
         include:
           - { os: macos-26, sfx: "" }
           - { os: macos-15, sfx: "-15" }
+          - { os: macos-15-intel, sfx: "-intel" }   # 老机器，慢一倍，但是马上能排到
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: 选 Xcode 26，生成工程
@@ -34,10 +35,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "shanggang-ipa${{ matrix.sfx }}", path: shanggang-unsigned.ipa, retention-days: 30 }
       - name: 模拟器截图
-        timeout-minutes: 30
+        timeout-minutes: 55
         run: |
           cd shanggang
-          xcodebuild -project Shanggang.xcodeproj -scheme Shanggang -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build > ../sim.log 2>&1 || { grep -E "error:" ../sim.log | sort -u; exit 1; }
+          xcodebuild -project Shanggang.xcodeproj -scheme Shanggang -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) build > ../sim.log 2>&1 || { grep -E "error:" ../sim.log | sort -u; exit 1; }
           pick() { xcrun simctl list devices available -j | python3 -c "
           import json,sys
           w=sys.argv[1:]; d=json.load(sys.stdin)['devices']
@@ -47,18 +48,18 @@ jobs:
                   if x['name']==n: print(x['udid']); raise SystemExit
           print(c[0][1]['udid'] if c else '')" "$@"; }
           DEV=$(pick "iPhone 17 Pro" "iPhone 16 Pro" "iPhone 17" "iPhone 16"); echo "模拟器 $DEV"; test -n "$DEV"
-          for try in 1 2 3; do xcrun simctl boot "$DEV" || true; perl -e 'alarm shift; exec @ARGV' 240 xcrun simctl bootstatus "$DEV" -b && break; xcrun simctl shutdown "$DEV" || true; sleep 5; done
+          for try in 1 2 3; do xcrun simctl boot "$DEV" || true; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$DEV" -b && break; xcrun simctl shutdown "$DEV" || true; sleep 5; done
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
           echo "$DEV" > ../dev.txt
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* ]]; then echo "这次不截图"; exit 0; fi
           bash shots.sh "$DEV" ../shots
           SE=$(xcrun simctl create 小屏 "iPhone SE (3rd generation)" 2>/dev/null || true); echo "小屏 $SE"
-          if [ -n "$SE" ]; then xcrun simctl shutdown "$DEV"; xcrun simctl boot "$SE"; perl -e 'alarm shift; exec @ARGV' 240 xcrun simctl bootstatus "$SE" -b; xcrun simctl install "$SE" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
+          if [ -n "$SE" ]; then xcrun simctl shutdown "$DEV"; xcrun simctl boot "$SE"; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$SE" -b; xcrun simctl install "$SE" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
             bash shots.sh "$SE" ../shots/se "today widgets eat goal add"; xcrun simctl shutdown "$SE"; fi
       - name: 像人一样点一遍
         if: always()
-        timeout-minutes: 20
+        timeout-minutes: 45
         run: |
           cd shanggang; DEV=$(cat ../dev.txt); xcrun simctl boot "$DEV" || true; xcrun simctl uninstall "$DEV" com.shanggang.app || true
           R=0
