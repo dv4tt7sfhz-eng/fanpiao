@@ -66,7 +66,7 @@ jobs:
           xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
           echo "$DEV" > ../dev.txt
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* ]]; then echo "这次不截图"; exit 0; fi
-          if [[ "$(git log -1 --pretty=%B)" == *"[probe]"* ]]; then PROBE="body records" bash shots.sh "$DEV" ../shots; exit 0; fi
+          if [[ "$(git log -1 --pretty=%B)" == *"[probe]"* ]]; then PROBE="none shade head mood weight highs shots memos" bash shots.sh "$DEV" ../shots; exit 0; fi
           bash shots.sh "$DEV" ../shots
           SE=$(xcrun simctl create 小屏 "iPhone SE (3rd generation)" 2>/dev/null || true); echo "小屏 $SE"
           if [ -n "$SE" ]; then xcrun simctl shutdown "$DEV"; xcrun simctl boot "$SE"; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$SE" -b; xcrun simctl install "$SE" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app

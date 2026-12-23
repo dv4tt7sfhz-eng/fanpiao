@@ -147,30 +147,23 @@ struct HealthPage: View {
     @State private var open: Metric?
     var body: some View {
         let on = store.data.settings.health, n = store.clock()
-        ZStack(alignment: .top) {
-            Backdrop(name: "pulse", ratio: 4.0 / 3, stops: [stop(0.4, 0), stop(0.05, 0.14), stop(0.15, 0.28), stop(1, 0.5)])
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 214)
-                    Text(on ? "身体数据" : "接上\nApple 健康").font(.hei(42)).kerning(-0.5).lineSpacing(2)
-                    Text(on ? "手机和手表记的，打开上杠就会更新。只用来和自己比，不能当看病的依据。" : "手机记的步数，手表记的心率、睡觉、跑步，都会自动进来。你在上杠记的喝水、吃的、体重和训练，也会写进「健康」。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
-                    if !h.say.isEmpty { Text(h.say).font(.system(size: 16)).foregroundStyle(Color.tired).lineSpacing(5).padding(.top, 14) }
-                    if !on { BigButton(title: h.busy ? "正在读…" : "连上") { Task { await h.connect(store) } }.disabled(h.busy).padding(.top, 22) } else {
-                        ForEach(Metric.groups, id: \.self) { g in
-                            let ms = Metric.allCases.filter { $0.group == g && last($0, n) != nil }
-                            if !ms.isEmpty {
-                                Text(g).font(.system(size: 20, weight: .bold)).padding(.top, 28).padding(.bottom, 4)
-                                ForEach(ms, id: \.self) { m in row(m, n) }
-                            }
-                        }
-                        BigButton(title: h.busy ? "正在读…" : "现在更新一次", main: false, height: 54) { Task { await h.sync(store, days: 60) } }.disabled(h.busy).padding(.top, 26)
-                        Button("不连了") { withAnimation { store.change { $0.settings.health = false } } }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 48)
+        PhotoPage(name: "pulse", head: 272, ratio: 4.0 / 3, back: true, bottom: arg("healthmore")) {
+            Text(on ? "身体数据" : "接上\nApple 健康").font(.hei(42)).kerning(-0.5).lineSpacing(2)
+            Text(on ? "手机和手表记的，打开上杠就会更新。只用来和自己比，不能当看病的依据。" : "手机记的步数，手表记的心率、睡觉、跑步，都会自动进来。你在上杠记的喝水、吃的、体重和训练，也会写进「健康」。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
+            if !h.say.isEmpty { Text(h.say).font(.system(size: 16)).foregroundStyle(Color.tired).lineSpacing(5).padding(.top, 14) }
+            if !on { BigButton(title: h.busy ? "正在读…" : "连上") { Task { await h.connect(store) } }.disabled(h.busy).padding(.top, 22) } else {
+                ForEach(Metric.groups, id: \.self) { g in
+                    let ms = Metric.allCases.filter { $0.group == g && last($0, n) != nil }
+                    if !ms.isEmpty {
+                        Text(g).font(.system(size: 20, weight: .bold)).padding(.top, 28).padding(.bottom, 4)
+                        ForEach(ms, id: \.self) { m in row(m, n) }
                     }
-                    if !h.log.isEmpty { ShareLink(item: h.log.joined(separator: "\n")) { Text("导出同步记录").font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44) } }
-                }.padding(.horizontal, 24).padding(.bottom, 30)
-            }.scrollIndicators(.hidden).defaultScrollAnchor(arg("healthmore") ? .bottom : .top)
-            HStack { BackButton(); Spacer() }.padding(.horizontal, 12)
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+                }
+                BigButton(title: h.busy ? "正在读…" : "现在更新一次", main: false, height: 54) { Task { await h.sync(store, days: 60) } }.disabled(h.busy).padding(.top, 26)
+                Button("不连了") { withAnimation { store.change { $0.settings.health = false } } }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 48)
+            }
+            if !h.log.isEmpty { ShareLink(item: h.log.joined(separator: "\n")) { Text("导出同步记录").font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44) } }
+        }
     }
     // 最近一次的数，最多往前找一周
     private func last(_ m: Metric, _ n: Date) -> (v: Double, ago: Int)? { for k in 0..<7 { if let d = Engine.cal.date(byAdding: .day, value: -k, to: n), let v = store.health(m, on: d) { return (v, k) } }; return nil }

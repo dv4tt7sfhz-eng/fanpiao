@@ -97,27 +97,20 @@ struct BudsPage: View {
     @State private var said = ""
     @State private var count = 0
     var body: some View {
-        ZStack(alignment: .top) {
-            Backdrop(name: "buds", ratio: 4.0 / 3, stops: [stop(0.35, 0), stop(0.05, 0.14), stop(0.15, 0.3), stop(1, 0.52)])
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 224)
-                    Text("手上没空\n就点点头").font(.hei(42)).kerning(-0.5).lineSpacing(2)
-                    Text("戴着 AirPods 练，这组做完连着点两下头，就记好了。点错了连着摇两下头，撤回刚才那组。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
-                    Toggle(isOn: Binding(get: { store.data.settings.nod }, set: { v in store.change { $0.settings.nod = v } })) { VStack(alignment: .leading, spacing: 2) { Text("点头记组").font(.system(size: 18, weight: .medium)); Text("训练时才会用").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color(hex: 0x2C9A57)).frame(height: 68).padding(.top, 14)
-                    Slab {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(b.denied ? "没有允许读动作" : !b.worn ? "还没连上耳机" : said.isEmpty ? "试一下：连着点两下头" : said).font(.system(size: 20, weight: .bold)).contentTransition(.opacity)
-                            if b.worn { HStack { Spacer(); face; Spacer() }.frame(height: 128) }
-                            Text(b.denied ? "去「设置 → 上杠 → 运动与健身」打开。" : b.worn ? "这个圆跟着你的头动。认出 \(count) 次。" : "戴上 AirPods Pro、AirPods 3 以后的，或者 AirPods Max，这里就会动。").font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
-                        }
-                    }.padding(.top, 10)
-                    Text("跑步的时候").font(.system(size: 20, weight: .bold)).padding(.top, 26)
-                    Text("耳机会数你一分钟跑几步，估一下身体上下晃多少。多数人慢跑在 160 到 180 步。步子小一点、快一点，膝盖会轻松些。\n\n戴 AirPods Pro 3 或者手表，连上 Apple 健康以后还能看心率。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 8)
-                }.padding(.horizontal, 24).padding(.bottom, 30)
-            }.scrollIndicators(.hidden)
-            if !sheet { HStack { BackButton(); Spacer() }.padding(.horizontal, 12) }
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        PhotoPage(name: "buds", head: 290, ratio: 4.0 / 3, back: !sheet, bottom: false) {
+            Text("手上没空\n就点点头").font(.hei(42)).kerning(-0.5).lineSpacing(2)
+            Text("戴着 AirPods 练，这组做完连着点两下头，就记好了。点错了连着摇两下头，撤回刚才那组。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
+            Toggle(isOn: Binding(get: { store.data.settings.nod }, set: { v in store.change { $0.settings.nod = v } })) { VStack(alignment: .leading, spacing: 2) { Text("点头记组").font(.system(size: 18, weight: .medium)); Text("训练时才会用").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color(hex: 0x2C9A57)).frame(height: 68).padding(.top, 14)
+            Slab {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(b.denied ? "没有允许读动作" : !b.worn ? "还没连上耳机" : said.isEmpty ? "试一下：连着点两下头" : said).font(.system(size: 20, weight: .bold)).contentTransition(.opacity)
+                    if b.worn { HStack { Spacer(); face; Spacer() }.frame(height: 128) }
+                    Text(b.denied ? "去「设置 → 上杠 → 运动与健身」打开。" : b.worn ? "这个圆跟着你的头动。认出 \(count) 次。" : "戴上 AirPods Pro、AirPods 3 以后的，或者 AirPods Max，这里就会动。").font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
+                }
+            }.padding(.top, 10)
+            Text("跑步的时候").font(.system(size: 20, weight: .bold)).padding(.top, 26)
+            Text("耳机会数你一分钟跑几步，估一下身体上下晃多少。多数人慢跑在 160 到 180 步。步子小一点、快一点，膝盖会轻松些。\n\n戴 AirPods Pro 3 或者手表，连上 Apple 健康以后还能看心率。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 8)
+        }
         .onAppear { b.start(.sets) { k in Feel.tap(store.data.settings); withAnimation(.snappy) { said = k == .nod ? "认出来了：点头" : "认出来了：摇头"; count += 1 } } }
         .onDisappear { b.stop() }
     }

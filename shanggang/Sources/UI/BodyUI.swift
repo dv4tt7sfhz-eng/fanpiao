@@ -8,7 +8,7 @@ struct Moon: View {
     var off = false
     var body: some View {
         Image("moon").resizable().scaledToFit().clipShape(Circle())
-            .overlay { Shade(lit: lit).fill(Color.ink.opacity(0.94)).blur(radius: 5) }
+            .overlay { Shade(lit: arg("cut-shade") ? 1 : lit).fill(Color.ink.opacity(0.94)).blur(radius: 5) }
             .clipShape(Circle()).overlay { Circle().strokeBorder(Color.chalk.opacity(0.08), lineWidth: 1) }
             .opacity(off ? 0.28 : 1).accessibilityHidden(true)
     }
@@ -42,14 +42,14 @@ struct BodyPage: View {
         let s = store.slept(on: store.clock())
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                head(s)
-                mood.padding(.top, 26)
-                weight.padding(.top, 26)
-                highs.padding(.top, 28)
-                shots.padding(.top, 28)
-                memos.padding(.top, 28)
+                if !arg("cut-head") { head(s) }
+                if !arg("cut-mood") { mood.padding(.top, 26) }
+                if !arg("cut-weight") { weight.padding(.top, 26) }
+                if !arg("cut-highs") { highs.padding(.top, 28) }
+                if !arg("cut-shots") { shots.padding(.top, 28) }
+                if !arg("cut-memos") { memos.padding(.top, 28) }
             }.padding(.horizontal, 24).padding(.bottom, 28)
-        }.scrollIndicators(.hidden).defaultScrollAnchor(arg("bodymore") ? .bottom : .top).topFade().ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.scrollIndicators(.hidden).defaultScrollAnchor(arg("bodymore") ? .bottom : .top).topFade(48).ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
         .sheet(isPresented: $sleep) { SleepSheet() }.sheet(isPresented: $weigh) { WeighSheet() }
         .sheet(item: $memo) { MemoSheet(memo: $0) }.sheet(isPresented: $newMemo) { MemoSheet(memo: nil) }
         .photosPicker(isPresented: $library, selection: $pick, matching: .images)
@@ -269,7 +269,7 @@ struct ShotsPage: View {
                             .contextMenu { Button("删掉", systemImage: "trash", role: .destructive) { drop = x } }.accessibilityLabel(dayText(x.at, now: store.clock()))
                     }
                 }.padding(.vertical, 16)
-                Text("按住一张可以删掉。照片只在这台手机里，备份文件里没有。").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.bottom, 20)
+                Text("按住一张可以删掉。照片只在这台手机里，备份文件里没有。").font(.system(size: 14)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 20)
             }.scrollIndicators(.hidden)
         }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
             .confirmationDialog("删掉这张照片？删了就找不回来。", isPresented: Binding(get: { drop != nil }, set: { if !$0 { drop = nil } }), titleVisibility: .visible) { Button("删掉", role: .destructive) { if let d = drop { Shots.remove(d, store) }; drop = nil } }
@@ -364,22 +364,15 @@ struct LoadPage: View {
     @Environment(Store.self) private var store
     var body: some View {
         let l = Vital.load(store.data.sessions, now: store.clock()), w = Vital.words(l)
-        ZStack(alignment: .top) {
-            Backdrop(name: "plates", lift: 40, stops: [stop(0.35, 0), stop(0.05, 0.14), stop(0.2, 0.26), stop(1, 0.46)])
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 190)
-                    Text(w.0).font(.hei(44)).kerning(-0.5).lineSpacing(2)
-                    Text(w.1).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(5).padding(.top, 10)
-                    Text("最近七天").font(.system(size: 17, weight: .bold)).padding(.top, 26)
-                    bars(l.days, (0..<7).map { k in Engine.cal.date(byAdding: .day, value: k - 6, to: store.clock()).map { k == 6 ? "今天" : String(Engine.dayNames[Engine.weekday($0)].dropFirst()) } ?? "" }, last: true).frame(height: 128).padding(.top, 8)
-                    Text("最近六周").font(.system(size: 17, weight: .bold)).padding(.top, 26)
-                    bars(l.weeks, ["五周前", "四周前", "三周前", "两周前", "上周", "这周"], last: true, line: l.usual).frame(height: 128).padding(.top, 8)
-                    Text("练的分钟数乘上累的程度：轻松 3、适中 5、困难 7、竭尽全力 9。没选感觉的按适中算。虚线是你平时的一周。它只说明练得多还是少，不能说明会不会受伤，身上疼就停。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 24)
-                }.padding(.horizontal, 24).padding(.bottom, 30)
-            }.scrollIndicators(.hidden)
-            HStack { BackButton(); Spacer() }.padding(.horizontal, 12)
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        PhotoPage(name: "plates", head: 250, ratio: 16.0 / 9, back: true, bottom: false) {
+            Text(w.0).font(.hei(44)).kerning(-0.5).lineSpacing(2)
+            Text(w.1).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(5).padding(.top, 10)
+            Text("最近七天").font(.system(size: 17, weight: .bold)).padding(.top, 26)
+            bars(l.days, (0..<7).map { k in Engine.cal.date(byAdding: .day, value: k - 6, to: store.clock()).map { k == 6 ? "今天" : String(Engine.dayNames[Engine.weekday($0)].dropFirst()) } ?? "" }, last: true).frame(height: 128).padding(.top, 8)
+            Text("最近六周").font(.system(size: 17, weight: .bold)).padding(.top, 26)
+            bars(l.weeks, ["五周前", "四周前", "三周前", "两周前", "上周", "这周"], last: true, line: l.usual).frame(height: 128).padding(.top, 8)
+            Text("练的分钟数乘上累的程度：轻松 3、适中 5、困难 7、竭尽全力 9。没选感觉的按适中算。虚线是你平时的一周。它只说明练得多还是少，不能说明会不会受伤，身上疼就停。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 24)
+        }
     }
     private func bars(_ v: [Double], _ names: [String], last: Bool, line: Double? = nil) -> some View {
         let hi = max(v.max() ?? 1, line ?? 0, 1)

@@ -66,7 +66,7 @@ struct RecordsPage: View {
                     }
                 }.padding(.horizontal, 24).padding(.bottom, 24)
             }
-        }.scrollIndicators(.hidden).topFade().ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $running) { RunSheet() }
+        }.scrollIndicators(.hidden).topFade(48).ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $running) { RunSheet() }
     }
 }
 struct SessionRow: View {

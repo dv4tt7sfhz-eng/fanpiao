@@ -166,11 +166,35 @@ func dayText(_ d: Date, now: Date) -> String {
 
 // 往下滑以后，状态栏后面垫一层黑，字不会叠在一起
 struct TopFade: ViewModifier {
+    var more: CGFloat = 0
     @State private var on = false
     private var bar: CGFloat { (UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.keyWindow?.safeAreaInsets.top) ?? 54 }
     func body(content: Content) -> some View {
         content.onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 90 } action: { _, v in withAnimation(.easeOut(duration: 0.22)) { on = v } }
-            .overlay(alignment: .top) { LinearGradient(stops: [stop(1, 0), stop(0.88, 0.66), stop(0, 1)], startPoint: .top, endPoint: .bottom).frame(height: bar + 12).opacity(on ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true) }
+            .overlay(alignment: .top) { LinearGradient(stops: [stop(1, 0), stop(0.88, 0.66), stop(0, 1)], startPoint: .top, endPoint: .bottom).frame(height: bar + 12 + more).opacity(on ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }
-extension View { func topFade() -> some View { modifier(TopFade()) } }
+extension View { func topFade(_ more: CGFloat = 0) -> some View { modifier(TopFade(more: more)) } }
+// 上面一张照片，下面往下滑：照片跟着走，返回按钮留在原地
+struct PhotoPage<C: View>: View {
+    var name: String
+    var head: CGFloat
+    var ratio: CGFloat = 4.0 / 3
+    var back = true
+    var bottom = false
+    @ViewBuilder var content: C
+    var body: some View {
+        ZStack(alignment: .top) {
+            ScrollView {
+                ZStack(alignment: .top) {
+                    GeometryReader { g in
+                        Image(name).resizable().scaledToFill().frame(width: g.size.width, height: g.size.width * ratio)
+                            .overlay(LinearGradient(stops: [stop(0.4, 0), stop(0.05, 0.16), stop(0.15, 0.42), stop(1, 0.92)], startPoint: .top, endPoint: .bottom))
+                    }.accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) { Color.clear.frame(height: head); content }.padding(.horizontal, 24).padding(.bottom, 34)
+                }
+            }.scrollIndicators(.hidden).defaultScrollAnchor(bottom ? .bottom : .top).topFade(44).ignoresSafeArea(edges: .top)
+            if back { HStack { BackButton(); Spacer() }.padding(.horizontal, 12) }
+        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+    }
+}
