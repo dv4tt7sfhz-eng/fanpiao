@@ -154,7 +154,7 @@ final class Walk: XCTestCase {
     }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
     func testH_Gear() {
-        open(); tap("我的"); press("饭票"); see("吃的交给"); snap("49-饭票"); tap("返回"); press("AirPods"); see("点点头"); snap("50-耳机"); tap("返回"); press("Apple Watch"); see("也能记"); tap("返回"); press("放到桌面"); see("怎么放"); snap("51-桌面"); tap("返回")
+        open(); tap("我的"); press("饭票"); see("吃的交给"); snap("49-饭票"); tap("返回"); press("AirPods"); see("点点头"); snap("50-耳机"); tap("返回"); press("Apple Watch"); see("自动数次数"); tap("返回"); press("放到桌面"); see("怎么放"); snap("51-桌面"); tap("返回")
     }
     func testE_Import() {
         open(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")
