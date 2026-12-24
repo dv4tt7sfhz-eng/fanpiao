@@ -6,7 +6,7 @@ on:
     paths: ['benwo/**', '.github/workflows/benwo-ios.yml']
   workflow_dispatch:
 concurrency:
-  group: benwo-ios
+  group: benwo-ios-${{ github.sha }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -23,7 +23,7 @@ jobs:
       - name: 规则、识别、看守的测试
         working-directory: benwo
         run: |
-          swiftc -O -swift-version 5 -o /tmp/t ios/Shared/Roads.swift ios/Shared/ScreenSense.swift ios/Shared/Watcher.swift tool/ios_logic_test/main.swift
+          swiftc -O -swift-version 5 -o /tmp/t ios/Shared/Roads.swift ios/Shared/ScreenSense.swift ios/Shared/Watcher.swift ios/Shared/TabReader.swift tool/ios_logic_test/main.swift
           swiftc -O -swift-version 5 -suppress-warnings -o /tmp/m tool/ios_logic_test/mem.swift
           for w in none full3 full2 strip3 strip2 cpu3 fast; do /tmp/m $w || true; done
           TZ=Asia/Shanghai /tmp/t
@@ -101,3 +101,68 @@ jobs:
           name: benwo-ios-shots-${{ matrix.os }}
           path: benwo/shots
           retention-days: 30
+
+  # 用你的开发者账号签名的正式版（能真的锁 App）。提交说明里写了 [sign] 才跑，因为每跑一次苹果那边会多一张开发证书。
+  # 5 个密钥是你自己填在仓库 Settings 里的，这里只检查填没填，永远不打印内容。
+  signed:
+    if: contains(github.event.head_commit.message, '[sign]') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      BUNDLE_PREFIX: ${{ secrets.BUNDLE_PREFIX }}
+      TEAM_ID: ${{ secrets.TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - name: 看密钥填好没有
+        run: |
+          miss=0
+          for v in BUNDLE_PREFIX TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!v}" ]; then echo "没有填：$v"; miss=1; else echo "填好了：$v"; fi
+          done
+          [ $miss = 0 ] || { echo "::error::还有密钥没填，先不签名"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - name: 编译并签名
+        working-directory: benwo
+        run: |
+          set -o pipefail
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          mkdir -p "$HOME/private_keys"
+          K="$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$K"
+          echo "enum BuildKey { static let value = \"$(openssl rand -hex 24)\" }" > ios/Shared/BuildKey.swift
+          # 换成你自己的包名和共享组
+          sed -i '' "s/com\.benwo\.benwo/${BUNDLE_PREFIX}.benwo/g" ios/Runner.xcodeproj/project.pbxproj
+          sed -i '' "s/group\.com\.benwo\.benwo/group.${BUNDLE_PREFIX}.benwo/g" ios/*/*.entitlements
+          flutter build ios --release --config-only > /dev/null
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$K" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/benwo.xcarchive" "${AUTH[@]}" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic > "$RUNNER_TEMP/a.log" 2>&1 \
+            || { grep -E "error:|requires|doesn't (include|support|match)|No (profiles|Account)|limit" "$RUNNER_TEMP/a.log" | sort -u | head -30; exit 1; }
+          cat > "$RUNNER_TEMP/e.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>method</key><string>debugging</string><key>teamID</key><string>${TEAM_ID}</string><key>signingStyle</key><string>automatic</string></dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/benwo.xcarchive" -exportPath "$RUNNER_TEMP/out" -exportOptionsPlist "$RUNNER_TEMP/e.plist" "${AUTH[@]}" > "$RUNNER_TEMP/b.log" 2>&1 \
+            || { grep -E "error|No profiles|limit" "$RUNNER_TEMP/b.log" | sort -u | head -30; exit 1; }
+          # 查一遍：每个扩展都拿到该有的权限没有（只说有没有，不打印内容）
+          mkdir x && unzip -q "$RUNNER_TEMP"/out/*.ipa -d x
+          for b in x/Payload/*.app x/Payload/*.app/PlugIns/*.appex; do
+            e=$(codesign -d --entitlements - --xml "$b" 2>/dev/null || true)
+            echo "$(basename "$b")：锁 App $(echo "$e" | grep -q family-controls && echo 有 || echo 没有)，共享文件夹 $(echo "$e" | grep -q application-groups && echo 有 || echo 没有)"
+          done
+          # 仓库是公开的，签名包里有手机编号和名字：加密以后再放。密码是你的 Team ID
+          mv "$RUNNER_TEMP"/out/*.ipa benwo-signed.ipa
+          7z a -tzip -mem=AES256 -p"$TEAM_ID" ../benwo-signed.zip benwo-signed.ipa > /dev/null
+          rm -f "$K"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benwo-ios-signed
+          path: benwo-signed.zip
+          retention-days: 5

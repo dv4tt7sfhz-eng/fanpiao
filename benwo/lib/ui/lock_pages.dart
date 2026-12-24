@@ -71,15 +71,10 @@ class _FocusPageState extends State<FocusPage> {
       }
     }
     var who = '';
-    if (Guard.ios) {
-      final st = await Guard.status();
-      if (st['shielded'] != true) {
-        await Guard.setShield(true);
-        who = 'autoShield'; // 结束时自动解锁
-      }
-    }
+    if (Guard.ios) who = 'autoShield'; // 到点系统自己解开，提前结束时这边解
     final now = DateTime.now().millisecondsSinceEpoch;
     final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
+    if (Guard.ios) await Guard.lockFor(total);
     s.session = LockSession(
         kind: 'focus',
         title: title.text.trim(),
@@ -102,6 +97,7 @@ class _FocusPageState extends State<FocusPage> {
     if (widget.store.session != null) return SessionPage(store: widget.store);
     final c = Bw.of(context);
     final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
+    if (Guard.ios) await Guard.lockFor(total);
     return Scaffold(
       appBar: AppBar(title: const Text('专注')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
@@ -166,7 +162,7 @@ class _FocusPageState extends State<FocusPage> {
         if (Guard.ios)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text('iPhone 上会锁住你在「守护和权限」里选的 App，结束后打开「本我」就会解锁。', style: Tx.footnote.copyWith(color: c.ink2)),
+            child: Text('会锁住你在「守护和权限」里选的 App，到点自己解开。没有打开「屏幕使用时间」时只计时，不锁。', style: Tx.footnote.copyWith(color: c.ink2)),
           ),
         const SizedBox(height: R.gap),
         Glass(
@@ -226,11 +222,8 @@ class _MeetPageState extends State<MeetPage> {
     final s = widget.store;
     var mark = '';
     if (Guard.ios) {
-      final st = await Guard.status();
-      if (st['shielded'] != true) {
-        await Guard.setShield(true);
-        mark = 'autoShield';
-      }
+      await Guard.lockFor(minutes);
+      mark = 'autoShield';
     }
     final now = DateTime.now().millisecondsSinceEpoch;
     s.session = LockSession(kind: 'meet', title: who.text.trim(), who: mark, start: now, end: now + minutes * 60000, allow: allow);
@@ -333,7 +326,7 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   Future<void> _unshieldIfAuto(LockSession s) async {
-    if (Guard.ios && s.who == 'autoShield') await Guard.setShield(false);
+    if (Guard.ios && s.who == 'autoShield') await Guard.lockFor(0);
   }
 
   Future<void> _endEarly(LockSession s) async {

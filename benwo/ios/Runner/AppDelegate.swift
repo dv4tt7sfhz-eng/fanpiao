@@ -17,7 +17,7 @@ import UserNotifications
     NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
       MainActor.assumeIsolated {
         RoadStore.me.push()
-        Locker.relock()
+        Locker.apply()
         RoadPresenter.check()
       }
     }
@@ -92,7 +92,7 @@ final class GuardPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate {
         let ok = n.authorizationStatus == .authorized
         DispatchQueue.main.async {
           let c = Locker.conf
-          result(["platform": "ios", "supported": true, "authorized": Locker.allowed, "selected": Self.count(c.sel), "shielded": c.on, "allowUntil": c.until,
+          result(["platform": "ios", "supported": true, "authorized": Locker.allowed, "selected": Locker.count(c.sel), "shielded": c.on, "allowUntil": c.until, "lockWatching": c.watching, "canLock": Self.canLock,
                   "notify": ok, "watching": st.watching, "shareReady": ShareView.Picker.id != nil] as [String: Any])
         }
       }
@@ -102,15 +102,12 @@ final class GuardPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate {
       }
     case "pickApps": pickApps(result)
     case "setShield":
-      var c = Locker.conf
-      c.on = (call.arguments as? Bool) ?? false
-      c.until = 0
-      Locker.conf = c
-      Locker.apply()
+      Locker.change { $0.on = (call.arguments as? Bool) ?? false; $0.until = 0 }
       result(true)
+    case "lockFor": Locker.focus((call.arguments as? Int) ?? 0); result(true)
     case "allowFor": Locker.pass((call.arguments as? Int) ?? 5); result(true)
     case "setAdult": Locker.adult((call.arguments as? Bool) ?? false); result(true)
-    case "relockIfNeeded": Locker.relock(); result(true)
+    case "relockIfNeeded": Locker.apply(); result(true)
     case "setConfig": st.config(call.arguments as? String ?? ""); result(true)
     case "open": open(call.arguments as? String ?? ""); result(nil)
     case "apps":
@@ -175,18 +172,16 @@ final class GuardPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate {
 
   // ---------------- 选要锁的 App ----------------
 
-  static func count(_ s: FamilyActivitySelection?) -> Int { s.map { $0.applicationTokens.count + $0.categoryTokens.count + $0.webDomainTokens.count } ?? 0 }
+  /// 安装包里带没带锁定用的扩展（自签的免费版不带）
+  static let canLock = FileManager.default.fileExists(atPath: (Bundle.main.builtInPlugInsURL?.appendingPathComponent("Relock.appex").path) ?? "")
 
   @MainActor private func pickApps(_ done: @escaping FlutterResult) {
-    guard let top = RoadPresenter.topVC() else { done(Self.count(Locker.conf.sel)); return }
+    guard let top = RoadPresenter.topVC() else { done(Locker.count(Locker.conf.sel)); return }
     var over = false
     weak var h: UIViewController?
-    let finish = { if !over { over = true; done(Self.count(Locker.conf.sel)) } }
+    let finish = { if !over { over = true; done(Locker.count(Locker.conf.sel)) } }
     let v = UIHostingController(rootView: BenwoPicker(selection: Locker.conf.sel ?? FamilyActivitySelection(), onDone: { s in
-      var c = Locker.conf
-      c.sel = s
-      Locker.conf = c
-      Locker.apply()
+      Locker.change { $0.sel = s }
       h?.dismiss(animated: true) { finish() }
     }, onClose: finish))
     h = v

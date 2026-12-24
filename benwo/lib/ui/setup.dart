@@ -184,13 +184,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   }
 
   List<Widget> _switches(Bw t) {
-    Widget row(String title, bool on, String what) => GroupRow(
+    Widget row0(String title, bool on, VoidCallback tap) => GroupRow(
           title: title,
-          onTap: () async {
-            await Guard.open(what);
-            await Future.delayed(const Duration(seconds: 1));
-            if (mounted) await _load();
-          },
+          onTap: tap,
           trailing: Padding(
             padding: const EdgeInsets.only(left: 8),
             child: on
@@ -198,6 +194,11 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                 : Text('去打开', style: Tx.callout.copyWith(color: kAccent, fontWeight: FontWeight.w600)),
           ),
         );
+    Widget row(String title, bool on, String what) => row0(title, on, () async {
+          await Guard.open(what);
+          await Future.delayed(const Duration(seconds: 1));
+          if (mounted) await _load();
+        });
     if (Guard.ios) {
       return [
         _title(t, '让它看得见'),
@@ -205,6 +206,15 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           row('通知', status['notify'] == true, 'notify'),
           row('共享屏幕', status['watching'] == true, 'share'),
           GroupRow(title: '点开抖音时先到这里', subtitle: '用快捷指令，设一次就行', onTap: () => Guard.open('shortcut')),
+          if (status['canLock'] == true)
+            row0('真的锁住刷的 App', status['authorized'] == true && asInt(status['selected']) > 0, () async {
+              if (status['authorized'] != true && !await Guard.requestAuth()) {
+                if (mounted) toast(context, '没有拿到「屏幕使用时间」权限，可以以后再开。');
+                return;
+              }
+              if (await Guard.pickApps() > 0) await Guard.setShield(true);
+              await _load();
+            }),
         ]),
         const SizedBox(height: 16),
         Text('共享屏幕：它每隔一会儿看一眼，认出你在刷什么。只在这台手机里看，不录像、不上传，屏幕上方会一直有红点，随时能停。', style: Tx.callout.copyWith(color: t.ink2)),

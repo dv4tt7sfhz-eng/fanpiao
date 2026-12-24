@@ -42,4 +42,4 @@ for _ in 0..<3 {
   }
 }
 let e = foot()
-print("内存 \(way)：开始 \(Int(base))，之后 \(Int(e.0))，最高 \(Int(e.1)) MB；认出 \(Set(said).prefix(9))")
+print("内存 \(way)：开始 \(Int(base))，之后 \(Int(e.0))，最高 \(Int(e.1)) MB；认出 \(Array(Set(said)).prefix(9).joined(separator: "|"))")

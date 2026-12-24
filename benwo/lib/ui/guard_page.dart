@@ -432,31 +432,40 @@ class _GuardPageState extends State<GuardPage> {
   List<Widget> _ios() {
     final c = Bw.of(context);
     final auth = st['authorized'] == true, sel = st['selected'] is int ? st['selected'] as int : 0, on = st['shielded'] == true;
-    if (st['supported'] == false) return [const SectionLabel('需要 iOS 16 或更新的系统')];
     return [
-      const SectionLabel('第一步：授权「屏幕使用时间」'),
+      const SectionLabel('让它看得见'),
       GroupList(children: [
-        _perm('屏幕使用时间', '用来真的锁住你选的 App。要用付费的苹果开发者账号签名才能打开；没有也能用共享屏幕和快捷指令。', auth, () async {
-          await Guard.requestAuth();
+        _perm('通知', '伸手时提醒你、问你值不值。', st['notify'] == true, () async {
+          await Guard.open('notify');
           await refresh();
         }),
+        GroupRow(title: '共享屏幕', subtitle: st['watching'] == true ? '正在看' : '认出你在刷什么', onTap: () => Guard.open('share')),
+        GroupRow(title: '点开抖音时先到这里', subtitle: '用快捷指令，设一次就行', onTap: () => Guard.open('shortcut')),
       ]),
-      const SectionLabel('第二步：选择要守护的 App'),
-      GlassButton(sel > 0 ? '已选 $sel 项，点这里修改' : '选择 App 或分类',
-          
-          onPressed: auth
-              ? () async {
-                  await Guard.pickApps();
-                  await refresh();
-                }
-              : null),
-      const SectionLabel('第三步：开启守护'),
-      Glass(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(children: [
+      const SectionLabel('真的锁住'),
+      if (st['canLock'] == false)
+        Glass(child: Text('这个安装包没有带锁 App 的功能。用苹果开发者账号打的签名版才有。', style: Tx.callout.copyWith(color: c.ink)))
+      else ...[
+        GroupList(children: [
+          _perm('屏幕使用时间', '苹果的权限，用来锁住你选的 App。', auth, () async {
+            final ok = await Guard.requestAuth();
+            if (!ok && mounted) toast(context, '没有拿到权限。要用苹果开发者账号签名的安装包才行。');
+            await refresh();
+          }),
+          GroupRow(
+            title: sel > 0 ? '已经选了 $sel 项' : '选要锁的 App',
+            subtitle: '可以选整个分类，比如「社交」「娱乐」',
+            onTap: auth
+                ? () async {
+                    await Guard.pickApps();
+                    await refresh();
+                  }
+                : null,
+          ),
           SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-            title: const Text('锁住选中的 App'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+            title: const Text('锁住刷的 App'),
+            subtitle: Text(st['lockWatching'] == true ? '头 3 天先不锁，第 4 天起生效' : '点开时先看到「走新路」'),
             value: on,
             onChanged: auth && sel > 0
                 ? (v) async {
@@ -465,11 +474,10 @@ class _GuardPageState extends State<GuardPage> {
                   }
                 : null,
           ),
-          Divider(height: 1, indent: 14, endIndent: 14, color: c.hairline),
           SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18),
             title: const Text('过滤成人网站'),
-            subtitle: const Text('用苹果自带的成人内容过滤。'),
+            subtitle: const Text('用苹果自带的过滤，在 Safari 里生效'),
             value: widget.store.guard.adultBlock,
             onChanged: auth
                 ? (v) async {
@@ -481,21 +489,11 @@ class _GuardPageState extends State<GuardPage> {
                 : null,
           ),
         ]),
-      ),
-      const SectionLabel('想用一下被锁的 App？'),
-      Glass(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('先在这里过一遍「一步步变严」的拦截，再临时放行几分钟。时间到了，下次打开「本我」时会重新锁上。', style: Tx.footnote.copyWith(color: c.ink2)),
-          const SizedBox(height: 12),
-          PrimaryButton('我想用一下',
-              onPressed: on
-                  ? () async {
-                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FrictionPage(store: widget.store)));
-                      await refresh();
-                    }
-                  : null),
-        ]),
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+          child: Text('点开被锁的 App，会看到一页「走新路」和「还是进去」。选「还是进去」放行 10 分钟，到点自己锁回去。专注和见面的时候也会锁。', style: Tx.footnote.copyWith(color: c.ink2)),
+        ),
+      ],
     ];
   }
 }

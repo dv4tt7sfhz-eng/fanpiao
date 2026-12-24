@@ -203,5 +203,44 @@ do {
     print("\(n)：\(Int(Date().timeIntervalSince(a) * 1000)) 毫秒，\(l.count) 行，现在占 \(Int(foot())) MB")
   }
 }
+// ---------------- 省内存的认法：只看底下那一排字 ----------------
+do {
+  let r = TabReader()
+  func strip(_ l: [(String, CGFloat)], y: CGFloat, size: CGFloat, dark: Bool, icons: Bool = false, noise: Int = 0, pick: Int = 0) -> [TextLine] {
+    let W = 720, Hh = 1565
+    let c = CGContext(data: nil, width: W, height: Hh, bitsPerComponent: 8, bytesPerRow: W, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+    c.setFillColor(gray: dark ? 0.03 : 0.98, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: W, height: Hh))
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+    for (i, (s, x)) in l.enumerated() {
+      let k: CGFloat = i == pick ? (dark ? 1 : 0.05) : (dark ? 0.62 : 0.5)
+      let a: [NSAttributedString.Key: Any] = [.font: NSFont(name: i == pick ? "PingFangSC-Semibold" : "PingFangSC-Regular", size: size)!, .foregroundColor: NSColor(white: k, alpha: 1)]
+      let z = (s as NSString).size(withAttributes: a)
+      (s as NSString).draw(at: NSPoint(x: x * CGFloat(W) - z.width / 2, y: (1 - y) * CGFloat(Hh) - z.height / 2), withAttributes: a)
+      if icons { c.setStrokeColor(gray: k, alpha: 1); c.setLineWidth(3); c.strokeEllipse(in: CGRect(x: x * CGFloat(W) - 17, y: (1 - y) * CGFloat(Hh) + 16, width: 34, height: 34)) }
+    }
+    c.setFillColor(gray: dark ? 1 : 0, alpha: 1); c.fill(CGRect(x: 230, y: 14, width: 260, height: 8)) // 底下那条横杠
+    let p = c.data!.assumingMemoryBound(to: UInt8.self), y0 = Int(Double(Hh) * 0.87)
+    var o = [UInt8](); o.reserveCapacity(W * (Hh - y0))
+    for j in y0..<Hh { for i in 0..<W { o.append(UInt8(max(0, min(255, Int(p[j * W + i]) + (noise > 0 ? Int.random(in: -noise...noise) : 0))))) } }
+    return r.read(o, W, Hh - y0, top: 0.87)
+  }
+  let m0 = foot()
+  let tests: [(String, [TextLine], String)] = [
+    ("抖音", strip([("首页", 0.1), ("朋友", 0.3), ("消息", 0.7), ("我", 0.9)], y: 0.945, size: 29, dark: true, noise: 6), "douyin"),
+    ("抖音商城版", strip([("首页", 0.1), ("商城", 0.3), ("消息", 0.7), ("我", 0.9)], y: 0.94, size: 31, dark: true, pick: 3), "douyin"),
+    ("小红书", strip([("首页", 0.1), ("市集", 0.3), ("消息", 0.7), ("我", 0.9)], y: 0.945, size: 30, dark: false), "xhs"),
+    ("快手", strip([("首页", 0.1), ("精选", 0.3), ("消息", 0.7), ("我", 0.9)], y: 0.945, size: 30, dark: true), "kuaishou"),
+    ("B站", strip([("首页", 0.1), ("动态", 0.3), ("会员购", 0.7), ("我的", 0.9)], y: 0.957, size: 19, dark: false, icons: true), "bili"),
+    ("微信", strip([("微信", 0.12), ("通讯录", 0.37), ("发现", 0.62), ("我", 0.87)], y: 0.957, size: 19, dark: false, icons: true), "wechat"),
+    ("微博", strip([("微博", 0.1), ("视频", 0.3), ("发现", 0.5), ("消息", 0.7), ("我", 0.9)], y: 0.957, size: 19, dark: false, icons: true, pick: 2), "weibo"),
+    ("淘宝", strip([("首页", 0.1), ("视频", 0.3), ("消息", 0.5), ("购物车", 0.7), ("我的淘宝", 0.9)], y: 0.957, size: 19, dark: false, icons: true), "taobao"),
+    ("知乎", strip([("首页", 0.1), ("关注", 0.3), ("会员", 0.5), ("消息", 0.7), ("我的", 0.9)], y: 0.957, size: 19, dark: true, icons: true), "zhihu"),
+  ]
+  for (n, l, want) in tests { let s = Reader.read(l); ok(s.app == want, "底栏：\(n)", "\(s.app) \(l.map(\.s))") }
+  let t = Date(); _ = strip([("首页", 0.1), ("朋友", 0.3), ("消息", 0.7), ("我", 0.9)], y: 0.945, size: 29, dark: true)
+  print("底栏认法：\(Int(Date().timeIntervalSince(t) * 1000)) 毫秒，多占 \(Int(foot() - m0)) MB")
+  var g = [UInt8](); for _ in 0..<(720 * 204) { g.append(UInt8.random(in: 0...255)) }
+  ok(Reader.read(r.read(g, 720, 204, top: 0.87)).app.isEmpty, "乱七八糟的画面不会认错")
+}
 print(bad == 0 ? "✅ \(total) 项全过" : "\(bad)/\(total) 项没过")
 exit(bad == 0 ? 0 : 1)

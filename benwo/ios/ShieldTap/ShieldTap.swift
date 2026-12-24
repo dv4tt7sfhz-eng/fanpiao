@@ -11,10 +11,12 @@ class ShieldTap: ShieldActionDelegate {
       side.allowUntil = now + Int64(Roads.passMin) * Roads.min
       side.allowKind = "pass"; side.allowRoad = g.road; side.handledAt = now
       Bridge.write("app.json", side)
+      Locker.tap(Happen(id: 0, t: now, r: Roads.old, road: g.road, app: ""))
       Locker.pass(Roads.passMin)
       done(.defer)
       return
     }
+    Locker.tap(Happen(id: 0, t: now, r: Roads.left, road: g.road, app: ""))
     let n = UNMutableNotificationContent()
     n.title = "点这里，走新路"
     let r = side.state[g.road]

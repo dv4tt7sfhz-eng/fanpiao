@@ -20,6 +20,7 @@ class SampleHandler: RPBroadcastSampleHandler {
   private var busy = false
   private var savedAt = 0.0
   private var server: Any?
+  private lazy var tabs = TabReader()
   private let d = UserDefaults.standard
   private let log = Logger(subsystem: "com.benwo.benwo", category: "share")
 
@@ -106,14 +107,21 @@ class SampleHandler: RPBroadcastSampleHandler {
       lastRead = t
       wantRead = 0
     }
-    let lite = due && w.out.lite
-    if lite { lastRead = t }
+    if due && w.out.lite { lastRead = t; wantRead = 0 }
+    // 底下那一条单独取出来：先用省内存的办法认是哪个 App
+    let bar = due && !busy || small != nil ? y.bottom(720) : nil
     let ms = Roads.nowMs()
     q.async { [weak self] in
       guard let self else { return }
       self.w.frame(ms)
       if self.flips.feed(grid, at: t) { self.w.flip(ms); self.wantRead = t + 2.5 }
-      if let small { self.read(small, ms); self.busy = false } else if lite { self.act(self.w.saw(self.liteSeen(), ms)) }
+      if let bar {
+        let l = self.tabs.read(bar.px, bar.w, bar.h, top: bar.top)
+        let quick = Reader.read(l)
+        // 一看就是聊天：不用再认字，内容也就不会被读到
+        if quick.cat == "chat" || small == nil { self.act(self.w.saw(quick.app.isEmpty ? self.liteSeen() : quick, ms)) } else { self.read(small!, l, ms) }
+        self.busy = false
+      }
       self.save()
     }
   }
@@ -125,7 +133,7 @@ class SampleHandler: RPBroadcastSampleHandler {
     return s
   }
 
-  private func read(_ g: Gray, _ ms: Int64) {
+  private func read(_ g: Gray, _ tab: [TextLine], _ ms: Int64) {
     let t0 = now()
     d.set(true, forKey: "reading")
     var lines = [TextLine]()
@@ -145,7 +153,7 @@ class SampleHandler: RPBroadcastSampleHandler {
     }
     d.set(false, forKey: "reading")
     w.out.readMs = Int((now() - t0) * 1000)
-    act(w.saw(Reader.read(lines), ms))
+    act(w.saw(Reader.read(lines + tab), ms))
     // 认完，文字也丢掉，只剩 Watcher 里那几个标签
   }
 
@@ -198,6 +206,15 @@ private struct Luma {
       o[r * nc + c] = UInt8(sum / 36)
     } }
     return o
+  }
+  /// 屏幕最下面 13%，缩到指定的宽
+  func bottom(_ nw: Int) -> (px: [UInt8], w: Int, h: Int, top: Double) {
+    var part = self
+    let y0 = Int(Double(h) * 0.87), k = min(1, Double(nw) / Double(w))
+    part.h = h - y0
+    part.buf = vImage_Buffer(data: buf.data + y0 * buf.rowBytes, height: vImagePixelCount(part.h), width: buf.width, rowBytes: buf.rowBytes)
+    let ow = Int(Double(w) * k), oh = Int(Double(part.h) * k)
+    return (part.shrink(ow, oh), ow, oh, Double(y0) / Double(h))
   }
   func shrink(_ nw: Int, _ nh: Int) -> [UInt8] {
     var o = [UInt8](repeating: 0, count: nw * nh)

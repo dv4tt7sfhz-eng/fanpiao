@@ -32,16 +32,24 @@ final class RoadStore {
     f(&state)
     if let j = try? JSONEncoder().encode(state) { try? j.write(to: Self.file, options: .atomic) }
     push()
+    lockSync()
+  }
+
+  /// 锁的规则跟着三条路走：头 3 天、三条都停着时不锁
+  private func lockSync() {
+    let w = !state.roads.contains { $0.stage >= Roads.build && !$0.paused }
+    if Locker.conf.watching != w { Locker.change { $0.watching = w } }
   }
 
   func editSide(_ f: (inout AppSide) -> Void) { f(&side); push() }
 
   /// 把最新的规则、作息、放行时间交给扩展
   func push(_ then: (() -> Void)? = nil) {
+    if Bridge.shared != nil { pull() }
     side.state = state
     for i in side.state.roads.indices { side.state.roads[i].hits = side.state.roads[i].hits.suffix(30) }
     Bridge.write("app.json", side)
-    if Bridge.shared != nil { Bridge.ring(); pull(); then?(); return }
+    if Bridge.shared != nil { Bridge.ring(); then?(); return }
     // 没有共享文件夹：走本机端口
     guard let j = try? JSONEncoder().encode(side) else { then?(); return }
     Loop.exchange(j) { [weak self] r in
@@ -53,6 +61,13 @@ final class RoadStore {
   /// 读扩展写的记录
   func pull() {
     if let s = Bridge.read("share.json", ShareSide.self) { take(s) }
+    // 锁定页上点过的按钮
+    if let l = Bridge.read("taps.json", [Happen].self), !l.isEmpty {
+      Bridge.write("taps.json", [Happen]())
+      for h in l { Roads.record(&state, h.road, h.r, h.app, h.t) }
+      if let a = Bridge.read("app.json", AppSide.self), a.handledAt > side.handledAt { side.allowUntil = a.allowUntil; side.allowKind = a.allowKind; side.allowRoad = a.allowRoad; side.handledAt = a.handledAt }
+      if let j = try? JSONEncoder().encode(state) { try? j.write(to: Self.file, options: .atomic) }
+    }
     stale()
   }
 
@@ -233,8 +248,9 @@ final class RoadStore {
     case "habit": if ok { edit { Roads.setHabit(&$0, road, a["k"] as? String ?? "") } }
     case "app": setOpt("app", a["pkg"] as? String ?? ""); setOpt("appLabel", a["label"] as? String ?? "")
     case "calm": edit { msg = Roads.planCalm(&$0, ms("start"), ms("end"), now) }
-      if msg.isEmpty { Notes.calm(end: ms("end")) }
+      if msg.isEmpty { Notes.calm(end: ms("end")); Locker.calm(Double(ms("start")) / 1000, Double(ms("end")) / 1000) }
     case "calmCancel": edit { msg = Roads.cancelCalm(&$0, ms("start"), now) ? "" : "已经开始了，不能取消。" }
+      if msg.isEmpty { Notes.cancel("calm"); Locker.calm(0, 0) }
     case "soft": edit { msg = Roads.soften(&$0, now) ? "" : "这周的 2 次用完了。" }
     case "moved": edit { Roads.moved(&$0) }
     case "resume": if ok { edit { $0[road].paused = false } }

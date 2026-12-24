@@ -208,6 +208,8 @@ class Guard {
   static Future<bool> requestAuth() async => await _call<bool>('requestAuth') ?? false;
   static Future<int> pickApps() async => await _call<int>('pickApps') ?? 0;
   static Future<void> setShield(bool on) async => _call('setShield', on);
+  /// 专注、见面时锁住选好的 App，到点系统自己解开；0 = 提前结束
+  static Future<void> lockFor(int minutes) async => _call('lockFor', minutes);
   static Future<void> allowFor(int minutes) async => _call('allowFor', minutes);
   static Future<void> setAdult(bool on) async => _call('setAdult', on);
   static Future<void> relockIfNeeded() async => _call('relockIfNeeded');
