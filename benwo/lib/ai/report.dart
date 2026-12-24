@@ -38,6 +38,29 @@ class Reporter {
     return st;
   }
 
+  /// iPhone：把今天这段话给 AI 看一眼。返回（一句话，一个小建议，提示）
+  static Future<(String, String, String)> today(AppStore s, String text) async {
+    (String, String, String) rule(String msg) {
+      final r = RegExp(r'(\d+) 分钟');
+      final junk = [for (final k in const ['短视频', '信息流', '长视频', '游戏']) RegExp('$k (\\d+) 分钟').firstMatch(text)?.group(1)].fold(0, (a, b) => a + (int.tryParse(b ?? '') ?? 0));
+      if (!r.hasMatch(text)) return ('今天看得很少。', '照这样就好。', msg);
+      return junk >= 60
+          ? ('今天刷了 $junk 分钟。', '下次想伸手时，先呼一口气，只做最小的那一步。', msg)
+          : ('今天刷了 $junk 分钟，还算平稳。', '照这样就好。', msg);
+    }
+
+    if (!s.llm.ready) return rule('');
+    try {
+      final j = await Llm.chatJson(s.llm, '你是一个温和、懂脑科学的数字健康教练，帮用户把「不舒服就刷手机」换成小小的新习惯。你只输出 JSON。',
+          '这是用户今天在手机上看的东西（手机自己汇总的）：\n$text\n\n${_taskText(s)}\n\n'
+          '请判断：他是在休息、找投入，还是在躲一件事？刷的内容和他的目标有没有关系？语气温和，不批评，不要说固定的时间限制。'
+          '只输出 JSON：{"summary":"40字以内，说出你看到的规律","advice":"40字以内，一个明天就能做的小动作"}');
+      return ('${j['summary'] ?? ''}', '${j['advice'] ?? ''}', '');
+    } catch (e) {
+      return rule('AI 没连上，这次按规则说。');
+    }
+  }
+
   static List<Map> events(Map<String, dynamic> data, int sinceMs) =>
       (data['events'] is List ? data['events'] as List : []).whereType<Map>().where((e) => (e['t'] is int ? e['t'] as int : 0) >= sinceMs).toList();
 

@@ -50,7 +50,14 @@ class _ReportPageState extends State<ReportPage> {
 
   Future<void> _analyze() async {
     setState(() => analyzing = true);
-    await Guard.analyzeNow();
+    if (Guard.ios) {
+      final text = '${data['dayText'] ?? ''}';
+      final (sum, tip, msg) = await Reporter.today(widget.store, text);
+      await Guard.roadsDo({'op': 'analysis', 'summary': sum, 'advice': tip});
+      if (mounted && msg.isNotEmpty) toast(context, msg);
+    } else {
+      await Guard.analyzeNow();
+    }
     await refresh();
     if (mounted) setState(() => analyzing = false);
   }
@@ -109,8 +116,8 @@ class _ReportPageState extends State<ReportPage> {
         ]),
         Text('拿起手机 ${pickups ?? 0} 次', style: Tx.footnote.copyWith(color: c.ink2)),
       ] else
-        Text(Guard.android ? '打开「使用情况访问」后能看到用了多久' : '按任务完成情况写报告', style: Tx.callout.copyWith(color: c.ink)),
-      if (Guard.android) ...[
+        Text(Guard.android ? '打开「使用情况访问」后能看到用了多久' : '共享屏幕时看到的', style: Tx.callout.copyWith(color: c.ink)),
+      if (Guard.android || today.total > 0) ...[
         const SizedBox(height: 10),
         Wrap(spacing: 6, runSpacing: 6, children: [Pill('营养 ${today.good}分', color: kAccent), Pill('垃圾 ${today.junk}分')]),
       ],
@@ -169,11 +176,7 @@ class _ReportPageState extends State<ReportPage> {
           padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
           child: Text('把手机上看的内容当成吃的东西：学习、阅读是营养；短视频、刷信息流、游戏是垃圾食品。', style: Tx.footnote.copyWith(color: c.ink2)),
         ),
-        if (!Guard.android)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Glass(child: Text('iPhone 不允许 App 读取用量，所以这里只根据你的任务完成情况来写报告。', style: Tx.callout.copyWith(color: c.ink2))),
-          ),
+        if (Guard.ios) ..._ios(today, week, analyses),
         if (Guard.android) ...[
           if (screen['granted'] == true) ...[
             const SectionLabel('近 7 天', top: 22),
@@ -220,6 +223,60 @@ class _ReportPageState extends State<ReportPage> {
         ]),
       ),
     );
+  }
+
+  /// iPhone：共享屏幕看到的东西，和「让 AI 看看今天」
+  List<Widget> _ios(DietStat today, DietStat week, List<Map> analyses) {
+    final c = Bw.of(context);
+    final text = '${data['dayText'] ?? ''}';
+    return [
+      if (week.total == 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Glass(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('还没有记录。打开共享屏幕以后，这里会告诉你看了什么。', style: Tx.callout.copyWith(color: c.ink)),
+              const SizedBox(height: 12),
+              PrimaryButton('去打开', height: 44, onPressed: () => Guard.open('share')),
+            ]),
+          ),
+        )
+      else ...[
+        const SectionLabel('吃进去的信息'),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _diet('今天', today)),
+          const SizedBox(width: R.gap),
+          Expanded(child: _diet('近7天', week)),
+        ]),
+      ],
+      if (text.isNotEmpty) ...[
+        const SectionLabel('今天，写成一段话'),
+        Glass(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(text, style: Tx.callout.copyWith(color: c.ink, height: 1.7)),
+            const SizedBox(height: 12),
+            GlassButton(analyzing ? '正在看…' : (widget.store.llm.ready ? '让 AI 看看今天' : '看看今天'), onPressed: analyzing ? null : _analyze),
+            const SizedBox(height: 8),
+            Text(widget.store.llm.ready ? '点了才会把上面这段话和今天的目标发给你填的 AI，别的都不发。' : '还没填云端 AI，先按规则说一句。', style: Tx.footnote.copyWith(color: c.ink2)),
+          ]),
+        ),
+      ],
+      for (final a in analyses)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Glass(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Builder(builder: (_) {
+                final d = DateTime.fromMillisecondsSinceEpoch(a['t'] is int ? a['t'] as int : 0);
+                return Text('${d.month}月${d.day}日 ${pad2(d.hour)}:${pad2(d.minute)}', style: Tx.footnote.copyWith(color: c.ink2));
+              }),
+              const SizedBox(height: 4),
+              Text('${a['summary'] ?? ''}', style: Tx.callout.copyWith(color: c.ink)),
+              if ('${a['advice'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${a['advice']}', style: Tx.callout.copyWith(color: kAccent))),
+            ]),
+          ),
+        ),
+    ];
   }
 
   /// 系统记录的屏幕使用时间

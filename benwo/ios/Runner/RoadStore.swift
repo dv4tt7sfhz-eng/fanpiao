@@ -188,6 +188,23 @@ final class RoadStore {
             "text": DayText.lines(share.segments, from: day, to: now), "endedBy": share.endedBy, "ever": share.startedAt > 0]
   }
 
+  /// 「每周报告」用的：每小时每类多少秒（和安卓一样的格式），还有存下来的分析
+  func data() -> [String: Any] {
+    pull()
+    var usage: [String: [String: Int]] = [:], adult: [[String: Any]] = []
+    let f = DateFormatter()
+    f.dateFormat = "yyyyMMddHH"
+    f.locale = Locale(identifier: "en_US_POSIX")
+    for s in share.segments {
+      usage[f.string(from: Date(timeIntervalSince1970: Double(s.id) / 1000)), default: [:]][s.cat, default: 0] += Int(s.ms / 1000)
+      if s.cat == "adult" { adult.append(["t": s.id, "kind": "adult"]) }
+    }
+    let day = Roads.dayStart(Roads.nowMs())
+    return ["usage": usage, "events": adult, "analyses": analyses, "dayText": DayText.lines(share.segments, from: day, to: Roads.nowMs())]
+  }
+
+  private var analyses: [[String: Any]] { (try? JSONSerialization.jsonObject(with: Data(opt("analyses").utf8))) as? [[String: Any]] ?? [] }
+
   /// 「现在」页最上面那句话
   private func line(_ s: Roads.State, _ sg: Roads.Sig, _ g: Roads.Guess, _ now: Int64) -> String {
     if Roads.calmNow(s, now) != nil { return "现在是你定好的安心刷，好好看。" }
@@ -232,6 +249,9 @@ final class RoadStore {
     case "clear":
       edit { for i in $0.roads.indices { $0.roads[i].hits = [] }; $0.base = [:]; $0.fixes = [:]; $0.works = [:] }
       forget(nil)
+    case "analysis":
+      let l = (analyses + [["t": now, "summary": a["summary"] as? String ?? "", "advice": a["advice"] as? String ?? ""]]).suffix(30)
+      if let j = try? JSONSerialization.data(withJSONObject: Array(l)) { setOpt("analyses", String(data: j, encoding: .utf8) ?? "") }
     case "book": Book.put(a["text"] as? String ?? "", a["title"] as? String ?? "")
     case "start": if ok { MainActor.assumeIsolated { RoadPresenter.show(Reach(mode: "self", road: road, app: "", label: "")) } } else { msg = "没有这条路。" }
     default: msg = "不认识这个操作。"

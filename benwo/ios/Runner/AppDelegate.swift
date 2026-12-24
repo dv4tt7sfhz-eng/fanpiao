@@ -130,7 +130,8 @@ final class GuardPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate {
       result(Rain.me.on ? "rain" : "off")
     case "noiseType": result(Rain.me.on ? "rain" : "off")
     case "demo": result(Demo.name)
-    case "data", "analyzeNow", "takeRoute", "usagePeaks": result(nil)
+    case "data": result(json(st.data()))
+    case "analyzeNow", "takeRoute", "usagePeaks": result(nil)
     default: result(FlutterMethodNotImplemented)
     }
   }
