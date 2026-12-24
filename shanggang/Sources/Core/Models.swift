@@ -49,6 +49,8 @@ struct SetLog: Codable, Identifiable, Hashable {
     var kg: Double
     var reps: Int
     var at: Date
+    var note: RepNote?         // 手表数的：每一次几秒
+    var spare: Int?            // 最多还能做几次：0、1、2，3 是三次以上
 }
 
 struct SetPlan: Codable, Hashable { var kg: Double; var reps: Int }
@@ -173,6 +175,7 @@ struct Settings: Codable, Hashable {
     var belt: String?              // 连过的蓝牙心率设备
     var warm = true                // 大重量以前先排热身
     var forget = 45                // 多少分钟没动静就问，0 是不问
+    var hand = true                // 手表自动数次数
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), z = Settings()
@@ -191,6 +194,7 @@ struct Settings: Codable, Hashable {
         belt = try c.decodeIfPresent(String.self, forKey: .belt)
         warm = try c.decodeIfPresent(Bool.self, forKey: .warm) ?? z.warm
         forget = try c.decodeIfPresent(Int.self, forKey: .forget) ?? z.forget
+        hand = try c.decodeIfPresent(Bool.self, forKey: .hand) ?? z.hand
     }
 }
 

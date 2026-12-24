@@ -278,6 +278,7 @@ struct SessionPage: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var remove = false
+    @State private var seen: ExLog?
     var body: some View {
         ZStack(alignment: .top) {
             if let s = store.data.sessions.first(where: { $0.id == id }) {
@@ -312,6 +313,7 @@ struct SessionPage: View {
                                         Text(brief(l.done, e)).font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
                                     }
                                     Spacer(minLength: 0)
+                                    if l.done.contains(where: { $0.note != nil }) { Button { seen = l } label: { Text("每一次多快").font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(height: 36).background(Color.white.opacity(0.13), in: Capsule()) }.buttonStyle(Press()) }
                                 }.padding(.vertical, 9)
                             }
                         }
@@ -321,6 +323,7 @@ struct SessionPage: View {
             }
             HStack { BackButton(); Spacer() }.padding(.horizontal, 12)
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+            .sheet(item: $seen) { l in RepsPage(l: l, i: l.done.lastIndex { $0.note != nil } ?? 0) }
             .confirmationDialog("删掉这次记录？删了就找不回来。", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { dismiss(); store.removeSession(id) } }
     }
 }

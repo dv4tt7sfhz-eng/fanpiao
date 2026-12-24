@@ -1,11 +1,15 @@
 import SwiftUI
 import WatchConnectivity
+import HealthKit
 
 // 和手表说话。手机 → 手表：今天练什么、现在第几组、喝了多少；手表 → 手机：喝了一杯、做完一组、跑完一次
 @MainActor @Observable final class Wrist: NSObject {
     static let shared = Wrist()
     private(set) var paired = false
     private(set) var installed = false
+    private(set) var live: WristLive?           // 手表正在数
+    @ObservationIgnored private var quiet: Task<Void, Never>?
+    @ObservationIgnored var eyes = false { didSet { if eyes != oldValue, let s = store { send(s, s.snap) } } }     // 训练页开着
     @ObservationIgnored private weak var store: Store?
     @ObservationIgnored private var last = Data()
 
@@ -17,17 +21,32 @@ import WatchConnectivity
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isWatchAppInstalled else { return }
         var w = WristData(snap: x); w.lifts = lifts(s); w.train = s.active != nil
         if let a = s.active { w.index = a.index; w.until = a.restUntil; w.total = a.restTotal }
+        w.hand = s.data.settings.hand; w.limit = Counting.limit(s.data.sessions); w.eyes = eyes && s.active != nil
         // 时间不一样不算改了
         var k = w; k.snap.at = .distantPast; guard let d = try? JSONEncoder().encode(w), let c = try? JSONEncoder().encode(k), c != last else { return }
         last = c; try? WCSession.default.updateApplicationContext(["d": d])
     }
     // 正在练就给现在这一场，没在练就给今天安排的
     private func lifts(_ s: Store) -> [WristData.Lift] {
-        func one(_ id: String, _ sets: Int, _ reps: Int, _ kg: Double, _ done: Int, _ warm: [SetPlan]? = nil) -> WristData.Lift? { s.ex(id).map { .init(id: id, name: $0.name, sets: sets, reps: reps, kg: kg, done: done, seconds: $0.seconds, warm: warm.map { "先热身 " + $0.map { "\(Engine.num($0.kg))×\($0.reps)" }.joined(separator: "，") }) } }
-        if let a = s.active { return a.session.items.compactMap { one($0.ex, $0.sets, $0.doing, $0.kg, $0.done.count, $0.warmNow == nil ? nil : Array(($0.warm ?? []).dropFirst($0.warmDone))) } }
+        func one(_ id: String, _ sets: Int, _ reps: Int, _ kg: Double, _ done: Int, _ rest: Int, _ warm: [SetPlan]? = nil) -> WristData.Lift? {
+            guard let e = s.ex(id) else { return nil }
+            var l = WristData.Lift(id: id, name: e.name, sets: sets, reps: reps, kg: kg, done: done, seconds: e.seconds); let f = Counting.fix(id, s.data.sessions)
+            l.way = Counting.way(e).rawValue; l.rest = rest; l.heat = warm?.map { [$0.kg, Double($0.reps)] }; if f.mul != 1 { l.mul = f.mul }; if f.add != 0 { l.add = f.add }; return l
+        }
+        if let a = s.active { return a.session.items.compactMap { one($0.ex, $0.sets, $0.doing, $0.kg, $0.done.count, $0.rest, $0.warmNow == nil ? nil : Array(($0.warm ?? []).dropFirst($0.warmDone))) } }
         guard case .t(let t)? = s.todayPlan, s.todayDone == nil else { return [] }
-        return s.items(t).compactMap { one($0.ex, $0.sets, $0.reps, s.kg($0.ex), 0) }
+        return s.items(t).compactMap { one($0.ex, $0.sets, $0.reps, s.kg($0.ex), 0, $0.rest) }
     }
+    // 手机上点了开始：手表自己打开。证书里没有健康权限就打不开，手表上自己点一下也行
+    func wake() {
+        guard paired, installed, HKHealthStore.isHealthDataAvailable() else { return }
+        let c = HKWorkoutConfiguration(); c.activityType = .traditionalStrengthTraining; c.locationType = .indoor; HKHealthStore().startWatchApp(with: c) { _, _ in }
+    }
+    fileprivate func hear(_ x: WristLive) {
+        guard let s = store, s.active != nil else { return }
+        withAnimation(.snappy(duration: 0.2)) { live = x }; quiet?.cancel(); quiet = Task { try? await Task.sleep(for: .seconds(9)); if !Task.isCancelled { withAnimation { self.live = nil } } }
+    }
+    func pose(_ x: WristLive) { live = x }     // 截图用
     private func got(_ m: WristNews) {
         guard let s = store else { return }
         switch m.kind {
@@ -36,7 +55,14 @@ import WatchConnectivity
             if s.active == nil, case .t(let t)? = s.todayPlan { s.start(t) }
             guard let a = s.active, let i = m.id.flatMap({ id in a.session.items.firstIndex { $0.ex == id } }) else { return }
             if a.index != i { s.go(i) }
+            withAnimation(.snappy) { live = nil }; let plan = a.session.items[i].later?[a.session.items[i].done.count + 1] == nil ? a.session.items[i].doing : nil      // 下一组还是打算的次数，除非单独改过
             s.edit { $0.session.items[i].kg = m.a; $0.session.items[i].doing = max(1, Int(m.b)) }; s.logSet(work: true)
+            if let r = m.raw, let id = m.id { let y = Counting.small(m.line ?? [], m.tops ?? []); s.note(id, RepNote(raw: r, each: m.each ?? [], line: y.line, tops: y.tops)) }
+            if let plan { s.edit { if $0.session.items.indices.contains(i) { $0.session.items[i].doing = plan } } }
+        case "warm": if let i = m.id.flatMap({ id in s.active?.session.items.firstIndex { $0.ex == id } }), s.active?.session.items[i].warmNow != nil { if s.active?.index != i { s.go(i) }; withAnimation(.snappy) { live = nil }; s.logSet() }
+        case "skip": if let i = m.id.flatMap({ id in s.active?.session.items.firstIndex { $0.ex == id } }) { if s.active?.index != i { s.go(i) }; s.skipWarm() }
+        case "fix": if let id = m.id { s.refix(id, Int(m.b)) }
+        case "spare": if let id = m.id { s.spare(id, Int(m.a)) }
         case "undo": s.undoSet()
         case "rest": s.afterRest()
         case "end": s.finish()
@@ -52,21 +78,5 @@ extension Wrist: WCSessionDelegate {
     nonisolated func sessionWatchStateDidChange(_ s: WCSession) { let p = s.isPaired, i = s.isWatchAppInstalled; Task { @MainActor in self.paired = p; self.installed = i; self.last = Data(); if let x = self.store { self.send(x, x.snap) } } }
     nonisolated func session(_ s: WCSession, didReceiveUserInfo u: [String: Any]) { read(u) }
     nonisolated func session(_ s: WCSession, didReceiveMessage u: [String: Any]) { read(u) }
-    nonisolated private func read(_ u: [String: Any]) { guard let d = u["n"] as? Data, let m = try? JSONDecoder().decode(WristNews.self, from: d) else { return }; Task { @MainActor in self.got(m) } }
-}
-struct WatchPage: View {
-    @Environment(Store.self) private var store
-    @State private var w = Wrist.shared
-    var body: some View {
-        PhotoPage(name: "pulse", head: 280, ratio: 4.0 / 3, back: true, bottom: false) {
-            Text("手表上\n也能记").font(.hei(42)).kerning(-0.5).lineSpacing(2)
-            Text(w.installed ? "手表上的上杠已经装好，和手机连着。" : w.paired ? "手表连着手机，但是还没装手表上的上杠。" : "没找到配对的 Apple Watch。").font(.system(size: 17, weight: .bold)).foregroundStyle(w.installed ? Color.chalk : Color.tired).padding(.top, 10)
-            Text("手表上能做的：看今天练什么，一组一组记，歇够了震一下；跑步、走路、骑车看心率和距离，结束自动存回手机。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
-            Text("怎么装").font(.system(size: 20, weight: .bold)).padding(.top, 26).padding(.bottom, 6)
-            ForEach(Array(["手机装「带手表」的那个安装包，签名的时候手表那一份也要一起签。", "打开 iPhone 上的「Watch」App。", "往下找到「上杠」，点「安装」。", "装不上，多半是证书里没有手表。手机上的功能不受影响。"].enumerated()), id: \.offset) { i, t in
-                HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(i + 1)").font(.num(24)).frame(width: 16); Text(t).font(.system(size: 17)).lineSpacing(5) }.padding(.vertical, 7)
-            }
-            Text("不装手表上的上杠也行：用手表自带的「体能训练」跑，连上 Apple 健康以后，数据一样会进来。").font(.system(size: 16)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 14)
-        }
-    }
+    nonisolated private func read(_ u: [String: Any]) { if let d = u["l"] as? Data, let x = try? JSONDecoder().decode(WristLive.self, from: d) { Task { @MainActor in self.hear(x) } }; guard let d = u["n"] as? Data, let m = try? JSONDecoder().decode(WristNews.self, from: d) else { return }; Task { @MainActor in self.got(m) } }
 }

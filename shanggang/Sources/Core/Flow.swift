@@ -213,9 +213,12 @@ extension Engine {
         if l.done.count < l.sets { return Climb(kg: w, aim: max(b.lowerBound, min(want, low)), slip: slip, note: "上次少做了 \(l.sets - l.done.count) 组，这次一样", kind: .short) }
         let canLoad = e.step > 0 && (e.gear != .body || low >= top)
         if canLoad, low >= top { return Climb(kg: w + e.step, aim: b.lowerBound, slip: 0, note: w > 0 ? "上次全做满，加 \(num(e.step)) 公斤" : "上次全做满，挂 \(num(e.step)) 公斤", kind: .up) }
-        if e.step > 0, e.gear != .body, effort == 1, low >= want { return Climb(kg: w + e.step, aim: b.lowerBound, slip: 0, note: "上次说轻松，加 \(num(e.step)) 公斤", kind: .up) }
+        // 最后一组说了「最多还能做几次」就听这个，比练完说的感觉准
+        let spare = l.done.last?.spare, easy = spare.map { $0 >= 3 } ?? (effort == 1), hard = spare.map { $0 == 0 } ?? (effort == 4)
+        if e.step > 0, e.gear != .body, easy, low >= want { return Climb(kg: w + e.step, aim: b.lowerBound, slip: 0, note: spare != nil ? "上次还能多做三次，加 \(num(e.step)) 公斤" : "上次说轻松，加 \(num(e.step)) 公斤", kind: .up) }
         if low >= want {
-            if effort == 4 { return Climb(kg: w, aim: want, slip: 0, note: "上次很吃力，先稳一稳", kind: .same) }
+            if hard, spare != nil { return Climb(kg: w, aim: want, slip: 0, note: "上次一次都做不动了，先稳一稳", kind: .same) }
+            if hard { return Climb(kg: w, aim: want, slip: 0, note: "上次很吃力，先稳一稳", kind: .same) }
             let n = min(top, low + one)
             if n <= want { return Climb(kg: w, aim: want, slip: 0, note: "已经做到 \(want) \(unit)，做慢一点", kind: .same) }
             return Climb(kg: w, aim: n, slip: 0, note: n == want + one ? "\(e.gear == .body && w == 0 ? "" : "重量不变，")每组多做 \(one) \(unit)" : "上次做到 \(low) \(unit)，这次 \(n) \(unit)", kind: .rep)

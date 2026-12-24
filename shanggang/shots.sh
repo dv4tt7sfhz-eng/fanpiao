@@ -5,7 +5,7 @@ xcrun simctl privacy "$DEV" grant location $ID || true
 shot() { n=$1; w=$2; shift 2; xcrun simctl terminate "$DEV" $ID >/dev/null 2>&1 || true; perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl launch "$DEV" $ID "$@" >/dev/null || echo "打不开：$n"; sleep "$w"; for k in 1 2 3 4; do xcrun simctl io "$DEV" screenshot "$OUT/$n.png" >/dev/null; [ "$(stat -f%z "$OUT/$n.png")" -gt 200000 ] && break; sleep 9; done; }   # 全黑的图很小：还没画出来，再等等
 W=6; [ "$(uname -m)" = x86_64 ] && W=16
 shot 00-warm 40 -sgDemo -sgPage today
-PAGES=${3:-today widgets plan month market follow courseday template push pull edit count train breath super fixset pausing dumbbell bodyw finish records bodymore sleep me memore person library exercise recovery flesh cold warm warmrest swap quiet forgot left flowhome flowset flowplan flowenough flowlesson flowsay flowdone settings session course running rundone fanpiao belt watch desk settings}
+PAGES=${3:-today widgets plan month market follow courseday template push pull edit count train breath super fixset pausing dumbbell bodyw finish records bodymore sleep me memore person library exercise recovery flesh cold warm warmrest swap quiet forgot left flowhome flowset flowplan flowenough flowlesson flowsay flowdone counting counted reps marks settings session course running rundone fanpiao belt watch desk settings}
 for p in $PAGES; do shot "$p" $W -sgDemo -sgPage $p; done
 xcrun simctl spawn "$DEV" log show --last 8m --style compact --predicate 'process == "Shanggang"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition|constraint" | tail -40 > "$OUT/log.txt" || true
 ls -la "$OUT"

@@ -7,7 +7,7 @@ struct TrainingPage: View {
     @Environment(Nav.self) private var nav
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
-    enum Sheet: String, Identifiable { case add, swap, tip, memo, buds, belt; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case add, swap, tip, memo, buds, belt, reps; var id: String { rawValue } }
     @State private var sheet: Sheet?
     @State private var ending = false
     @State private var typing = false
@@ -16,6 +16,7 @@ struct TrainingPage: View {
     @State private var count: Int?             // 倒数
     @State private var buds = Buds.shared
     @State private var heart = Heart.shared
+    @State private var wrist = Wrist.shared
     @State private var flash = ""
     @State private var calm = false            // 刚歇完那一下：先不让点，免得多记一组
 
@@ -34,11 +35,13 @@ struct TrainingPage: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true; listen(); heart.start(nil, outdoors: false, store)
             if let a = store.active, a.session.setCount == 0, a.elapsed(store.clock()) < 3, store.data.settings.count { count = 3 }
-            if arg("swap") { sheet = .swap }
+            if arg("swap") { sheet = .swap }; if arg("reps") { sheet = .reps }
+            wrist.eyes = true; if store.data.settings.hand, let a = store.active, a.session.setCount == 0, a.elapsed(store.clock()) < 3 { wrist.wake() }
         }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; buds.stop(); heart.stop(); if store.active == nil { Live.end() } }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; buds.stop(); heart.stop(); wrist.eyes = false; if store.active == nil { Live.end() } }
         .onChange(of: store.active, initial: true) { _, _ in Live.train(store) }
         .onChange(of: store.active?.index) { _, _ in pick = nil }
+        .onChange(of: phase) { _, p in wrist.eyes = p == .active }
         .onChange(of: store.active?.restUntil) { a, b in if a != nil, b == nil { calm = true; Task { try? await Task.sleep(for: .seconds(0.6)); calm = false } } }
         .onChange(of: store.active?.pausedAt) { _, p in if p != nil { RestNotice.cancel() } }
         .onChange(of: store.data.settings.nod) { _, _ in listen() }
@@ -51,6 +54,7 @@ struct TrainingPage: View {
                 case .memo: SetMemo(old: a.session.items[a.index].memo ?? "", last: store.last(e.id)?.memo) { t in store.edit { $0.session.items[$0.index].memo = t.isEmpty ? nil : t } }
                 case .buds: BudsPage(sheet: true)
                 case .belt: BeltPage(sheet: true)
+                case .reps: if let j = store.justDone, let l = a.session.items.last(where: { $0.ex == j.ex && !$0.done.isEmpty }) { RepsPage(l: l, i: j.nth - 1) }
                 }
             }
         }
@@ -107,6 +111,7 @@ struct TrainingPage: View {
                             }.animation(.easeInOut(duration: 0.45), value: rest)
                             Group { if rest { clock(a, l, e) } else { title(a, l, e) } }.padding(.horizontal, 18).padding(.bottom, 10)
                         }.frame(height: hero).id("top")
+                        if rest, a.restAfter > 0, let j = store.justDone, store.ex(j.ex)?.seconds == false { DoneStrip(ex: j.ex, nth: j.nth, set: j.set) { sheet = .reps }.padding(.horizontal, 18).padding(.bottom, 8).transition(.opacity) }
                         sets(l, e).padding(.horizontal, 18)
                         others(a, l).padding(.horizontal, 18).padding(.top, 6)
                         Color.clear.frame(height: 12)
@@ -132,6 +137,8 @@ struct TrainingPage: View {
             Button("接着练", role: .cancel) {}
         }
     }
+    // 手表正在数这个动作
+    private func counting(_ l: ExLog) -> WristLive? { guard let x = wrist.live, x.id == l.ex, store.active?.restUntil == nil, l.warmNow == nil else { return nil }; return x }
     private func at(_ l: ExLog) -> Int { min(pick ?? l.done.count, max(l.sets, l.done.count) - 1) }
     private func end() { RestNotice.cancel(); if let s = store.finish(hr: heart.average) { nav.finished = s } else { dismiss() } }
 
@@ -225,7 +232,8 @@ struct TrainingPage: View {
             if l.warm != nil { warm(l, e) }
             ForEach(0..<n, id: \.self) { i in
                 let d = i < l.done.count, p = d ? SetPlan(kg: l.done[i].kg, reps: l.done[i].reps) : l.plan(i), was = old.isEmpty ? nil : old[min(i, old.count - 1)]
-                if i == sel { editor(i, p, d, e).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity) }
+                if i == l.done.count, let x = counting(l) { LiveCard(x: x, nth: i + 1, goal: p.reps).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity) }
+                else if i == sel { editor(i, p, d, e).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity) }
                 else {
                     if i > 0, i - 1 != sel { Hair() }
                     Button { Feel.tick(store.data.settings); withAnimation(.snappy) { pick = i == l.done.count && l.warmNow == nil ? nil : i } } label: {
@@ -299,7 +307,8 @@ struct TrainingPage: View {
     private func change(_ i: Int, _ f: @escaping (inout SetPlan) -> Void) { Feel.tick(store.data.settings); withAnimation(.spring(duration: 0.32, bounce: 0.28)) { store.setPlan(i, f) } }
     private func bottom(_ a: Active, _ l: ExLog, _ e: Exercise, _ rest: Bool) -> some View {
         HStack(spacing: 9) {
-            if pick != nil { BigButton(title: "改好了", height: 62) { withAnimation(.snappy) { pick = nil } } }
+            if counting(l) != nil { MusicButton(size: 60); GlassButton(icon: "plus", label: "加动作", size: 60) { sheet = .add }; Text("放下就记好，不用点").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 62).background(Color.slate, in: Capsule()) }
+            else if pick != nil { BigButton(title: "改好了", height: 62) { withAnimation(.snappy) { pick = nil } } }
             else {
                 MusicButton(size: 60)
                 GlassButton(icon: "plus", label: "加动作", size: 60) { sheet = .add }

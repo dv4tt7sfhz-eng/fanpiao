@@ -151,7 +151,7 @@ var called = 0; un.changed = { called += 1 }; un.like("x"); check(called == 1, "
 // 小组件过了零点
 var sn = Snap(); sn.at = day(2026, 12, 23, 22); sn.move = 30; sn.p = 50; sn.done = "臀腿"; sn.streak = 4; sn.week = [true, true, true, false, false, false, false]; sn.days = (0..<7).map { .init(key: Snap.key(day(2026, 12, 23 + $0)), name: "第\($0)天", line: "", look: "legs") }
 check(sn.on(day(2026, 12, 23, 23)) == sn, "同一天不变"); let s1 = sn.on(day(2026, 12, 24, 1)); check(s1.p == 0 && s1.move == 0 && s1.done == nil && s1.streak == 4 && s1.week[2] && s1.day(day(2026, 12, 24, 1))?.name == "第1天", "第二天"); check(sn.on(day(2026, 12, 28)).week.allSatisfy { !$0 } && sn.on(day(2026, 12, 28)).streak == 0, "下周一"); check(!sn.on(day(2027, 1, 20)).week.contains(true) && sn.day(day(2027, 1, 20)) == nil, "很久没开")
-let wd = WristData(snap: sn, lifts: [.init(id: "squat", name: "深蹲", sets: 4, reps: 8, kg: 60, done: 4)], train: true); check(try! JSONDecoder().decode(WristData.self, from: JSONEncoder().encode(wd)) == wd && wd.lifts[0].full, "手表数据")
+let wd = WristData(snap: sn, lifts: [.init(id: "squat", name: "深蹲", sets: 4, reps: 8, kg: 60, done: 4)], train: true); let wl = WristData.Lift(id: "x", name: "x", sets: 3, reps: 8, kg: 0, done: 0, mul: 0.5, add: 1); check(wl.fixed(20) == 11, "手表上也补"); check(try! JSONDecoder().decode(WristData.self, from: JSONEncoder().encode(wd)) == wd && wd.lifts[0].full, "手表数据")
 // ===== 1.6：十六块肌肉的恢复 =====
 check(Catalog.all.allSatisfy { Catalog.flesh[$0.id] != nil } && Catalog.flesh.count == Catalog.all.count, "每个动作都写了练到哪块")
 for e in Catalog.all { let f = Catalog.flesh(e); check(!f.main.isEmpty && Set(f.main).isDisjoint(with: f.also) && Set(f.main + f.also).count == f.main.count + f.also.count, "没有重复 \(e.id)") }
@@ -257,6 +257,24 @@ mf.set("r-30", on: day(2026, 12, 31)); now = day(2026, 12, 30, 10); mf.roll(); p
 let fe = Store(file: nil); check(fe.restore(fl.export()) && fe.data.flow == fl.data.flow && fe.data.over == fl.data.over, "存得下来")
 // 加重的门槛：轻哑铃多做几次再加
 check(Engine.peak(Catalog.map["squat"]!, kg: 57.5) == 12 && Engine.peak(Catalog.map["lateral"]!, kg: 3) == 20 && Engine.peak(Catalog.map["bulgarian"]!, kg: 12) == 14, "几次加重")
+// 1.8 手表数次数
+do {
+    now = day(2026, 12, 24, 19); let c = Store(file: nil); c.clock = { now }; c.start(Catalog.templates.first { $0.id == "push" }!); let id = c.active!.session.items[0].ex; c.skipWarm()
+    c.logSet(work: true); c.note(id, RepNote(raw: 9, each: [2, 2, 2.1, 2.2, 2.6], line: [0, 100, 0], tops: [1])); c.refix(id, 10); c.spare(id, 1); let d = c.active!.session.items[0].done[0]
+    check(d.reps == 10 && d.note?.raw == 9 && d.spare == 1 && abs((d.note?.slow ?? 0) - 0.3) < 0.001, "手表记一组 \(d)"); check(c.justDone?.ex == id && c.justDone?.nth == 1, "刚做完的"); c.spare(id, nil); check(c.active!.session.items[0].done[0].spare == nil, "不说了"); c.spare(id, 9); check(c.active!.session.items[0].done[0].spare == 3, "最多三次以上")
+    let back = try! Store.decoder.decode(AppData.self, from: c.export()); check(back.active!.session.items[0].done[0].note == d.note && back.settings.hand, "存得下来")
+    func one(_ ex: String, _ x: [(Int, Int, Double, Int?)]) -> Session { Session(name: "x", look: "push", start: now, end: now, items: [ExLog(ex: ex, sets: x.count, reps: 10, rest: 60, kg: 5, doing: 10, done: x.map { SetLog(kg: 5, reps: $0.1, at: now, note: RepNote(raw: $0.0, each: [2, 2, 2, 2, 2 * (1 + $0.2)], line: [], tops: []), spare: $0.3) })]) }
+    check(Counting.fix("lateral", [one("lateral", [(10, 10, 0, nil), (10, 10, 0, nil), (9, 10, 0, nil)])]) == .init(), "偶尔差一次不改"); check(Counting.fix("lateral", [one("lateral", [(9, 10, 0, nil), (9, 10, 0, nil), (11, 12, 0, nil)])]) == .init(add: 1), "老是少一次就补上")
+    check(Counting.fix("lunge", [one("lunge", [(20, 10, 0, nil), (22, 11, 0, nil), (19, 10, 0, nil)])]) == .init(mul: 0.5), "老是多一倍"); check(Counting.Fix(mul: 0.5).of(21) == 11 && Counting.Fix(add: -3).of(2) == 1, "补上以后"); check(Counting.fix("lateral", [one("squat", [(9, 10, 0, nil), (9, 10, 0, nil), (9, 10, 0, nil)])]) == .init(), "别的动作不算")
+    let near = (0..<5).map { (10, 10, 0.3 + Double($0) / 100, Optional(1)) }, far = (0..<5).map { (10, 10, 0.05 + Double($0) / 100, Optional(3)) }
+    let lim = Counting.limit([one("lateral", near + far)]); check(lim != nil && lim! > 0.1 && lim! < 0.3, "学会了 \(String(describing: lim))"); check(Counting.limit([one("lateral", near)]) == nil && Counting.limit([one("lateral", near + near.map { ($0.0, $0.1, $0.2, 3) })]) == nil, "看不出规律就不提醒")
+    let mk = Counting.marks([one("lateral", [(10, 10, 0, nil), (9, 10, 0, nil)]), one("squat", [(8, 8, 0, nil)])]); check(mk.map(\.ex) == ["lateral", "squat"] && mk[0].same == 1 && mk[0].sets == 2, "数得准吗")
+    let sm = Counting.small((0..<500).map { Float(sin(Double($0) / 25) * 0.5 + 0.5) }, [39, 196]); check(sm.line.count == 120 && sm.tops == [9, 47] && sm.line[9] >= 99, "压小 \(sm.tops)"); check(Counting.small([], []).line.isEmpty, "空的")
+    check(Counting.way(Catalog.map["plank"]!) == .no && Counting.way(Catalog.map["legext"]!) == .no && Counting.way(Catalog.map["lunge"]!) == .steps && Counting.way(Catalog.map["dbrow"]!) == .arm && Counting.way(Catalog.map["bulgarian"]!) == .sides && Counting.way(Catalog.map["squat"]!) == .whole, "怎么数"); check(Counting.still.union(Counting.untried).allSatisfy { Catalog.map[$0] != nil }, "名单里的动作都在")
+    // 还能做几次，会改下次的重量
+    let e = Catalog.map["bench"]!; func log(_ n: Int?) -> ExLog { ExLog(ex: "bench", sets: 3, reps: 10, rest: 90, kg: 40, doing: 10, done: (0..<3).map { SetLog(kg: 40, reps: 10, at: now, spare: $0 == 2 ? n : nil) }) }
+    check(Engine.climb(log(3), e, slip: 0, last: nil, loose: false, effort: nil, bar: 20)!.kg == 42.5 && Engine.climb(log(3), e, slip: 0, last: nil, loose: false, effort: 4, bar: 20)!.kg == 42.5, "还能做三次以上就加"); check(Engine.climb(log(0), e, slip: 0, last: nil, loose: false, effort: nil, bar: 20)!.aim == 10, "做不动了就稳一稳"); check(Engine.climb(log(1), e, slip: 0, last: nil, loose: false, effort: nil, bar: 20)! == Engine.climb(log(nil), e, slip: 0, last: nil, loose: false, effort: nil, bar: 20)!, "刚刚好就照常")
+}
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

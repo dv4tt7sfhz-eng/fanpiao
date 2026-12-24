@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough, marks }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
 enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录", me = "我的" }
 
@@ -90,6 +90,7 @@ struct Root: View {
                         case .ai: AISetupPage()
                         case .grow: FlowSetup()
                         case .enough: EnoughPage()
+                        case .marks: MarksPage()
                         }
                     }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden()
                 }
@@ -197,6 +198,14 @@ struct Root: View {
             if a[i + 1] == "quiet" { nav.asking = true; nav.training = true } else { store.autoEnd() }
         case "left":
             store.change { $0.settings.count = false }; store.start(t("legs")); for k in 0..<5 { store.go(k); store.logSet(work: true) }; store.finish(); store.set("push", on: store.clock()); nav.path = [.template("push")]
+        case "counting", "counted", "reps":
+            store.change { $0.settings.count = false; $0.settings.warm = false }; store.start(t("push")); if !store.active!.session.items.contains(where: { $0.ex == "lateral" }) { store.addToActive(["lateral"]) }
+            store.go(store.active!.session.items.firstIndex { $0.ex == "lateral" }!); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-1106); $0.session.items[$0.index].kg = 5; $0.session.items[$0.index].sets = 4; $0.session.items[$0.index].doing = 10; $0.session.items[$0.index].reps = 10 }
+            for k in 0..<(a[i + 1] == "counting" ? 2 : 3) { store.logSet(work: true); store.note("lateral", Demo18.note(k)); if k < 2 { store.endRest() } }
+            if a[i + 1] == "counting" { let n = Demo18.note(2); Wrist.shared.pose(.init(id: "lateral", n: 6, line: n.line.prefix(n.line.count * 6 / 10).map { Float($0) / 100 })) } else { store.spare("lateral", 1) }
+            nav.training = true
+        case "marks": Demo18.fill(store); nav.path = [.marks]
+        case "watch0": nav.path = [.marks]
         case "count": store.start(t("legs")); nav.training = true
         case "train", "breath", "dumbbell", "bodyw", "finish", "record", "resume", "super", "fixset", "pausing":
             let id = a[i + 1] == "bodyw" ? "pull" : "legs"
@@ -263,5 +272,19 @@ struct Home: View {
             TabBar()
         }
         .background(Color.ink.ignoresSafeArea())
+    }
+}
+
+// 截图用：一个真人做 10 次侧平举（公开数据里的），后面慢了两成半
+enum Demo18 {
+    static let each = [2.6, 2.66, 2.64, 2.8, 2.86, 2.96, 3.06, 3.06, 2.92, 3.32]
+    static let line = [4, 29, 63, 85, 89, 70, 37, 13, 4, 3, 4, 10, 33, 71, 92, 95, 81, 46, 16, 3, 2, 3, 8, 34, 74, 94, 97, 81, 43, 14, 3, 1, 1, 7, 18, 54, 91, 97, 94, 69, 34, 12, 6, 3, 2, 2, 11, 37, 74, 95, 94, 81, 47, 19, 6, 3, 2, 2, 4, 13, 46, 91, 98, 91, 73, 40, 17, 6, 3, 3, 1, 7, 23, 62, 93, 94, 83, 53, 23, 8, 5, 3, 2, 2, 6, 30, 72, 97, 93, 74, 40, 14, 8, 6, 3, 3, 10, 27, 69, 97, 95, 84, 58, 28, 12, 6, 3, 3, 3, 3, 12, 42, 80, 94, 89, 66, 30, 8, 6, 0]
+    static let tops = [4, 15, 26, 37, 49, 62, 74, 87, 99, 113]
+    static func note(_ k: Int) -> RepNote { RepNote(raw: 10, each: each.map { ((2.6 + ($0 - 2.6) * [0.25, 0.55, 1][min(2, k)]) * 100).rounded() / 100 }, line: line, tops: tops) }
+    static func fill(_ s: Store) {
+        s.change { d in
+            for i in d.sessions.indices { for j in d.sessions[i].items.indices { let id = d.sessions[i].items[j].ex; guard ["squat", "rdl", "bench", "row", "dbpress"].contains(id) else { continue }
+                for k in d.sessions[i].items[j].done.indices { let r = d.sessions[i].items[j].done[k].reps, off = (i * 7 + j * 3 + k * 5) % 3 == 0 ? [1, -1][k % 2] : 0; d.sessions[i].items[j].done[k].note = RepNote(raw: r + off, each: [], line: [], tops: []) } } }
+        }
     }
 }

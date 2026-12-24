@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.7.0"
-    CURRENT_PROJECT_VERSION: "10"
+    MARKETING_VERSION: "1.8.0"
+    CURRENT_PROJECT_VERSION: "11"
 targets:
   Shanggang:
     type: application
@@ -105,7 +105,8 @@ targets:
         UIAppFonts: [ShanggangHei-Black.ttf, BarlowCondensed-SemiBold.ttf]
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.shanggang.app
-        WKBackgroundModes: [workout-processing]
+        WKBackgroundModes: [workout-processing, physical-therapy]
+        NSMotionUsageDescription: 看手的动作，数你做了几次。数据不离开手表和手机。
         NSHealthShareUsageDescription: 跑步和训练的时候看心率和距离。
         NSHealthUpdateUsageDescription: 把跑步存进「健康」。
     entitlements:
