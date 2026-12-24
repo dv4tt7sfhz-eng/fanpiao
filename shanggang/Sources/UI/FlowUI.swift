@@ -27,7 +27,7 @@ struct FlowSetup: View {
                     ZStack(alignment: .top) {
                         Image("barbell").resizable().scaledToFill().frame(width: g.size.width, height: 300).clipped().overlay(LinearGradient(stops: [stop(0.35, 0), stop(0.2, 0.4), stop(1, 0.97)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 0) {
-                            Color.clear.frame(height: g.safeAreaInsets.top + 84)
+                            Color.clear.frame(height: g.safeAreaInsets.top + 62)
                             Text("长肌肉的课表").font(.hei(42)).kerning(-1.4).lineLimit(1).minimumScaleFactor(0.7)
                             Text(had ? "改了重新排，练到哪个重量还记得。" : "答四个问题就排好。以后每天自己变。").font(.system(size: 15)).foregroundStyle(Color.soft).padding(.top, 4)
                             ask("一周练几天") { ForEach(3...5, id: \.self) { n in box("\(n) 天", days == n) { days = n } } }
@@ -35,8 +35,8 @@ struct FlowSetup: View {
                             ask("在哪里练") { ForEach(Place.allCases, id: \.self) { p in box(p.rawValue, place == p) { place = p } } }
                             if place == .body { Text("空手练不到多少背。学校有单杠的话，去做几组引体向上。").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 8) }
                             ask("练过多久") { ForEach(Array(["刚开始", "几个月", "一年多"].enumerated()), id: \.offset) { i, t in box(t, level == i) { level = i } } }
-                            strip(ls).padding(.top, 24)
-                            Text(sum(ls)).font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(3).padding(.top, 14)
+                            strip(ls).padding(.top, 22)
+                            Text(sum(ls)).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 13)
                             if had { Button("不用会变的课表了") { stop1 = true }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 50).padding(.top, 10) }
                         }.padding(.horizontal, 18).padding(.bottom, 20)
                     }
@@ -77,7 +77,7 @@ struct FlowSetup: View {
     private func standing(_ l: Template) -> Exercise? { (l.items.first { !Pose.flat.contains($0.ex) } ?? l.items.first).flatMap { store.ex($0.ex) } }
     private func sum(_ ls: [Template]) -> String {
         let n = ls.reduce(0) { $0 + $1.items.reduce(0) { $0 + $1.sets } }, m = ls.map { store.mins($0.items) }
-        return "第一周 \(n) 组，一次 \(m.min() ?? 0) 到 \(m.max() ?? 0) 分钟。每块肉一周练两次以上，练得动就慢慢加。"
+        let a = m.min() ?? 0, b = m.max() ?? 0; return "第一周 \(n) 组，一次 " + (a == b ? "\(a)" : "\(a) 到 \(b)") + " 分钟，练得动再慢慢加"
     }
 }
 
@@ -196,12 +196,12 @@ struct EnoughPage: View {
         }
     }
     private func words(_ ws: [(name: String, done: Double, want: Double)]) -> String {
-        let head = "练得越够，那块肉越亮。", low = ws.filter { $0.done < $0.want * 0.25 }
+        let head = "练得越够，那块肉越亮。\n", low = ws.filter { $0.done < $0.want * 0.25 }
         if ws.allSatisfy({ $0.done >= $0.want * 0.95 }) { return head + "这周都够了，好好歇着。" }
         if store.todayDone == nil, case .t(let t)? = store.todayPlan, Flow.isLesson(t.id) {
             let leg = low.contains { $0.name.hasPrefix("大腿") }, k = store.kind(t.id)
             if leg, k == .lower { return head + "腿还没练，今天就练它。" }
-            if low.contains(where: { $0.name == "胸" || $0.name == "背" }), k == .upper || k == .push || k == .pull { return head + "上半身还差得多，今天就练它。" }
+            if low.contains(where: { $0.name == "胸" || $0.name == "背" }), k == .upper || k == .push || k == .pull { return head + "上半身还没练够，今天就练它。" }
         }
         return low.isEmpty ? head + "都练到了，接着往下练。" : head + low.prefix(3).map(\.name).joined(separator: "、") + "还差得多。"
     }
@@ -343,25 +343,27 @@ struct SaySheet: View {
     }
     private func result(_ g: (ask: Ask, over: Over, swap: (id: String, items: [PlanItem])?)) -> some View {
         let old = Engine.avoid(t.items, store.data.avoid, all: store.exercises), m0 = store.mins(old), m1 = store.mins(g.over.items), s0 = old.reduce(0) { $0 + $1.sets }, s1 = g.over.items.reduce(0) { $0 + $1.sets }
+        let same = !g.over.loose && g.over.gone.isEmpty && g.over.items.map { [$0.ex, "\($0.sets)"] } == old.map { [$0.ex, "\($0.sets)"] }
         return VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "mic.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.ink).frame(width: 40, height: 40).background(Color.chalk, in: Circle()).accessibilityHidden(true)
-                        Text(g.over.said).font(.hei(24)).lineSpacing(6).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                        Text(broken(g.over.said)).font(.hei(24)).lineSpacing(6).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
                     }.padding(.top, 32)
-                    HStack(spacing: 7) {
+                    if same { Text("不用改，这样练大约 \(m1) 分钟，算上热身。").font(.system(size: 16)).foregroundStyle(Color.soft).padding(.top, 14).padding(.bottom, 10) }
+                    else { HStack(spacing: 7) {
                         if m1 != m0 { Cut(t: "\(m0) 分钟", size: 16) }; Text("\(m1) 分钟").padding(.trailing, 8)
                         if s1 != s0 { Cut(t: "\(s0) 组", size: 16) }; Text("\(s1) 组").padding(.trailing, 8)
                         if let j = g.ask.joint { Text("不压\(j.rawValue)") } else if g.ask.tired { Text("少做一两次也算") }
-                    }.font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 17).padding(.bottom, 9)
+                    }.font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 17).padding(.bottom, 9) }
                     ForEach(g.over.items) { i in if let e = store.ex(i.ex) { Hair(); row(i, e, g.over, old.first { $0.ex == i.ex }) } }
                     ForEach(g.over.gone, id: \.ex) { x in if let e = store.ex(x.ex) { Hair(); lost(e, x.why) } }
                     if let j = g.ask.joint { Text("\(j.rawValue)要是一直疼，这里先别练，去看医生。").font(.system(size: 14)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).padding(.top, 18) }
                 }.padding(.horizontal, 20).padding(.bottom, 16)
             }.scrollIndicators(.hidden)
             VStack(spacing: 2) {
-                BigButton(title: "就这样练") { Feel.tap(store.data.settings); store.use(t, g.over, g.swap); dismiss() }
+                BigButton(title: "就这样练") { Feel.tap(store.data.settings); if same { store.dropOver(t.id) } else { store.use(t, g.over, g.swap) }; dismiss() }
                 HStack(spacing: 0) {
                     Button("照原来的") { store.dropOver(t.id); dismiss() }.frame(maxWidth: .infinity).frame(height: 48)
                     Button("再说一句") { withAnimation(.snappy) { got = nil; words = "" } }.frame(maxWidth: .infinity).frame(height: 48)
@@ -369,6 +371,8 @@ struct SaySheet: View {
             }.padding(.horizontal, 20).padding(.top, 8)
         }
     }
+    // 一行放不下就在逗号那里断开
+    private func broken(_ s: String) -> String { guard s.count > 11, let i = s.firstIndex(where: { "，,".contains($0) }) else { return s }; return s[...i] + "\n" + s[s.index(after: i)...] }
     private func row(_ i: PlanItem, _ e: Exercise, _ o: Over, _ old: PlanItem?) -> some View {
         let from: Exercise? = o.was[e.id].flatMap(store.ex)
         return HStack(spacing: 10) {
@@ -429,7 +433,7 @@ struct NextList: View {
     private func row(_ l: ExLog, _ e: Exercise) -> some View {
         let kg = store.kg(e.id), aim = store.data.flow?.aim[e.id] ?? l.reps, lo = Engine.band(e).lowerBound, hi = Engine.peak(e, kg: kg), unit = e.seconds ? "秒" : "次", heavier = abs(kg - l.top) > 0.01
         return HStack(spacing: 9) {
-            Fig(e: e, h: 60)
+            Fig(e: e, h: s.items.count > 5 ? 50 : 58)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) { Text(e.name).font(.system(size: 16.5, weight: .bold)); if !heavier { Text(kg > 0 ? "\(Engine.num(kg)) 公斤" : "自重").font(.system(size: 14)).foregroundStyle(Color.mute) } }.lineLimit(1).minimumScaleFactor(0.7)
                 HStack(spacing: 8) { Ladder(lo: lo, hi: hi, at: aim); Text(why(l, e, hi, unit)).font(.system(size: 13)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75) }
@@ -439,7 +443,7 @@ struct NextList: View {
                 if heavier { if l.top > 0 { Cut(t: Engine.num(l.top), size: 19, num: true) }; big(Engine.num(kg), "公斤") }
                 else { if aim != l.reps { Cut(t: "\(l.reps)", size: 19, num: true) }; big("\(aim)", unit) }
             }
-        }.frame(minHeight: 68).accessibilityElement(children: .combine)
+        }.frame(minHeight: s.items.count > 5 ? 56 : 64).accessibilityElement(children: .combine)
     }
     private func big(_ v: String, _ u: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 4) { Text(v).font(.num(30)).contentTransition(.numericText()); Text(u).font(.system(size: 13)).foregroundStyle(Color.mute) }.fixedSize() }
     private func why(_ l: ExLog, _ e: Exercise, _ hi: Int, _ unit: String) -> String {

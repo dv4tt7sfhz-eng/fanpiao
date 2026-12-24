@@ -456,12 +456,12 @@ struct FinishPage: View {
                 ZStack(alignment: .top) {
                     Image(pr ? "record" : "done").resizable().scaledToFill().frame(width: g.size.width, height: 300).clipped().overlay(LinearGradient(stops: [stop(0.3, 0), stop(0, 0.26), stop(0.1, 0.46), stop(1, 0.96)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
-                        Color.clear.frame(height: g.safeAreaInsets.top + 88)
+                        Color.clear.frame(height: g.safeAreaInsets.top + (pr ? 40 : 62))
                         Text(pr ? "破纪录了" : "练完了").font(.hei(62)).kerning(-2).lineLimit(1).minimumScaleFactor(0.6)
                         Text("\(s.name)，\(s.setCount) 组，用了 \(s.minutes) 分钟" + (s.hr.map { "，平均心率 \(whole($0))" } ?? "")).font(.system(size: 16)).foregroundStyle(Color.soft).padding(.top, 6)
                         if let e = first, let l = s.items.first(where: { $0.ex == e.id }) { Text(e.name + (l.top > 0 ? "做到 \(Engine.num(l.top)) 公斤" : "做到一组 \(l.topReps) \(e.seconds ? "秒" : "次")") + (s.records.count > 1 ? "，还有 \(s.records.count - 1) 个动作也破了" : "")).font(.system(size: 16, weight: .bold)).padding(.top, 4) }
-                        NextList(s: s).padding(.top, 22)
-                        Text("这次感觉怎么样").font(.system(size: 16, weight: .bold)).padding(.top, 16)
+                        NextList(s: s).padding(.top, 18)
+                        Text("这次感觉怎么样").font(.system(size: 16, weight: .bold)).padding(.top, 12)
                         Text("说了以后，下次的重量会跟着变").font(.system(size: 13)).foregroundStyle(Color.mute).padding(.top, 2).padding(.bottom, 9)
                         EffortPick(value: $effort).onChange(of: effort) { _, e in withAnimation(.snappy) { store.setEffort(s.id, e) } }
                         Button("再来一段有氧") { close(); nav.path.append(.cardio) }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 50).padding(.top, 6)

@@ -215,7 +215,7 @@ for n in 3...5 { for m in [30, 45, 60] { for pl in Place.allCases { for lv in 0.
 let ft = day(2026, 12, 24, 18); let fl = Store.demoFlow(now: ft); print(show(fl)); print(fl.data.flow!.sets, fl.data.sessions.count, "次", fl.arcs.map { "\($0.from)→\($0.to)" })
 for l in fl.lessons { print(l.name, fl.mins(fl.items(l)), "分钟", fl.items(l).map { i in let w = fl.was(i, l.id); return "\(Catalog.map[i.ex]!.name) \(w.map { "(\(Engine.num($0.kg))x\($0.reps)x\($0.sets ?? 0))" } ?? "") \(Engine.num(fl.kg(i.ex)))x\(i.reps)x\(i.sets) \(fl.data.note[i.ex] ?? "")" }.joined(separator: "；")) }
 for x in fl.shifts { print("  ", x.why, "｜", x.old ?? "", x.new) }; print(fl.weekly.map { "\($0.name)\(Engine.num($0.done))/\(Engine.num($0.want))" }.joined(separator: " "), fl.weeklySets)
-check(fl.arcs.map { [$0.from, $0.to] } == [[1, 3], [3, 4], [5, 6]] && fl.weekCount == 4 && fl.missed.count == 1, "三次往后挪"); check(fl.shifts.map(\.id) == ["miss", "sleep", "up", "more"] && fl.shifts[2].old == "57.5" && fl.shifts[2].new == "加到 60 公斤", "改了四处")
+check(fl.arcs.map { [$0.from, $0.to] } == [[1, 3], [3, 4], [5, 6]] && fl.weekCount == 4 && fl.missed.count == 1, "三次往后挪"); check(fl.shifts.map(\.id) == ["miss", "sleep", "up"] && fl.shifts[2].old == "57.5" && fl.shifts[2].new == "加到 60 公斤", "改了三处")
 check(fl.weekly.first { $0.name == "胸" }!.done == 4 && fl.weekly.first { $0.name == "屁股" }!.done == 0 && fl.weeklySets.count == 4 && fl.weeklySets[3].done == 17, "这周练够了没有")
 let snap0 = fl.export()
 // 照原来的，再改回来

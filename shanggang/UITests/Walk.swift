@@ -144,7 +144,7 @@ final class Walk: XCTestCase {
         see("第 1 周"); snap("92-课表"); press("这周练够了没有"); see("那块肉越亮"); sleep(2); snap("93-练够了没有"); go("返回")
         // 今天可能是休息：从「我的训练」里点一节
         let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '半身' AND label CONTAINS '个动作'")).firstMatch; XCTAssertTrue(d.waitForExistence(timeout: 12)); for _ in 0..<6 where !d.isHittable || d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
-        see("算上热身"); snap("94-今天的课"); go("只有 30 分钟"); see("就这样练"); snap("95-半小时"); go("再说一句")
+        see("算上热身"); snap("94-今天的课"); go("只有 30 分钟"); see("就这样练"); see("不用改"); snap("95-半小时"); go("再说一句")
         let f = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("只有20分钟，膝盖疼"); go("改给我看"); see("不压膝盖"); snap("96-膝盖疼"); go("就这样练"); see("按你说的改过了"); snap("97-改好了")
         slide(); see("组做完了"); counted(); for _ in 0..<2 { begins("第").tap(); allow(); if app.buttons["不歇了"].waitForExistence(timeout: 4) { app.buttons["不歇了"].tap(); usleep(700_000) } }
         go("完成"); go("练到这里，记下来"); see("下次这样练"); snap("98-下次怎么变"); go("轻松"); usleep(600_000); snap("99-说轻松"); go("好了"); sleep(1)

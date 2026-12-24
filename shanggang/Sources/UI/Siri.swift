@@ -14,7 +14,7 @@ struct WhatIntent: AppIntent {
     static let title: LocalizedStringResource = "今天练什么"
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let s = Store.shared else { return .result(dialog: "先打开一次上杠") }
-        let x = s.snap; if let d = x.done { return .result(dialog: "今天练完了：\(d)") }
+        s.roll(); let x = s.snap; if let d = x.done { return .result(dialog: "今天练完了：\(d)") }
         return .result(dialog: "\(x.days.first.map { $0.rest ? "今天休息" : "今天练\($0.name)，\($0.line)" } ?? "还没安排")")
     }
 }
@@ -22,7 +22,7 @@ struct GoIntent: AppIntent {
     static let title: LocalizedStringResource = "开始训练"
     static let openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult {
-        if let s = Store.shared, s.active == nil, case .t(let t)? = s.todayPlan { s.start(t) }
+        Store.shared?.roll(); if let s = Store.shared, s.active == nil, case .t(let t)? = s.todayPlan { s.start(t) }
         Nav.shared?.path = []; Nav.shared?.tab = .today; if Store.shared?.active != nil { Nav.shared?.training = true }
         return .result()
     }

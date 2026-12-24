@@ -261,6 +261,8 @@ extension Store {
             guard let d = Engine.cal.date(byAdding: .day, value: k, to: n), let p = plan(on: d), let at = Engine.cal.date(bySettingHour: t / 60, minute: t % 60, second: 0, of: d), at > n, k > 0 || todayDone == nil else { continue }
             let body: String; switch p { case .t(let x): body = "\(items(x).count) 个动作，大约 \(minutes(x)) 分钟"; case .c(let c): body = "\(c.minutes) 分钟，\(c.about)" }
             o.append(Nudge(id: "train-\(k)", title: "今天练\(p.name)", body: body, date: at))
+            // 会变的课表：这天要是没来，第二天问一句。练了以后提醒会重排，这条就没了
+            if flow != nil, Flow.isLesson(p.id), !o.contains(where: { $0.id == "miss" }), let e = Engine.cal.date(byAdding: .day, value: 1, to: at), !Flow.isLesson(plan(on: e)?.id) { o.append(Nudge(id: "miss", title: "\(p.name)还没练", body: "今天来也行，点开就帮你挪好", date: e)) }
         } }
         if let t = r.weigh { o.append(Nudge(id: "weigh", title: "称一下体重", body: "起床后、吃早饭前称最准", minute: t, weekday: 0)) }
         if r.bed { o.append(Nudge(id: "bed", title: "该准备睡了", body: "你说好 \(Vital.clock(data.goals.sleep)) 睡，还有半小时", minute: (data.goals.sleep + 1410) % 1440)) }

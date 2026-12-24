@@ -270,7 +270,7 @@ return week(0).prefix(today).filter { d in Self.key(d) >= f.born && Flow.isLesso
         if f.away == 0, let u = down.first { out.append(.init(id: "down", why: "\(u.0.name)连着退步", old: Engine.num(u.1), new: "退到 \(Engine.num(u.2)) 公斤")) }
         if more > 0 { out.append(.init(id: "more", why: up.isEmpty ? "上次做得到" : "还没到加重的", new: "\(more) 个动作多做 1 次")) }
         if f.grew > 0, !lessons.contains(where: { did($0.id, Array(week(0).prefix(today + 1))) }) { out.append(.init(id: "grew", why: "上周全练完了", new: "这周一共多 \(f.grew) 组")) }
-        return Array(out.prefix(4))
+        return Array(out.prefix(3))
     }
 
     // MARK: 这周练够了没有

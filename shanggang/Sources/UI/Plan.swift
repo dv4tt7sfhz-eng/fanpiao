@@ -159,6 +159,7 @@ struct WeekView: View {
                 let k = seen[s.name, default: 0]; seen[s.name] = k + 1
                 let xs = tall(s.items.map(\.ex)); return xs.isEmpty ? photo(s.look) : xs[k % xs.count]
             }
+            if Engine.days(store.clock(), d) < 0 { return nil }          // 过去没练的那天只写字
             switch store.plan(on: d) {
             case .t(let t): let xs = tall(store.items(t).map(\.ex)); guard !xs.isEmpty else { return photo(t.look) }; let k = seen[t.name, default: 0]; seen[t.name] = k + 1; return xs[k % xs.count]
             case .c(let c): return photo(c.photo)
@@ -210,7 +211,7 @@ struct WeekView: View {
             case .t(let t):
                 let xs = store.items(t), top = xs.first.flatMap { store.ex($0.ex) }
                 Button { nav.path.append(.template(t.id)) } label: {
-                    PhotoCard(title: t.name, sub: "\(xs.count) 个动作，大约 \(store.minutes(t)) 分钟" + (top.flatMap { e in Engine.best(e.id, in: store.data.sessions).flatMap { $0.kg > 0 ? "\n\(e.name)最重做过 \(Engine.num($0.kg)) 公斤" : nil } } ?? ""), h: 204, fs: 50, fig: top.map(exPhoto), cover: top == nil ? photo(t.look) : nil) { WhitePill(t: "开始") }
+                    PhotoCard(title: t.name, sub: "\(xs.count) 个动作，大约 \(store.minutes(t)) 分钟" + (top.flatMap { e in Engine.best(e.id, in: store.data.sessions).flatMap { $0.kg > 0 ? "\n\(e.name)最重做过 \(Engine.num($0.kg)) 公斤" : nil } } ?? ""), h: store.shifts.isEmpty ? 204 : 176, fs: store.shifts.isEmpty ? 50 : 44, fig: top.map(exPhoto), cover: top == nil ? photo(t.look) : nil) { WhitePill(t: "开始") }
                 }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("今天练\(t.name)，看动作")
             case .c(let c):
                 Button { nav.path.append(.course(c.id)) } label: { PhotoCard(title: c.name, sub: "\(c.minutes) 分钟，\(effortNames[max(0, min(3, c.effort - 1))])", h: 204, fs: 42, cover: photo(c.photo)) { WhitePill(t: "开始") } }.buttonStyle(Press())
