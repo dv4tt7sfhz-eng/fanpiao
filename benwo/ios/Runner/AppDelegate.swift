@@ -1,8 +1,9 @@
-import Flutter
-import UIKit
-import SwiftUI
 import FamilyControls
-import ManagedSettings
+import Flutter
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -10,6 +11,19 @@ import ManagedSettings
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
+    Notes.setup()
+    // 每次回到前面：看看有没有「该停一下」在等
+    NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
+      MainActor.assumeIsolated {
+        RoadStore.me.push()
+        Locker.relock()
+        RoadPresenter.check()
+      }
+    }
+    #if DEBUG
+    MainActor.assumeIsolated { Demo.run() }
+    #endif
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -19,169 +33,166 @@ import ManagedSettings
       GuardPlugin.register(with: r)
     }
   }
+
+  // ---------------- 通知 ----------------
+
+  override func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification,
+                                       withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+    done([.banner, .sound])
+  }
+
+  override func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse,
+                                       withCompletionHandler done: @escaping () -> Void) {
+    let i = r.notification.request.content.userInfo
+    let go = i["go"] as? String ?? "", road = i["road"] as? String ?? Roads.bored
+    let app = i["app"] as? String ?? "", label = i["label"] as? String ?? ""
+    MainActor.assumeIsolated {
+      if ["w0", "w1", "w2"].contains(r.actionIdentifier) {
+        Notes.price(Int(r.actionIdentifier.dropFirst())!, road, calm: go == "calm")
+      } else if r.actionIdentifier != UNNotificationDismissActionIdentifier, !go.isEmpty, Roads.all.contains(road) {
+        if go == "gate" { RoadStore.me.editSide { $0.handledAt = Roads.nowMs() } }
+        RoadStore.me.pending = RoadStore.Reach(mode: go, road: road, app: app, label: label, unsure: i["unsure"] as? Bool ?? false,
+                                               trial: go == "gate" && RoadStore.me.state[road].stage == Roads.observe)
+        if UIApplication.shared.applicationState != .background { RoadPresenter.check() }
+      }
+    }
+    done()
+  }
 }
 
-/// 本我守护（iOS）：用苹果的「屏幕使用时间」接口锁住你选的 App，和 Flutter 通过 benwo/guard 通话。
-/// 苹果不允许 App 读别的 App 的屏幕，所以 iPhone 上没有「每30秒识别」，只有加锁、临时放行和成人网站过滤。
-final class GuardPlugin: NSObject, FlutterPlugin {
+/// 本我守护（iOS）：和 Flutter 通过 benwo/guard 通话。
+/// 三条路、共享屏幕、快捷指令都不需要特别权限；锁住别的 App 要「屏幕使用时间」权限（付费开发者账号签名才有）。
+final class GuardPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate {
+  private static var channel: FlutterMethodChannel?
+  private var picked: FlutterResult?
+  private var pickBook = false
+
   static func register(with registrar: FlutterPluginRegistrar) {
     let ch = FlutterMethodChannel(name: "benwo/guard", binaryMessenger: registrar.messenger())
+    channel = ch
     registrar.addMethodCallDelegate(GuardPlugin(), channel: ch)
+    NotificationCenter.default.addObserver(forName: .init("benwo.refresh"), object: nil, queue: .main) { _ in ch.invokeMethod("refresh", arguments: nil) }
   }
+
+  private func json(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard #available(iOS 16.0, *) else {
-      result(["platform": "ios", "supported": false])
-      return
-    }
-    let g = GuardCore.shared
+    MainActor.assumeIsolated { on(call, result) }
+  }
+
+  @MainActor private func on(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    let st = RoadStore.me
     switch call.method {
+    case "roads": result(json(st.view()))
+    case "roadsDo":
+      let a = (call.arguments as? String).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } ?? [:]
+      result(st.op(a))
     case "status":
-      result(g.status())
-    case "requestAuth":
-      Task { @MainActor in
-        do {
-          try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
-          result(true)
-        } catch {
-          result(false)
+      UNUserNotificationCenter.current().getNotificationSettings { n in
+        let ok = n.authorizationStatus == .authorized
+        DispatchQueue.main.async {
+          let c = Locker.conf
+          result(["platform": "ios", "supported": true, "authorized": Locker.allowed, "selected": Self.count(c.sel), "shielded": c.on, "allowUntil": c.until,
+                  "notify": ok, "watching": st.watching, "shareReady": ShareView.Picker.id != nil] as [String: Any])
         }
       }
-    case "pickApps":
-      g.presentPicker { n in result(n) }
+    case "requestAuth":
+      Task { @MainActor in
+        do { try await AuthorizationCenter.shared.requestAuthorization(for: .individual); result(Locker.allowed) } catch { result(false) }
+      }
+    case "pickApps": pickApps(result)
     case "setShield":
-      g.setShield((call.arguments as? Bool) ?? false)
+      var c = Locker.conf
+      c.on = (call.arguments as? Bool) ?? false
+      c.until = 0
+      Locker.conf = c
+      Locker.apply()
       result(true)
-    case "allowFor":
-      g.allowFor(minutes: (call.arguments as? Int) ?? 5)
-      result(true)
-    case "setAdult":
-      g.setAdult((call.arguments as? Bool) ?? false)
-      result(true)
-    case "relockIfNeeded":
-      g.relockIfNeeded()
-      result(true)
-    case "setConfig":
-      UserDefaults.standard.set(call.arguments as? String, forKey: "benwo.config")
-      result(true)
-    case "data", "apps", "analyzeNow", "takeRoute", "open":
-      result(nil)
-    default:
-      result(FlutterMethodNotImplemented)
+    case "allowFor": Locker.pass((call.arguments as? Int) ?? 5); result(true)
+    case "setAdult": Locker.adult((call.arguments as? Bool) ?? false); result(true)
+    case "relockIfNeeded": Locker.relock(); result(true)
+    case "setConfig": st.config(call.arguments as? String ?? ""); result(true)
+    case "open": open(call.arguments as? String ?? ""); result(nil)
+    case "apps":
+      result((try? JSONSerialization.data(withJSONObject: Catalog.apps.filter { !$0.scheme.isEmpty }.map { ["pkg": $0.id, "label": $0.label, "cat": $0.cat] })).flatMap { String(data: $0, encoding: .utf8) })
+    case "launch":
+      if let u = URL(string: Catalog.app(call.arguments as? String ?? "")?.scheme ?? ""), !u.absoluteString.isEmpty { UIApplication.shared.open(u) { result($0) } } else { result(false) }
+    case "pickBook", "backupPick":
+      picked?("")
+      picked = result
+      pickBook = call.method == "pickBook"
+      let p = UIDocumentPickerViewController(forOpeningContentTypes: pickBook ? [.plainText, .text] : [.json, .plainText, .data])
+      p.delegate = self
+      RoadPresenter.topVC()?.present(p, animated: true)
+    case "noise":
+      let t = call.arguments as? String ?? "off"
+      if t == "off" { Rain.me.stop() } else { Rain.me.start(loud: true) }
+      result(Rain.me.on ? "rain" : "off")
+    case "noiseType": result(Rain.me.on ? "rain" : "off")
+    case "demo": result(Demo.name)
+    case "data", "analyzeNow", "takeRoute", "usagePeaks": result(nil)
+    default: result(FlutterMethodNotImplemented)
     }
+  }
+
+  @MainActor private func open(_ what: String) {
+    switch what {
+    case "share": Self.sheet { ShareView(close: $0) }
+    case "shortcut": Self.sheet { ShortcutView(close: $0) }
+    case "notify":
+      Notes.ask { ok in if !ok, let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+    default: if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+    }
+  }
+
+  @MainActor static func sheet<V: View>(_ make: (@escaping () -> Void) -> V) {
+    weak var h: UIViewController?
+    let v = UIHostingController(rootView: make { h?.dismiss(animated: true); NotificationCenter.default.post(name: .init("benwo.refresh"), object: nil) })
+    v.modalPresentationStyle = .fullScreen
+    v.overrideUserInterfaceStyle = .dark
+    h = v
+    RoadPresenter.topVC()?.present(v, animated: true)
+  }
+
+  // ---------------- 选文件 ----------------
+
+  func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    guard let u = urls.first, let done = picked else { return }
+    picked = nil
+    let ok = u.startAccessingSecurityScopedResource()
+    defer { if ok { u.stopAccessingSecurityScopedResource() } }
+    guard let d = try? Data(contentsOf: u) else { done("这个文件打不开。"); return }
+    let t = Book.decode(d)
+    if !pickBook { done(t); return }
+    if d.count > 12 * 1024 * 1024 { done("这本书太大了，最多 12 MB。"); return }
+    if t.count < 50 { done("里面的字太少，换一个 txt 试试。"); return }
+    Book.put(t, u.deletingPathExtension().lastPathComponent)
+    done("")
+  }
+
+  func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { picked?(pickBook ? "" : nil); picked = nil }
+
+  // ---------------- 选要锁的 App ----------------
+
+  static func count(_ s: FamilyActivitySelection?) -> Int { s.map { $0.applicationTokens.count + $0.categoryTokens.count + $0.webDomainTokens.count } ?? 0 }
+
+  @MainActor private func pickApps(_ done: @escaping FlutterResult) {
+    guard let top = RoadPresenter.topVC() else { done(Self.count(Locker.conf.sel)); return }
+    var over = false
+    weak var h: UIViewController?
+    let finish = { if !over { over = true; done(Self.count(Locker.conf.sel)) } }
+    let v = UIHostingController(rootView: BenwoPicker(selection: Locker.conf.sel ?? FamilyActivitySelection(), onDone: { s in
+      var c = Locker.conf
+      c.sel = s
+      Locker.conf = c
+      Locker.apply()
+      h?.dismiss(animated: true) { finish() }
+    }, onClose: finish))
+    h = v
+    top.present(v, animated: true)
   }
 }
 
-@available(iOS 16.0, *)
-final class GuardCore {
-  static let shared = GuardCore()
-  private let store = ManagedSettingsStore()
-  private let d = UserDefaults.standard
-
-  var selection: FamilyActivitySelection {
-    get {
-      guard let data = d.data(forKey: "benwo.selection"),
-            let s = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) else { return FamilyActivitySelection() }
-      return s
-    }
-    set {
-      if let data = try? JSONEncoder().encode(newValue) { d.set(data, forKey: "benwo.selection") }
-    }
-  }
-  var shieldOn: Bool {
-    get { d.bool(forKey: "benwo.shieldOn") }
-    set { d.set(newValue, forKey: "benwo.shieldOn") }
-  }
-  var relockAt: Double {
-    get { d.double(forKey: "benwo.relockAt") }
-    set { d.set(newValue, forKey: "benwo.relockAt") }
-  }
-
-  func count() -> Int {
-    let s = selection
-    return s.applicationTokens.count + s.categoryTokens.count + s.webDomainTokens.count
-  }
-
-  func status() -> [String: Any] {
-    return [
-      "platform": "ios",
-      "supported": true,
-      "authorized": AuthorizationCenter.shared.authorizationStatus == .approved,
-      "selected": count(),
-      "shielded": shieldOn,
-      "allowUntil": relockAt,
-    ]
-  }
-
-  func apply() {
-    let s = selection
-    store.shield.applications = s.applicationTokens.isEmpty ? nil : s.applicationTokens
-    store.shield.applicationCategories = s.categoryTokens.isEmpty ? nil : .specific(s.categoryTokens)
-    store.shield.webDomains = s.webDomainTokens.isEmpty ? nil : s.webDomainTokens
-  }
-
-  func clear() {
-    store.shield.applications = nil
-    store.shield.applicationCategories = nil
-    store.shield.webDomains = nil
-  }
-
-  func setShield(_ on: Bool) {
-    shieldOn = on
-    relockAt = 0
-    if on { apply() } else { clear() }
-  }
-
-  /// 临时放行：先解锁，记下到期时间；下次打开「本我」时到期就重新锁上
-  func allowFor(minutes: Int) {
-    guard shieldOn else { return }
-    clear()
-    relockAt = Date().timeIntervalSince1970 + Double(minutes * 60)
-  }
-
-  func relockIfNeeded() {
-    if shieldOn && relockAt > 0 && Date().timeIntervalSince1970 >= relockAt {
-      relockAt = 0
-      apply()
-    }
-  }
-
-  func setAdult(_ on: Bool) {
-    store.webContent.blockedByFilter = on ? .auto(Set<WebDomain>(), except: Set<WebDomain>()) : nil
-  }
-
-  func presentPicker(done: @escaping (Int) -> Void) {
-    guard let top = GuardCore.topViewController() else {
-      done(count())
-      return
-    }
-    var finished = false
-    var host: UIViewController?
-    let finish: () -> Void = { [weak self] in
-      if finished { return }
-      finished = true
-      done(self?.count() ?? 0)
-    }
-    let view = BenwoPicker(selection: selection, onDone: { [weak self] sel in
-      self?.selection = sel
-      if self?.shieldOn == true { self?.apply() }
-      host?.dismiss(animated: true) { finish() }
-    }, onClose: finish)
-    let h = UIHostingController(rootView: view)
-    host = h
-    top.present(h, animated: true)
-  }
-
-  static func topViewController() -> UIViewController? {
-    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    let win = scenes.flatMap { $0.windows }.first { $0.isKeyWindow } ?? scenes.first?.windows.first
-    var vc = win?.rootViewController
-    while let p = vc?.presentedViewController { vc = p }
-    return vc
-  }
-}
-
-@available(iOS 16.0, *)
 struct BenwoPicker: View {
   @State private var selection: FamilyActivitySelection
   let onDone: (FamilyActivitySelection) -> Void

@@ -142,16 +142,49 @@ class NowPageState extends State<NowPage> {
             inset(Glass(
               child: Text('这两周你写下的心情都不太好。找朋友、老师，或者学校的心理中心聊聊，会比一个软件有用。', style: Tx.callout.copyWith(color: t.ink)),
             )),
+          if (Guard.ios && data['share'] is Map) inset(_share(data['share'] as Map)),
           if (roads.isNotEmpty) inset(_card([for (final r in roads) _road(r)])),
           if (loaded && roads.isEmpty) ...[
             inset(_card([for (final id in roadIds) _fallback(id)])),
-            if (Guard.ios) inset(Text('iPhone 版还没有换路页。', style: Tx.footnote.copyWith(color: t.ink2))),
           ],
           if (roads.isNotEmpty && !guardOff && roads.every((r) => asInt(r['stage']) == 0)) inset(_card([_try()])),
           if (roads.isNotEmpty) inset(_card([_calm(now), _soft()])),
           ?_nextCard(inset),
           if (roads.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(R.page + 4, 6, R.page + 4, 0), child: Text(_week(), style: Tx.callout.copyWith(color: t.ink2))),
         ],
+      ),
+    );
+  }
+
+  /// iPhone：共享屏幕。开着时显示看到了什么，没开时一个「打开」
+  Widget _share(Map m) {
+    final t = Bw.of(context);
+    final on = m['on'] == true;
+    final min = asInt(m['minutes']), flips = asInt(m['flips']);
+    final sub = on
+        ? ['今天看了 $min 分钟', if (flips > 0) '划了 $flips 下'].join('，')
+        : (m['ever'] == true ? '没有在看。打开以后，它才知道你在刷什么。' : '让它看懂你在刷什么。只在这台手机里看，不录像。');
+    return Glass(
+      padding: EdgeInsets.zero,
+      child: Press(
+        onTap: () => Guard.open('share'),
+        scale: 0.99,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+          child: Row(children: [
+            Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: on ? const Color(0xFFFF453A) : t.ink3)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(on ? ('${m['last'] ?? ''}'.isEmpty ? '正在看' : '正在看 · ${m['last']}') : '共享屏幕', style: Tx.title3.copyWith(color: t.ink)),
+                const SizedBox(height: 2),
+                Text(sub, style: Tx.callout.copyWith(color: t.ink2)),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            on ? Icon(CupertinoIcons.chevron_right, size: 18, color: t.ink3) : PrimaryButton('打开', expand: false, height: 40, onPressed: () => Guard.open('share')),
+          ]),
+        ),
       ),
     );
   }
@@ -239,7 +272,7 @@ class NowPageState extends State<NowPage> {
 
   /// 观察期里先看一眼换路页长什么样，也看看这台手机会不会拦住它
   Widget _try() => data['trying'] == true
-      ? _row('准备好了', '现在去打开一个刷的 App，它会出来一次。')
+      ? _row('准备好了', Guard.ios ? '共享屏幕开着，或者设好了快捷指令，现在去打开抖音，它会提醒一次。' : '现在去打开一个刷的 App，它会出来一次。')
       : _row('试一次换路页', '头 3 天它不出现。想先看看，点这里。', onTap: () => _do({'op': 'try'}));
 
   Widget _soft() {

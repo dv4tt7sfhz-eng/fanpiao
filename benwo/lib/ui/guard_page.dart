@@ -436,7 +436,7 @@ class _GuardPageState extends State<GuardPage> {
     return [
       const SectionLabel('第一步：授权「屏幕使用时间」'),
       GroupList(children: [
-        _perm('屏幕使用时间', '用来锁住你选的 App。苹果不允许 App 看别的 App 的屏幕，所以 iPhone 上没有30秒识别。', auth, () async {
+        _perm('屏幕使用时间', '用来真的锁住你选的 App。要用付费的苹果开发者账号签名才能打开；没有也能用共享屏幕和快捷指令。', auth, () async {
           await Guard.requestAuth();
           await refresh();
         }),

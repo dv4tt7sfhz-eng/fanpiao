@@ -199,21 +199,17 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           ),
         );
     if (Guard.ios) {
-      final ok = status['authorized'] == true;
       return [
-        _title(t, '打开这个开关'),
+        _title(t, '让它看得见'),
         GroupList(children: [
-          GroupRow(
-            title: '屏幕使用时间',
-            subtitle: ok ? '已经打开' : '用来锁住你选的 App',
-            onTap: () async {
-              await Guard.requestAuth();
-              await _load();
-            },
-          ),
+          row('通知', status['notify'] == true, 'notify'),
+          row('共享屏幕', status['watching'] == true, 'share'),
+          GroupRow(title: '点开抖音时先到这里', subtitle: '用快捷指令，设一次就行', onTap: () => Guard.open('shortcut')),
         ]),
         const SizedBox(height: 16),
-        Text('iPhone 版还没有换路页。', style: Tx.footnote.copyWith(color: t.ink2)),
+        Text('共享屏幕：它每隔一会儿看一眼，认出你在刷什么。只在这台手机里看，不录像、不上传，屏幕上方会一直有红点，随时能停。', style: Tx.callout.copyWith(color: t.ink2)),
+        const SizedBox(height: 10),
+        Text('都可以稍后在「我」里打开。', style: Tx.footnote.copyWith(color: t.ink2)),
       ];
     }
     return [

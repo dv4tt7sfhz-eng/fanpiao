@@ -1,0 +1,30 @@
+#!/bin/bash
+# 在模拟器里打开一屏拍一屏。提交说明里写 [shots:名字 名字] 就只拍这些
+mkdir -p shots
+DEV=$(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d=json.load(sys.stdin)['devices']
+c=[(k,x) for k,v in d.items() if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')]
+c.sort(key=lambda k:('17 Pro' not in k[1]['name'],'Max' in k[1]['name']))
+print(c[0][1]['udid'] if c else '')")
+test -n "$DEV" || { xcrun simctl list runtimes; exit 1; }
+for i in 1 2 3; do
+  xcrun simctl boot "$DEV" || true
+  perl -e 'alarm shift; exec @ARGV' 240 xcrun simctl bootstatus "$DEV" -b && break
+  xcrun simctl shutdown "$DEV" || true
+done
+xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+xcrun simctl ui "$DEV" appearance dark || true
+xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
+ID=com.benwo.benwo
+xcrun simctl privacy "$DEV" grant all $ID || true
+LIST=$(git log -1 --pretty=%B | sed -n 's/.*\[shots:\([^]]*\)\].*/\1/p')
+[ -n "$LIST" ] || LIST="warmup now mine setup road-tired breathe gate-tired gate-bored gate-avoid which self-tired self-bored self-avoid worth share shareoff shortcut mine-guard"
+for n in $LIST; do
+  xcrun simctl terminate "$DEV" $ID >/dev/null 2>&1 || true
+  perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl launch "$DEV" $ID -bwShot "$n" >/dev/null || echo "没打开：$n"
+  sleep $([ "$n" = warmup ] && echo 30 || ([ "$n" = breathe ] && echo 8 || echo 11))
+  xcrun simctl io "$DEV" screenshot "shots/$n.png" >/dev/null 2>&1
+done
+xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Runner"' 2>/dev/null | grep -iE "fatal|crash|precondition|uncaught" | tail -40 > shots/log.txt || true
+ls -la shots

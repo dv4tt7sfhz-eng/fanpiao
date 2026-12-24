@@ -136,15 +136,17 @@ class MinePageState extends State<MinePage> {
       const SectionLabel('设置'),
       GroupList(children: [
         _row(CupertinoIcons.moon, '作息', () => _push(GoalFormPage(store: s, profileOnly: true)), sub: p == null ? '还没填' : '${p.sleep} 睡，${p.wake} 起'),
-        if (Guard.android) _row(CupertinoIcons.square_grid_2x2, '刷的 App', () => _push(ScrollAppsPage(store: s))),
-        if (Guard.android) _row(CupertinoIcons.arrow_2_circlepath, '换环境了', _moved, sub: '开学、放假、搬家的时候点'),
+        if (Guard.ios) _row(CupertinoIcons.eye, '共享屏幕', () => Guard.open('share'), sub: '看到了什么、怎么看、删记录'),
+        if (Guard.ios) _row(CupertinoIcons.square_stack_3d_up, '点开抖音时先到这里', () => Guard.open('shortcut'), sub: '用快捷指令，设一次就行'),
+        _row(CupertinoIcons.square_grid_2x2, '刷的 App', () => _push(ScrollAppsPage(store: s))),
+        _row(CupertinoIcons.arrow_2_circlepath, '换环境了', _moved, sub: '开学、放假、搬家的时候点'),
         _row(CupertinoIcons.shield, '守护和权限', () => _push(GuardPage(store: s))),
         _row(CupertinoIcons.device_phone_portrait, '本地大脑', () => _push(BrainPage(store: s)), sub: s.brain.enabled ? '已打开' : '没打开'),
         _row(CupertinoIcons.cloud, '云端 AI', () => _push(AiSettingsPage(store: s)), sub: s.llm.ready ? s.llm.model : '没有设置'),
         _row(CupertinoIcons.bell, '提醒', _reviewTime, sub: s.reviewAt.isEmpty ? '不提醒复盘' : '每天 ${s.reviewAt} 提醒复盘'),
         _row(CupertinoIcons.archivebox, '备份和恢复', () => _push(BackupPage(store: s))),
         _row(CupertinoIcons.lock, '隐私', () => _push(const PrivacyPage())),
-        if (Guard.android) GroupRow(leading: const Icon(CupertinoIcons.trash, color: kDanger, size: 22), title: '删除全部记录', onTap: _clear),
+        GroupRow(leading: const Icon(CupertinoIcons.trash, color: kDanger, size: 22), title: '删除全部记录', onTap: _clear),
       ]),
     ]);
   }

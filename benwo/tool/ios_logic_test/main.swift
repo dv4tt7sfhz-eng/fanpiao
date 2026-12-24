@@ -1,0 +1,207 @@
+// 三条路、识别规则、看守的测试，加上真的用苹果识字认假屏幕。在 GitHub 的苹果电脑上跑：见 .github/workflows/benwo-ios.yml
+import AppKit
+import Foundation
+import Vision
+
+var bad = 0, total = 0
+func ok(_ c: Bool, _ name: String, _ more: @autoclosure () -> String = "") {
+  total += 1
+  if !c { bad += 1; print("❌ \(name) \(more())") }
+}
+let MIN = Roads.min, H = Roads.hour, D = Roads.day
+let t0 = Int64(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 12))!.timeIntervalSince1970 * 1000)
+func state(_ stage: Int = 1, _ amount: Int = 0) -> Roads.State {
+  var s = Roads.State(); s.started = t0 - 10 * D; s.buildAt = t0 - 7 * D; s.tightenAt = t0
+  for i in s.roads.indices { s.roads[i].stage = stage; s.roads[i].stageAt = t0 - D; s.roads[i].amount = amount }
+  return s
+}
+let T = Roads.tired, B = Roads.bored, A = Roads.avoid
+
+// ---------------- 三条路 ----------------
+do {
+  let s = Roads.State()
+  func r(_ m: Int, _ f: (inout Roads.Sig) -> Void = { _ in }) -> Roads.Guess { var g = Roads.Sig(minute: m); f(&g); return Roads.recognise(s, g, t0) }
+  ok(r(23 * 60).road == T && r(23 * 60 - 1).road == B && r(389).road == T && r(390).road == B, "睡觉时间跨半夜")
+  ok(r(900) { $0.study = 90 }.road == T && r(900) { $0.study = 89 }.road == B, "学 90 分钟算累")
+  ok(r(900) { $0.screen = 45 }.road == T && r(900) { $0.screen = 44 }.road == B, "用 45 分钟手机算累")
+  ok(r(900) { $0.pending = true; $0.switches5 = 12 }.road == A && !r(900) { $0.pending = true; $0.switches5 = 12 }.unsure, "切得多算躲")
+  ok(r(900) { $0.pending = true; $0.switches5 = 11; $0.pickups30 = 9 }.unsure, "有事但安静：问一句")
+  var x = s
+  let g = Roads.Sig(minute: 900)
+  Roads.correct(&x, g, B, A)
+  ok(Roads.recognise(x, g, t0).road == A && x.wrongs == 1, "改过一次就记住")
+}
+do {
+  var s = state()
+  for i in 0..<3 { Roads.record(&s, T, "new", "p", t0 + Int64(i) * H) }
+  ok(s[T].amount == 1, "连着 3 次加一点")
+  Roads.record(&s, T, "old", "p", t0 + 4 * H)
+  ok(s[T].amount == 0 && s[T].okRow == 0, "没做到减半")
+  s = state(1, 4)
+  Roads.record(&s, T, "left", "p", t0); Roads.record(&s, T, "left", "p", t0 + 2 * MIN)
+  ok(s[T].hits.count == 1, "5 分钟里反复伸手只算一次")
+  Roads.record(&s, T, "old", "p", t0 + 4 * MIN)
+  ok(s[T].hits.count == 1 && s[T].hits[0].r == "old" && s[T].amount == 2, "走开又进去，算旧路", "\(s[T])")
+  s = state()
+  Roads.record(&s, T, "new", "p", t0); Roads.record(&s, T, "old", "p", t0 + MIN)
+  ok(s[T].hits.map(\.r) == ["new", "old"], "先做完再进去，两次都算")
+  s = state()
+  for i in 0..<5 { Roads.record(&s, B, "old", "p", t0 + Int64(i) * H) }
+  ok(s[B].swap, "连着 5 次没走新路，建议换")
+  s = state()
+  Roads.record(&s, B, "self", "", t0); Roads.record(&s, B, "self", "", t0 + 29 * MIN)
+  ok(s[B].hits.count == 1, "自己走的半小时算一次")
+}
+do {
+  var s = Roads.State()
+  Roads.advance(&s, t0)
+  Roads.advance(&s, t0 + 3 * D - 1)
+  ok(s[T].stage == 0, "差一点满 3 天还在观察")
+  Roads.advance(&s, t0 + 3 * D)
+  ok(s.roads.allSatisfy { $0.stage == 1 } && !s.notice.isEmpty, "满 3 天开始出手")
+  ok(Roads.gate(s, T, t0)?.auto == true && Roads.gate(s, T, t0)?.enter == 0 && Roads.gate(s, B, t0)?.auto == false, "门")
+  var f = state(); f.tightenAt = 0
+  for id in [T, B] { f[id].stageAt = t0 - 8 * D; for i in 0..<10 { f[id].hits.append(.init(t: t0 - Int64(20 - i) * H, r: i < 7 ? "new" : "old")) } }
+  Roads.advance(&f, t0)
+  ok(f.roads.filter { $0.stage == 2 }.count == 1, "一周最多收紧一条")
+  Roads.advance(&f, t0 + 7 * D)
+  ok(f.roads.filter { $0.stage == 2 }.count == 2, "下一周再收一条")
+  let j = try! JSONDecoder().decode(Roads.State.self, from: JSONEncoder().encode(f))
+  ok(j[T].hits.count == 10 && j.roads.count == 3, "存了再读一样")
+}
+do {
+  var s = state()
+  ok(Roads.planCalm(&s, t0 + 60 * MIN, t0 + 120 * MIN, t0) == "", "安心刷提前 1 小时可以")
+  ok(Roads.calmNow(s, t0 + 61 * MIN) != nil && Roads.gate(s, T, t0 + 61 * MIN) == nil, "安心刷时不出手")
+  ok(Roads.planCalm(&s, t0 + 3 * H, t0 + 4 * H, t0) != "", "一天一段")
+  var q = state()
+  ok(Roads.planCalm(&q, t0 + 30 * MIN, t0 + H, t0) != "" && Roads.planCalm(&q, t0 + 2 * H, t0 + 4 * H + MIN, t0) != "", "太近、太长都不行")
+  ok(Roads.soften(&q, t0) && Roads.soften(&q, t0 + D) && !Roads.soften(&q, t0 + 2 * D), "放轻一周两次")
+}
+
+// ---------------- 看懂屏幕（直接给字） ----------------
+func L(_ s: String, _ x: Double, _ y: Double, _ h: Double = 0.016) -> TextLine { TextLine(s: s, x: x, y: y, w: 0.1, h: h) }
+let douyin = [L("推荐", 0.6, 0.06), L("关注", 0.45, 0.06), L("团购", 0.3, 0.06), L("首页", 0.05, 0.94), L("朋友", 0.25, 0.94), L("消息", 0.7, 0.94), L("我", 0.9, 0.94),
+              L("@老王讲航拍", 0.03, 0.8), L("新手航拍一定要会的三个运镜 电话13800138000", 0.03, 0.84), L("3.2万", 0.9, 0.5)]
+do {
+  let a = Reader.read(douyin)
+  ok(a.app == "douyin" && a.cat == "shortvideo" && a.topic == "航拍影视", "抖音", "\(a)")
+  ok(a.title.contains("运镜") && !a.title.contains("138"), "标题去掉号码", a.title)
+  let w = Reader.read([L("微信", 0.1, 0.94), L("通讯录", 0.35, 0.94), L("发现", 0.6, 0.94), L("我", 0.9, 0.94), L("妈妈：晚上回家吃饭吗", 0.2, 0.3)])
+  ok(w.cat == "chat" && w.title.isEmpty && w.topic.isEmpty, "聊天不留内容", "\(w)")
+  let p = Reader.read([L("请输入支付密码", 0.3, 0.4), L("¥ 35.00", 0.4, 0.5), L("淘宝", 0.4, 0.2)])
+  ok(p.skipped && p.title.isEmpty && p.app.isEmpty, "付款页不记", "\(p)")
+  ok(Reader.read([L("输入验证码", 0.3, 0.4), L("转账 100 元", 0.3, 0.3), L("招商银行", 0.3, 0.2)]).skipped, "三个弱词也不记")
+  let b = Reader.read([L("首页", 0.1, 0.94), L("动态", 0.3, 0.94), L("会员购", 0.6, 0.94), L("我的", 0.85, 0.94), L("高等数学 第九讲 函数的微分 课程", 0.05, 0.4)])
+  ok(b.app == "bili" && b.cat == "study", "B 站网课算学习", "\(b)")
+  let h = Reader.read([L("微信", 0.1, 0.2), L("设置", 0.3, 0.2), L("相机", 0.5, 0.2), L("抖音", 0.7, 0.2), L("天气", 0.1, 0.3), L("照片", 0.3, 0.3)])
+  ok(h.home, "桌面", "\(h)")
+  ok(Reader.read([L("新闻：警方通报扫黄行动", 0.1, 0.4), L("色情", 0.1, 0.5)]).cat != "adult", "扫黄新闻不算")
+  ok(Reader.clean("加我 vx abc@qq.com https://a.b/c 6222 0212 3456 7890") == "加我 vx … … …", "号码都去掉", Reader.clean("加我 vx abc@qq.com https://a.b/c 6222 0212 3456 7890"))
+}
+
+// ---------------- 看守 ----------------
+func watcher(_ stage: Int) -> Watcher {
+  var a = AppSide(); a.state = state(stage)
+  return Watcher(app: a, out: ShareSide())
+}
+let dy = Seen(app: "douyin", label: "抖音", cat: "shortvideo", topic: "搞笑", title: "标题")
+let home = Seen(home: true)
+@discardableResult func run(_ w: Watcher, _ s: Seen, _ from: Int64, _ sec: Int64, step: Int64 = 20) -> [Nudge] {
+  var o = [Nudge](), t = from
+  while t < from + sec * 1000 { w.frame(t); if let n = w.saw(s, t) { o.append(n) }; t += step * 1000 }
+  return o
+}
+do {
+  var w = watcher(0)
+  ok(run(w, dy, t0, 600).isEmpty && w.out.happens.count == 1 && w.out.happens[0].r == "seen", "观察期只记不提醒", "\(w.out.happens)")
+  ok(w.out.segments.count == 1 && w.out.segments[0].ms >= 570_000, "连成一段")
+  w = watcher(1)
+  var n = run(w, dy, t0, 60)
+  ok(n.count == 1, "伸手提醒一次", "\(n)")
+  run(w, home, t0 + 60_000, 20)
+  ok(w.out.happens.map(\.r) == ["left"], "提醒后离开", "\(w.out.happens)")
+  w = watcher(1)
+  n = run(w, dy, t0, 25 * 60)
+  ok(w.out.happens.first?.r == "old", "提醒后接着刷算旧路")
+  if case .worth = n[1] {} else { ok(false, "10 分钟后问值不值", "\(n)") }
+  ok(n.count == 3, "再过 10 分钟重新提醒", "\(n.count)")
+  w = watcher(1)
+  w.app.allowUntil = t0 + 10 * MIN; w.app.allowKind = "pass"; w.app.allowRoad = B
+  n = run(w, dy, t0, 12 * 60)
+  if n.count == 1, case .worth = n[0] {} else { ok(false, "放行时不吵，到点问值不值", "\(n)") }
+  w = watcher(1)
+  run(w, dy, t0, 40)
+  w.app.handledAt = t0 + 30_000
+  run(w, home, t0 + 60_000, 20)
+  ok(w.out.happens.isEmpty, "App 自己处理过的不重复记")
+  w = watcher(1)
+  run(w, Seen(skipped: true), t0, 100)
+  ok(w.out.segments.isEmpty, "不记的页面没有记录")
+  w = watcher(1)
+  w.frame(t0)
+  for i in 0..<6 { w.flip(t0 + Int64(i) * 5000) }
+  _ = w.saw(Seen(), t0 + 31_000)
+  ok(w.out.segments.last?.cat == "shortvideo", "认不出字但一直往上划，算短视频")
+  let txt = DayText.lines(w.out.segments, from: t0 - H, to: t0 + H)
+  ok(!txt.contains("标题"), "一天的文字里没有原文")
+}
+
+// ---------------- 数划动 ----------------
+do {
+  let c = FlipCounter.cols, r = FlipCounter.rows
+  func page(_ k: Int) -> [[UInt8]] { var g = SystemRandomNumberGenerator(); _ = k; return (0..<r).map { _ in let b = UInt8.random(in: 20...220, using: &g); return (0..<c).map { _ in UInt8(max(0, min(255, Int(b) + Int.random(in: -30...30)))) } } }
+  var f = FlipCounter(), t = 0.0, n = 0, cur = page(0)
+  for k in 1...10 {
+    for _ in 0..<12 { if f.feed(cur.flatMap { $0 }, at: t) { n += 1 }; t += 0.08 }
+    let nx = page(k), long = cur + nx
+    for o in [6, 14, 22, 28] { if f.feed(Array(long[o..<(o + r)]).flatMap { $0 }, at: t) { n += 1 }; t += 0.08 }
+    cur = nx
+  }
+  ok((9...10).contains(n), "划 10 下数出来差不多", "\(n)")
+  var g = FlipCounter(), m = 0
+  for k in 0..<30 { if g.feed(page(k).flatMap { $0 }, at: Double(k) * 0.4) { m += 1 } }
+  ok(m <= 1, "视频自己切镜头不算划", "\(m)")
+}
+
+// ---------------- 真的识字：画几张假屏幕，走和手机上一样的缩小、灰度 ----------------
+func draw(_ l: [(String, CGFloat, CGFloat, CGFloat)], dark: Bool) -> CGImage {
+  let W = 720, Hh = 1565
+  let c = CGContext(data: nil, width: W, height: Hh, bitsPerComponent: 8, bytesPerRow: W, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+  c.setFillColor(gray: dark ? 0.08 : 0.97, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: W, height: Hh))
+  NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+  for (s, x, y, z) in l {
+    let a: [NSAttributedString.Key: Any] = [.font: NSFont(name: "PingFang SC", size: z * 1.85) ?? .systemFont(ofSize: z * 1.85), .foregroundColor: NSColor(white: dark ? 1 : 0.1, alpha: 1)]
+    (s as NSString).draw(at: NSPoint(x: x * CGFloat(W), y: (1 - y) * CGFloat(Hh) - z), withAttributes: a)
+  }
+  return c.makeImage()!
+}
+func foot() -> Double {
+  var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4)
+  _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }
+  return Double(i.phys_footprint) / 1_048_576
+}
+func see(_ g: CGImage) -> [TextLine] {
+  let r = VNRecognizeTextRequest()
+  r.recognitionLevel = .accurate; r.recognitionLanguages = ["zh-Hans", "en-US"]; r.usesLanguageCorrection = false; r.minimumTextHeight = 0.011
+  try? VNImageRequestHandler(cgImage: g, options: [:]).perform([r])
+  return (r.results ?? []).compactMap { o in o.topCandidates(1).first.map { TextLine(s: $0.string, x: o.boundingBox.minX, y: 1 - o.boundingBox.maxY, w: o.boundingBox.width, h: o.boundingBox.height) } }
+}
+do {
+  let tests: [(String, CGImage, (Seen) -> Bool)] = [
+    ("抖音推荐页", draw([("团购", 0.2, 0.07, 16), ("关注", 0.4, 0.07, 16), ("商城", 0.55, 0.07, 16), ("推荐", 0.72, 0.07, 17), ("首页", 0.06, 0.955, 16), ("朋友", 0.26, 0.955, 16), ("消息", 0.68, 0.955, 16), ("我", 0.9, 0.955, 16),
+                       ("@小李爱拍照", 0.04, 0.82, 17), ("无人机航拍的三个运镜 新手必看", 0.04, 0.85, 15), ("12.6万", 0.86, 0.5, 12)], dark: true), { $0.app == "douyin" && $0.topic == "航拍影视" }),
+    ("小红书发现页", draw([("关注", 0.3, 0.07, 16), ("发现", 0.47, 0.07, 17), ("附近", 0.64, 0.07, 16), ("大阪三天两晚攻略", 0.05, 0.4, 14), ("宿舍电煮锅食谱", 0.55, 0.45, 14), ("首页", 0.07, 0.955, 16), ("市集", 0.27, 0.955, 16), ("消息", 0.67, 0.955, 16), ("我", 0.89, 0.955, 16)], dark: false), { $0.app == "xhs" && $0.cat == "feed" }),
+    ("B站网课", draw([("简介", 0.1, 0.13, 16), ("评论 312", 0.28, 0.13, 16), ("点我发弹幕", 0.65, 0.13, 13), ("高等数学 第九讲 函数的微分", 0.05, 0.42, 17), ("考研数学基础课程 期末复习", 0.05, 0.47, 13), ("投币", 0.45, 0.55, 12), ("收藏", 0.65, 0.55, 12)], dark: false), { $0.app == "bili" && $0.cat == "study" }),
+    ("微信聊天列表", draw([("微信(3)", 0.42, 0.07, 17), ("班级群", 0.2, 0.2, 17), ("明天交作业", 0.2, 0.225, 13), ("微信", 0.08, 0.96, 12), ("通讯录", 0.31, 0.96, 12), ("发现", 0.58, 0.96, 12), ("我", 0.86, 0.96, 12)], dark: false), { $0.cat == "chat" && $0.title.isEmpty }),
+    ("付款页", draw([("确认付款", 0.4, 0.4, 18), ("¥35.00", 0.4, 0.46, 30), ("付款方式 零钱", 0.1, 0.55, 15), ("请输入支付密码", 0.35, 0.62, 15)], dark: false), { $0.skipped }),
+  ]
+  print("识字前占内存 \(Int(foot())) MB")
+  for (n, g, f) in tests {
+    let a = Date(), l = see(g), s = Reader.read(l)
+    ok(f(s), "识字：\(n)", "\(s) \(l.map(\.s))")
+    print("\(n)：\(Int(Date().timeIntervalSince(a) * 1000)) 毫秒，\(l.count) 行，现在占 \(Int(foot())) MB")
+  }
+}
+print(bad == 0 ? "✅ \(total) 项全过" : "\(bad)/\(total) 项没过")
+exit(bad == 0 ? 0 : 1)

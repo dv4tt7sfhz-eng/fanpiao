@@ -67,7 +67,7 @@ class _ScrollAppsPageState extends State<ScrollAppsPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('刷的 App')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        Text('打开这些 App 时，换路页会出现。', style: Tx.callout.copyWith(color: t.ink2)),
+        Text(Guard.ios ? '共享屏幕认出这些 App 时会提醒你。iPhone 不让看装了哪些 App，这里是它认识的。' : '打开这些 App 时，换路页会出现。', style: Tx.callout.copyWith(color: t.ink2)),
         const SizedBox(height: 14),
         if (loading) const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
         if (!loading && list.isEmpty) Glass(child: Text('还没有。点下面加一个。', style: Tx.callout.copyWith(color: t.ink2))),

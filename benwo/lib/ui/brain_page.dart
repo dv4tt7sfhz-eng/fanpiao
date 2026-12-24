@@ -104,7 +104,7 @@ class _BrainPageState extends State<BrainPage> {
               '· 截图里可能有色情内容时，帮图片小模型再看一眼，免得冤枉你；\n'
               '· 没填 AI 的 API Key 时，帮你排计划、做每小时分析。\n'
               '屏幕文字和截图只在手机里用，不会上传。'),
-          if (!Guard.android) const Padding(padding: EdgeInsets.only(top: 12), child: Text('iPhone 不允许 App 看别的 App 的屏幕，所以本地大脑目前只在安卓手机上可用。')),
+          if (!Guard.android) const Padding(padding: EdgeInsets.only(top: 12), child: Text('iPhone 留给屏幕识别的内存很小，放不下大模型。现在用苹果自带的识字加规则来判断，也在手机里完成；大模型目前只在安卓手机上可用。')),
           if (Guard.android) ...[
             const H2('你的手机'),
             Box(

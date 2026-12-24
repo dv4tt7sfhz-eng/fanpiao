@@ -1,5 +1,6 @@
 // 主框架：底部两个页面（现在 / 我）。第一次打开（或从旧版本升级上来）先走一遍设置。
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
@@ -8,12 +9,14 @@ import '../core/store.dart';
 import '../guard/guard.dart';
 import 'common.dart';
 import 'growth.dart';
+import 'guard_page.dart';
 import 'lock_pages.dart';
 import 'mine.dart';
 import 'now.dart';
 import 'people.dart';
 import 'practice.dart';
 import 'review.dart';
+import 'road_page.dart';
 import 'setup.dart';
 import 'urge.dart';
 
@@ -35,6 +38,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.store.addListener(_changed);
+    if (Guard.ios) {
+      Guard.onRefresh(() {
+        nowKey.currentState?.refresh();
+        mineKey.currentState?.refresh();
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
@@ -49,7 +58,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _start() {
     if (started || !widget.store.loaded || !mounted) return;
     started = true;
+    if (kDebugMode && Guard.ios) _demo();
     _onResume();
+  }
+
+  /// 云端截图用：跳过第一次设置，直接打开要拍的页面
+  Future<void> _demo() async {
+    final d = await Guard.demo();
+    if (d.isEmpty || d == 'setup' || !mounted) return;
+    widget.store.profile ??= Profile();
+    widget.store.roadsReady = true;
+    setState(() => tab = d.startsWith('mine') ? 1 : 0);
+    if (d.startsWith('road-')) _push(RoadPage(store: widget.store, road: d.substring(5)));
+    if (d == 'mine-guard') _push(GuardPage(store: widget.store));
   }
 
   void _changed() {

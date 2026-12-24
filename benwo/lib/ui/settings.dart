@@ -98,6 +98,13 @@ class BackupPage extends StatelessWidget {
       );
 }
 
+const privacyIos = '目标、计划、习惯、复盘、人格测试和三条路的记录都存在你的手机里。\n'
+    '共享屏幕：图认完字马上丢掉，不录像、不录音、不联网。留下的是 App 名字、类别、大概什么内容、一句标题和划了几下，7 天后自动删，随时能一条条删。聊天只记「聊天」，付款和密码页整页不记。\n'
+    '只有你填了云端 AI 的 API Key，下面这些才会发给它：\n'
+    '· 作息和目标（排计划时，包括任务完成情况，和你为调整计划写的话）；\n'
+    '· 三条路的次数、时段、阶段和新习惯的名字。\n'
+    '共享屏幕看到的东西不会发给它。';
+
 const privacyText = '目标、计划、习惯、复盘、人格测试、三条路的记录和用量都存在你的手机里。\n'
     '只有你填了云端 AI 的 API Key，下面这些才会发给它：\n'
     '· 作息和目标（排计划时，包括任务完成情况，和你为调整计划写的话）；\n'
@@ -112,7 +119,7 @@ class PrivacyPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('隐私')),
         body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-          Glass(child: Text(privacyText, style: Tx.callout.copyWith(color: Bw.of(context).ink, height: 1.8))),
+          Glass(child: Text(Guard.ios ? privacyIos : privacyText, style: Tx.callout.copyWith(color: Bw.of(context).ink, height: 1.8))),
         ]),
       );
 }

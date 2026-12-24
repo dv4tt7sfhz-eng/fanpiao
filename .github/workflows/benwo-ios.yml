@@ -1,0 +1,92 @@
+# 本我苹果版：测规则和识字 → 编出没签名的安装包（两种）→ 模拟器截图
+name: 本我 苹果版
+on:
+  push:
+    branches: [benwo-ios]
+    paths: ['benwo/**', '.github/workflows/benwo-ios.yml']
+  workflow_dispatch:
+concurrency:
+  group: benwo-ios
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 规则、识别、看守的测试
+        working-directory: benwo
+        run: |
+          swiftc -O -swift-version 5 -o /tmp/t ios/Shared/Roads.swift ios/Shared/ScreenSense.swift ios/Shared/Watcher.swift tool/ios_logic_test/main.swift
+          TZ=Asia/Shanghai /tmp/t
+  app:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: 选 Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - name: 检查 Flutter 代码
+        working-directory: benwo
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos lib
+      - name: 编译真机版（不签名）
+        working-directory: benwo
+        run: |
+          set -o pipefail
+          # 两边在本机互相认人的口令，每次打包都换，不进仓库
+          echo "enum BuildKey { static let value = \"$(openssl rand -hex 24)\" }" > ios/Shared/BuildKey.swift
+          flutter build ios --release --no-codesign 2>&1 | tee ../ios-build.log | grep -vE "^\s*$" | tail -60 || { grep -E "error:|Error" ../ios-build.log | sort -u | head -60; exit 1; }
+          A=build/ios/iphoneos/Runner.app
+          ls "$A/PlugIns"
+          # 自签工具要从包里读「需要哪些权限」，所以放一个不带证书的占位签名
+          seal() { # 文件夹 主 App 的权限文件
+            for f in "$1"/Frameworks/*; do codesign -f -s - "$f"; done
+            for e in "$1"/PlugIns/*.appex; do n=$(basename "$e" .appex); codesign -f -s - --entitlements "ios/$n/$n.entitlements" "$e"; done
+            codesign -f -s - --entitlements "$2" "$1"
+          }
+          mk() { # 名字 权限文件 去掉哪些扩展
+            rm -rf Payload && mkdir Payload && cp -R "$A" Payload/
+            for x in $3; do rm -rf "Payload/Runner.app/PlugIns/$x.appex"; done
+            seal Payload/Runner.app "$2"
+            zip -qry "../$1.ipa" Payload
+            ls Payload/Runner.app/PlugIns; du -sh "../$1.ipa"
+          }
+          mk benwo-ios-free ios/Runner/Lite.entitlements "ShieldUI ShieldTap Relock"
+          mk benwo-ios-full ios/Runner/Runner.entitlements ""
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$A/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$A/PlugIns/ScreenShare.appex/Info.plist"
+      - name: 上传编译日志（失败时看）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: ios-build.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benwo-ios-ipa
+          path: benwo-ios-*.ipa
+          retention-days: 30
+      - name: 模拟器截图
+        timeout-minutes: 35
+        working-directory: benwo
+        run: |
+          set -o pipefail
+          flutter build ios --simulator --debug 2>&1 | tail -15
+          bash tool/ios_shots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benwo-ios-shots
+          path: benwo/shots
+          retention-days: 30

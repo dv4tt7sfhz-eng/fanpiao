@@ -56,6 +56,14 @@ class Guard {
   static bool get ios => testPlatform == null ? Platform.isIOS : testPlatform == 'ios';
   static List<AppInfo>? _apps;
 
+  /// iPhone：换路页、共享屏幕页关掉以后，原生会叫一声，让页面重新读一次
+  static void onRefresh(void Function() f) => _ch.setMethodCallHandler((c) async {
+        if (c.method == 'refresh') f();
+      });
+
+  /// 只在调试版截图时用
+  static Future<String> demo() async => await _call<String>('demo') ?? '';
+
   static Future<T?> _call<T>(String m, [dynamic arg]) async {
     try {
       return await _ch.invokeMethod<T>(m, arg);
@@ -110,8 +118,8 @@ class Guard {
   /// 从拦截页点「去留白」「去读书」等跳回来时，取走要打开的页面
   static Future<String?> takeRoute() => _call<String>('takeRoute');
 
-  // ---------- 三条路（安卓） ----------
-  /// 三条路现在的样子；iPhone 和没有原生部分时是空的
+  // ---------- 三条路（安卓、iPhone） ----------
+  /// 三条路现在的样子；没有原生部分时是空的
   static Future<Map<String, dynamic>> roads() async => _obj(await _call<String>('roads'));
 
   /// 在三条路上做一个操作。返回空字符串表示成功，否则是给人看的原因
