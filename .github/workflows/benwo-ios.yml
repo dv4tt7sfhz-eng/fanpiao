@@ -12,7 +12,11 @@ permissions:
   contents: read
 jobs:
   logic:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -21,8 +25,13 @@ jobs:
         run: |
           swiftc -O -swift-version 5 -o /tmp/t ios/Shared/Roads.swift ios/Shared/ScreenSense.swift ios/Shared/Watcher.swift tool/ios_logic_test/main.swift
           TZ=Asia/Shanghai /tmp/t
+  # 两台同时排队，哪台先好用哪台的
   app:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -70,11 +79,11 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-build-log
+          name: ios-build-log-${{ matrix.os }}
           path: ios-build.log
       - uses: actions/upload-artifact@v4
         with:
-          name: benwo-ios-ipa
+          name: benwo-ios-ipa-${{ matrix.os }}
           path: benwo-ios-*.ipa
           retention-days: 30
       - name: 模拟器截图
@@ -87,6 +96,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: benwo-ios-shots
+          name: benwo-ios-shots-${{ matrix.os }}
           path: benwo/shots
           retention-days: 30

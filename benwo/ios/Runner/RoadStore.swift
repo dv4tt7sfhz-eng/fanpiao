@@ -233,7 +233,7 @@ final class RoadStore {
       edit { for i in $0.roads.indices { $0.roads[i].hits = [] }; $0.base = [:]; $0.fixes = [:]; $0.works = [:] }
       forget(nil)
     case "book": Book.put(a["text"] as? String ?? "", a["title"] as? String ?? "")
-    case "start": if ok { RoadPresenter.show(Reach(mode: "self", road: road, app: "", label: "")) } else { msg = "没有这条路。" }
+    case "start": if ok { MainActor.assumeIsolated { RoadPresenter.show(Reach(mode: "self", road: road, app: "", label: "")) } } else { msg = "没有这条路。" }
     default: msg = "不认识这个操作。"
     }
     return msg
