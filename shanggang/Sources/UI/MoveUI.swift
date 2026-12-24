@@ -85,6 +85,7 @@ struct ExercisePage: View {
     @State private var added: String?
     @State private var choose = false
     @State private var remove = false
+    @State private var under = false
     init(id: String) { self.id = id; _stage = State(initialValue: FigStage(id, .page)) }
     var body: some View {
         GeometryReader { g in
@@ -114,7 +115,7 @@ struct ExercisePage: View {
                             if e.custom { Button("删掉这个动作") { remove = true }.font(.system(size: 16)).foregroundStyle(Color(hex: 0xFF7A70)).frame(maxWidth: .infinity).frame(height: 56) }
                             Color.clear.frame(height: 34)
                         }
-                    }.scrollIndicators(.hidden).ignoresSafeArea(edges: .top)
+                    }.scrollIndicators(.hidden).ignoresSafeArea(edges: .top).onScrollGeometryChange(for: Bool.self, of: { $0.contentOffset.y > hero - top - 70 }) { _, on in withAnimation(.easeOut(duration: 0.2)) { under = on } }
                     .confirmationDialog("加进哪一套", isPresented: $choose, titleVisibility: .visible) {
                         ForEach(store.data.templates.filter { t in !t.items.contains { $0.ex == id } }) { t in
                             Button(t.name) {
@@ -127,6 +128,8 @@ struct ExercisePage: View {
                         Button("删掉", role: .destructive) { dismiss(); store.change { d in d.custom.removeAll { $0.id == id }; for k in d.templates.indices { d.templates[k].items.removeAll { $0.ex == id } } } }
                     }
                 }
+                // 往下翻的时候，字不要钻到时间和返回键底下
+                LinearGradient(stops: [stop(1, 0), stop(1, 0.62), stop(0, 1)], startPoint: .top, endPoint: .bottom).frame(height: top + 78).offset(y: -top).opacity(under ? 1 : 0).allowsHitTesting(false)
                 HStack { BackButton().glass(Circle()); Spacer() }.padding(.horizontal, 14).padding(.top, 2)
             }
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
@@ -207,7 +210,7 @@ struct MuscleMap: View {
     @State private var rear: FigStage
     init(id: String) {
         self.id = id; let hot = FigBook.shared?.moves[id]?.main ?? []
-        let a = FigStage("stand", .map, hot: hot), b = FigStage("stand", .map, hot: hot); a.back = -28; b.back = 152; for s in [a, b] { s.playing = false; s.speed = 1 }
+        let a = FigStage("stand", .map, hot: hot), b = FigStage("stand", .map, hot: hot); a.back = -28; b.back = 152; for s in [a, b] { s.playing = false; s.speed = 1; s.zoom = 1.42 }
         _front = State(initialValue: a); _rear = State(initialValue: b)
     }
     var body: some View {
@@ -215,7 +218,7 @@ struct MuscleMap: View {
         let main = hot.filter { $0.v > 0.75 }.compactMap { names.indices.contains($0.g) ? names[$0.g] : nil }, help = hot.filter { $0.v <= 0.75 }.compactMap { names.indices.contains($0.g) ? names[$0.g] : nil }
         VStack(alignment: .leading, spacing: 12) {
             Text("练到哪些肉").font(.hei(24))
-            HStack(spacing: 0) { FigView(stage: front, fps: 10, high: 0.5).frame(height: 300); FigView(stage: rear, fps: 10, high: 0.5).frame(height: 300) }.accessibilityHidden(true)
+            HStack(spacing: 0) { FigView(stage: front, fps: 10, high: 0.5).frame(height: 350); FigView(stage: rear, fps: 10, high: 0.5).frame(height: 350) }.accessibilityHidden(true)
             line("主练", main, 1); if !help.isEmpty { line("帮忙", help, 0.42) }
         }
     }
@@ -299,6 +302,7 @@ struct LessonPage: View {
         ZStack {
             FigView(stage: stage, high: 0.40).ignoresSafeArea()
             FigNotes(stage: stage, bottom: 300).ignoresSafeArea()
+            VStack(spacing: 0) { LinearGradient(stops: [stop(0.72, 0), stop(0.5, 0.5), stop(0, 1)], startPoint: .top, endPoint: .bottom).frame(height: 170); Spacer() }.ignoresSafeArea().allowsHitTesting(false)      // 上面的字压着人也看得清
             VStack(spacing: 0) { Spacer(); LinearGradient(stops: [stop(0, 0), stop(0.82, 0.42), stop(1, 0.75)], startPoint: .top, endPoint: .bottom).frame(height: 400) }.ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 0) {
                 HStack {

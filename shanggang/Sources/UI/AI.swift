@@ -232,7 +232,7 @@ struct AISetupPage: View {
                     Text("用你自己的密钥，可以同时连好几家。密钥只存在这台手机里，只发给那一家。用多少钱由那一家收。").font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(5).padding(.top, 8).padding(.bottom, 22)
                     if !ls.isEmpty {
                         head("连好的")
-                        ForEach(ls) { l in link(l.name, l.model, dot: AI.key(l, s).isEmpty ? "密钥不见了" : nil) { nav.path.append(.aiLink(l.id)) } }
+                        ForEach(ls) { l in link(l.name, l.model, dot: AI.key(l, s).isEmpty && !arg("-sgDemo") ? "密钥不见了" : nil) { nav.path.append(.aiLink(l.id)) } }
                         head("谁干什么").padding(.top, 26)
                         ForEach(AIJob.allCases, id: \.self) { j in
                             Menu { ForEach(ls) { l in Button { store.change { var m = $0.settings.aiJobs ?? [:]; m[j.rawValue] = l.id; $0.settings.aiJobs = m } } label: { if s.link(j)?.id == l.id { Label(l.name, systemImage: "checkmark") } else { Text(l.name) } } } } label: {

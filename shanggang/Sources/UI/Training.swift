@@ -437,7 +437,7 @@ struct MoveHero: View {
         if FigStage.has(e.id) {
             ZStack {
                 FigView(stage: stage, fps: 30, high: min(0.62, (top + 20 + (h - top - 100) * 0.5) / h))
-                LinearGradient(stops: [stop(0.45, 0), stop(0, 0.2), stop(0, 0.6), stop(0.8, 0.86), stop(1, 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
+                LinearGradient(stops: [stop(0.7, 0), stop(0.45, 0.2), stop(0, 0.36), stop(0, 0.6), stop(0.8, 0.86), stop(1, 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
             }.frame(width: w, height: h).clipped()
         } else { Pose(e: e, w: w, h: h, top: top) }
     }

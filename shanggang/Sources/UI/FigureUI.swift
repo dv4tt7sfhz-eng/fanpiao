@@ -162,11 +162,12 @@ struct FigInk: Equatable {
     @ObservationIgnored fileprivate var withHome = false
     func wake() { view?.isPaused = false }
     // 主要练的那块肉，走近看
+    fileprivate var oneSide: Bool { move?.id == "dbrow" || move?.id == "bulgarian" || move?.id == "sideplank" }      // 一次只练一边的
     fileprivate func target(_ pose: FigPose) -> FigCam? {
         guard let b = FigBook.shared, let w = FigWords.shared, let g = hot.max(by: { $0.v < $1.v })?.g, w.sides.indices.contains(g) else { return nil }
         let a = w.anchors[w.sides[g][0]], c = w.anchors[w.sides[g][1]], p = b.point(a, pose), q = b.point(c, pose); var n = V3.zero
         for x in [a, c] { if let u = x.up { n += turn3(pose.q[x.j], u) } }
-        let one = move?.id == "dbrow" || move?.id == "bulgarian" || move?.id == "sideplank"; if one, let u = a.up { n = turn3(pose.q[a.j], u) }
+        let one = oneSide; if one, let u = a.up { n = turn3(pose.q[a.j], u) }
         if dot3(n, n) < 0.05 { n = V3(0, 0, 1) }; n = unit3(n)
         return FigCam(at: one ? p : (p + q) / 2, dist: 1.9, yaw: atan2(n.x, n.z) * 180 / .pi, pitch: max(3, min(48, asin(max(-1, min(1, n.y))) * 180 / .pi)))
     }
@@ -295,10 +296,10 @@ struct FigView: UIViewRepresentable {
                 ink.lines = (s.lines ?? []).map { [at(p($0[0])), at(p($0[1]))] } + (s.falls ?? []).map { let q = p($0); return [at(q), at(V3(q.x, 0, q.z))] }
                 ink.rings = (s.rings ?? []).map { at(p($0)) }; ink.arrows = (s.arrows ?? []).map { [at(p($0.a)), at(p($0.a) + $0.v)] }
             } else {
-                let eye = V3(u.eye.x, u.eye.y, u.eye.z)
+                let eye = V3(u.eye.x, u.eye.y, u.eye.z), one = stage.oneSide
                 for x in stage.hot.sorted(by: { $0.v > $1.v }).prefix(4) where words.sides.indices.contains(x.g) {
                     // 两边里选朝着我们的那一边；都背着就不写
-                    let c = words.sides[x.g].map { i -> (Float, V3) in let k = words.anchors[i], q = book.point(k, pose), n = k.up.map { turn3(pose.q[k.j], $0) } ?? .zero; return (dot3(n, unit3(eye - q)), q) }
+                    let c = words.sides[x.g].prefix(one ? 1 : 2).map { i -> (Float, V3) in let k = words.anchors[i], q = book.point(k, pose), n = k.up.map { turn3(pose.q[k.j], $0) } ?? .zero; return (dot3(n, unit3(eye - q)), q) }
                     if let b = c.max(by: { $0.0 < $1.0 }), b.0 > 0.28 { ink.tags.append(.init(p: at(b.1), s: words.names[x.g], main: x.v > 0.75)) }
                 }
             }
@@ -318,15 +319,18 @@ struct FigNotes: View {
             let line = Color.chalk
             for l in ink.lines where l.count > 1 { var p = Path(); p.move(to: l[0]); p.addLine(to: l[1]); c.stroke(p, with: .color(line.opacity(0.95)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, dash: [7, 6])); for q in l { c.fill(Path(ellipseIn: CGRect(x: q.x - 4, y: q.y - 4, width: 8, height: 8)), with: .color(line)) } }
             for q in ink.rings { c.stroke(Path(ellipseIn: CGRect(x: q.x - 17, y: q.y - 17, width: 34, height: 34)), with: .color(line), lineWidth: 2.2) }
-            for l in ink.arrows where l.count > 1 { arrow(c, l[0], l[1]) }
+            // 左右两个箭头挨得太近（两只手抓在一起），就画成一个
+            var ar = ink.arrows.filter { $0.count > 1 }
+            if ar.count == 2, hypot(ar[0][0].x - ar[1][0].x, ar[0][0].y - ar[1][0].y) < 36, hypot(ar[0][1].x - ar[1][1].x, ar[0][1].y - ar[1][1].y) < 36 { ar = [(0..<2).map { CGPoint(x: (ar[0][$0].x + ar[1][$0].x) / 2, y: (ar[0][$0].y + ar[1][$0].y) / 2) }] }
+            for l in ar { arrow(c, l[0], l[1]) }
             // 字不压在一起：一个一个往下排
             var used: [CGRect] = []
             for t in ink.tags {
                 let left = t.p.x < size.width * 0.5, text = c.resolve(Text(t.s).font(.system(size: 16, weight: .bold)).foregroundStyle(Color.chalk)), ts = text.measure(in: CGSize(width: 200, height: 40)), bw = ts.width + 22, bh: CGFloat = 32
-                var r = CGRect(x: left ? t.p.x - bw - 34 : t.p.x + 34, y: t.p.y - 50, width: bw, height: bh)
-                r.origin.x = min(max(12, r.origin.x), size.width - bw - 12); r.origin.y = min(max(70, r.origin.y), size.height - bottom - bh - 8)
-                if r.insetBy(dx: -6, dy: -4).contains(t.p) { r.origin.y = max(70, t.p.y - 62) }
-                for o in used where o.insetBy(dx: -4, dy: -5).intersects(r) { r.origin.y = o.maxY + 7 }
+                // 四个角挨个试，不压住别的字，也不盖住别的圆点
+                func put(_ l: Bool, _ up: Bool) -> CGRect { CGRect(x: min(max(12, l ? t.p.x - bw - 34 : t.p.x + 34), size.width - bw - 12), y: min(max(70, up ? t.p.y - 50 : t.p.y + 18), size.height - bottom - bh - 8), width: bw, height: bh) }
+                func clear(_ r: CGRect) -> Bool { !used.contains { $0.insetBy(dx: -4, dy: -5).intersects(r) } && !ink.tags.contains { r.insetBy(dx: -12, dy: -12).contains($0.p) } }
+                var r = put(left, true); if let ok = [r, put(left, false), put(!left, true), put(!left, false)].first(where: clear) { r = ok } else { if r.insetBy(dx: -6, dy: -4).contains(t.p) { r.origin.y = max(70, t.p.y - 62) }; for o in used where o.insetBy(dx: -4, dy: -5).intersects(r) { r.origin.y = o.maxY + 7 } }
                 used.append(r)
                 var p = Path(); p.move(to: t.p); p.addLine(to: CGPoint(x: min(max(r.minX, t.p.x), r.maxX), y: t.p.y < r.midY ? r.minY : r.maxY)); c.stroke(p, with: .color(line.opacity(0.9)), lineWidth: 1.4)
                 c.fill(Path(ellipseIn: CGRect(x: t.p.x - 5, y: t.p.y - 5, width: 10, height: 10)), with: .color(line)); c.stroke(Path(ellipseIn: CGRect(x: t.p.x - 9, y: t.p.y - 9, width: 18, height: 18)), with: .color(line.opacity(0.45)), lineWidth: 1.4)

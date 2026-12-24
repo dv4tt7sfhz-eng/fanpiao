@@ -11,6 +11,6 @@ for k in 0 1 2 3 4 5 6; do shot step-bench-$k $W -sgPage move -sgMove bench less
 for m in squat rdl pullup dbrow plank burpee overhead legcurl; do for k in 0 1 3; do shot step-$m-$k $W -sgPage move -sgMove $m lesson -sgStep $k; done; done
 shot lessonlist $W -sgPage move -sgMove bench lesson lessonlist; for p in ainone ailinks ailink aibrief train dumbbell bodyw template edit settings; do shot $p $W -sgPage $p; done
 rec() { n=$1; t=$2; shift 2; xcrun simctl terminate "$DEV" $ID || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force "$OUT/$n.mov" & R=$!; sleep 2; xcrun simctl launch "$DEV" $ID -sgDemo "$@"; sleep "$t"; kill -INT $R; wait $R || true; }
-rec v-library 14 -sgPage library; rec v-bench 46 -sgPage move -sgMove bench lesson
+shot past-bench 7 -sgPage move -sgMove bench lesson -sgAt 6.1 -sgStill; rec v-library 14 -sgPage library; rec v-bench 46 -sgPage move -sgMove bench lesson
 xcrun simctl spawn "$DEV" log show --last 20m --style compact --predicate 'process == "Shanggang"' 2>/dev/null | grep -iE "fatal|crash|exception|precondition|metal" | tail -40 > "$OUT/log.txt" || true
 ls -la "$OUT"

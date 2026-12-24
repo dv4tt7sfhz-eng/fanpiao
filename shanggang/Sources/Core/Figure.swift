@@ -158,8 +158,8 @@ struct FigReel {
     func frame(_ s: Float) -> Frame {
         let i = step(s), u = max(0, s - begins[i]), left = steps[i].dur - u, m = who(i), x = x(i, u), pose = book.pose(m, x), b = cam(i, pose), sharp = cut(i)
         let a = sharp ? b : i == 0 ? m.cam : cam(i - 1, pose), k = soft(u / 1.25)
-        var c = b
-        if k < 1, !sharp { let d = b.yaw - a.yaw, w = d - (d / 360).rounded() * 360; c = FigCam(at: mix3(a.at, b.at, k), dist: a.dist + (b.dist - a.dist) * k + 0.35 * sin(k * .pi) * min(1, abs(w) / 90), yaw: b.yaw - w * (1 - k), pitch: a.pitch + (b.pitch - a.pitch) * k) }
+        var c = b      // 转得多的时候退后一点、抬高一点绕过去，不从杠铃片旁边擦过去
+        if k < 1, !sharp { let d = b.yaw - a.yaw, w = d - (d / 360).rounded() * 360, over = sin(k * .pi) * min(1, abs(w) / 90); c = FigCam(at: mix3(a.at, b.at, k), dist: a.dist + (b.dist - a.dist) * k + 0.8 * over, yaw: b.yaw - w * (1 - k), pitch: min(56, a.pitch + (b.pitch - a.pitch) * k + 15 * over)) }
         if m.stride > 0, steps[i].look.isEmpty { c.at.z += (m.stride * x - 0.12) * k }
         var g = m.gains(x); if steps[i].k == "find" { let p = 0.86 + 0.14 * sin(u * 3.2); g = (p, move.id == "dbrow" || move.id == "bulgarian" || move.id == "lunge" || move.id == "bwlunge" ? p * (m.id == "stand" ? 1 : 0.2) : p) }
         let next = i + 1 < steps.count && cut(i + 1), dim = (sharp ? soft(u / 0.35) : 1) * (next ? soft(left / 0.3) : 1)
