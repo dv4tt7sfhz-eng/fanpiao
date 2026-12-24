@@ -70,7 +70,7 @@ struct WaitFace: View {
                     if let x = hand.half.first {
                         Text(l.way == "arm" ? "这边 \(l.fixed(x.n)) 次，换另一只手" : "这边 \(l.fixed(x.n)) 次，换另一边").font(.system(size: 15 * k)).foregroundStyle(Look.soft).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 7 * k)
                         Button("两边都做完了") { withAnimation { hand.both() } }.buttonStyle(Pill(h: 42 * k, size: 16 * k))
-                    } else { Text("第 \(l.done + 1) 组，拿起来就开始数").font(.system(size: 15 * k)).foregroundStyle(Look.soft).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 4 * k) }
+                    } else { Text(heat != nil ? "拿起来就开始数，热身不算成绩" : "第 \(l.done + 1) 组，拿起来就开始数").font(.system(size: 15 * k)).foregroundStyle(Look.soft).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 4 * k) }
                 } else {
                     if l.way == "no", !l.seconds { Text("手不动，手表数不了").font(.system(size: 14.5 * k)).foregroundStyle(Look.soft).padding(.bottom, 8 * k) }
                     Button(heat != nil ? "热身做完了" : "第 \(l.done + 1) 组做完了") { withAnimation { hand.done() } }.buttonStyle(Pill(h: 46 * k, size: 17 * k))

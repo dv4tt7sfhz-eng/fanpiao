@@ -275,6 +275,18 @@ do {
     let e = Catalog.map["bench"]!; func log(_ n: Int?) -> ExLog { ExLog(ex: "bench", sets: 3, reps: 10, rest: 90, kg: 40, doing: 10, done: (0..<3).map { SetLog(kg: 40, reps: 10, at: now, spare: $0 == 2 ? n : nil) }) }
     check(Engine.climb(log(3), e, slip: 0, last: nil, loose: false, effort: nil, bar: 20)!.kg == 42.5 && Engine.climb(log(3), e, slip: 0, last: nil, loose: false, effort: 4, bar: 20)!.kg == 42.5, "还能做三次以上就加"); check(Engine.climb(log(0), e, slip: 0, last: nil, loose: false, effort: nil, bar: 20)!.aim == 10, "做不动了就稳一稳"); check(Engine.climb(log(1), e, slip: 0, last: nil, loose: false, effort: nil, bar: 20)! == Engine.climb(log(nil), e, slip: 0, last: nil, loose: false, effort: nil, bar: 20)!, "刚刚好就照常")
 }
+// 模型：一个真人做 10 次侧平举，前后都有走动（微软公开数据里的一段）
+if CommandLine.arguments.count > 3, let net = RepNet(try? Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))), let raw = try? Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[3])) {
+    let v = raw.withUnsafeBytes { p in (0..<(raw.count / 2)).map { Float(p.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) / 1000 } }
+    // 手表怎么戴、左手右手，数出来都一样
+    for turn in 0..<4 { var c = RepCounter(net), sets: [RepCounter.Reps] = [], seen: [Int] = [], line = 0
+        for i in 0..<(v.count / 6) { var a = SIMD3(v[i * 6], v[i * 6 + 1], v[i * 6 + 2]), g = SIMD3(v[i * 6 + 3], v[i * 6 + 4], v[i * 6 + 5]); if turn & 1 == 1 { a = SIMD3(a.y, -a.x, a.z); g = SIMD3(g.y, -g.x, g.z) }; if turn & 2 == 2 { a = -a }
+            switch c.feed(Double(i) * 0.08 + 0.01, a, g) { case .count(let n): seen.append(n); line = max(line, c.now.line.count); case .done(let r): sets.append(r); default: break } }
+        if case .done(let r) = c.finish() { sets.append(r) }
+        check(sets.count == 1 && abs(sets[0].n - 10) <= 1, "数侧平举 \(turn) \(sets.map(\.n)) \(seen)"); check(seen == seen.sorted() && line > 20, "一边做一边数 \(seen)")
+        if turn == 0, let r = sets.first { print("数到 \(r.n)，每一次", r.each.map { ($0 * 100).rounded() / 100 }); check(r.each.isEmpty || (r.each.count == r.n && r.each.allSatisfy { $0 > 0.5 && $0 < 8 }), "每一次几秒 \(r.each)"); check(r.tops.allSatisfy { r.wave.indices.contains($0) } && r.wave.allSatisfy { $0 >= 0 && $0 <= 1 }, "线") }
+    }
+} else { check(false, "没有模型") }
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

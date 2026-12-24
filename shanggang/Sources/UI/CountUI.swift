@@ -134,7 +134,7 @@ struct MarksPage: View {
             Text(all == 0 ? "还没数过。戴着手表练一次，这里就有你自己的数。" : "数了 \(all) 组，\(same) 组不用改。你改过几次，它就记住你怎么做。").font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(5).padding(.top, 5)
             VStack(spacing: 0) { ForEach(ms.prefix(12), id: \.ex) { m in if let e = store.ex(m.ex) { row(m, e) } } }.padding(.top, 12)
             Hair()
-            part("先拿别人的数据测过", "94 个人、\(Tested.sets) 组动作，测的时候只用它没见过的人：\(Tested.same) 数得一模一样，\(Tested.near) 差一次以内。深蹲、俯卧撑最容易差，弯举、侧平举最准。")
+            part("先拿别人的数据测过", "用一半人教它，再拿另一半没见过的人测，一共 \(Tested.sets) 组：\(Tested.same) 数得一模一样，\(Tested.near) 差一次以内。弯举、侧平举最准，俯卧撑、卷腹最容易差。")
             part("这些数不了", still.joined(separator: "、") + "，还有平板支撑。手不动，手表感觉不到，做完点一下。")
             part("这些没测过", Catalog.all.filter { Counting.untried.contains($0.id) }.map(\.name).joined(separator: "、") + "。公开的数据里没有，先试试，数错了转表冠改。")
             Text("数据：Microsoft Exercise Recognition from Wearable Sensors dataset").font(.system(size: 12)).foregroundStyle(Color.mute).padding(.top, 18)
@@ -154,7 +154,7 @@ struct MarksPage: View {
     private func part(_ t: String, _ s: String) -> some View { VStack(alignment: .leading, spacing: 5) { Text(t).font(.system(size: 17, weight: .heavy)); Text(s).font(.system(size: 14.5)).foregroundStyle(Color.mute).lineSpacing(5).fixedSize(horizontal: false, vertical: true) }.padding(.top, 16) }
 }
 // 数次数的模型在没见过的人身上测出来的
-enum Tested { static let sets = 703, same = "—", near = "—" }
+enum Tested { static let sets = 376, same = "66%", near = "89%" }
 
 struct WatchPage: View {
     @Environment(Store.self) private var store
@@ -169,7 +169,7 @@ struct WatchPage: View {
             Hair()
             Button { nav.path.append(.marks) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("数得准吗").font(.system(size: 18, weight: .medium)); Text("哪个动作准，哪个数不了").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.frame(height: 68).contentShape(Rectangle()) }.buttonStyle(Press())
             Hair()
-            Text("手表上还能：看今天练什么，歇够了震一下；跑步、走路、骑车看心率和距离，结束自动存回手机。").font(.system(size: 16)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 16)
+            Text("手表上还能：看今天练什么，歇够了震一下；跑步、走路、骑车看心率和距离，结束自动存回手机。").font(.system(size: 16)).foregroundStyle(Color.mute).lineSpacing(5).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
             Text("怎么装").font(.system(size: 20, weight: .bold)).padding(.top, 24).padding(.bottom, 6)
             ForEach(Array(["手机装「带手表」的那个安装包，签名的时候手表那一份也要一起签。", "打开 iPhone 上的「Watch」App。", "往下找到「上杠」，点「安装」。", "装不上，多半是证书里没有手表。手机上的功能不受影响。"].enumerated()), id: \.offset) { i, t in
                 HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(i + 1)").font(.num(24)).frame(width: 16); Text(t).font(.system(size: 17)).lineSpacing(5) }.padding(.vertical, 7)

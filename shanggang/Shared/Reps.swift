@@ -62,7 +62,7 @@ struct RepNet: Sendable {
 }
 
 struct RepCounter {
-    struct Tune { var on: Float = 0.5, off: Float = 0.35; var rest = 3.5, first = 1.6, least = 3, early: Float = 0.35, pad = 1.0; init() {} }
+    struct Tune { var on: Float = 0.7, off: Float = 0.7; var rest = 3.6, first = 1.6, least = 3, early: Float = 0.3, pad = 0.2; init() {} }
     struct Reps: Equatable { var n: Int; var start: Double, end: Double; var each: [Double]; var wave: [Float]; var tops: [Int] }
     enum News: Equatable { case none, count(Int), done(Reps), drop }    // drop：太少，不算一组
     static let dt = 0.08
