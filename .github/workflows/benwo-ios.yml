@@ -24,6 +24,8 @@ jobs:
         working-directory: benwo
         run: |
           swiftc -O -swift-version 5 -o /tmp/t ios/Shared/Roads.swift ios/Shared/ScreenSense.swift ios/Shared/Watcher.swift tool/ios_logic_test/main.swift
+          swiftc -O -swift-version 5 -suppress-warnings -o /tmp/m tool/ios_logic_test/mem.swift
+          for w in none full3 full2 strip3 strip2 cpu3 fast; do /tmp/m $w || true; done
           TZ=Asia/Shanghai /tmp/t
   # 两台同时排队，哪台先好用哪台的
   app:

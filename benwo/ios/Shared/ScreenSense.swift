@@ -215,6 +215,7 @@ struct FlipCounter {
   private var prev: [UInt8] = []
   private var prevAt: Double = 0
   private var travel = 0.0
+  private var hops = 0               // 连着几张小格子都在往同一边移
   private var travelAt: Double = 0
   private var lastFlip: Double = -10
 
@@ -241,10 +242,12 @@ struct FlipCounter {
     // 整块平移后对得上，才是在划；画面自己换镜头对不上
     if bs != 0 && bv < still * 0.55 {
       if travel != 0 && (travel > 0) != (bs > 0) { travel = 0 }
+      hops = travel == 0 ? 1 : hops + 1
       travel += Double(bs)
       travelAt = t
     } else if t - travelAt > 0.6 { travel = 0 }
-    if abs(travel) >= 8, t - lastFlip > 0.7 {
+    // 只有一张对得上可能是碰巧，连着两张才算
+    if abs(travel) >= 8, hops >= 2, t - lastFlip > 0.7 {
       lastFlip = t
       travel = 0
       return true

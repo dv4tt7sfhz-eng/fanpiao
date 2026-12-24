@@ -23,7 +23,7 @@ struct ShareView: View {
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 14) {
           head
-          if !notify { warn }
+          if !notify { warn } else if s.on || s.startedAt > 0 { tryNote }
           if !today.isEmpty { sum }
           list
           rules
@@ -80,6 +80,16 @@ struct ShareView: View {
     card {
       Text("通知没打开，它看到了也没法提醒你。").font(.system(size: 15)).foregroundStyle(Ink.ink)
       GlassPill(title: "去打开通知", height: 44) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+    }
+  }
+
+  /// 共享屏幕时，iPhone 有一个总开关会把所有通知藏起来，App 看不到这个开关，只能请你试一下
+  @State private var tried = false
+  private var tryNote: some View {
+    card {
+      Text(tried ? "3 秒后来一条提醒。没看到的话：打开手机的「设置」→「通知」→「屏幕共享」，把「允许通知」打开。" : "共享的时候，iPhone 可能会把通知藏起来。试一条，看看出不出得来。")
+        .font(.system(size: 15)).foregroundStyle(Ink.ink).lineSpacing(5)
+      GlassPill(title: tried ? "再试一条" : "试一条提醒", height: 44) { tried = true; Notes.test() }
     }
   }
 

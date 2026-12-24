@@ -377,6 +377,7 @@ enum Notes {
   static func calm(end: Int64) {
     add("calm", "calm", "安心刷到时间了", "这段值吗？按住这条，选一个。", ["go": "calm", "road": Roads.bored], Double(end - Roads.nowMs()) / 1000)
   }
+  static func test() { ask { _ in add("test", "road", "提醒能出来", "以后伸手的时候，它就这样叫你。", [:], 3) } }
   static func cancel(_ id: String) { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id]) }
 
   /// 记「值不值」

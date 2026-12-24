@@ -27,4 +27,5 @@ for n in $LIST; do
   xcrun simctl io "$DEV" screenshot "shots/$n.png" >/dev/null 2>&1
 done
 xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Runner"' 2>/dev/null | grep -iE "fatal|crash|precondition|uncaught" | tail -40 > shots/log.txt || true
-ls -la shots
+ls shots; cat shots/log.txt
+swiftc -O -suppress-warnings -o /tmp/sc tool/ios_shot_check.swift && /tmp/sc shots | tee shots/check.txt
