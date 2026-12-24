@@ -114,7 +114,7 @@ struct SlideStart: View {
 struct TabBar: View {
     @Environment(Nav.self) private var nav
     @Environment(Store.self) private var store
-    private var edge: Bool { ((UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.keyWindow?.safeAreaInsets.bottom) ?? 34) > 0 }
+    @State private var edge = true     // 手机底下有没有那条横线
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Tab.allCases, id: \.self) { t in
@@ -127,7 +127,7 @@ struct TabBar: View {
                     }.foregroundStyle(on ? Color.white : Color.soft).frame(maxWidth: .infinity).frame(height: 54).background(on ? Color.black.opacity(0.42) : .clear, in: Capsule()).contentShape(Rectangle())
                 }.buttonStyle(Press()).accessibilityLabel(t.rawValue).accessibilityAddTraits(on ? .isSelected : [])
             }
-        }.padding(4).glass(Capsule()).padding(.horizontal, 26).padding(.top, 10).padding(.bottom, edge ? -12 : 8)
+        }.padding(4).glass(Capsule()).padding(.horizontal, 26).padding(.top, 10).padding(.bottom, edge ? -12 : 8).onAppear { edge = ((UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.keyWindow?.safeAreaInsets.bottom) ?? 34) > 0 }
             .background { LinearGradient(colors: [Color.ink.opacity(0), Color.ink.opacity(0.92)], startPoint: .top, endPoint: .center).ignoresSafeArea().contentShape(Rectangle()).onTapGesture {} }
     }
     private func icon(_ t: Tab, _ on: Bool) -> String { switch t { case .today: on ? "house.fill" : "house"; case .plan: on ? "list.clipboard.fill" : "list.clipboard"; case .records: on ? "chart.bar.fill" : "chart.bar"; case .me: "person" } }

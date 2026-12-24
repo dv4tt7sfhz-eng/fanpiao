@@ -9,6 +9,8 @@ final class Walk: XCTestCase {
         let b = app.buttons[t].firstMatch
         XCTAssertTrue(b.waitForExistence(timeout: 12), "找不到按钮：\(t)", line: line); b.tap()
     }
+    // 打开，等开场放完再点
+    private func open() { app.launch(); let o = app.staticTexts["今天练什么，打开就知道"]; _ = o.waitForExistence(timeout: 6); for _ in 0..<20 where o.exists && !app.buttons["进去"].exists { usleep(500_000) }; usleep(700_000) }
     private func see(_ t: String, _ line: UInt = #line) {
         let p = NSPredicate(format: "label CONTAINS %@", t)
         XCTAssertTrue(app.descendants(matching: .any).matching(p).firstMatch.waitForExistence(timeout: 12), "没看到：\(t)", line: line)
@@ -16,8 +18,7 @@ final class Walk: XCTestCase {
     private func allow() { let b = XCUIApplication(bundleIdentifier: "com.apple.springboard"); for t in ["允许", "Allow"] where b.buttons[t].waitForExistence(timeout: 3) { b.buttons[t].tap(); return } }
 
     func testA_Walk() {
-        app.launch()
-        tap("进去")
+        open(); tap("进去")
         // 今天要是休息日，就挑一套来练
         if app.buttons["开始训练"].waitForExistence(timeout: 6) { app.buttons["开始训练"].tap() } else { tap("今天还是想练"); tap("臀腿") }
         see("第 1 个动作")
@@ -33,8 +34,8 @@ final class Walk: XCTestCase {
     }
     func testB_Finish() {
         app.launchArguments = []
-        app.launch()
-        if app.buttons["进去"].waitForExistence(timeout: 5) { app.buttons["进去"].tap() }
+        open()
+        if app.buttons["进去"].waitForExistence(timeout: 3) { app.buttons["进去"].tap(); sleep(1) }
         if app.buttons["接着练"].waitForExistence(timeout: 6) { app.buttons["接着练"].tap() } else if app.buttons["开始训练"].exists { app.buttons["开始训练"].tap() } else { tap("今天还是想练"); tap("臀腿") }
         if app.buttons["不歇了"].waitForExistence(timeout: 3) { app.buttons["不歇了"].tap() }
         let log = app.buttons.matching(NSPredicate(format: "label ENDSWITH '组做完了'")).firstMatch
@@ -47,7 +48,7 @@ final class Walk: XCTestCase {
         press("动作库"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 5)); f.tap(); f.typeText("lat"); see("没有找到这个动作"); tap("清空"); tap("返回")
         press("AI 重排"); tap("5 天"); tap("膝盖"); tap("排好给我看"); see("排好了，练 5 天"); snap("10-排好"); tap("就用这个"); see("这周练 5 天"); see("现在避开会压到膝盖的动作"); snap("11-新计划")
         // 关掉重开，都还在
-        app.terminate(); app.launch()
+        app.terminate(); open()
         tap("计划"); see("这周练 5 天"); tap("记录"); see("最近练的"); snap("12-重开")
     }
     // 准备页是往右滑才开始
@@ -64,20 +65,20 @@ final class Walk: XCTestCase {
     }
     // 1.1：日历、市场、跟计划、有氧、导入
     func testC_Plan() {
-        app.launch(); tap("计划"); tap("下一周"); see("下周练"); snap("20-下周"); tap("上一周")
+        open(); tap("计划"); tap("下一周"); see("下周练"); snap("20-下周"); tap("上一周")
         tap("日历"); see("竭尽全力"); snap("21-日历")
         tap("市场"); tap("多周计划"); press("从三公里到五公里"); see("第一周"); tap("收藏"); tap("跟着练"); tap("下周一开始"); see("天以后开始"); snap("22-跟计划")
         tap("市场"); tap("收藏"); see("从三公里到五公里")
         let f = app.textFields.firstMatch; f.tap(); f.typeText("宿舍"); press("宿舍徒手练全身"); see("徒手深蹲"); tap("加入我的训练"); see("已经加了"); snap("23-单次训练"); tap("返回")
     }
     func testD_Cardio() {
-        app.launch(); tap("计划"); tap("有氧"); see("直接开始"); press("跳绳十组"); see("脚离地"); snap("24-课"); tap("开始")
+        open(); tap("计划"); tap("有氧"); see("直接开始"); press("跳绳十组"); see("脚离地"); snap("24-课"); tap("开始")
         see("原地走热身"); tap("下一段"); see("跳，第 1 个"); snap("25-有氧中"); tap("暂停"); tap("结束"); tap("结束，记下来"); see("做完了"); tap("适中"); snap("26-有氧做完"); tap("记下来")
         tap("返回"); tap("返回"); tap("记录"); see("跳绳十组"); snap("27-记录")
     }
     // 1.3：身体、我的
     func testG_Body() {
-        app.launch(); tap("记录"); see("昨晚睡得"); press("昨晚睡得"); tap("几点起增加"); tap("记下来"); see("昨晚睡了"); snap("40-睡觉")
+        open(); tap("记录"); see("昨晚睡得"); press("昨晚睡得"); tap("几点起增加"); tap("记下来"); see("昨晚睡了"); snap("40-睡觉")
         press("不错"); tap("记一笔"); tap("记体重"); tap("加 1 公斤"); tap("记下来"); see("公斤"); snap("41-体重")
         press("写一条"); let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.typeText("今天很顺"); tap("存下来"); see("今天很顺"); snap("42-手记")
         tap("我的"); press("个人情况"); press("半年到两年"); press("膝盖"); see("拼命"); snap("43-个人情况"); tap("返回")
@@ -88,7 +89,7 @@ final class Walk: XCTestCase {
     // 点完等动画走完，和人的速度差不多
     private func go(_ s: String, _ line: UInt = #line) { tap(s, line); usleep(900_000) }
     func testI_Train() {
-        app.launch(); go("计划")
+        open(); go("计划")
         let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '臀腿' AND NOT label CONTAINS '练完了'")).firstMatch
         XCTAssertTrue(d.waitForExistence(timeout: 12), "这周没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
         snap("59-准备"); slide(); snap("60-倒数"); see("第 1 组做完了")
@@ -102,10 +103,10 @@ final class Walk: XCTestCase {
     }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
     func testH_Gear() {
-        app.launch(); tap("我的"); press("饭票"); see("吃的交给"); snap("49-饭票"); tap("返回"); press("AirPods"); see("点点头"); snap("50-耳机"); tap("返回"); press("Apple Watch"); see("也能记"); tap("返回"); press("放到桌面"); see("怎么放"); snap("51-桌面"); tap("返回")
+        open(); tap("我的"); press("饭票"); see("吃的交给"); snap("49-饭票"); tap("返回"); press("AirPods"); see("点点头"); snap("50-耳机"); tap("返回"); press("Apple Watch"); see("也能记"); tap("返回"); press("放到桌面"); see("怎么放"); snap("51-桌面"); tap("返回")
     }
     func testE_Import() {
-        app.launch(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")
+        open(); tap("计划"); tap("添加"); tap("拍照或者手写的计划"); tap("打字")
         let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.tap(); e.typeText("深蹲 4x8 60kg\n臀推 3x12\n怪动作 3x10"); tap("认一下")
         see("认出了 2 个动作"); see("怪动作"); snap("28-导入"); tap("加进我的训练"); see("开始训练"); see("臀推"); see("换掉了几个动作"); snap("29-导入好了")
     }
