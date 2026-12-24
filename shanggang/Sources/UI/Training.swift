@@ -107,7 +107,7 @@ struct TrainingPage: View {
                         ZStack(alignment: .bottomLeading) {
                             ZStack {
                                 if rest { Backdrop(name: "between", video: "clip06", lift: 60, stops: [stop(0.5, 0), stop(0.12, 0.2), stop(0.3, 0.55), stop(1, 1)], flat: true).transition(.opacity) }
-                                else { Pose(e: e, w: g.size.width, h: hero, top: top).transition(.opacity).id(e.id).onTapGesture { sheet = .tip } }
+                                else { MoveHero(e: e, w: g.size.width, h: hero, top: top).transition(.opacity).id(e.id).onTapGesture { sheet = .tip } }
                             }.animation(.easeInOut(duration: 0.45), value: rest)
                             Group { if rest { clock(a, l, e) } else { title(a, l, e) } }.padding(.horizontal, 18).padding(.bottom, 10)
                         }.frame(height: hero).id("top")
@@ -428,10 +428,30 @@ struct Pose: View {
     }
 }
 
+// 训练中的大图：3D 人一直在做这个动作；自己加的动作还是照片
+struct MoveHero: View {
+    var e: Exercise, w: CGFloat, h: CGFloat, top: CGFloat
+    @State private var stage: FigStage
+    init(e: Exercise, w: CGFloat, h: CGFloat, top: CGFloat) { self.e = e; self.w = w; self.h = h; self.top = top; _stage = State(initialValue: FigStage(e.id, .page)) }
+    var body: some View {
+        if FigStage.has(e.id) {
+            ZStack {
+                FigView(stage: stage, fps: 30, high: min(0.62, (top + 20 + (h - top - 100) * 0.5) / h))
+                LinearGradient(stops: [stop(0.45, 0), stop(0, 0.2), stop(0, 0.6), stop(0.8, 0.86), stop(1, 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
+            }.frame(width: w, height: h).clipped()
+        } else { Pose(e: e, w: w, h: h, top: top) }
+    }
+}
 struct HowSheet: View {
     var e: Exercise
+    @State private var teach = false
     var body: some View {
-        ScrollView { HowList(e: e).padding(24).padding(.top, 8) }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HowList(e: e)
+                if FigStage.has(e.id) { Button { teach = true } label: { Label("看教程，找到用力的感觉", systemImage: "play.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 58).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()) }
+            }.padding(24).padding(.top, 8)
+        }.fullScreenCover(isPresented: $teach) { LessonPage(e: e) }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
     }
 }
 struct HowList: View {

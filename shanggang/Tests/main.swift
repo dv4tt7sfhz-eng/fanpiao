@@ -288,6 +288,37 @@ if CommandLine.arguments.count > 3, let net = RepNet(try? Data(contentsOf: URL(f
         if turn == 0, let r = sets.first { print("数到 \(r.n)，每一次", r.each.map { ($0 * 100).rounded() / 100 }); check(r.each.isEmpty || (r.each.count == r.n && r.each.allSatisfy { $0 > 0.5 && $0 < 8 }), "每一次几秒 \(r.each)"); check(r.tops.allSatisfy { r.wave.indices.contains($0) } && r.wave.allSatisfy { $0 >= 0 && $0 <= 1 }, "线") }
     }
 } else { check(false, "没有模型") }
+// 3D 人：每个动作都有，教程从头放到尾画面都正常
+do {
+    let dir = URL(fileURLWithPath: "Resources"), book = (try? Data(contentsOf: dir.appendingPathComponent("fig.bin"))).flatMap(FigBook.init), words = (try? Data(contentsOf: dir.appendingPathComponent("lessons.json"))).flatMap { try? JSONDecoder().decode(FigWords.self, from: $0) }
+    check(book != nil, "3D 人的文件"); check(words != nil, "教程的文件")
+    if let book, let words {
+        check(Catalog.all.allSatisfy { book.moves[$0.id] != nil }, "每个动作都有 3D 人"); check(Catalog.all.allSatisfy { e in words.lessons.contains { $0.id == e.id } }, "每个动作都有教程"); check(words.sides.count == book.groups.count && words.names.count == book.groups.count, "肉的名字")
+        check(FigBook(book.data.prefix(book.data.count / 2)) == nil && FigBook(Data()) == nil, "坏文件不会崩")
+        // 和电脑上算的位置一样
+        struct Ref: Decodable { var x: Float, p: [[Float]], j: [Int] }
+        let ref = try! JSONDecoder().decode([String: Ref].self, from: Data(contentsOf: URL(fileURLWithPath: "Tests/fig-check.json")))
+        for (id, r) in ref { let s = book.pose(book.moves[id]!, r.x); for (k, j) in r.j.enumerated() { let d = s.p[j] - V3(r.p[k][0], r.p[k][1], r.p[k][2]); check(dot3(d, d).squareRoot() < 0.002, "\(id) 第 \(j) 个关节差 \(dot3(d, d).squareRoot())") } }
+        for (id, m) in book.moves where id != "stand" {
+            // 一次动作从头到尾，关节不会突然跳
+            var was = book.pose(m, m.at(0)), top: Float = 0
+            for i in 1...Int(m.period * 60) { let s = book.pose(m, m.at(Float(i) / 60)); if !(m.stride > 0 && i == Int(m.period * 60)) { for j in s.p.indices { let d = s.p[j] - was.p[j]; top = max(top, dot3(d, d).squareRoot()) } }; was = s }
+            check(top < 0.12, "\(id) 一帧里跳了 \(top) 米")
+            check(m.at(0) == m.start && m.main.count > 0 && book.heat(m.main).contains { $0 > 200 }, "\(id) 开头和红的地方")
+            let r = FigReel(id, book: book, words: words)!, ks = r.steps.map(\.k)
+            check(ks.first == "find" && ks.filter { $0 == "cue" }.count == 1 && Array(ks.suffix(2)) == ["rep", "wrong"] && ks.filter { $0 == "set" }.count >= 2, "\(id) 教程的顺序 \(ks)")
+            check(r.total > 25 && r.total < 62, "\(id) 教程 \(r.total) 秒")
+            var c = r.frame(0).cam, fast: Float = 0, low: Float = 9
+            for i in 0..<Int(r.total * 30) {
+                let f = r.frame(Float(i) / 30), d = f.cam.at - c.at; check(f.cam.dist > 0.7 && f.cam.dist < 6.5 && f.cam.pitch >= 0 && f.cam.pitch < 60 && f.x >= 0 && f.x <= 1 && f.pose.p.allSatisfy { $0.x.isFinite && $0.y.isFinite }, "\(id) 第 \(Float(i) / 30) 秒的镜头")
+                if f.dim > 0.98, f.i == r.step(Float(max(0, i - 1)) / 30) { fast = max(fast, dot3(d, d).squareRoot()) }; c = f.cam; low = min(low, f.cam.at.y + sin(f.cam.pitch * .pi / 180) * f.cam.dist)
+            }
+            check(fast < 0.12 || m.stride > 0, "\(id) 镜头一帧走了 \(fast) 米"); check(low > 0.02, "\(id) 镜头跑到地下 \(low)")
+            for s in r.steps { for t in (s.tags ?? []) { check(t.a < words.anchors.count && !t.s.isEmpty, "标签") }; if s.k == "wrong" { check((s.fix?.count ?? 0) == 2, "\(id) 感觉不对怎么办") } else { check(!s.line.isEmpty, "\(id) \(s.title)") } }
+        }
+        print("3D 人：\(book.moves.count) 套动作，\(words.lessons.count) 套教程，\(book.nv) 个点")
+    }
+}
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

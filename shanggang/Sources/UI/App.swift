@@ -183,6 +183,7 @@ struct Root: View {
         case "rest": store.set(nil, on: store.clock())
         case "library": nav.path = [.library]
         case "exercise": nav.path = [.library, .exercise("squat")]
+        case "move": nav.path = [.library, .exercise(a.firstIndex(of: "-sgMove").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } ?? "bench")]
         case "recovery", "flesh", "cold": nav.path = [.recovery]
         case "ai", "aidone": nav.path = [.aiPlan]
         case "settings": nav.path = [.settings]

@@ -40,6 +40,7 @@ struct SettingsPage: View {
                     if !say.isEmpty { Text(say).font(.system(size: 16)).foregroundStyle(Color.tired).padding(.top, 10) }
                     Text("上杠 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")。数据只存在这台手机里。").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 26)
                     Text("肌肉人的模型改自 Ecorche（Charleeh）、Z-Anatomy 和 BodyParts3D（© The Database Center for Life Science），按 CC BY-SA 4.0 共享。").font(.system(size: 13)).foregroundStyle(Color.mute).lineSpacing(4).padding(.top, 22)
+                    Text("会动的 3D 人改自 human-muscle-rig © 2026 Robin Neubauer，按 CC BY 4.0 使用（creativecommons.org/licenses/by/4.0）。原始数据 BodyParts3D © The Database Center for Life Science，按 CC BY 4.0 使用（dbarchive.biosciencedbc.jp/en/bodyparts3d）。改动：肌肉加大、头改小，动作和器械是上杠自己做的。").font(.system(size: 13)).foregroundStyle(Color.mute).lineSpacing(4).padding(.top, 10)
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden)
         }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())

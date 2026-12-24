@@ -30,11 +30,11 @@ struct GlassButton: View {
 }
 // 每个动作一张真人照片；自己加的动作没有，用器材的照片
 func exPhoto(_ e: Exercise) -> String { Catalog.map[e.id] == nil ? "gear-" + e.photo : "x-" + e.id }
-struct Fig: View {                      // 列表里的小图，四边化进背景
+struct Fig: View {                      // 列表里的小图：动作库里那个 3D 人，四边化进背景
     var e: Exercise
     var h: CGFloat = 78
     var body: some View {
-        Image(exPhoto(e)).resizable().scaledToFill().frame(width: h * 1.22, height: h).clipped()
+        Image(Catalog.map[e.id] == nil ? exPhoto(e) : "f-" + e.id).resizable().scaledToFill().frame(width: h * 1.22, height: h).clipped()
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16), .init(color: .black, location: 0.84), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12), .init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)) }
             .accessibilityHidden(true)
