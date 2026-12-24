@@ -69,7 +69,28 @@ class _GuardPageState extends State<GuardPage> {
     );
   }
 
-  bool get _on => Guard.android ? st['accessibility'] == true : st['shielded'] == true;
+  /// 苹果版这一页的一行：左边一个小图标，字和上面的权限行对齐
+  Widget _item(IconData icon, String title, String sub, {Widget? end, VoidCallback? onTap}) {
+    final c = Bw.of(context);
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(children: [
+        Icon(icon, color: c.ink2, size: 24),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: Tx.headline.copyWith(color: c.ink, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(sub, style: Tx.footnote.copyWith(color: c.ink2)),
+          ]),
+        ),
+        if (end != null) end else if (onTap != null) Icon(Icons.chevron_right_rounded, color: c.ink3),
+      ]),
+    );
+    return onTap == null ? row : Press(onTap: onTap, scale: 0.985, child: row);
+  }
+
+  bool get _on => Guard.android ? st['accessibility'] == true : st['shielded'] == true || st['watching'] == true;
 
   @override
   Widget build(BuildContext context) {
@@ -439,8 +460,8 @@ class _GuardPageState extends State<GuardPage> {
           await Guard.open('notify');
           await refresh();
         }),
-        GroupRow(title: '共享屏幕', subtitle: st['watching'] == true ? '正在看' : '认出你在刷什么', onTap: () => Guard.open('share')),
-        GroupRow(title: '点开抖音时先到这里', subtitle: '用快捷指令，设一次就行', onTap: () => Guard.open('shortcut')),
+        _item(CupertinoIcons.eye, '共享屏幕', st['watching'] == true ? '正在看' : '认出你在刷什么', onTap: () => Guard.open('share')),
+        _item(CupertinoIcons.square_stack_3d_up, '点开抖音时先到这里', '用快捷指令，设一次就行', onTap: () => Guard.open('shortcut')),
       ]),
       const SectionLabel('真的锁住'),
       if (st['canLock'] == false)
@@ -452,9 +473,10 @@ class _GuardPageState extends State<GuardPage> {
             if (!ok && mounted) toast(context, '没有拿到权限。要用苹果开发者账号签名的安装包才行。');
             await refresh();
           }),
-          GroupRow(
-            title: sel > 0 ? '已经选了 $sel 项' : '选要锁的 App',
-            subtitle: '可以选整个分类，比如「社交」「娱乐」',
+          _item(
+            CupertinoIcons.square_grid_2x2,
+            sel > 0 ? '已经选了 $sel 项' : '选要锁的 App',
+            '可以选整个分类，比如「社交」「娱乐」',
             onTap: auth
                 ? () async {
                     await Guard.pickApps();
@@ -462,31 +484,35 @@ class _GuardPageState extends State<GuardPage> {
                   }
                 : null,
           ),
-          SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-            title: const Text('锁住刷的 App'),
-            subtitle: Text(st['lockWatching'] == true ? '头 3 天先不锁，第 4 天起生效' : '点开时先看到「走新路」'),
-            value: on,
-            onChanged: auth && sel > 0
-                ? (v) async {
-                    await Guard.setShield(v);
-                    await refresh();
-                  }
-                : null,
+          _item(
+            CupertinoIcons.lock,
+            '锁住刷的 App',
+            st['lockWatching'] == true ? '头 3 天先不锁，第 4 天起生效' : '点开时先看到「走新路」',
+            end: Switch(
+              value: on,
+              onChanged: auth && sel > 0
+                  ? (v) async {
+                      await Guard.setShield(v);
+                      await refresh();
+                    }
+                  : null,
+            ),
           ),
-          SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-            title: const Text('过滤成人网站'),
-            subtitle: const Text('用苹果自带的过滤，在 Safari 里生效'),
-            value: widget.store.guard.adultBlock,
-            onChanged: auth
-                ? (v) async {
-                    widget.store.guard.adultBlock = v;
-                    await widget.store.save();
-                    await Guard.setAdult(v);
-                    setState(() {});
-                  }
-                : null,
+          _item(
+            CupertinoIcons.globe,
+            '过滤成人网站',
+            '用苹果自带的过滤，在 Safari 里生效',
+            end: Switch(
+              value: widget.store.guard.adultBlock,
+              onChanged: auth
+                  ? (v) async {
+                      widget.store.guard.adultBlock = v;
+                      await widget.store.save();
+                      await Guard.setAdult(v);
+                      setState(() {});
+                    }
+                  : null,
+            ),
           ),
         ]),
         Padding(

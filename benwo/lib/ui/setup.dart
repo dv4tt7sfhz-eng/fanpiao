@@ -248,7 +248,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     final list = peaks['granted'] == true ? asMaps(peaks['peaks']).take(3).toList() : <Map>[];
     return [
       _title(t, '你最常刷的时刻'),
-      if (list.isEmpty) Text('还没有记录。头 3 天它会自己看。', style: Tx.body.copyWith(color: t.ink2, fontSize: 17)),
+      if (list.isEmpty) Text(Guard.ios ? '还没有记录。共享屏幕开着刷一会儿，它就会知道。' : '还没有记录。头 3 天它会自己看。', style: Tx.body.copyWith(color: t.ink2, fontSize: 17)),
       for (final p in list)
         Padding(
           padding: const EdgeInsets.only(bottom: 20),

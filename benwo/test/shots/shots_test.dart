@@ -1,6 +1,8 @@
 // 给设计师看的截图：把主要页面按真机尺寸画成 PNG（带真的中文字体和图标）。
 // 平时不跑；要截图时：SHOTS=1 flutter test test/shots/shots_test.dart
+// 加 SHOTS_OS=ios 画苹果版（iPhone 17 Pro 的尺寸）；换路页和共享屏幕页是苹果原生写的，这里画不出来。
 // 图片输出到环境变量 SHOTS_DIR（默认 /tmp/benwo_shots）。
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -17,8 +19,9 @@ import 'package:benwo/ui/setup.dart';
 import 'package:benwo/ui/guard_page.dart';
 import 'package:benwo/ui/lock_pages.dart';
 import 'package:benwo/ui/plan.dart';
+import 'package:benwo/ui/report.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter/services.dart' show FontLoader, MethodCall;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,6 +31,7 @@ import '../ui_smoke_test.dart' show ch, fakeNative, fakeRoadData, makeStore, roa
 final _env = Platform.environment;
 final _out = _env['SHOTS_DIR'] ?? '/tmp/benwo_shots';
 final _fonts = _env['SHOTS_FONTS'] ?? '/home/claude/shots/fonts';
+final _ios = _env['SHOTS_OS'] == 'ios';
 const _icons = '/home/claude/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
 
 Future<void> _loadFont(String family, List<String> files) async {
@@ -56,6 +60,27 @@ ThemeData withFont(ThemeData t) {
   );
 }
 
+/// 苹果端会给的数据（和 RoadStore.swift 里的格式一样）
+const _share = {
+  'on': true, 'last': '抖音', 'minutes': 99, 'flips': 237, 'endedBy': '', 'ever': true,
+  'text': '抖音 39 分，划了 179 下，多是科技、搞笑、航拍影视\n学习通 24 分，多是学习\nB 站 18 分，在看课\n小红书 12 分，多是旅行',
+};
+
+Object? _iosNative(MethodCall c) {
+  switch (c.method) {
+    case 'status':
+      return {'platform': 'ios', 'supported': true, 'authorized': true, 'canLock': true, 'selected': 6, 'shielded': true, 'allowUntil': 0.0, 'lockWatching': false, 'notify': true, 'watching': true, 'shareReady': true};
+    case 'usagePeaks':
+      return null;
+    case 'apps':
+      return jsonEncode([for (final (k, l, t) in const [('douyin', '抖音', 'shortvideo'), ('xhs', '小红书', 'social'), ('bili', '哔哩哔哩', 'video'), ('weibo', '微博', 'social'), ('wechat', '微信', 'chat')]) {'pkg': k, 'label': l, 'cat': t}]);
+    case 'data':
+      final d = jsonDecode(fakeNative(c) as String) as Map;
+      return jsonEncode({'usage': d['usage'], 'events': [], 'analyses': d['analyses'], 'dayText': _share['text']});
+  }
+  return fakeNative(c);
+}
+
 void main() {
   final skip = _env['SHOTS'] != '1';
 
@@ -72,17 +97,18 @@ void main() {
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    Guard.testPlatform = 'android';
-    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async => fakeNative(c));
+    Guard.testPlatform = _ios ? 'ios' : 'android';
+    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async => _ios ? _iosNative(c) : fakeNative(c));
   });
 
   testWidgets('截图', (tester) async {
     final tall = _env['SHOTS_TALL'] == '1';
-    tester.view.physicalSize = Size(1080, tall ? 2340 * 3 : 2340);
+    final h = _ios ? 2622.0 : 2340.0;
+    tester.view.physicalSize = Size(_ios ? 1206 : 1080, tall ? h * 3 : h);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
     // 测试环境没有状态栏，这里假装有一条
-    tester.view.padding = const FakeViewPadding(top: 96, bottom: 72);
+    tester.view.padding = _ios ? const FakeViewPadding(top: 186, bottom: 102) : const FakeViewPadding(top: 96, bottom: 72);
     addTearDown(tester.view.resetPadding);
     final s = makeStore();
     final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
@@ -106,12 +132,14 @@ void main() {
       '12_guard': (() => GuardPage(store: s), roadsFixture(), const []),
       '13_focus': (() => FocusPage(store: s, task: s.goals.first.plan!.days.last.tasks.first), roadsFixture(), const []),
       '14_plan': (() => PlanPage(store: s), roadsFixture(), const []),
+      if (_ios) '15_report': (() => ReportPage(store: s), roadsFixture(), const []),
+      if (_ios) '16_now_shareoff': (() => HomeShell(store: day()), roadsFixture()..['share'] = {'on': false, 'last': '', 'minutes': 0, 'flips': 0, 'text': '', 'endedBy': '', 'ever': false}, const []),
     };
     final only = _env['SHOTS_ONLY']?.split(',');
     final key = GlobalKey();
     for (final e in pages.entries.where((e) => only == null || only.any((o) => e.key.startsWith(o)))) {
       final (build, data, taps) = e.value;
-      fakeRoadData = data;
+      fakeRoadData = _ios ? {'share': _share, ...data} : data;
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(RepaintBoundary(
         key: key,
