@@ -27,12 +27,12 @@ jobs:
           swiftc -O -swift-version 5 -suppress-warnings -o /tmp/m tool/ios_logic_test/mem.swift
           for w in none full3 full2 strip3 strip2 cpu3 fast; do /tmp/m $w || true; done
           TZ=Asia/Shanghai /tmp/t
-  # 两台同时排队，哪台先好用哪台的
+  # macos-26（苹果芯片）更快，但忙的时候 15 分钟分不到机器就会失败，那时换 macos-15-intel
   app:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
@@ -40,7 +40,7 @@ jobs:
       - name: 选 Xcode 26
         run: |
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
-          sudo xcode-select -s "$X"; xcodebuild -version
+          sudo xcode-select -s "$X"; xcodebuild -version; uname -m; xcrun simctl list runtimes
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
