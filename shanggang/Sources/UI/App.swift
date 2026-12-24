@@ -32,6 +32,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
             let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             let s = Store(file: dir.appendingPathComponent("上杠.json"))
             #if DEBUG
+            if a.contains("-sgWipe") { s.wipe() }                                  // 测试用：从头开始
             if let i = a.firstIndex(of: "-sgLater"), i + 1 < a.count, let m = Double(a[i + 1]) { s.clock = { Date().addingTimeInterval(m * 60) } }     // 测试用：假装过了几分钟
             #endif
             s.changed = { [weak s] in Task { @MainActor in if let s { Desk.changed(s) } } }
@@ -173,7 +174,7 @@ struct Root: View {
         case "warm", "warmrest", "swap":
             store.change { $0.settings.count = false }; store.start(t("legs")); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-94) }
             if a[i + 1] == "warmrest" { store.logSet() }
-            if a[i + 1] == "swap" { store.skipWarm(); store.logSet(); store.endRest() }
+            if a[i + 1] == "swap" { store.skipWarm(); store.logSet(); store.endRest(); store.removeFromActive(5); store.removeFromActive(4) }
             nav.training = true
         case "quiet", "forgot":
             store.change { $0.settings.count = false; $0.settings.warm = false }; store.start(t("legs")); for _ in 0..<3 { store.logSet(); store.endRest() }

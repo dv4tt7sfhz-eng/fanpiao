@@ -256,6 +256,7 @@ struct RecoveryPage: View {
             ZStack(alignment: .topLeading) {
                 FleshView(tired: hs.map(\.tired), cold: cold, sel: sel, top: safe.top + 60, bottom: h - foot - card - 40, stage: stage) { f in Feel.tick(store.data.settings); withAnimation(.snappy) { sel = f == sel ? nil : f } }
                 LinearGradient(colors: [Color.ink.opacity(0), Color.ink], startPoint: .top, endPoint: .bottom).frame(width: w, height: 150).position(x: w / 2, y: h - foot - card - 5).allowsHitTesting(false)
+                LinearGradient(stops: [stop(0.95, 0), stop(0.7, 0.55), stop(0, 1)], startPoint: .top, endPoint: .bottom).frame(width: w, height: safe.top + 84).allowsHitTesting(false)       // 放大的时候标题也看得清
                 if let sel, let d = stage.dot { leash(hs[sel.rawValue], cold.contains(sel), d, w).allowsHitTesting(false) }
                 VStack(spacing: 0) {
                     HStack(spacing: 13) {

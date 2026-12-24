@@ -92,7 +92,7 @@ final class Walk: XCTestCase {
         open(); go("计划")
         let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '臀腿' AND NOT label CONTAINS '练完了'")).firstMatch
         XCTAssertTrue(d.waitForExistence(timeout: 12), "这周没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
-        snap("59-准备"); slide(); snap("60-倒数"); see("第 1 组做完了")
+        snap("59-准备"); slide(); fresh(); snap("60-倒数"); see("第 1 组做完了")
         // 倒数还在的时候点哪儿都是「跳过倒数」，等它走完
         let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1)
         go("更多"); go("暂停"); see("暂停了"); snap("61-暂停"); go("接着练")
@@ -115,16 +115,19 @@ final class Walk: XCTestCase {
         go("计划"); let d = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS '练完了'", name)).firstMatch
         XCTAssertTrue(d.waitForExistence(timeout: 12), "这周没有还没练的\(name)", line: line); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap(); slide()
     }
+    // 上次有没练到的会先问一句
+    private func fresh() { let b = app.buttons["不补了，直接开始"].firstMatch; if b.waitForExistence(timeout: 2) { b.tap(); usleep(700_000) } }
     private func counted() { let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1) }
     private func begins(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
     func testK_Smart() {
-        open(); start("臀腿"); see("组做完了"); counted()
+        app.launchArguments = ["-sgWipe"]; open(); if app.buttons["进去"].waitForExistence(timeout: 3) { app.buttons["进去"].tap(); sleep(1) }; app.launchArguments = []
+        start("臀腿"); fresh(); see("组做完了"); counted()
         // 改成 60 公斤，热身就出来了
         let kg = app.descendants(matching: .any).matching(NSPredicate(format: "label == '20 公斤'")).firstMatch; XCTAssertTrue(kg.waitForExistence(timeout: 8)); kg.tap()
         let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.typeText("60"); go("好了"); see("热身第 1 组"); see("接着 30 公斤 5 次"); snap("80-热身")
         go("热身第 1 组做完了"); allow(); see("热身第 1 组好了"); snap("81-热身歇着"); go("不歇了"); see("热身第 2 组"); go("跳过热身"); see("热身做完了，1 组"); go("第 1 组做完了"); see("第 1 组记好了"); go("不歇了")
         // 被占了，换一个：做过的那组留着
-        press("器械被占了"); see("做过的 1 组留着"); snap("82-换动作"); begins("换成").tap(); usleep(900_000); see("第 2 个动作"); snap("83-换好了")
+        press("器械被占了"); see("做过的 1 组留着"); see("这个等会儿再做"); snap("82-换动作"); begins("换成").tap(); usleep(900_000); see("第 2 个动作"); snap("83-换好了")
         // 练到这里，剩下的下次先补
         go("完成"); go("练到这里，记下来"); see("好了"); go("好了")
         go("计划"); start("胸肩"); see("没练到。先补上吗"); snap("84-先补"); go("先补上"); see("组做完了"); counted(); see("第 1 个动作"); snap("85-补在前面"); go(begins("第 1 组做完了").exists ? "第 1 组做完了" : "跳过热身"); if begins("第 1 组做完了").exists { go("第 1 组做完了") }

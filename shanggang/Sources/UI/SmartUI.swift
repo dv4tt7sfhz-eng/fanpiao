@@ -37,12 +37,13 @@ struct SwapSheet: View {
         if let a = store.active, a.session.items.indices.contains(i), let e = store.ex(a.session.items[i].ex) {
             let l = a.session.items[i], xs = store.others(i), left = l.sets - l.done.count
             let part: String = "都练" + Catalog.flesh(e).main.map { $0.name }.joined(separator: "、") + "。"
+            let later: Exercise? = store.nextIndex.flatMap { store.ex(a.session.items[$0].ex) }, rows = xs.count + (later == nil ? 0 : 1)
             let keep: String = l.done.isEmpty ? "" : "做过的 \(l.done.count) 组留着，剩下 \(left) 组用新的做。"
-            if all || xs.isEmpty { PickSheet(one: true, part: e.part, title: "换成哪个") { p in if let x = p.first { pick(x) } } }
+            if all { PickSheet(one: true, part: e.part, title: "换成哪个") { p in if let x = p.first { pick(x) } } }
             else {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("换一个动作").font(.hei(30)).padding(.top, 28)
-                    Text(part + keep).font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(4).padding(.top, 6).padding(.bottom, 12)
+                    Text(xs.isEmpty ? "动作库里没有更像的了，可以先做后面的。" + keep : part + keep).font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(4).padding(.top, 6).padding(.bottom, 12)
                     ForEach(xs) { x in
                         Hair()
                         Button { pick(x.e) } label: {
@@ -53,10 +54,21 @@ struct SwapSheet: View {
                             }.frame(height: 104).contentShape(Rectangle())
                         }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("换成\(x.e.name)，\(x.why)").accessibilityAddTraits(.isButton)
                     }
+                    // 也可以不换：先做后面的，这个等会儿再回来做
+                    if let later {
+                        Hair()
+                        Button { Feel.tap(store.data.settings); if let n = store.nextIndex { withAnimation(.snappy) { store.go(n) } }; dismiss() } label: {
+                            HStack(spacing: 14) {
+                                Fig(e: later, h: 92)
+                                VStack(alignment: .leading, spacing: 4) { Text("先做\(later.name)").font(.system(size: 19, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7); Text("不换，这个等会儿再做").font(.system(size: 15)).foregroundStyle(Color.mute) }
+                                Spacer(minLength: 0); Image(systemName: "arrow.uturn.down").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.mute)
+                            }.frame(height: 104).contentShape(Rectangle())
+                        }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("先做\(later.name)，这个等会儿再做").accessibilityAddTraits(.isButton)
+                    }
                     Hair()
-                    Button { withAnimation(.snappy) { all = true } } label: { Text("都不合适，自己找").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 56).contentShape(Rectangle()) }.buttonStyle(Press())
+                    Button { withAnimation(.snappy) { all = true } } label: { Text(xs.isEmpty ? "自己找一个" : "都不合适，自己找").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 56).contentShape(Rectangle()) }.buttonStyle(Press())
                     Spacer(minLength: 0)
-                }.padding(.horizontal, 24).foregroundStyle(Color.chalk).presentationDetents([.height(CGFloat(xs.count) * 105 + 226), .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+                }.padding(.horizontal, 24).foregroundStyle(Color.chalk).presentationDetents([.height(CGFloat(rows) * 105 + 226), .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
             }
         } else { Color.clear.onAppear { dismiss() } }
     }
@@ -75,7 +87,7 @@ struct QuietPage: View {
                 Text("还在练吗").font(.hei(64)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(store.active?.session.setCount == 0 ? "一组都还没记。" : "上一组是 \(store.quiet) 分钟以前。").font(.system(size: 18)).foregroundStyle(Color.soft)
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    if case .ask(let u) = store.idle { let s = max(0, Int(u.timeIntervalSince(store.clock()).rounded(.up))); Text("不管它的话，\(s / 60):\(String(format: "%02d", s % 60)) 以后自己结束，时间只算到最后一组").font(.system(size: 16)).foregroundStyle(Color.mute).multilineTextAlignment(.center).monospacedDigit() }
+                    if case .ask(let u) = store.idle { let s = max(0, Int(u.timeIntervalSince(store.clock()).rounded(.up))); Text("不管它的话，\(s / 60):\(String(format: "%02d", s % 60)) 以后自己结束，记到最后一组").font(.system(size: 16)).foregroundStyle(Color.mute).multilineTextAlignment(.center).monospacedDigit() }
                 }
                 BigButton(title: "还在练", height: 64, action: stay).padding(.top, 22)
                 Button(store.active?.session.setCount == 0 ? "不练了" : "结束，记到最后一组", action: end).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 52)
