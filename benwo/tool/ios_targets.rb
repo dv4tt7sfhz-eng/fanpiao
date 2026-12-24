@@ -13,6 +13,7 @@ run.add_file_references(shared.values)
 emb = run.new_copy_files_build_phase('Embed Foundation Extensions')
 emb.symbol_dst_subfolder_spec = :plug_ins
 { 'ScreenShare' => ['screen', shared.keys - %w[Locker]], 'ShieldUI' => ['shield', %w[Roads Watcher ScreenSense Bridge BuildKey]],
+  'RoadWidget' => ['widget', %w[Roads Watcher ScreenSense Bridge BuildKey]],
   'ShieldTap' => ['shieldtap', %w[Roads Watcher ScreenSense Bridge BuildKey Locker]], 'Relock' => ['relock', %w[Roads Watcher ScreenSense Bridge BuildKey Locker]] }.each do |n, (id, files)|
   t = pr.new_target(:app_extension, n, :ios, '16.0')
   g = pr.main_group.new_group(n, n)

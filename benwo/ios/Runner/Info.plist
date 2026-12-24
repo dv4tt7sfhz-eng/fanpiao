@@ -75,5 +75,16 @@
 		<string>zh-Hans</string>
 		<string>en</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>benwo</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>benwo</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

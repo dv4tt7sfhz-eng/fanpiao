@@ -186,7 +186,7 @@ struct ShareView: View {
       "共享：\(s.on ? "开着" : "关着")\(s.endedBy.isEmpty ? "" : "（\(s.endedBy)）")，扩展\(Picker.id == nil ? "不在安装包里" : "在")",
       "两边怎么递东西：\(Bridge.shared != nil ? "共享文件夹" : "本机端口")",
       "看到画面 \(s.frames) 次，认字 \(s.reads) 次，上次用了 \(s.readMs) 毫秒",
-      "扩展剩余内存 \(s.freeMB) MB，内存不够跳过 \(s.lowMem) 次\(s.lite ? "，已改成只数划动" : "")",
+      "扩展剩余内存 \(s.freeMB) MB，内存不够跳过 \(s.lowMem) 次\(s.lite ? "，用省内存的认法" : "")",
       "第一个打开的 App：\(s.firstApp.isEmpty ? "系统没说" : s.firstApp)",
     ].joined(separator: "\n")
   }
@@ -198,6 +198,10 @@ struct ShareView: View {
       }
       if checkup {
         Text(report).font(.system(size: 13)).foregroundStyle(Ink.dim).lineSpacing(5)
+        if s.lite {
+          Text("现在用的是省内存的认法：能认出是哪个 App、划了几下，认不出内容。").font(.system(size: 13)).foregroundStyle(Ink.ink).lineSpacing(4)
+          GlassPill(title: "下次开始时，再试一次识字", height: 44) { RoadStore.me.editSide { $0.retryRead = Roads.nowMs() } }
+        }
         GlassPill(title: copied ? "复制好了" : "复制，发给 Claude 看", height: 44) { UIPasteboard.general.string = report; copied = true }
       }
     }

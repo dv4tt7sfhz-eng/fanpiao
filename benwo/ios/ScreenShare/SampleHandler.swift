@@ -9,7 +9,7 @@ import Vision
 ///
 /// - 不录像、不存图、不联网：每隔一阵取一小张灰度图认字，认完就丢，只留「在哪个 App、哪一类、一句标题」。
 /// - 开发者都说这种扩展内存上限约 50MB，所以：图先缩小，认字前先看剩多少内存，不够就跳过；
-///   如果因为认字被系统关掉过两次，以后改成只数「划了几下」。
+///   如果因为认字被系统关掉过一次，以后就只看底栏认 App、数「划了几下」。
 class SampleHandler: RPBroadcastSampleHandler {
   private let q = DispatchQueue(label: "benwo.sense", qos: .utility)
   private var w: Watcher!
@@ -38,8 +38,12 @@ class SampleHandler: RPBroadcastSampleHandler {
     if d.bool(forKey: "reading") { d.set(d.integer(forKey: "killed") + 1, forKey: "killed"); d.set(false, forKey: "reading") }
     let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
     if d.string(forKey: "ver") != v { d.set(v, forKey: "ver"); d.set(0, forKey: "killed") }
-    out.lite = d.integer(forKey: "killed") >= 2
-    w = Watcher(app: Bridge.read("app.json", AppSide.self) ?? AppSide(), out: out)
+    let side = Bridge.read("app.json", AppSide.self) ?? AppSide()
+    // 你在「体检」里点了「再试一次识字」
+    if side.retryRead > Int64(d.double(forKey: "retried")) { d.set(Double(side.retryRead), forKey: "retried"); d.set(0, forKey: "killed") }
+    out.lite = d.integer(forKey: "killed") >= 1
+    out.reading = false
+    w = Watcher(app: side, out: out)
     w.apply(w.app)
     save(force: true)
     Bridge.listen { [weak self] in self?.q.async { self?.reload() } }
@@ -97,7 +101,8 @@ class SampleHandler: RPBroadcastSampleHandler {
     let grid = y.grid(FlipCounter.cols, FlipCounter.rows)
     // 认字：平时 20 秒一次；刚划完一下，等 2.5 秒再认，两次之间至少隔 8 秒
     var small: Gray?
-    let due = t - lastRead >= 20 || (wantRead > 0 && t >= wantRead && t - lastRead >= 8)
+    // 头一次马上就认：内存要是不够，趁你还在本我里就知道
+    let due = lastRead == 0 || t - lastRead >= 20 || (wantRead > 0 && t >= wantRead && t - lastRead >= 8)
     if due && !busy && !w.out.lite {
       if os_proc_available_memory() > 14 * 1_048_576 {
         let k = min(1, 720.0 / Double(min(y.w, y.h)))
@@ -136,6 +141,7 @@ class SampleHandler: RPBroadcastSampleHandler {
   private func read(_ g: Gray, _ tab: [TextLine], _ ms: Int64) {
     let t0 = now()
     d.set(true, forKey: "reading")
+    if w.out.reads < 3 { w.out.reading = true; save(force: true) }
     var lines = [TextLine]()
     autoreleasepool {
       guard let img = g.image() else { return }
@@ -152,6 +158,7 @@ class SampleHandler: RPBroadcastSampleHandler {
       }
     }
     d.set(false, forKey: "reading")
+    if w.out.reading { w.out.reading = false; save(force: true) }
     w.out.readMs = Int((now() - t0) * 1000)
     act(w.saw(Reader.read(lines + tab), ms))
     // 认完，文字也丢掉，只剩 Watcher 里那几个标签

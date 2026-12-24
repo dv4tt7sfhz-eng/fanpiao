@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import UserNotifications
+import WidgetKit
 
 /// 三条路在 iPhone 上的存储：判断都在 Shared/Roads.swift，这里负责存、交给界面、执行操作，
 /// 并且和共享屏幕的扩展来回递东西。照安卓的 RoadStore.kt 写。
@@ -49,6 +50,9 @@ final class RoadStore {
     side.state = state
     for i in side.state.roads.indices { side.state.roads[i].hits = side.state.roads[i].hits.suffix(30) }
     Bridge.write("app.json", side)
+    // 小组件只在「哪条路做多少」变了时才刷新
+    let k = state.roads.map { "\($0.habit)\($0.amount)" }.joined() + "\(side.sleep)\(side.wake)\(Roads.softToday(state, Roads.nowMs()))"
+    if k != opt("widget") { setOpt("widget", k); WidgetCenter.shared.reloadAllTimelines() }
     if Bridge.shared != nil { Bridge.ring(); then?(); return }
     // 没有共享文件夹：走本机端口
     guard let j = try? JSONEncoder().encode(side) else { then?(); return }
@@ -73,6 +77,11 @@ final class RoadStore {
 
   /// 超过 40 秒没心跳、画面又一直在变，说明已经停了（也可能是屏幕一直没动）
   private func stale() {
+    if share.on && share.reading && Roads.nowMs() - share.beat > 8000 {
+      share.on = false
+      share.lite = true
+      share.endedBy = "这台手机认字太占内存，系统把它停了。已经换成省内存的认法，再点一次开始就行"
+    }
     if share.on && Roads.nowMs() - share.beat > 10 * Roads.min { share.on = false; if share.endedBy.isEmpty { share.endedBy = "被系统停掉了" } }
   }
 

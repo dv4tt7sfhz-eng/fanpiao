@@ -15,6 +15,7 @@ import 'mine.dart';
 import 'now.dart';
 import 'people.dart';
 import 'practice.dart';
+import 'report.dart';
 import 'review.dart';
 import 'road_page.dart';
 import 'setup.dart';
@@ -70,6 +71,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     widget.store.roadsReady = true;
     setState(() => tab = d.startsWith('mine') ? 1 : 0);
     if (d.startsWith('road-')) _push(RoadPage(store: widget.store, road: d.substring(5)));
+    if (d == 'report') _push(ReportPage(store: widget.store));
     if (d == 'mine-guard') _push(GuardPage(store: widget.store));
   }
 

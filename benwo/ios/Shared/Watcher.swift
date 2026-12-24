@@ -38,6 +38,8 @@ struct AppSide: Codable {
   /// 你自己加的「刷的 App」
   var extra: [String] = []
   var nudge = true
+  /// 在「体检」里点了「再试一次识字」的时间
+  var retryRead: Int64 = 0
   /// 要忘掉的：这些编号，以及这个时间以前的全部
   var forget: [Int64] = []
   var forgetBefore: Int64 = 0
@@ -63,6 +65,7 @@ struct ShareSide: Codable {
   var freeMB = -1                // 剩多少内存
   var lowMem = 0
   var lite = false               // 识字会超内存：改成只数划动
+  var reading = false            // 正在认字：这时候突然没了，多半是内存超了
   var endedBy = ""
   var firstApp = ""              // 系统告诉我们的第一个 App
   var seq = 0
