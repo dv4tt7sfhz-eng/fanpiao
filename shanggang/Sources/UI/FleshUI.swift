@@ -288,23 +288,36 @@ struct RecoveryPage: View {
     }
     private func rest(_ x: Engine.Heal) -> String { x.percent >= 100 ? "歇好了" : x.days == 0 ? "今天就好" : "再歇 \(x.days) 天" }
     private func gap(_ x: Engine.Heal) -> String { x.last.map { "\($0) 天没练" } ?? "还没练过" }
+    private func about(_ x: Engine.Heal, _ old: Bool) -> String {
+        let head: String = x.flesh.about + "。"
+        if old {
+            let m: [String] = store.moves(for: x.flesh).prefix(3).map { $0.name }
+            return m.isEmpty ? head + "动作库里还没有专门练它的动作。" : head + "想练它，可以做" + m.joined(separator: "、") + "。"
+        }
+        guard let d = x.last else { return head + "最近没练过" }
+        let when: String = d == 0 ? "今天" : d == 1 ? "昨天" : "\(d) 天前"
+        let by: [String] = x.by.prefix(3).map { store.ex($0)?.name ?? $0 }
+        return head + when + "练过：" + by.joined(separator: "、")
+    }
+    private func state(_ x: Engine.Heal, _ old: Bool) -> String { old ? gap(x) : rest(x) }
+    private func spoken(_ x: Engine.Heal, _ old: Bool) -> String { old ? gap(x) : "恢复了 \(x.percent)%，" + rest(x) }
     private func one(_ x: Engine.Heal, _ old: Bool) -> some View {
-        let when = x.last.map { $0 == 0 ? "今天" : $0 == 1 ? "昨天" : "\($0) 天前" }, by = x.by.prefix(3).map { store.ex($0)?.name ?? $0 }.joined(separator: "、")
-        return VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(x.flesh.name).font(.hei(27)); Text(old ? gap(x) : rest(x)).font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft); Spacer(minLength: 2)
+                Text(x.flesh.name).font(.hei(27)); Text(state(x, old)).font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft); Spacer(minLength: 2)
                 HStack(alignment: .firstTextBaseline, spacing: 1) { Text("\(x.percent)").font(.num(36)).contentTransition(.numericText()); Text("%").font(.num(20)) }
             }.lineLimit(1)
-            if old { let m = store.moves(for: x.flesh).prefix(3).map(\.name); Text(x.flesh.about + "。" + (m.isEmpty ? "动作库里还没有专门练它的动作。" : "想练它，可以做\(m.joined(separator: "、"))。")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85) }
-            else { Text(x.flesh.about + "。" + (when.map { "\($0)练过：\(by)" } ?? "最近没练过")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85) }
-        }.accessibilityElement(children: .ignore).accessibilityLabel("\(x.flesh.name)，\(x.flesh.about)，" + (old ? gap(x) : "恢复了 \(x.percent)%，\(rest(x))"))
+            Text(about(x, old)).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85)
+        }.accessibilityElement(children: .ignore).accessibilityLabel(x.flesh.name + "，" + x.flesh.about + "，" + spoken(x, old))
     }
     private func summary(_ hs: [Engine.Heal], _ fit: (t: Template?, tired: [Muscle]), _ old: [Engine.Heal]) -> some View {
-        let low = hs.filter { $0.percent < 70 }.sorted { $0.percent < $1.percent }.prefix(3).map(\.flesh.name)
+        let low: [String] = hs.filter { $0.percent < 70 }.sorted { $0.percent < $1.percent }.prefix(3).map { $0.flesh.name }, gone: [String] = old.prefix(2).map { $0.flesh.name }
+        let a: String = low.isEmpty ? "全身都歇得差不多了。" : low.joined(separator: "、") + "还累。"
+        let b: String = gone.isEmpty ? "点一块肉看它，左右拖能转。" : gone.joined(separator: "、") + "很久没练了。"
         return HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(fit.t.map { "今天适合练\($0.name)" } ?? "今天适合歇着").font(.hei(24)).lineLimit(1).minimumScaleFactor(0.6)
-                Text((low.isEmpty ? "全身都歇得差不多了。" : low.joined(separator: "、") + "还累。") + (old.isEmpty ? "点一块肉看它，左右拖能转。" : old.prefix(2).map(\.flesh.name).joined(separator: "、") + "很久没练了。") + "身上还酸就多歇一天。").font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85)
+                Text(a + b + "身上还酸就多歇一天。").font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85)
             }
             Spacer(minLength: 0)
             if let t = fit.t { Button { nav.path.append(.template(t.id)) } label: { Text("看动作").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 15).frame(height: 40).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()).accessibilityLabel("看\(t.name)的动作") }
@@ -312,23 +325,39 @@ struct RecoveryPage: View {
     }
     // 十六块，最累的排前面
     // 很久没练的排在累的后面
+    private func order(_ hs: [Engine.Heal], _ old: [Engine.Heal]) -> [Engine.Heal] {
+        let cold: Set<Flesh> = Set(old.map { $0.flesh })
+        let tired = hs.filter { $0.percent < 100 }.sorted { a, b in a.percent != b.percent ? a.percent < b.percent : a.flesh.rawValue < b.flesh.rawValue }
+        let fine = hs.filter { $0.percent >= 100 && !cold.contains($0.flesh) }
+        return tired + old + fine
+    }
     private func chips(_ hs: [Engine.Heal], _ old: [Engine.Heal]) -> some View {
-        let cold = Set(old.map(\.flesh)), xs = hs.filter { $0.percent < 100 }.sorted { ($0.percent, $0.flesh.rawValue) < ($1.percent, $1.flesh.rawValue) } + old + hs.filter { $0.percent >= 100 && !cold.contains($0.flesh) }
+        let cold: Set<Flesh> = Set(old.map { $0.flesh }), xs = order(hs, old)
         return ScrollViewReader { sc in
             ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    ForEach(xs, id: \.flesh) { x in
-                        let ice = cold.contains(x.flesh)
-                        Button { Feel.tick(store.data.settings); withAnimation(.snappy) { sel = x.flesh }; stage.look(at: x.flesh) } label: {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(x.flesh.name).font(.system(size: 13)).foregroundStyle(sel == x.flesh ? Color.chalk : Color.mute).fixedSize()
-                                HStack(alignment: .firstTextBaseline, spacing: 1) { if ice { if let d = x.last { Text("\(d)").font(.num(24)); Text(" 天没练").font(.system(size: 12)) } else { Text("没练过").font(.system(size: 14, weight: .medium)).frame(height: 28) } } else { Text("\(x.percent)").font(.num(24)); Text("%").font(.num(14)) } }
-                                Capsule().fill(Color.white.opacity(0.15)).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(ice ? iceBlue : heat(x.tired)).frame(width: g.size.width * CGFloat(x.percent) / 100) } }.frame(height: 4)
-                            }.frame(minWidth: 58, alignment: .leading).fixedSize(horizontal: true, vertical: false).padding(.horizontal, 9).padding(.vertical, 8).background(Color.white.opacity(sel == x.flesh ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 14)).contentShape(Rectangle())
-                        }.buttonStyle(Press()).id(x.flesh).accessibilityElement(children: .ignore).accessibilityLabel(ice ? "\(x.flesh.name)，\(gap(x))" : "\(x.flesh.name)，恢复了 \(x.percent)%，\(rest(x))").accessibilityAddTraits(sel == x.flesh ? [.isButton, .isSelected] : .isButton)
-                    }
-                }.padding(.horizontal, 9)
+                HStack(spacing: 6) { ForEach(xs, id: \.flesh) { x in chip(x, cold.contains(x.flesh)).id(x.flesh) } }.padding(.horizontal, 9)
             }.scrollIndicators(.hidden).onChange(of: sel) { _, s in if let s { withAnimation(.snappy) { sc.scrollTo(s, anchor: .center) } } }
         }
+    }
+    private func chip(_ x: Engine.Heal, _ ice: Bool) -> some View {
+        let on = sel == x.flesh
+        return Button { Feel.tick(store.data.settings); withAnimation(.snappy) { sel = x.flesh }; stage.look(at: x.flesh) } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(x.flesh.name).font(.system(size: 13)).foregroundStyle(on ? Color.chalk : Color.mute).fixedSize()
+                HStack(alignment: .firstTextBaseline, spacing: 1) {
+                    if !ice { Text("\(x.percent)").font(.num(24)); Text("%").font(.num(14)) }
+                    else if let d = x.last { Text("\(d)").font(.num(24)); Text(" 天没练").font(.system(size: 12)) }
+                    else { Text("没练过").font(.system(size: 14, weight: .medium)).frame(height: 28) }
+                }
+                bar(x, ice)
+            }
+            .frame(minWidth: 58, alignment: .leading).fixedSize(horizontal: true, vertical: false).padding(.horizontal, 9).padding(.vertical, 8)
+            .background(Color.white.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 14)).contentShape(Rectangle())
+        }
+        .buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel(x.flesh.name + "，" + spoken(x, ice)).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+    private func bar(_ x: Engine.Heal, _ ice: Bool) -> some View {
+        let c: Color = ice ? iceBlue : heat(x.tired), k = CGFloat(x.percent) / 100
+        return Capsule().fill(Color.white.opacity(0.15)).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(c).frame(width: g.size.width * k) } }.frame(height: 4)
     }
 }

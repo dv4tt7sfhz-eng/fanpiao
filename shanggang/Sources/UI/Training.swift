@@ -244,6 +244,10 @@ struct TrainingPage: View {
             if l.full, pick == nil { Button { store.edit { $0.session.items[$0.index].sets = $0.session.items[$0.index].done.count + 1 } } label: { Label("再加一组", systemImage: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press()) }
         }
     }
+    private func after(_ l: ExLog, _ all: [SetPlan]) -> String {
+        let more: [String] = all.dropFirst(l.warmDone + 1).map { "\(Engine.num($0.kg)) 公斤 \($0.reps) 次" }
+        return more.isEmpty ? "热完就上正式的 \(Engine.num(l.kg)) 公斤。热身不算成绩。" : "接着 " + more.joined(separator: "，")
+    }
     // 热身：现在这组放大，后面的写成一行；做完收成一条
     @ViewBuilder private func warm(_ l: ExLog, _ e: Exercise) -> some View {
         if let w = l.warmNow, let all = l.warm {
@@ -255,8 +259,7 @@ struct TrainingPage: View {
                     Spacer(minLength: 4)
                     Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.skipWarm() } } label: { Text("跳过热身").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14).frame(height: 40).background(Color.white.opacity(0.13), in: Capsule()) }.buttonStyle(Press())
                 }.lineLimit(1)
-                let more = all.dropFirst(l.warmDone + 1)
-                Text(more.isEmpty ? "热完就上正式的 \(Engine.num(l.kg)) 公斤。热身不算成绩。" : "接着 " + more.map { "\(Engine.num($0.kg)) 公斤 \($0.reps) 次" }.joined(separator: "，")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75)
+                Text(after(l, all)).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75)
             }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 12).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity)
         } else {
             HStack { Text("热身 \(l.warmDone) 组").font(.system(size: 15)).foregroundStyle(Color.mute); Spacer(); Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.mute).frame(width: 26) }.frame(height: 34).accessibilityElement(children: .ignore).accessibilityLabel("热身做完了，\(l.warmDone) 组")

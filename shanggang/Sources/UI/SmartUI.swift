@@ -15,13 +15,14 @@ struct Starter: ViewModifier {
             guard let x, store.active == nil else { t = nil; return }
             left = store.left(for: x); if left.isEmpty { go(x, []) } else { ask = true }
         }
-        .confirmationDialog("上次的\(store.leftFrom?.name ?? "训练")，\(left.compactMap { store.ex($0.ex)?.name }.joined(separator: "、"))没练到。先补上吗？", isPresented: $ask, titleVisibility: .visible) {
+        .confirmationDialog(title, isPresented: $ask, titleVisibility: .visible) {
             Button("先补上") { if let t { go(t, left) } }
             Button("不补了，直接开始") { if let t { go(t, []) } }
             Button("先不练", role: .cancel) { t = nil }
         }
         .onChange(of: ask) { _, on in if !on { Task { try? await Task.sleep(for: .seconds(0.4)); if !ask { t = nil } } } }       // 点了别的地方关掉的
     }
+    private var title: String { let n: [String] = left.compactMap { store.ex($0.ex)?.name }; return "上次的" + (store.leftFrom?.name ?? "训练") + "，" + n.joined(separator: "、") + "没练到。先补上吗？" }
     private func go(_ x: Template, _ lead: [PlanItem]) { if !left.isEmpty { store.leftAsked() }; store.start(x, lead: lead); t = nil; nav.training = true }
 }
 extension View { func starter(_ t: Binding<Template?>) -> some View { modifier(Starter(t: t)) } }
@@ -35,11 +36,13 @@ struct SwapSheet: View {
     var body: some View {
         if let a = store.active, a.session.items.indices.contains(i), let e = store.ex(a.session.items[i].ex) {
             let l = a.session.items[i], xs = store.others(i), left = l.sets - l.done.count
+            let part: String = "都练" + Catalog.flesh(e).main.map { $0.name }.joined(separator: "、") + "。"
+            let keep: String = l.done.isEmpty ? "" : "做过的 \(l.done.count) 组留着，剩下 \(left) 组用新的做。"
             if all || xs.isEmpty { PickSheet(one: true, part: e.part, title: "换成哪个") { p in if let x = p.first { pick(x) } } }
             else {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("换一个动作").font(.hei(30)).padding(.top, 28)
-                    Text("都练\(Catalog.flesh(e).main.map(\.name).joined(separator: "、"))" + (l.done.isEmpty ? "。" : "。做过的 \(l.done.count) 组留着，剩下 \(left) 组用新的做。")).font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(4).padding(.top, 6).padding(.bottom, 12)
+                    Text(part + keep).font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(4).padding(.top, 6).padding(.bottom, 12)
                     ForEach(xs) { x in
                         Hair()
                         Button { pick(x.e) } label: {
@@ -87,8 +90,9 @@ struct ForgotCard: View {
     var body: some View {
         if let f = store.data.forgot, store.canReopen, let s = store.data.sessions.last {
             let c = Engine.cal.dateComponents([.hour, .minute], from: s.end), d = Engine.days(s.end, store.clock())
+            let when: String = String(format: "%d:%02d", c.hour ?? 0, c.minute ?? 0), whose: String = (d == 1 ? "昨天的" : "") + f.active.session.name
             VStack(alignment: .leading, spacing: 12) {
-                Text("\(d == 0 ? "" : d == 1 ? "昨天的" : "")\(f.active.session.name)忘了点结束。已经帮你记好 \(s.setCount) 组，时间算到最后一组，\(c.hour ?? 0):\(String(format: "%02d", c.minute ?? 0))。").font(.system(size: 16)).lineSpacing(4)
+                Text("\(whose)忘了点结束。已经帮你记好 \(s.setCount) 组，时间算到最后一组，\(when)。").font(.system(size: 16)).lineSpacing(4)
                 HStack(spacing: 10) {
                     Button { Feel.tap(store.data.settings); if store.reopen() { nav.training = true } } label: { Text("接着练").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 46).background(Color.chalk, in: Capsule()) }
                     Button { withAnimation(.snappy) { store.forgotSeen() } } label: { Text("知道了").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity).frame(height: 46).background(Color.white.opacity(0.14), in: Capsule()) }
