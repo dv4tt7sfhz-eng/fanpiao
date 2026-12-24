@@ -97,7 +97,6 @@ class _FocusPageState extends State<FocusPage> {
     if (widget.store.session != null) return SessionPage(store: widget.store);
     final c = Bw.of(context);
     final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
-    if (Guard.ios) await Guard.lockFor(total);
     return Scaffold(
       appBar: AppBar(title: const Text('专注')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
