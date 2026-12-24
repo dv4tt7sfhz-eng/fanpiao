@@ -92,7 +92,7 @@ struct SlideStart: View {
     @State private var hint = false
     var body: some View {
         GeometryReader { g in
-            let far = max(1, g.size.width - 74), p = min(1, x / far)
+            let far = max(1, g.size.width - 74), p = Double(min(1, x / far))
             ZStack(alignment: .leading) {
                 Text("往右滑，开始练").font(.system(size: 18, weight: .bold)).frame(maxWidth: .infinity).padding(.leading, 54).opacity(1 - p * 1.6)
                 HStack(spacing: -7) { Spacer(); ForEach(0..<2, id: \.self) { i in Image(systemName: "chevron.right").font(.system(size: 17, weight: .bold)).opacity(hint ? (i == 0 ? 0.35 : 1) : (i == 0 ? 1 : 0.35)) } }.foregroundStyle(Color.soft).padding(.trailing, 22).opacity(1 - p * 2)
@@ -101,10 +101,11 @@ struct SlideStart: View {
                 .gesture(DragGesture(minimumDistance: 2).onChanged { v in x = min(far, max(0, v.translation.width)) }
                     .onEnded { v in
                         if x > far * 0.62 { Feel.tap(store.data.settings); withAnimation(.easeOut(duration: 0.16)) { x = far }; go(); Task { try? await Task.sleep(for: .seconds(0.7)); x = 0 } }
-                        else { withAnimation(.spring(duration: 0.35, bounce: 0.3)) { x = v.translation.width < 6 ? 22 : 0 }; if v.translation.width < 6 { Task { try? await Task.sleep(for: .seconds(0.16)); withAnimation(.spring(duration: 0.4, bounce: 0.5)) { x = 0 } } } }
+                        else { withAnimation(.spring(duration: 0.35, bounce: 0.3)) { x = 0 } }
                     })
         }.frame(height: 74).foregroundStyle(Color.chalk)
             .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever()) { hint = true } }
+            .onTapGesture { withAnimation(.spring(duration: 0.3, bounce: 0.3)) { x = 34 }; Task { try? await Task.sleep(for: .seconds(0.2)); withAnimation(.spring(duration: 0.45, bounce: 0.5)) { x = 0 } } }
             .accessibilityElement(children: .ignore).accessibilityLabel("开始训练").accessibilityHint("往右滑").accessibilityAddTraits(.isButton).accessibilityAction { go() }
     }
 }
