@@ -63,6 +63,7 @@ extension Store {
         guard data.flow != nil, data.active == nil, !lessons.isEmpty else { return }
         let key = Self.key(clock()), mon = Self.monday(clock())
         if data.flow!.week != Self.key(mon) { turn(mon) }
+        if let b = data.flow!.before, b.day != key { change { $0.flow!.before = nil; $0.flow!.hold = "" } }       // 「照原来的」只管那一天，没来的那次也不再补
         if data.over.contains(where: { $0.value.until < key }) { change { d in d.over = d.over.filter { $0.value.until >= key } } }
         shift()
     }
@@ -204,8 +205,10 @@ extension Store {
         let b = Flow.Before(day: key, dates: data.dates, mine: f.mine, from: f.from, next: data.next, note: data.note, aim: f.aim, lessons: lessons, lost: f.lost, over: data.over)
         change { d in
             for k in f.mine where k >= key { d.dates[k] = nil }
-            d.flow!.mine = []; d.flow!.from = [:]; d.flow!.lost = []; d.flow!.hold = f.week; d.flow!.before = b; d.over = [:]
+            d.flow!.mine = []; d.flow!.from = [:]; d.flow!.hold = f.week; d.flow!.before = b; d.over = d.over.filter { $0.value.said.isEmpty && $0.value.was.isEmpty && f.light }
         }
+        let gone = week(0).prefix(today).compactMap { d -> String? in guard Self.key(d) >= f.born, let i = plan(on: d)?.id, Flow.isLesson(i), !did(i, week(0)) else { return nil }; return i }
+        change { d in for i in gone where !d.flow!.lost.contains(i) { d.flow!.lost.append(i) } }
         // 今天的数字和上次一样
         guard case .t(let t)? = todayPlan, Flow.isLesson(t.id) else { return }
         let old = Dictionary(t.items.map { ($0.ex, self.was($0, t.id)) }, uniquingKeysWith: { a, _ in a })
@@ -295,8 +298,10 @@ return week(0).prefix(today).filter { d in Self.key(d) >= f.born && Flow.isLesso
     }
 
     // MARK: 改今天这一次
+    // 改以前的样子：轻一周的、跟别的课换过动作的也算
+    func base(_ t: Template) -> [PlanItem] { let o = data.over[t.id].flatMap { $0.said.isEmpty && $0.until >= Self.key(clock()) ? $0.items : nil }; return Engine.avoid((o ?? t.items).filter { ex($0.ex) != nil }, data.avoid, all: exercises) }
     func fit(_ t: Template, _ a: Ask) -> (over: Over, swap: (id: String, items: [PlanItem])?) {
-        let w = week(0), base = Engine.avoid(t.items.filter { ex($0.ex) != nil }, data.avoid, all: exercises)
+        let w = week(0), base = base(t)
         let later: [Engine.Later] = (today + 1..<7).compactMap { k in guard case .t(let x)? = plan(on: w[k]), x.id != t.id else { return nil }; return .init(id: x.id, day: Engine.dayNames[k], away: k - today, items: items(x)) }
         var r = Engine.fit(base, a, later: later, all: exercises, minutes: mins, ex)
         r.over.until = Self.key(clock()); return r

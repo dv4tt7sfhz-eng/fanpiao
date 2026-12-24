@@ -171,7 +171,7 @@ struct WeekView: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     // 竖的小照片只放站着的动作，躺着的裁不全
-    private func tall(_ xs: [String]) -> [String] { let s = xs.filter { !Pose.flat.contains($0) && Catalog.map[$0] != nil }; return s.isEmpty ? xs : s }
+    private func tall(_ xs: [String]) -> [String] { let s = xs.filter { !Pose.flat.contains($0) && $0 != "dbrow" && Catalog.map[$0] != nil }; return s.isEmpty ? xs : s }
     @ViewBuilder private func day(_ d: Date, _ pic: String?, _ w: CGFloat) -> some View {
         let away = Engine.days(store.clock(), d), now = away == 0, p = store.plan(on: d), done = away <= 0 ? store.finished(on: d) : nil
         let began = store.life.since.map { Engine.days($0, d) > 0 } ?? false, skip = away < 0 && p != nil && began      // 刚开始用的那几天不说「没练」

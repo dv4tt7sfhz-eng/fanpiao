@@ -74,7 +74,7 @@ struct FlowSetup: View {
             }
         }
     }
-    private func standing(_ l: Template) -> Exercise? { (l.items.first { !Pose.flat.contains($0.ex) } ?? l.items.first).flatMap { store.ex($0.ex) } }
+    private func standing(_ l: Template) -> Exercise? { (l.items.first { !Pose.flat.contains($0.ex) && $0.ex != "dbrow" } ?? l.items.first).flatMap { store.ex($0.ex) } }
     private func sum(_ ls: [Template]) -> String {
         let n = ls.reduce(0) { $0 + $1.items.reduce(0) { $0 + $1.sets } }, m = ls.map { store.mins($0.items) }
         let a = m.min() ?? 0, b = m.max() ?? 0; return "第一周 \(n) 组，一次 " + (a == b ? "\(a)" : "\(a) 到 \(b)") + " 分钟，练得动再慢慢加"
@@ -342,7 +342,7 @@ struct SaySheet: View {
         withAnimation(.snappy) { got = (a, r.over, r.swap) }
     }
     private func result(_ g: (ask: Ask, over: Over, swap: (id: String, items: [PlanItem])?)) -> some View {
-        let old = Engine.avoid(t.items, store.data.avoid, all: store.exercises), m0 = store.mins(old), m1 = store.mins(g.over.items), s0 = old.reduce(0) { $0 + $1.sets }, s1 = g.over.items.reduce(0) { $0 + $1.sets }
+        let old = store.base(t), m0 = store.mins(old), m1 = store.mins(g.over.items), s0 = old.reduce(0) { $0 + $1.sets }, s1 = g.over.items.reduce(0) { $0 + $1.sets }
         let same = !g.over.loose && g.over.gone.isEmpty && g.over.items.map { [$0.ex, "\($0.sets)"] } == old.map { [$0.ex, "\($0.sets)"] }
         return VStack(spacing: 0) {
             ScrollView {

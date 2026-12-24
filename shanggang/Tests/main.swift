@@ -221,6 +221,7 @@ let snap0 = fl.export()
 // 照原来的，再改回来
 fl.keepOriginal(); check(show(fl) == "一上半身0✓ 二下半身1 三歇 四上半身2 五歇 六下半身3 日歇" && fl.shifts.isEmpty && fl.arcs.isEmpty && !fl.loose("flow-2") && fl.kg("fly") == 7, "照原来的 \(show(fl))"); fl.roll(); check(fl.arcs.isEmpty, "点了照原来的就不再挪")
 fl.undoOriginal(); check(show(fl) == "一上半身0✓ 二下半身1 三歇 四下半身1 五上半身2 六歇 日下半身3" && fl.kg("squat") == 60 && fl.arcs.count == 3, "还是改 \(show(fl))")
+fl.keepOriginal(); now = day(2026, 12, 25, 9); fl.clock = { now }; fl.roll(); check(fl.data.flow!.before == nil && fl.data.flow!.hold == "" && fl.data.flow!.lost.contains("flow-1") && !(fl.today..<7).contains { fl.plan(on: fl.week(0)[$0])?.id == "flow-1" }, "第二天接着变，没来的那次不补 \(show(fl)) \(fl.data.flow!.lost)"); print("照原来的第二天", show(fl), fl.shifts.map { $0.why + "｜" + $0.new }); now = ft; check(fl.restore(snap0), "还原")
 // 今天不练了：再往后挪，排不下的不补
 fl.skipToday(); print("不练", show(fl), fl.arcs.map { "\($0.from)→\($0.to)" }, fl.data.flow!.lost, fl.shifts.map { $0.why + "｜" + $0.new }); check(fl.todayPlan == nil && fl.lessons.map(\.id).filter { i in (4..<7).contains { fl.plan(on: fl.week(0)[$0])?.id == i } }.count == 3, "周五六日排三次"); check(fl.restore(snap0), "还原")
 // 只有半小时，膝盖酸
