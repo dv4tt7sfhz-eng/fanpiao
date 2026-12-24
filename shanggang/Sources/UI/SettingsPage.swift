@@ -32,7 +32,7 @@ struct SettingsPage: View {
                     StepRow(title: "多久没动静就问", value: s.forget == 0 ? "不问" : "\(s.forget) 分", minus: { set { $0.forget = [0, 30, 45, 60, 90].last { $0 < s.forget } ?? 0 } }, plus: { set { $0.forget = [0, 30, 45, 60, 90].first { $0 > s.forget } ?? 90 } })
                     toggle("开场", "打开时先放一次拍镁粉", \.opening)
                     toggle("日历从周日开始", "关掉就从周一开始", \.sundayFirst)
-                    Button { nav.path.append(.ai) } label: { row("连 AI", s.aiModel.isEmpty ? "还没连" : "\(s.aiName)，\(s.aiModel)") }.buttonStyle(Press())
+                    Button { nav.path.append(.ai) } label: { row("连 AI", s.links.isEmpty ? "豆包、DeepSeek、ChatGPT、Claude 等 14 家" : s.links.map(\.name).joined(separator: "、")) }.buttonStyle(Press())
                     VStack(alignment: .leading, spacing: 2) { Text("对 Siri 说").font(.system(size: 17)); Text("「上杠今天练什么」「上杠开始训练」「上杠记体重」").font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.7) }.frame(height: 66)
                     Button { out = true } label: { row("备份", "把所有记录存成一个文件，照片不在里面") }.buttonStyle(Press())
                     Button { into = true } label: { row("从备份恢复", "会换掉现在的记录") }.buttonStyle(Press())

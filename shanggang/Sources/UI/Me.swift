@@ -37,7 +37,7 @@ struct MePage: View {
                             go("heart.text.square", "Apple 健康", d.settings.health ? "连着" : "没连", .health)
                             go("heart", "蓝牙心率", d.settings.belt == nil ? "没连" : "会自己连", .belt)
                             go("square.grid.2x2", "放到桌面", "小组件", .desk)
-                            go("sparkles", "连 AI", d.settings.aiModel.isEmpty ? "没连" : d.settings.aiName, .ai)
+                            go("sparkles", "连 AI", d.settings.links.isEmpty ? "没连" : d.settings.links.count == 1 ? d.settings.links[0].name : "连了 \(d.settings.links.count) 家", .ai)
                             go("gearshape", "设置", "", .settings)
                         }.padding(.top, 14)
                     }.padding(.horizontal, 18).padding(.bottom, 26)

@@ -83,7 +83,7 @@ struct ScanPage: View {
                     PhotosPicker(selection: $item, matching: .images) { Text("选图片").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 54).background(Color.slate, in: Capsule()) }
                     BigButton(title: "打字", main: false, height: 54) { typing = true }
                 }
-                if image != nil, AI.ready(store.data.settings), busy.isEmpty { Button("认得不准，让 \(store.data.settings.aiName) 看图") { askAI() }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 40) }
+                if image != nil, AI.ready(store.data.settings, .look), busy.isEmpty { Button("认得不准，让 \(AI.name(store.data.settings, .look)) 看图") { askAI() }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 40) }
             }.padding(.bottom, 12)
         }
         .padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
@@ -134,7 +134,7 @@ struct ScanPage: View {
     }
     private func askAI() {
         guard let j = image?.jpegData(compressionQuality: 0.7) else { return }
-        busy = "\(store.data.settings.aiName) 正在看图"; say = ""
+        busy = "\(AI.name(store.data.settings, .look)) 正在看图"; say = ""
         let s = store.data.settings
         Task { @MainActor in
             do { take(try await AI.look(s, "这是一张健身计划的照片。把里面的动作抄出来，一行一个，格式：动作名 组数x次数 重量公斤。没写的就不写。只回这些行，不要别的字。", jpeg: j)) } catch { say = error.localizedDescription }

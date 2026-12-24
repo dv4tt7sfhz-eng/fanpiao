@@ -167,6 +167,8 @@ struct Settings: Codable, Hashable {
     var aiName = ""
     var aiBase = ""
     var aiModel = ""
+    var ais: [AILink]?         // 连好的几家 AI
+    var aiJobs: [String: String]?   // 哪件事让谁做
     var voice = true               // 有氧课用说话来提醒
     var sundayFirst = false        // 日历从周日开始
     var health = false             // 连了 Apple 健康
@@ -186,6 +188,8 @@ struct Settings: Codable, Hashable {
         aiName = try c.decodeIfPresent(String.self, forKey: .aiName) ?? ""
         aiBase = try c.decodeIfPresent(String.self, forKey: .aiBase) ?? ""
         aiModel = try c.decodeIfPresent(String.self, forKey: .aiModel) ?? ""
+        ais = try c.decodeIfPresent([AILink].self, forKey: .ais)
+        aiJobs = try c.decodeIfPresent([String: String].self, forKey: .aiJobs)
         voice = try c.decodeIfPresent(Bool.self, forKey: .voice) ?? z.voice
         sundayFirst = try c.decodeIfPresent(Bool.self, forKey: .sundayFirst) ?? z.sundayFirst
         health = try c.decodeIfPresent(Bool.self, forKey: .health) ?? z.health

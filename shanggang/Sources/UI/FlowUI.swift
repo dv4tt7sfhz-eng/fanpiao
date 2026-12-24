@@ -325,11 +325,11 @@ struct SaySheet: View {
         trouble = ""
         let mine = Listen.read(x), s = store.data.settings
         // 短句子自己就听得懂；长的、听不懂的才问 AI
-        guard AI.ready(s), !mine.some || x.count > 12 else { use(mine, x); return }
+        guard AI.ready(s, .hear), !mine.some || x.count > 12 else { use(mine, x); return }
         busy = true
         Task { @MainActor in
             let a = await withTaskGroup(of: Ask?.self) { g -> Ask? in
-                g.addTask { (try? await AI.ask(s, Listen.prompt(x))).flatMap(Listen.parse) }
+                g.addTask { (try? await AI.ask(s, Listen.prompt(x), .hear)).flatMap(Listen.parse) }
                 g.addTask { try? await Task.sleep(for: .seconds(12)); return nil }
                 let r = await g.next() ?? nil; g.cancelAll(); return r
             }
