@@ -106,9 +106,31 @@ final class Walk: XCTestCase {
         open(); go("计划"); press("恢复"); see("今天适合"); sleep(2); snap("70-肌肉人")
         press("背阔肌，恢复了"); see("腋下到腰"); sleep(2); snap("71-点名字")
         let m = app.descendants(matching: .any)["肌肉人"].firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 6))
-        go("正面"); sleep(2); m.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30)).tap(); see("胸口两大块"); snap("72-点身上")
+        go("正面"); sleep(2); m.coordinate(withNormalizedOffset: CGVector(dx: 0.44, dy: 0.268)).tap(); see("胸口两大块"); snap("72-点身上")
         m.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).press(forDuration: 0.05, thenDragTo: m.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4))); sleep(3); snap("73-拖着转")
         m.pinch(withScale: 2, velocity: 2); sleep(1); snap("74-放大"); go("背面"); sleep(2); snap("75-背面"); tap("返回"); see("AI 重排")
+    }
+    // 1.6：热身、换动作、没练到的先补、忘了点结束
+    private func start(_ name: String, _ line: UInt = #line) {
+        go("计划"); let d = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS '练完了'", name)).firstMatch
+        XCTAssertTrue(d.waitForExistence(timeout: 12), "这周没有还没练的\(name)", line: line); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap(); slide()
+    }
+    private func counted() { let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1) }
+    private func begins(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
+    func testK_Smart() {
+        open(); start("臀腿"); see("组做完了"); counted()
+        // 改成 60 公斤，热身就出来了
+        let kg = app.descendants(matching: .any).matching(NSPredicate(format: "label == '20 公斤'")).firstMatch; XCTAssertTrue(kg.waitForExistence(timeout: 8)); kg.tap()
+        let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.typeText("60"); go("好了"); see("热身第 1 组"); see("接着 30 公斤 5 次"); snap("80-热身")
+        go("热身第 1 组做完了"); allow(); see("热身第 1 组好了"); snap("81-热身歇着"); go("不歇了"); see("热身第 2 组"); go("跳过热身"); see("热身做完了，1 组"); go("第 1 组做完了"); see("第 1 组记好了"); go("不歇了")
+        // 被占了，换一个：做过的那组留着
+        press("器械被占了"); see("做过的 1 组留着"); snap("82-换动作"); begins("换成").tap(); usleep(900_000); see("第 2 个动作"); snap("83-换好了")
+        // 练到这里，剩下的下次先补
+        go("完成"); go("练到这里，记下来"); see("好了"); go("好了")
+        go("计划"); start("胸肩"); see("没练到。先补上吗"); snap("84-先补"); go("先补上"); see("组做完了"); counted(); see("第 1 个动作"); snap("85-补在前面"); go(begins("第 1 组做完了").exists ? "第 1 组做完了" : "跳过热身"); if begins("第 1 组做完了").exists { go("第 1 组做完了") }
+        // 忘了点结束：四十几分钟后打开会问，再久就自己收工
+        app.terminate(); app.launchArguments = ["-sgLater", "47"]; open(); see("还在练吗"); snap("86-还在练吗"); go("接着练"); see("第 1 个动作")
+        app.terminate(); app.launchArguments = ["-sgLater", "160"]; open(); see("忘了点结束"); snap("87-自己收工"); go("接着练"); see("第 1 个动作"); snap("88-接着练"); app.launchArguments = []
     }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
     func testH_Gear() {

@@ -2,7 +2,7 @@ import Foundation
 
 // 手机给手表的
 struct WristData: Codable, Equatable {
-    struct Lift: Codable, Equatable, Identifiable { var id: String, name: String; var sets: Int, reps: Int; var kg: Double; var done: Int; var seconds = false; var full: Bool { done >= sets } }
+    struct Lift: Codable, Equatable, Identifiable { var id: String, name: String; var sets: Int, reps: Int; var kg: Double; var done: Int; var seconds = false; var warm: String?; var full: Bool { done >= sets } }
     var snap = Snap()
     var lifts: [Lift] = []
     var train = false              // 正在练

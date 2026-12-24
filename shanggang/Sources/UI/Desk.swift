@@ -12,7 +12,7 @@ import AVFoundation
         job = Task { try? await Task.sleep(for: .seconds(0.5)); guard !Task.isCancelled else { return }; flush(s) }
     }
     static func flush(_ s: Store) {
-        let x = s.snap; x.write(); Bridge.push(s); WidgetCenter.shared.reloadAllTimelines(); Wrist.shared.send(s, x)
+        let x = s.snap; x.write(); Bridge.push(s); ForgetNotice.plan(s); WidgetCenter.shared.reloadAllTimelines(); Wrist.shared.send(s, x)
     }
     static func open(_ u: URL, _ nav: Nav) {
         nav.path = []
@@ -50,9 +50,9 @@ extension Store {
     static func train(_ s: Store) {
         guard let a = s.active, a.session.items.indices.contains(a.index), let e = s.ex(a.session.items[a.index].ex) else { end(); return }
         if a.pausedAt != nil { show(a.session.name, .init(title: "暂停了", sub: a.session.name, big: clockText(a.elapsed(Date())))); return }
-        let l = a.session.items[a.index], load = l.kg > 0 ? "\(Engine.num(l.kg)) 公斤，" : ""
-        if let u = a.restUntil, u > Date() { show(a.session.name, .init(title: "歇一会儿", sub: l.full ? "\(e.name)做完了" : "下一组：\(e.name) \(load)\(l.doing) \(e.seconds ? "秒" : "次")", from: u.addingTimeInterval(-a.restTotal), until: u)) }
-        else { show(a.session.name, .init(title: e.name, sub: "\(load)\(l.doing) \(e.seconds ? "秒" : "次")", big: "\(min(l.done.count + 1, max(l.sets, 1)))/\(l.sets)")) }
+        let l = a.session.items[a.index], w = l.warmNow, load = (w?.kg ?? l.kg) > 0 ? "\(w == nil ? "" : "热身 ")\(Engine.num(w?.kg ?? l.kg)) 公斤，" : ""
+        if let u = a.restUntil, u > Date() { show(a.session.name, .init(title: "歇一会儿", sub: l.full ? "\(e.name)做完了" : "下一组：\(e.name) \(load)\(w?.reps ?? l.doing) \(e.seconds ? "秒" : "次")", from: u.addingTimeInterval(-a.restTotal), until: u)) }
+        else { show(a.session.name, .init(title: e.name, sub: "\(load)\(w?.reps ?? l.doing) \(e.seconds ? "秒" : "次")", big: w != nil ? "\(l.warmDone + 1)/\(l.warm?.count ?? 1)" : "\(min(l.done.count + 1, max(l.sets, 1)))/\(l.sets)")) }
     }
     static func cardio(_ s: Store, km: Double) {
         guard let a = s.data.cardio else { end(); return }

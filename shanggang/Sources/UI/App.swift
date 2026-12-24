@@ -13,6 +13,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
     var cardio = false
     var planTab = PlanTab.week
     var finished: Session?
+    var asking = false                  // 很久没动静，正在问「还在练吗」
 }
 
 @main struct ShanggangApp: App {
@@ -30,6 +31,9 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
         } else {
             let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             let s = Store(file: dir.appendingPathComponent("上杠.json"))
+            #if DEBUG
+            if let i = a.firstIndex(of: "-sgLater"), i + 1 < a.count, let m = Double(a[i + 1]) { s.clock = { Date().addingTimeInterval(m * 60) } }     // 测试用：假装过了几分钟
+            #endif
             s.changed = { [weak s] in Task { @MainActor in if let s { Desk.changed(s) } } }
             _store = State(initialValue: s); Store.shared = s
         }
@@ -90,9 +94,11 @@ struct Root: View {
         }
         .fullScreenCover(isPresented: $nav.training) { TrainingPage() }
         .onAppear(perform: jump)
+        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if phase == .active { quiet() } } }
         .onOpenURL { if !Bridge.take($0, store) { Desk.open($0, nav) } }
         // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
         .onChange(of: phase, initial: true) { _, p in
+            if p == .active { quiet() }
             guard p != .inactive else { return }
             Notices.sync(store)
             if !ProcessInfo.processInfo.arguments.contains("-sgDemo") { Wrist.shared.start(store); Bridge.pull(store); Desk.flush(store) }
@@ -100,6 +106,15 @@ struct Root: View {
                 let id = p == .background ? UIApplication.shared.beginBackgroundTask() : .invalid
                 Task { await Health.shared.sync(store); if id != .invalid { UIApplication.shared.endBackgroundTask(id) } }
             }
+        }
+    }
+    // 忘了点结束：到时间就问，再过五分钟没人理就自己收工
+    private func quiet() {
+        guard !ProcessInfo.processInfo.arguments.contains("-sgDemo") else { return }
+        switch store.idle {
+        case .no: if nav.asking { withAnimation { nav.asking = false } }
+        case .ask: if !nav.asking { Feel.restOver(store.data.settings); withAnimation { nav.asking = true } }
+        case .over: withAnimation { nav.asking = false; _ = store.autoEnd() }; RestNotice.cancel(); Live.end()
         }
     }
     // 截图时直接跳到某一页
@@ -151,15 +166,25 @@ struct Root: View {
         case "rest": store.set(nil, on: store.clock())
         case "library": nav.path = [.library]
         case "exercise": nav.path = [.library, .exercise("squat")]
-        case "recovery", "flesh": nav.path = [.recovery]
+        case "recovery", "flesh", "cold": nav.path = [.recovery]
         case "ai", "aidone": nav.path = [.aiPlan]
         case "settings": nav.path = [.settings]
         case "session": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]
-        case "rest": store.change { $0.week[2] = nil }
+        case "warm", "warmrest", "swap":
+            store.change { $0.settings.count = false }; store.start(t("legs")); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-94) }
+            if a[i + 1] == "warmrest" { store.logSet() }
+            if a[i + 1] == "swap" { store.skipWarm(); store.logSet(); store.endRest() }
+            nav.training = true
+        case "quiet", "forgot":
+            store.change { $0.settings.count = false; $0.settings.warm = false }; store.start(t("legs")); for _ in 0..<3 { store.logSet(); store.endRest() }
+            let go = store.clock; store.clock = { go().addingTimeInterval(46 * 60) }
+            if a[i + 1] == "quiet" { nav.asking = true; nav.training = true } else { store.autoEnd() }
+        case "left":
+            store.change { $0.settings.count = false }; store.start(t("legs")); for k in 0..<5 { store.go(k); store.logSet(work: true) }; store.finish(); store.set("push", on: store.clock()); nav.path = [.template("push")]
         case "count": store.start(t("legs")); nav.training = true
         case "train", "breath", "dumbbell", "bodyw", "finish", "record", "resume", "super", "fixset", "pausing":
             let id = a[i + 1] == "bodyw" ? "pull" : "legs"
-            store.change { $0.settings.count = false }
+            store.change { $0.settings.count = false; $0.settings.warm = false }
             store.start(t(id))
             store.edit { $0.session.start = $0.session.start.addingTimeInterval(-754) }
             if a[i + 1] == "breath" { store.logSet(); store.logSet(); store.endRest(); store.logSet() }

@@ -65,6 +65,8 @@ struct ExLog: Codable, Identifiable, Hashable {
     var later: [Int: SetPlan]? // 后面哪一组单独改过：第几组 → 多重、几次
     var link: Bool?            // 和下一个动作连着做
     var memo: String?          // 备注
+    var warm: [SetPlan]?       // 热身：几组轻的，不算成绩
+    var warmed: [Date]?        // 热身做完了几组、什么时候
     // 第 i 组（从 0 数）打算做的
     func plan(_ i: Int) -> SetPlan { later?[i] ?? SetPlan(kg: kg, reps: doing) }
     var top: Double { done.map(\.kg).max() ?? 0 }
@@ -139,6 +141,7 @@ struct Session: Codable, Identifiable, Hashable {
     var sent: Bool?            // 已经写进 Apple 健康
     var paused: Double?        // 中间暂停了多少秒
     var hr: Double?            // 平均心率
+    var left: [PlanItem]?      // 排了但是没练到的动作
     var minutes: Int { max(1, Int(((end.timeIntervalSince(start) - (paused ?? 0)) / 60).rounded())) }
     var setCount: Int { items.reduce(0) { $0 + $1.done.count } }
 }
@@ -150,6 +153,7 @@ struct Active: Codable, Hashable {
     var restTotal: Double = 90
     var restAfter = 0          // 刚做完第几组
     var pausedAt: Date?
+    var awake: Date?           // 问「还在练吗」的时候点了接着练
     func elapsed(_ now: Date) -> Double { max(0, (pausedAt ?? now).timeIntervalSince(session.start) - (session.paused ?? 0)) }
 }
 
@@ -167,6 +171,8 @@ struct Settings: Codable, Hashable {
     var nod = false                // AirPods 点头记组
     var count = true               // 开始前倒数 3、2、1
     var belt: String?              // 连过的蓝牙心率设备
+    var warm = true                // 大重量以前先排热身
+    var forget = 45                // 多少分钟没动静就问，0 是不问
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), z = Settings()
@@ -183,6 +189,8 @@ struct Settings: Codable, Hashable {
         nod = try c.decodeIfPresent(Bool.self, forKey: .nod) ?? z.nod
         count = try c.decodeIfPresent(Bool.self, forKey: .count) ?? z.count
         belt = try c.decodeIfPresent(String.self, forKey: .belt)
+        warm = try c.decodeIfPresent(Bool.self, forKey: .warm) ?? z.warm
+        forget = try c.decodeIfPresent(Int.self, forKey: .forget) ?? z.forget
     }
 }
 
@@ -221,6 +229,8 @@ struct AppData: Codable {
     var gone: [UUID] = []                   // 删掉过的手表训练，不再加回来
     var link: FromFanpiao?                  // 饭票给的
     var dropped: [String: Double] = [:]     // 删掉的体重、心情，别从饭票那边又回来
+    var forgot: Forgot?                     // 忘了点结束，自己收工的那次
+    var leftSeen: UUID?                     // 哪次训练剩下的动作已经问过了
     static let allWidgets = ["coach", "streak", "muscle", "fanpiao", "sleep", "hours", "load", "rings"]
     init() {}
     // 以后加新东西，老版本存的数据也要读得出来：没有的就用默认值，有但是坏的才报错
@@ -260,6 +270,8 @@ struct AppData: Codable {
         gone = try c.decodeIfPresent([UUID].self, forKey: .gone) ?? []
         link = try c.decodeIfPresent(FromFanpiao.self, forKey: .link)
         dropped = try c.decodeIfPresent([String: Double].self, forKey: .dropped) ?? [:]
+        forgot = try c.decodeIfPresent(Forgot.self, forKey: .forgot)
+        leftSeen = try c.decodeIfPresent(UUID.self, forKey: .leftSeen)
         // 1.4 拿掉了吃喝的小组件：老数据里有的去掉，原来全是默认的就换成新的默认
         if widgets.contains(where: { ["left", "water", "caffeine", "receipt", "supp"].contains($0) }) {
             let keep = widgets.filter { !["left", "water", "caffeine", "receipt", "supp"].contains($0) }

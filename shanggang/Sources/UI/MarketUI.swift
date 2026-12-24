@@ -126,6 +126,7 @@ struct MarketView: View {
 }
 struct SinglePage: View {
     var id: String
+    @State private var want: Template?
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
     var body: some View {
@@ -138,7 +139,7 @@ struct SinglePage: View {
         } bottom: {
             HStack(spacing: 12) {
                 BigButton(title: has ? "已经加了" : "加入我的训练", main: false) { if !has { Feel.tap(store.data.settings); store.add(store.mine(s)) } }.frame(maxWidth: 170)
-                BigButton(title: store.active == nil ? "直接开始" : "先接着练") { Feel.tap(store.data.settings); if store.active == nil { store.start(store.mine(s)) }; nav.training = true }
+                BigButton(title: store.active == nil ? "直接开始" : "先接着练") { Feel.tap(store.data.settings); if store.active == nil { want = store.mine(s) } else { nav.training = true } }.starter($want)
             }
         }
     }

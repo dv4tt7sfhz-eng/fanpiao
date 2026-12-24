@@ -105,27 +105,29 @@ enum Planned: Hashable {
     var active: Active? { data.active }
     // 上一次练这个动作的记录
     func last(_ id: String) -> ExLog? { data.sessions.last { $0.items.contains { $0.ex == id && !$0.done.isEmpty } }?.items.last { $0.ex == id && !$0.done.isEmpty } }
-    private func fresh(_ id: String, sets: Int, reps: Int, rest: Int, link: Bool? = nil) -> ExLog {
+    func fresh(_ id: String, sets: Int, reps: Int, rest: Int, link: Bool? = nil) -> ExLog {
         var l = ExLog(ex: id, sets: sets, reps: reps, rest: rest, kg: kg(id), doing: reps, link: link)
         if let e = ex(id), let w = Engine.wave(last(id), e, sets: sets, reps: reps) { l.kg = w[0].kg; l.doing = w[0].reps; l.later = Dictionary(uniqueKeysWithValues: w.enumerated().dropFirst().map { ($0.offset, $0.element) }) }
         return l
     }
-    func start(_ t: Template) {
+    // lead：上次没练到、今天先补上的
+    func start(_ t: Template, lead: [PlanItem] = []) {
         let now = clock()
-        let logs = items(t).map { fresh($0.ex, sets: $0.sets, reps: $0.reps, rest: $0.rest, link: $0.link) }
+        var logs = (lead + items(t)).map { fresh($0.ex, sets: $0.sets, reps: $0.reps, rest: $0.rest, link: $0.link) }
+        for i in logs.indices { logs[i].warm = warms(logs, i) }
         change { $0.active = Active(session: Session(name: t.name, look: t.look, template: t.id, start: now, end: now, items: logs)) }
     }
     func edit(_ f: (inout Active) -> Void) { change { if $0.active != nil { f(&$0.active!) } } }
     func addToActive(_ ids: [String]) {
         let new = ids.compactMap { id in ex(id).map { fresh(id, sets: 3, reps: $0.seconds ? 30 : 10, rest: 60) } }
         // 插在现在这个动作后面；正好在超级组中间的话，插到这一组后面
-        edit { a in let end = Self.group(a.session.items, a.index).upperBound; a.session.items.insert(contentsOf: new, at: min(end + 1, a.session.items.count)) }
+        edit { a in let end = Self.group(a.session.items, a.index).upperBound; a.session.items.insert(contentsOf: new, at: min(end + 1, a.session.items.count)); for i in a.session.items.indices where new.contains(where: { $0.id == a.session.items[i].id }) { a.session.items[i].warm = self.warms(a.session.items, i) } }
     }
     // 换成别的动作：组数、休息跟着原来的，做过的组留着就不能换
     func swap(_ i: Int, _ id: String) {
         guard let a = data.active, a.session.items.indices.contains(i), a.session.items[i].done.isEmpty, let e = ex(id) else { return }
         let o = a.session.items[i], x = fresh(id, sets: o.sets, reps: e.seconds ? 30 : (ex(o.ex)?.seconds == true ? 10 : o.reps), rest: o.rest, link: o.link)
-        edit { $0.session.items[i] = x }
+        edit { $0.session.items[i] = x; $0.session.items[i].warm = self.warms($0.session.items, i); $0.restUntil = nil }
     }
     func removeFromActive(_ i: Int) {
         edit { a in
@@ -150,15 +152,24 @@ enum Planned: Hashable {
         edit { a in
             var l = a.session.items[a.index]
             if i < l.done.count { var p = SetPlan(kg: l.done[i].kg, reps: l.done[i].reps); f(&p); l.done[i].kg = max(0, p.kg); l.done[i].reps = max(1, p.reps) }
-            else if i == l.done.count { var p = SetPlan(kg: l.kg, reps: l.doing); f(&p); l.kg = max(0, p.kg); l.doing = max(1, p.reps); l.later?[i] = nil }
+            else if i == l.done.count { var p = SetPlan(kg: l.kg, reps: l.doing); f(&p); let was = l.kg; l.kg = max(0, p.kg); l.doing = max(1, p.reps); l.later?[i] = nil; if i == 0, l.kg != was { var xs = a.session.items; xs[a.index] = l; l.warm = self.rewarm(xs, a.index) } }
             else { var p = l.plan(i); f(&p); l.later = (l.later ?? [:]).merging([i: SetPlan(kg: max(0, p.kg), reps: max(1, p.reps))]) { $1 } }
             a.session.items[a.index] = l
         }
     }
-    // 记一组。返回 true 表示要歇
-    @discardableResult func logSet() -> Bool {
+    // 记一组。返回 true 表示要歇。热身还没做完，就先记热身；work 是跳过热身，直接记正式的（手表上记的都是正式的）
+    @discardableResult func logSet(work: Bool = false) -> Bool {
         guard let a = data.active, a.session.items.indices.contains(a.index) else { return false }
         let now = clock()
+        if !work, a.session.items[a.index].warmNow != nil {
+            edit { a in
+                var l = a.session.items[a.index]; l.warmed = (l.warmed ?? []) + [now]
+                a.session.items[a.index] = l; a.session.end = now; a.restAfter = 0
+                a.restTotal = Double(max(15, min(l.rest, l.warmNow == nil ? 60 : 40))); a.restUntil = now.addingTimeInterval(a.restTotal)
+            }
+            return true
+        }
+        if a.session.items[a.index].warmNow != nil { skipWarm() }
         var rest = false
         edit { a in
             let i = a.index
@@ -191,7 +202,9 @@ enum Planned: Hashable {
     }
     // 刚记的那组不算，撤回来
     @discardableResult func undoSet() -> Bool {
-        guard let a = data.active, let i = a.session.items.indices.filter({ !a.session.items[$0].done.isEmpty }).max(by: { a.session.items[$0].done.last!.at < a.session.items[$1].done.last!.at }) else { return false }
+        func at(_ l: ExLog) -> Date? { [l.done.last?.at, l.warmed?.last].compactMap { $0 }.max() }
+        guard let a = data.active, let i = a.session.items.indices.filter({ at(a.session.items[$0]) != nil }).max(by: { at(a.session.items[$0])! < at(a.session.items[$1])! }) else { return false }
+        if a.session.items[i].done.isEmpty { edit { a in var w = a.session.items[i].warmed ?? []; w.removeLast(); a.session.items[i].warmed = w.isEmpty ? nil : w; a.index = i; a.restUntil = nil }; return true }
         edit { a in
             var l = a.session.items[i]; let r = l.done.removeLast()
             if l.kg != r.kg || l.doing != r.reps { l.later = (l.later ?? [:]).merging([l.done.count + 1: SetPlan(kg: l.kg, reps: l.doing)]) { x, _ in x } }
@@ -212,10 +225,10 @@ enum Planned: Hashable {
 
     // 练完：存下来，算纪录，算下次用多重
     @discardableResult func finish(hr: Double? = nil) -> Session? {
-        if data.active?.pausedAt != nil { unpause() }
-        guard let a = data.active else { return nil }
+        guard let a = data.active else { return nil }       // 暂停着就收工：这段暂停在最后一组后面，本来就不算
         var s = a.session; s.hr = hr
-        for k in s.items.indices { s.items[k].later = nil }
+        for k in s.items.indices { s.items[k].later = nil; s.items[k].warm = nil; s.items[k].warmed = nil }
+        let left = s.items.filter { $0.done.isEmpty }.map { PlanItem(ex: $0.ex, sets: $0.sets, reps: $0.reps, rest: $0.rest) }; s.left = left.isEmpty ? nil : left
         s.items = s.items.filter { !$0.done.isEmpty }
         guard !s.items.isEmpty else { cancel(); return nil }
         s.end = s.items.flatMap(\.done).map(\.at).max() ?? clock()
@@ -225,7 +238,7 @@ enum Planned: Hashable {
                 guard let e = self.ex(l.ex), let p = Engine.progress(l, e, fails: d.fails[l.ex] ?? 0, bar: d.settings.bar) else { continue }
                 d.next[l.ex] = p.kg; d.fails[l.ex] = p.fails; d.note[l.ex] = p.note
             }
-            d.sessions.append(s); d.active = nil
+            d.sessions.append(s); d.active = nil; d.forgot = nil
         }
         return s
     }
@@ -236,16 +249,17 @@ enum Planned: Hashable {
     func removeSession(_ id: UUID) { change { x in if x.sessions.contains(where: { $0.id == id && $0.from != nil }) { x.gone.append(id) }; x.sessions.removeAll { $0.id == id } } }
 
     // MARK: 恢复
-    var recovery: [Muscle: Engine.Rest] { Engine.recovery(data.sessions, now: clock(), ex) }
+    var recovery: [Muscle: Engine.Rest] { Engine.recovery(heal) }
     // 今天适合练哪套
     var fit: (t: Template?, tired: [Muscle]) {
         let r = recovery
         let tired = Muscle.allCases.filter { (r[$0]?.days ?? 0) > 0 }
+        let sore = Set(heal.filter { $0.days > 0 }.map(\.flesh))
         func ok(_ t: Template) -> Bool {
-            var c: [Muscle: Int] = [:]
-            for i in items(t) { for m in ex(i.ex)?.main ?? [] { c[m, default: 0] += i.sets } }
+            var c: [Flesh: Int] = [:]
+            for i in items(t) { for m in ex(i.ex).map({ Catalog.flesh($0).main }) ?? [] { c[m, default: 0] += i.sets } }
             let top = c.values.max() ?? 0
-            return !c.contains { $0.value * 2 >= top && tired.contains($0.key) }
+            return !c.contains { $0.value * 2 >= top && sore.contains($0.key) }
         }
         if case .t(let t)? = todayPlan, ok(t) { return (t, tired) }
         return (upcoming(6).compactMap { if case .t(let t) = $0.p { return t }; return nil }.first(where: ok) ?? data.templates.first(where: ok), tired)

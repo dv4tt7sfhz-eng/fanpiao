@@ -12,6 +12,7 @@ struct TemplatePage: View {
     @State private var adding = false
     @State private var remove = false
     @State private var swap = false
+    @State private var want: Template?
     @State private var watch = Wrist.shared
     // 点在哪里：照片按 390 宽算
     private struct Spot { var m: Muscle; var dot: CGPoint }
@@ -38,6 +39,7 @@ struct TemplatePage: View {
         }
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
         .sheet(item: $pick) { i in ItemSheet(item: i, saved: t.items.contains { $0.id == i.id && $0.ex == i.ex }, next: t.items.firstIndex { $0.id == i.id }.flatMap { k in t.items.indices.contains(k + 1) ? store.ex(t.items[k + 1].ex)?.name : nil }) { n in change { x in if let k = x.items.firstIndex(where: { $0.id == n.id }) { x.items[k] = n } } } }
+        .starter($want)
         .sheet(isPresented: $adding) { PickSheet { xs in change { x in for e in xs { x.items.append(PlanItem(ex: e.id, sets: 3, reps: e.seconds ? 30 : 10, rest: 60)) } } } }
         .confirmationDialog("删掉「\(t.name)」？练过的记录还在。", isPresented: $remove, titleVisibility: .visible) {
             Button("删掉", role: .destructive) { store.change { d in d.templates.removeAll { $0.id == id }; d.week = d.week.map { $0 == id ? nil : $0 }; d.dates = d.dates.filter { $0.value != id } }; dismiss() }
@@ -74,7 +76,7 @@ struct TemplatePage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !xs.isEmpty {
                 Group {
-                    if store.active == nil { SlideStart { store.start(t); nav.training = true } }
+                    if store.active == nil { SlideStart { want = t } }
                     else { BigButton(title: "先接着练刚才那套") { Feel.tap(store.data.settings); nav.training = true } }
                 }.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
                     .background(LinearGradient(stops: [stop(0, 0), stop(0.9, 0.42), stop(1, 0.7)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())

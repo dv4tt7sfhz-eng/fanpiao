@@ -5,6 +5,7 @@ struct TodayPage: View {
     @Environment(Nav.self) private var nav
     @State private var picking = false
     @State private var drop = false
+    @State private var want: Template?
 
     private var done: Session? { store.todayDone }
     private var look: String { store.active?.session.look ?? store.data.cardio?.photo ?? done?.look ?? store.todayPlan?.look ?? "rest" }
@@ -23,6 +24,7 @@ struct TodayPage: View {
                     Text(date).font(.system(size: 17, weight: .medium))
                     Spacer()
                 }.frame(height: 44)
+                ForgotCard().padding(.top, 8).padding(.horizontal, -8)
                 Spacer(minLength: 20)
                 main
                 next.padding(.top, 26)
@@ -36,19 +38,20 @@ struct TodayPage: View {
             ForEach(store.data.templates.prefix(8)) { t in Button(t.name) { begin(t) } }
             Button("做有氧") { nav.path.append(.cardio) }
         }
+        .starter($want)
         .confirmationDialog("不要这次训练了？已经记的组也会没有。", isPresented: $drop, titleVisibility: .visible) {
             Button("不要了", role: .destructive) { store.cancel() }
             Button("留着", role: .cancel) {}
         }
     }
-    private func begin(_ t: Template) { Feel.tap(store.data.settings); store.start(t); nav.training = true }
+    private func begin(_ t: Template) { Feel.tap(store.data.settings); want = t }
 
     @ViewBuilder private var main: some View {
         if let a = store.active {
             title(a.session.name)
             line("练到一半，已经做了 \(a.session.setCount) 组")
-            line("接着做\(store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex)?.name ?? "下一个动作")")
-            BigButton(title: "接着练") { nav.training = true }.padding(.top, 20)
+            line(nav.asking ? "\(store.quiet) 分钟没动静了，还在练吗？过几分钟会自己结束" : "接着做\(store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex)?.name ?? "下一个动作")")
+            BigButton(title: "接着练") { if nav.asking { store.stay(); nav.asking = false }; nav.training = true }.padding(.top, 20)
             Button("不要这次训练了") { drop = true }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44)
         } else if let c = store.data.cardio {
             title(c.name)

@@ -2,7 +2,7 @@ import SwiftUI
 import MetalKit
 import simd
 
-// 肌肉人：一层磨砂玻璃一样的皮，累的肌肉从里面透出红光。
+// 肌肉人：一层磨砂玻璃一样的皮，累的肌肉从里面透出红光，很久没练的透蓝光。
 // 模型在 Resources/flesh.bin，改自 Ecorche / Z-Anatomy / BodyParts3D（CC BY-SA 4.0）
 final class FleshModel {
     static let shared: FleshModel? = Bundle.main.url(forResource: "flesh", withExtension: "bin").flatMap { try? Data(contentsOf: $0) }.flatMap(FleshModel.init)
@@ -37,6 +37,7 @@ final class FleshModel {
 
 struct FleshView: UIViewRepresentable {
     var tired: [Double]
+    var cold: Set<Flesh> = []                      // 很久没练的
     var sel: Flesh?
     var top: CGFloat, bottom: CGFloat              // 人站在上下多少之间
     var stage: FleshStage
@@ -44,13 +45,13 @@ struct FleshView: UIViewRepresentable {
     func makeCoordinator() -> FleshEye { FleshEye() }
     func makeUIView(context: Context) -> MTKView {
         let e = context.coordinator, v = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        e.stage = stage; stage.eye = e; e.pick = pick; e.band = (top, bottom); e.start(v, tired)
+        e.stage = stage; stage.eye = e; e.pick = pick; e.band = (top, bottom); e.start(v, tired, cold)
         return v
     }
     func updateUIView(_ v: MTKView, context: Context) {
         let e = context.coordinator; e.pick = pick
         if e.band.0 != top || e.band.1 != bottom { e.band = (top, bottom); e.wake() }
-        e.show(tired, sel)
+        e.show(tired, cold, sel)
     }
     static func dismantleUIView(_ v: MTKView, coordinator: FleshEye) { v.isPaused = true; v.delegate = nil }
 }
@@ -63,13 +64,13 @@ struct FleshView: UIViewRepresentable {
     private weak var view: MTKView?
     private var queue: MTLCommandQueue?, pipe: MTLRenderPipelineState?, depth: MTLDepthStencilState?
     private var pos: MTLBuffer?, nor: MTLBuffer?, ao: MTLBuffer?, idx: MTLBuffer?, mark: MTLBuffer?
-    private var tired: [Double] = [], sel: Flesh?, lit: Float = 0
+    private var tired: [Double] = [], cold: Set<Flesh> = [], sel: Flesh?, lit: Float = 0
     private var yaw: Float = -0.35, goal: Float?, spin: Float = 0, pitch: Float = 0, zoom: Float = 1, lift: Float = 0, held = false
     private var last = CACurrentMediaTime()
     private let far: Float = 5.2
     private var calm: Bool { UIAccessibility.isReduceMotionEnabled }
 
-    func start(_ v: MTKView, _ t: [Double]) {
+    func start(_ v: MTKView, _ t: [Double], _ c0: Set<Flesh>) {
         view = v; v.colorPixelFormat = .bgra8Unorm; v.depthStencilPixelFormat = .depth32Float; v.sampleCount = 4; v.clearColor = MTLClearColor(red: 5 / 255, green: 6 / 255, blue: 7 / 255, alpha: 1)
         v.isMultipleTouchEnabled = true; v.isAccessibilityElement = true; v.accessibilityLabel = "肌肉人"; v.accessibilityHint = "左右拖能转，点一块肉看恢复了多少"
         let a = UIPanGestureRecognizer(target: self, action: #selector(pan)), b = UIPinchGestureRecognizer(target: self, action: #selector(pinch)), c = UITapGestureRecognizer(target: self, action: #selector(tap))
@@ -89,17 +90,17 @@ struct FleshView: UIViewRepresentable {
         // 先转到最累的那一面，进来的时候转过去
         let worst = Flesh.allCases.max { t[$0.rawValue] < t[$1.rawValue] }, back = worst.map { t[$0.rawValue] > 0.05 && $0.back } ?? false
         face(back ? .pi + 0.4 : -0.35); if calm { yaw = goal ?? yaw } else { yaw = (goal ?? 0) - 1.5 }
-        show(t, nil); v.delegate = self; v.preferredFramesPerSecond = 60; wake()
+        show(t, c0, nil); v.delegate = self; v.preferredFramesPerSecond = 60; wake()
     }
     func wake() { last = CACurrentMediaTime(); view?.isPaused = false }
-    func show(_ t: [Double], _ s: Flesh?) {
-        guard t != tired || s != sel || mark == nil, let md = FleshModel.shared, let dev = view?.device else { return }
+    func show(_ t: [Double], _ c: Set<Flesh>, _ s: Flesh?) {
+        guard t != tired || c != cold || s != sel || mark == nil, let md = FleshModel.shared, let dev = view?.device else { return }
         if s != sel { lit = 0 }
-        tired = t; sel = s; var out = [SIMD2<Float>](repeating: .zero, count: md.n); let f = t.map(Float.init), k = UInt8(s?.rawValue ?? 255)
+        tired = t; cold = c; sel = s; var out = [Float](repeating: 0, count: md.n * 3); let f = t.map(Float.init), ice = Flesh.allCases.map { c.contains($0) ? Float(1) : 0 }, k = UInt8(s?.rawValue ?? 255)
         md.top.withUnsafeBufferPointer { a in md.part.withUnsafeBufferPointer { b in out.withUnsafeMutableBufferPointer { o in
-            for i in 0..<md.n { var x: Float = 0, y: Float = 0; for j in i * 3..<i * 3 + 3 { let w = Float(b[j]) / 255; x += w * f[Int(a[j])]; if a[j] == k { y = w } }; o[i] = SIMD2(x, y) }
+            for i in 0..<md.n { var x: Float = 0, y: Float = 0, z: Float = 0; for j in i * 3..<i * 3 + 3 { let w = Float(b[j]) / 255, g = Int(a[j]); if g < f.count { x += w * f[g]; z += w * ice[g] }; if a[j] == k { y = w } }; o[i * 3] = x; o[i * 3 + 1] = y; o[i * 3 + 2] = z }
         } } }
-        mark = dev.makeBuffer(bytes: out, length: md.n * 8); wake()
+        mark = dev.makeBuffer(bytes: out, length: md.n * 12); wake()
     }
     // 转到某个角度，走近的那一边
     func face(_ a: Float) { let two = Float.pi * 2; goal = a + ((yaw - a) / two).rounded() * two; spin = 0; zoom = 1; lift = 0; wake() }
@@ -203,14 +204,14 @@ struct FleshView: UIViewRepresentable {
     #include <metal_stdlib>
     using namespace metal;
     struct Uni { float4x4 mvp, rot; float4 eye; };
-    struct VO { float4 at [[position]]; float3 n, v, p, a; };
-    vertex VO vs(uint i [[vertex_id]], const device packed_float3 *pos [[buffer(0)]], const device packed_char3 *nor [[buffer(1)]], const device uchar *ao [[buffer(2)]], const device float2 *mark [[buffer(3)]], constant Uni &u [[buffer(4)]]) {
+    struct VO { float4 at [[position]]; float3 n, v, p; float4 a; };
+    vertex VO vs(uint i [[vertex_id]], const device packed_float3 *pos [[buffer(0)]], const device packed_char3 *nor [[buffer(1)]], const device uchar *ao [[buffer(2)]], const device packed_float3 *mark [[buffer(3)]], constant Uni &u [[buffer(4)]]) {
         VO o; float3 q = (u.rot * float4(float3(pos[i]) - float3(0, 0.86, 0), 1)).xyz;
-        o.n = (u.rot * float4(float3(char3(nor[i])) / 127.0, 0)).xyz; o.p = q; o.v = u.eye.xyz - q; o.a = float3(mark[i], float(ao[i]) / 255.0); o.at = u.mvp * float4(q, 1); return o;
+        o.n = (u.rot * float4(float3(char3(nor[i])) / 127.0, 0)).xyz; o.p = q; o.v = u.eye.xyz - q; o.a = float4(float3(mark[i]), float(ao[i]) / 255.0); o.at = u.mvp * float4(q, 1); return o;
     }
     static float wrap(float d, float w) { return saturate((d + w) / (1 + w)); }
     fragment float4 fs(VO i [[stage_in]], constant Uni &u [[buffer(0)]]) {
-        float3 n = normalize(i.n), v = normalize(i.v); float nv = saturate(dot(n, v)), t = saturate(i.a.x), s = i.a.y, ao = mix(0.42, 1.0, smoothstep(0.25, 1.0, i.a.z)), sel = u.eye.w;
+        float3 n = normalize(i.n), v = normalize(i.v); float nv = saturate(dot(n, v)), t = saturate(i.a.x), s = i.a.y, ao = mix(0.42, 1.0, smoothstep(0.25, 1.0, i.a.w)), ice = saturate(i.a.z), sel = u.eye.w;
         float3 k = normalize(float3(-0.55, 0.75, 0.75)), f = normalize(float3(0.75, 0.1, 0.6)), b = normalize(float3(0.8, 0.35, -0.75)), c = normalize(float3(-0.8, 0.25, -0.7));
         // 磨砂玻璃：中间暗一点，边上亮
         float3 body = mix(float3(0.125, 0.146, 0.150), float3(0.42, 0.475, 0.478), pow(1 - nv, 1.15));
@@ -223,6 +224,9 @@ struct FleshView: UIViewRepresentable {
         float g = smoothstep(0.0, 1.0, t);
         float3 red = float3(0.93, 0.075, 0.055) * (0.58 + 0.40 * lit * ao) + float3(0.55, 0.10, 0.08) * nv * nv * g + sp * 0.7 + rim * float3(0.8, 0.42, 0.40), pink = col * float3(1.25, 0.80, 0.79) + float3(0.05, 0, 0);
         col = mix(mix(col, pink, smoothstep(0.0, 0.35, t)), red, smoothstep(0.18, 0.92, t));
+        // 很久没练：透蓝光，比别处更透
+        float3 blue = col * float3(0.42, 0.74, 1.18) + float3(0.012, 0.05, 0.115) * (0.5 + 0.5 * nv) + rim * float3(0.05, 0.16, 0.34);
+        col = mix(col, blue, smoothstep(0.15, 0.85, ice) * 0.92);
         // 点中的那块：亮一点，边上一圈细白线
         float w = fwidth(s) * 1.1 + 0.0005, e = (1 - smoothstep(w * 0.6, w * 1.6, abs(s - 0.5))) * 0.85;
         col += sel * smoothstep(0.35, 0.65, s) * (0.05 + 0.10 * nv) * float3(1.0, 0.98, 0.95); col = mix(col, float3(0.97, 0.97, 0.94), sel * e * 0.92);
@@ -238,6 +242,7 @@ func heat(_ tired: Double) -> Color {
     return Color(.sRGB, red: 1, green: 0.29, blue: 0.26)
 }
 
+let iceBlue = Color(.sRGB, red: 0.49, green: 0.69, blue: 0.90)       // 很久没练，和身上的蓝一样
 // 肌肉恢复：点哪块肉，就看哪块
 struct RecoveryPage: View {
     @Environment(Store.self) private var store
@@ -245,77 +250,82 @@ struct RecoveryPage: View {
     @State private var stage = FleshStage()
     @State private var sel: Flesh?
     var body: some View {
-        let hs = store.heal, fit = store.fit
+        let hs = store.heal, fit = store.fit, old = store.stale, cold = Set(old.map(\.flesh))
         GeometryReader { g in
             let safe = g.safeAreaInsets, w = g.size.width, h = g.size.height + safe.top + safe.bottom, foot = max(14, safe.bottom), card: CGFloat = 196
             ZStack(alignment: .topLeading) {
-                FleshView(tired: hs.map(\.tired), sel: sel, top: safe.top + 60, bottom: h - foot - card - 40, stage: stage) { f in Feel.tick(store.data.settings); withAnimation(.snappy) { sel = f == sel ? nil : f } }
+                FleshView(tired: hs.map(\.tired), cold: cold, sel: sel, top: safe.top + 60, bottom: h - foot - card - 40, stage: stage) { f in Feel.tick(store.data.settings); withAnimation(.snappy) { sel = f == sel ? nil : f } }
                 LinearGradient(colors: [Color.ink.opacity(0), Color.ink], startPoint: .top, endPoint: .bottom).frame(width: w, height: 150).position(x: w / 2, y: h - foot - card - 5).allowsHitTesting(false)
-                if let sel, let d = stage.dot { leash(hs[sel.rawValue], d, w).allowsHitTesting(false) }
+                if let sel, let d = stage.dot { leash(hs[sel.rawValue], cold.contains(sel), d, w).allowsHitTesting(false) }
                 VStack(spacing: 0) {
                     HStack(spacing: 13) {
                         BackButton().glass(Circle()); Text("肌肉恢复").font(.hei(25)); Spacer(minLength: 4)
                         HStack(spacing: 0) { side("正面", false); side("背面", true) }.padding(3).glass(Capsule())
                     }
                     Spacer(minLength: 0)
-                    HStack(spacing: 10) { Text("还很累"); Capsule().fill(LinearGradient(colors: [heat(1), heat(0.6), heat(0.3), heat(0)], startPoint: .leading, endPoint: .trailing)).frame(height: 6); Text("歇好了") }.font(.system(size: 13)).foregroundStyle(Color.mute).padding(.bottom, 12).accessibilityHidden(true)
+                    HStack(spacing: 10) { Text("还很累"); Capsule().fill(LinearGradient(colors: [heat(1), heat(0.6), heat(0.3), heat(0)], startPoint: .leading, endPoint: .trailing)).frame(height: 6); Text("歇好了"); if !old.isEmpty { Circle().fill(iceBlue).frame(width: 9, height: 9).padding(.leading, 6); Text("很久没练") } }.font(.system(size: 13)).foregroundStyle(Color.mute).padding(.bottom, 12).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
-                        Group { if let sel { one(hs[sel.rawValue]) } else { summary(hs, fit) } }.frame(height: 84, alignment: .top).padding(.horizontal, 18)
-                        chips(hs)
+                        Group { if let sel { one(hs[sel.rawValue], cold.contains(sel)) } else { summary(hs, fit, old) } }.frame(height: 90, alignment: .top).padding(.horizontal, 18)
+                        chips(hs, old)
                     }.padding(.top, 16).frame(height: card, alignment: .top).glass(RoundedRectangle(cornerRadius: 26))
                 }.padding(.horizontal, 18).padding(.top, safe.top + 4).padding(.bottom, foot).frame(width: w, height: h)
             }.frame(width: w, height: h).ignoresSafeArea()
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-        .onAppear { if arg("flesh") { sel = .lat; stage.look(at: .lat) } }
+        .onAppear { if arg("flesh") { sel = .lat; stage.look(at: .lat) }; if arg("cold"), let f = store.stale.first?.flesh { sel = f; stage.look(at: f) } }
     }
     private func side(_ t: String, _ b: Bool) -> some View {
         Button { Feel.tick(store.data.settings); stage.turn(back: b) } label: { Text(t).font(.system(size: 15, weight: .bold)).foregroundStyle(stage.back == b ? Color.ink : Color.chalk).padding(.horizontal, 14).frame(height: 38).background(stage.back == b ? Color.chalk : .clear, in: Capsule()).contentShape(Capsule()) }.buttonStyle(Press()).accessibilityAddTraits(stage.back == b ? .isSelected : [])
     }
     // 照片上牵出来的名字
-    private func leash(_ x: Engine.Heal, _ d: CGPoint, _ w: CGFloat) -> some View {
+    private func leash(_ x: Engine.Heal, _ old: Bool, _ d: CGPoint, _ w: CGFloat) -> some View {
         let left = d.x < w / 2, y = max(132, d.y - 46), edge: CGFloat = left ? 88 : w - 88
         return ZStack(alignment: .topLeading) {
             Path { p in p.move(to: .init(x: edge, y: y)); p.addLine(to: d) }.stroke(Color.chalk, lineWidth: 1.3)
             Circle().fill(Color.chalk).frame(width: 9, height: 9).position(d)
-            VStack(alignment: left ? .leading : .trailing, spacing: -2) { Text(x.flesh.name).font(.system(size: 15, weight: .bold)); HStack(alignment: .firstTextBaseline, spacing: 1) { Text("\(x.percent)").font(.num(31)); Text("%").font(.num(17)) } }
+            VStack(alignment: left ? .leading : .trailing, spacing: -2) { Text(x.flesh.name).font(.system(size: 15, weight: .bold)); if old { Text(gap(x)).font(.system(size: 14, weight: .medium)).foregroundStyle(iceBlue).padding(.top, 5) } else { HStack(alignment: .firstTextBaseline, spacing: 1) { Text("\(x.percent)").font(.num(31)); Text("%").font(.num(17)) } } }
                 .fixedSize().frame(width: 70, alignment: left ? .leading : .trailing).position(x: left ? 18 + 35 : w - 18 - 35, y: y)
         }.accessibilityHidden(true)
     }
     private func rest(_ x: Engine.Heal) -> String { x.percent >= 100 ? "歇好了" : x.days == 0 ? "今天就好" : "再歇 \(x.days) 天" }
-    private func one(_ x: Engine.Heal) -> some View {
+    private func gap(_ x: Engine.Heal) -> String { x.last.map { "\($0) 天没练" } ?? "还没练过" }
+    private func one(_ x: Engine.Heal, _ old: Bool) -> some View {
         let when = x.last.map { $0 == 0 ? "今天" : $0 == 1 ? "昨天" : "\($0) 天前" }, by = x.by.prefix(3).map { store.ex($0)?.name ?? $0 }.joined(separator: "、")
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(x.flesh.name).font(.hei(27)); Text(rest(x)).font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft); Spacer(minLength: 2)
+                Text(x.flesh.name).font(.hei(27)); Text(old ? gap(x) : rest(x)).font(.system(size: 16, weight: .medium)).foregroundStyle(Color.soft); Spacer(minLength: 2)
                 HStack(alignment: .firstTextBaseline, spacing: 1) { Text("\(x.percent)").font(.num(36)).contentTransition(.numericText()); Text("%").font(.num(20)) }
             }.lineLimit(1)
-            Text(x.flesh.about + "。" + (when.map { "\($0)练过：\(by)" } ?? "最近没练过")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85)
-        }.accessibilityElement(children: .ignore).accessibilityLabel("\(x.flesh.name)恢复了 \(x.percent)%，\(rest(x))")
+            if old { let m = store.moves(for: x.flesh).prefix(3).map(\.name); Text(x.flesh.about + "。" + (m.isEmpty ? "动作库里还没有专门练它的动作。" : "想练它，可以做\(m.joined(separator: "、"))。")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85) }
+            else { Text(x.flesh.about + "。" + (when.map { "\($0)练过：\(by)" } ?? "最近没练过")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85) }
+        }.accessibilityElement(children: .ignore).accessibilityLabel("\(x.flesh.name)，\(x.flesh.about)，" + (old ? gap(x) : "恢复了 \(x.percent)%，\(rest(x))"))
     }
-    private func summary(_ hs: [Engine.Heal], _ fit: (t: Template?, tired: [Muscle])) -> some View {
+    private func summary(_ hs: [Engine.Heal], _ fit: (t: Template?, tired: [Muscle]), _ old: [Engine.Heal]) -> some View {
         let low = hs.filter { $0.percent < 70 }.sorted { $0.percent < $1.percent }.prefix(3).map(\.flesh.name)
         return HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(fit.t.map { "今天适合练\($0.name)" } ?? "今天适合歇着").font(.hei(24)).lineLimit(1).minimumScaleFactor(0.6)
-                Text((low.isEmpty ? "全身都歇得差不多了。" : low.joined(separator: "、") + "还累。") + "点一块肉看它，左右拖能转。身上还酸就多歇一天。").font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85)
+                Text((low.isEmpty ? "全身都歇得差不多了。" : low.joined(separator: "、") + "还累。") + (old.isEmpty ? "点一块肉看它，左右拖能转。" : old.prefix(2).map(\.flesh.name).joined(separator: "、") + "很久没练了。") + "身上还酸就多歇一天。").font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85)
             }
             Spacer(minLength: 0)
             if let t = fit.t { Button { nav.path.append(.template(t.id)) } label: { Text("看动作").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 15).frame(height: 40).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()).accessibilityLabel("看\(t.name)的动作") }
         }
     }
     // 十六块，最累的排前面
-    private func chips(_ hs: [Engine.Heal]) -> some View {
-        ScrollViewReader { sc in
+    // 很久没练的排在累的后面
+    private func chips(_ hs: [Engine.Heal], _ old: [Engine.Heal]) -> some View {
+        let cold = Set(old.map(\.flesh)), xs = hs.filter { $0.percent < 100 }.sorted { ($0.percent, $0.flesh.rawValue) < ($1.percent, $1.flesh.rawValue) } + old + hs.filter { $0.percent >= 100 && !cold.contains($0.flesh) }
+        return ScrollViewReader { sc in
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    ForEach(hs.sorted { ($0.percent, $0.flesh.rawValue) < ($1.percent, $1.flesh.rawValue) }, id: \.flesh) { x in
+                    ForEach(xs, id: \.flesh) { x in
+                        let ice = cold.contains(x.flesh)
                         Button { Feel.tick(store.data.settings); withAnimation(.snappy) { sel = x.flesh }; stage.look(at: x.flesh) } label: {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(x.flesh.name).font(.system(size: 13)).foregroundStyle(sel == x.flesh ? Color.chalk : Color.mute).fixedSize()
-                                HStack(alignment: .firstTextBaseline, spacing: 1) { Text("\(x.percent)").font(.num(24)); Text("%").font(.num(14)) }
-                                Capsule().fill(Color.white.opacity(0.15)).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(heat(x.tired)).frame(width: g.size.width * CGFloat(x.percent) / 100) } }.frame(height: 4)
+                                HStack(alignment: .firstTextBaseline, spacing: 1) { if ice { if let d = x.last { Text("\(d)").font(.num(24)); Text(" 天没练").font(.system(size: 12)) } else { Text("没练过").font(.system(size: 14, weight: .medium)).frame(height: 28) } } else { Text("\(x.percent)").font(.num(24)); Text("%").font(.num(14)) } }
+                                Capsule().fill(Color.white.opacity(0.15)).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(ice ? iceBlue : heat(x.tired)).frame(width: g.size.width * CGFloat(x.percent) / 100) } }.frame(height: 4)
                             }.frame(minWidth: 58, alignment: .leading).fixedSize(horizontal: true, vertical: false).padding(.horizontal, 9).padding(.vertical, 8).background(Color.white.opacity(sel == x.flesh ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 14)).contentShape(Rectangle())
-                        }.buttonStyle(Press()).id(x.flesh).accessibilityElement(children: .ignore).accessibilityLabel("\(x.flesh.name)，恢复了 \(x.percent)%，\(rest(x))").accessibilityAddTraits(sel == x.flesh ? [.isButton, .isSelected] : .isButton)
+                        }.buttonStyle(Press()).id(x.flesh).accessibilityElement(children: .ignore).accessibilityLabel(ice ? "\(x.flesh.name)，\(gap(x))" : "\(x.flesh.name)，恢复了 \(x.percent)%，\(rest(x))").accessibilityAddTraits(sel == x.flesh ? [.isButton, .isSelected] : .isButton)
                     }
                 }.padding(.horizontal, 9)
             }.scrollIndicators(.hidden).onChange(of: sel) { _, s in if let s { withAnimation(.snappy) { sc.scrollTo(s, anchor: .center) } } }

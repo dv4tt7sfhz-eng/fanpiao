@@ -23,8 +23,8 @@ import WatchConnectivity
     }
     // 正在练就给现在这一场，没在练就给今天安排的
     private func lifts(_ s: Store) -> [WristData.Lift] {
-        func one(_ id: String, _ sets: Int, _ reps: Int, _ kg: Double, _ done: Int) -> WristData.Lift? { s.ex(id).map { .init(id: id, name: $0.name, sets: sets, reps: reps, kg: kg, done: done, seconds: $0.seconds) } }
-        if let a = s.active { return a.session.items.compactMap { one($0.ex, $0.sets, $0.doing, $0.kg, $0.done.count) } }
+        func one(_ id: String, _ sets: Int, _ reps: Int, _ kg: Double, _ done: Int, _ warm: [SetPlan]? = nil) -> WristData.Lift? { s.ex(id).map { .init(id: id, name: $0.name, sets: sets, reps: reps, kg: kg, done: done, seconds: $0.seconds, warm: warm.map { "先热身 " + $0.map { "\(Engine.num($0.kg))×\($0.reps)" }.joined(separator: "，") }) } }
+        if let a = s.active { return a.session.items.compactMap { one($0.ex, $0.sets, $0.doing, $0.kg, $0.done.count, $0.warmNow == nil ? nil : Array(($0.warm ?? []).dropFirst($0.warmDone))) } }
         guard case .t(let t)? = s.todayPlan, s.todayDone == nil else { return [] }
         return s.items(t).compactMap { one($0.ex, $0.sets, $0.reps, s.kg($0.ex), 0) }
     }
@@ -36,7 +36,7 @@ import WatchConnectivity
             if s.active == nil, case .t(let t)? = s.todayPlan { s.start(t) }
             guard let a = s.active, let i = m.id.flatMap({ id in a.session.items.firstIndex { $0.ex == id } }) else { return }
             if a.index != i { s.go(i) }
-            s.edit { $0.session.items[i].kg = m.a; $0.session.items[i].doing = max(1, Int(m.b)) }; s.logSet()
+            s.edit { $0.session.items[i].kg = m.a; $0.session.items[i].doing = max(1, Int(m.b)) }; s.logSet(work: true)
         case "undo": s.undoSet()
         case "rest": s.afterRest()
         case "end": s.finish()

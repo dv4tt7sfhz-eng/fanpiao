@@ -171,6 +171,7 @@ struct LiftFace: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) { Text(l.kg == 0 ? "自重" : l.kg == l.kg.rounded() ? Look.n(l.kg) : String(format: "%.1f", l.kg)).font(l.kg == 0 ? Look.hei(34) : Look.num(60)).lineLimit(1).minimumScaleFactor(0.6); if l.kg > 0 { Text("公斤").font(.system(size: 14)).foregroundStyle(Look.mute) }; Spacer(); Text("\(l.reps) \(l.seconds ? "秒" : "次")").font(.system(size: 18, weight: .bold)) }
                 .focusable().digitalCrownRotation($turn, from: -1000, through: 1000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
                 .onChange(of: turn) { a, b in let k = b.rounded() - a.rounded(); if k != 0, l.kg > 0 { hand.edit { $0.kg = max(0, $0.kg + k * 2.5) } } }
+            if l.done == 0, let w = l.warm { Text(w).font(.system(size: 13)).foregroundStyle(Look.mute).lineLimit(1).minimumScaleFactor(0.7) }
             Spacer(minLength: 0)
             Button("第 \(l.done + 1) 组做完了") { withAnimation { hand.done() } }.buttonStyle(Bold())
         }

@@ -6,7 +6,10 @@ enum Flesh: Int, CaseIterable, Hashable, Identifiable {
     var id: Int { rawValue }
     var name: String { ["斜方肌", "肩膀", "胸", "背阔肌", "上背", "下背", "肚子", "侧腰", "二头", "三头", "小臂", "屁股", "大腿前面", "大腿后面", "大腿内侧", "小腿"][rawValue] }
     var about: String { ["脖子两边到肩膀", "手臂最上面那一圈", "胸口两大块", "腋下到腰，拉东西用", "两块肩胛骨中间", "腰后面两条", "肚子正面", "腰的两边", "上臂前面", "上臂后面", "手肘到手腕", "屁股", "膝盖上面，正面", "膝盖上面，背面", "两腿中间", "膝盖下面"][rawValue] }
-    var big: Bool { [.chest, .lat, .glute, .quad, .ham].contains(self) }          // 大块的，练多了要歇得更久
+    // 累的感觉少一半要几个小时：手臂、肩、肚子快，胸和背中等，腿、屁股、下背慢
+    var half: Double {
+        switch self { case .biceps, .triceps, .forearm, .shoulder, .abs, .side: 20; case .chest, .lat, .upback, .trap, .calf: 26; case .lowback, .glute, .quad, .ham, .inner: 31 }
+    }
     var back: Bool { [.trap, .lat, .upback, .lowback, .triceps, .glute, .ham, .calf].contains(self) }   // 从背面看得清楚
 }
 
@@ -49,29 +52,40 @@ extension Engine {
         var by: [String]            // 最近一次是哪几个动作练到的（动作的 id，跑步这些写名字）
         var tired: Double { Double(100 - percent) / 100 }
     }
-    // 练得越多，刚练完掉得越多、要歇得越久；然后随着时间一点一点回来
+    // 累是会慢慢变少的：每块肉过一段时间少一半，小块的快，大块的慢。
+    // 练了几组就有多累，一次超过 12 组不再往上加；顺带练到的算四成；感觉越拼命越累。剩不到 2 组半就算歇好了
+    static let fresh = 2.5
     static func heal(_ sessions: [Session], now: Date, _ find: (String) -> Exercise?) -> [Heal] {
-        Flesh.allCases.map { f in
-            var tired = 0.0, until = Date.distantPast, last: Session?, by: [(String, Double)] = []
-            for s in sessions where s.end <= now && now.timeIntervalSince(s.end) < 8 * 86400 {
-                var load = 0.0, from: [(String, Double)] = []
-                for l in s.items {
-                    guard let e = find(l.ex), !l.done.isEmpty else { continue }
-                    let m = Catalog.flesh(e), k = m.main.contains(f) ? 1 : m.also.contains(f) ? 0.5 : 0
-                    guard k > 0 else { continue }
-                    let v = Double(l.done.count) * k; load += v
-                    if let i = from.firstIndex(where: { $0.0 == l.ex }) { from[i].1 += v } else { from.append((l.ex, v)) }
-                }
-                if let r = s.run, Catalog.flesh(r.type).contains(f) { let v: Double = r.type == .walk ? 1 : r.km >= 10 || r.minutes >= 75 ? 8 : r.km >= 5 || r.minutes >= 40 ? 3 : 1.5; load += v; from.append((s.name, v)) }
-                guard load >= 1 else { continue }
-                let h: Double = load >= 12 && f.big ? 72 : load >= 3 ? 48 : 24, drop = min(0.95, 0.25 + load * 0.07), left = 1 - now.timeIntervalSince(s.end) / (h * 3600)
-                if left > 0 { tired = 1 - (1 - tired) * (1 - drop * left) }
-                until = max(until, s.end.addingTimeInterval(h * 3600))
-                if last == nil || s.end > last!.end { last = s; by = from }
+        var tired = [Double](repeating: 0, count: Flesh.allCases.count), last = [Session?](repeating: nil, count: tired.count), by = [[(String, Double)]](repeating: [], count: tired.count)
+        for s in sessions where s.end <= now {
+            var from = [[(String, Double)]](repeating: [], count: tired.count)
+            func add(_ f: Flesh, _ id: String, _ v: Double) { if let i = from[f.rawValue].firstIndex(where: { $0.0 == id }) { from[f.rawValue][i].1 += v } else { from[f.rawValue].append((id, v)) } }
+            for l in s.items where !l.done.isEmpty {
+                guard let e = find(l.ex) else { continue }
+                let m = Catalog.flesh(e), n = Double(l.done.count)
+                for f in m.main { add(f, l.ex, n) }; for f in m.also where !m.main.contains(f) { add(f, l.ex, n * 0.4) }
             }
-            let p = until > now ? min(99, Int(((1 - tired) * 100).rounded())) : 100
-            return Heal(flesh: f, percent: p, days: until > now ? days(now, until) : 0, hours: until > now ? max(1, Int((until.timeIntervalSince(now) / 3600).rounded(.up))) : 0, last: last.map { days($0.end, now) }, by: by.sorted { $0.1 > $1.1 }.map(\.0))
+            if let r = s.run { let v: Double = r.type == .walk ? 1 : r.km >= 10 || r.minutes >= 75 ? 8 : r.km >= 5 || r.minutes >= 40 ? 4 : 2; for f in Catalog.flesh(r.type) { add(f, r.type.rawValue, v) } }
+            let effort: [Int: Double] = [1: 0.8, 3: 1.1, 4: 1.25], hard = effort[s.effort ?? 2] ?? 1, ago = now.timeIntervalSince(s.end) / 3600
+            for f in Flesh.allCases {
+                let k = f.rawValue, load = from[k].reduce(0) { $0 + $1.1 }; guard load >= 1 else { continue }
+                if ago < 24 * 10 { tired[k] += min(load, 12) * hard * pow(0.5, ago / f.half) }
+                if last[k] == nil || s.end > last[k]!.end { last[k] = s; by[k] = from[k] }
+            }
+        }
+        return Flesh.allCases.map { f in
+            let k = f.rawValue, over = max(0, tired[k] - fresh), hours = over > 0 ? f.half * log2(tired[k] / fresh) : 0, until = now.addingTimeInterval(hours * 3600)
+            return Heal(flesh: f, percent: over > 0 ? min(99, Int(((1 - over / (over + 3)) * 100).rounded())) : 100, days: over > 0 ? days(now, until) : 0, hours: over > 0 ? max(1, Int(hours.rounded(.up))) : 0,
+                        last: last[k].map { days($0.end, now) }, by: by[k].sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }.map(\.0))
         }
     }
+    // 别的页只分七个部位：一个部位里最累的那块说了算
+    static func recovery(_ hs: [Heal]) -> [Muscle: Rest] {
+        let map: [Muscle: [Flesh]] = [.shoulder: [.shoulder], .back: [.lat, .upback], .arm: [.biceps, .triceps], .glute: [.glute], .leg: [.quad, .ham], .chest: [.chest], .core: [.abs]]
+        return Dictionary(uniqueKeysWithValues: map.map { m, fs in let xs = fs.map { hs[$0.rawValue] }; return (m, Rest(muscle: m, days: xs.map(\.days).max() ?? 0, last: xs.compactMap(\.last).min())) })
+    }
 }
-extension Store { var heal: [Engine.Heal] { Engine.heal(data.sessions, now: clock(), ex) } }
+extension Store {
+    var heal: [Engine.Heal] { Engine.heal(data.sessions, now: clock(), ex) }
+    var stale: [Engine.Heal] { Engine.stale(heal, data.sessions, now: clock()) }
+}

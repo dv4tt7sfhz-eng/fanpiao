@@ -91,25 +91,6 @@ enum Engine {
 
     // 肌肉恢复：还要歇几天
     struct Rest: Equatable { var muscle: Muscle; var days: Int; var last: Int? }  // last：几天前练过
-    static func recovery(_ sessions: [Session], now: Date, _ find: (String) -> Exercise?) -> [Muscle: Rest] {
-        var out: [Muscle: Rest] = [:]
-        for m in Muscle.allCases {
-            var until = Date.distantPast, last: Date?
-            for s in sessions where s.end <= now {
-                var load = 0.0
-                for l in s.items { if let e = find(l.ex) { load += Double(l.done.count) * (e.main.contains(m) ? 1 : e.also.contains(m) ? 0.5 : 0) } }
-                if let r = s.run, m == .leg { load += r.type == .walk ? 1 : r.km >= 10 || r.minutes >= 75 ? 8 : r.km >= 5 || r.minutes >= 40 ? 3 : 1 }
-                guard load >= 1 else { continue }
-                if last == nil || s.end > last! { last = s.end }
-                let big = m == .leg || m == .glute || m == .back || m == .chest
-                let h: Double = load >= 14 && big ? 72 : load >= 3 ? 48 : 24
-                until = max(until, s.end.addingTimeInterval(h * 3600))
-            }
-            let left = until > now ? days(now, until) : 0   // 按日子算：今天晚些时候就歇好的，当成歇好了
-            out[m] = Rest(muscle: m, days: left, last: last.map { days($0, now) })
-        }
-        return out
-    }
 
     // 避开不舒服的地方：去掉会压到的动作，用同一个部位的别的动作补上
     static func avoid(_ items: [PlanItem], _ j: Joint?, all: [Exercise]) -> [PlanItem] {

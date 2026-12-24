@@ -28,6 +28,8 @@ struct SettingsPage: View {
                     toggle("震动", "记一组、歇够了的时候", \.buzz)
                     toggle("说话提醒", "歇够了、有氧换段、每满一公里", \.voice)
                     toggle("开始前倒数", "数 3、2、1 再开始计时", \.count)
+                    toggle("先热身", "上大重量以前，先排几组轻的", \.warm)
+                    StepRow(title: "多久没动静就问", value: s.forget == 0 ? "不问" : "\(s.forget) 分", minus: { set { $0.forget = [0, 30, 45, 60, 90].last { $0 < s.forget } ?? 0 } }, plus: { set { $0.forget = [0, 30, 45, 60, 90].first { $0 > s.forget } ?? 90 } })
                     toggle("开场", "打开时先放一次拍镁粉", \.opening)
                     toggle("日历从周日开始", "关掉就从周一开始", \.sundayFirst)
                     Button { nav.path.append(.ai) } label: { row("连 AI", s.aiModel.isEmpty ? "还没连" : "\(s.aiName)，\(s.aiModel)") }.buttonStyle(Press())

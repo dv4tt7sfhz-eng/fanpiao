@@ -78,10 +78,11 @@ struct MuscleTile: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
     var body: some View {
-        let r = store.recovery, ms: [Muscle] = [.chest, .shoulder, .back, .leg]
+        let r = store.recovery, old = store.stale.first, ms: [Muscle] = [.chest, .shoulder, .back, .leg]
         Button { nav.path.append(.recovery) } label: {
             Tile(title: "肌肉恢复") {
                 Text(store.fit.t.map { "适合练\($0.name)" } ?? "今天歇着").font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 3)
+                if let old, let d = old.last { Text("\(old.flesh.name) \(d) 天没练了").font(.system(size: 13)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 1) }
                 Spacer(minLength: 6)
                 HStack(alignment: .bottom, spacing: 8) { ForEach(ms, id: \.self) { m in let d = r[m]?.days ?? 0
                     VStack(spacing: 5) { ZStack(alignment: .bottom) { RoundedRectangle(cornerRadius: 6).fill(Color.slate); RoundedRectangle(cornerRadius: 6).fill(Color.chalk.opacity(d > 0 ? 0.42 : 1)).frame(height: 62 * (d == 0 ? 1 : d == 1 ? 0.62 : 0.3)) }.frame(height: 62); Text(m.rawValue).font(.system(size: 13)) } } }

@@ -69,11 +69,11 @@ jobs:
             xcrun simctl launch "$DEV" $I -sgDemo -sgPage today; sleep 25
             for p in breath today finish; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p; sleep 14; kill -INT $R; wait $R || true; done; ls -la ../shots/video; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* ]]; then echo "这次不截图"; exit 0; fi
-          if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then bash shots.sh "$DEV" ../shots "recovery flesh template"; exit 0; fi   # 只改了几处：少截几张、少点几遍
+          if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then bash shots.sh "$DEV" ../shots "recovery flesh cold warm warmrest swap quiet forgot left settings widgets train"; exit 0; fi   # 只改了几处：少截几张、少点几遍
           bash shots.sh "$DEV" ../shots
           SE=$(xcrun simctl create 小屏 "iPhone SE (3rd generation)" 2>/dev/null || true); echo "小屏 $SE"
           if [ -n "$SE" ]; then xcrun simctl shutdown "$DEV"; xcrun simctl boot "$SE"; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$SE" -b; xcrun simctl install "$SE" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
-            bash shots.sh "$SE" ../shots/se "plan template train breath fixset records me widgets month flesh"; xcrun simctl shutdown "$SE"; fi
+            bash shots.sh "$SE" ../shots/se "plan template train breath fixset records me widgets month flesh cold warm swap quiet forgot"; xcrun simctl shutdown "$SE"; fi
       - name: 手表截图
         continue-on-error: true
         timeout-minutes: 25
@@ -90,7 +90,7 @@ jobs:
         timeout-minutes: 45
         run: |
           cd shanggang; DEV=$(cat ../dev.txt); xcrun simctl boot "$DEV" || true; xcrun simctl uninstall "$DEV" com.shanggang.app || true
-          R=0; ONLY=""; if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testA_Walk -only-testing:ShanggangUITests/Walk/testB_Finish -only-testing:ShanggangUITests/Walk/testI_Train -only-testing:ShanggangUITests/Walk/testJ_Flesh"; fi
+          R=0; ONLY=""; if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testA_Walk -only-testing:ShanggangUITests/Walk/testB_Finish -only-testing:ShanggangUITests/Walk/testI_Train -only-testing:ShanggangUITests/Walk/testJ_Flesh -only-testing:ShanggangUITests/Walk/testK_Smart"; fi
           xcodebuild test $ONLY -project Shanggang.xcodeproj -scheme Walk -destination "id=$DEV" -derivedDataPath walkbuild -resultBundlePath ../walk.xcresult CODE_SIGNING_ALLOWED=NO > ../walk.log 2>&1 || R=$?
           grep -E "error:|Test Case|\*\* TEST" ../walk.log | sort -u | head -40 || true
           mkdir -p ../shots/walk; xcrun xcresulttool export attachments --path ../walk.xcresult --output-path ../shots/walk || true
