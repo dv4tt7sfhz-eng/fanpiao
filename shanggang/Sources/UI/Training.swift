@@ -94,7 +94,7 @@ struct TrainingPage: View {
             let small = g.size.height < 700
             ZStack {
                 ZStack {
-                    if rest { Backdrop(name: "between", video: "clip06", lift: 40, stops: [stop(0.62, 0), stop(0.45, 0.14), stop(0.62, 0.3), stop(0.93, 0.46), stop(1, 0.56)]).transition(.opacity) }
+                    if rest { Backdrop(name: "between", video: "clip06", lift: 40, stops: [stop(0.5, 0), stop(0.2, 0.14), stop(0.42, 0.3), stop(0.88, 0.47), stop(1, 0.58)]).transition(.opacity) }
                     else { Backdrop(name: "barbell", stops: [stop(0.62, 0), stop(0.45, 0.18), stop(0.94, 0.36), stop(1, 0.48)]).transition(.opacity) }
                 }.animation(.easeInOut(duration: 0.5), value: rest)
                 VStack(alignment: .leading, spacing: 0) {

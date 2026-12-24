@@ -87,7 +87,7 @@ struct Root: View {
                         }
                     }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden()
                 }
-            }
+            }.accessibilityHidden(opening)
             if opening { Opening { withAnimation(.easeOut(duration: 0.45)) { opening = false } }.transition(.opacity).zIndex(2) }
         }
         .fullScreenCover(isPresented: $nav.training) { TrainingPage() }
