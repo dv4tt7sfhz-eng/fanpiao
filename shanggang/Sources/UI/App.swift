@@ -151,7 +151,7 @@ struct Root: View {
         case "rest": store.set(nil, on: store.clock())
         case "library": nav.path = [.library]
         case "exercise": nav.path = [.library, .exercise("squat")]
-        case "recovery": nav.path = [.recovery]
+        case "recovery", "flesh": nav.path = [.recovery]
         case "ai", "aidone": nav.path = [.aiPlan]
         case "settings": nav.path = [.settings]
         case "session": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]

@@ -37,6 +37,7 @@ struct SettingsPage: View {
                     Button { wipe = true } label: { row("全部清空", "记录、训练、设置都没有了", red: true) }.buttonStyle(Press())
                     if !say.isEmpty { Text(say).font(.system(size: 16)).foregroundStyle(Color.tired).padding(.top, 10) }
                     Text("上杠 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")。数据只存在这台手机里。").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 26)
+                    Text("肌肉人的模型改自 Ecorche（Charleeh）、Z-Anatomy 和 BodyParts3D（© The Database Center for Life Science），按 CC BY-SA 4.0 共享。").font(.system(size: 13)).foregroundStyle(Color.mute).lineSpacing(4).padding(.top, 22)
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden)
         }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())

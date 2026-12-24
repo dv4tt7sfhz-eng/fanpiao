@@ -152,6 +152,17 @@ var called = 0; un.changed = { called += 1 }; un.like("x"); check(called == 1, "
 var sn = Snap(); sn.at = day(2026, 12, 23, 22); sn.move = 30; sn.p = 50; sn.done = "臀腿"; sn.streak = 4; sn.week = [true, true, true, false, false, false, false]; sn.days = (0..<7).map { .init(key: Snap.key(day(2026, 12, 23 + $0)), name: "第\($0)天", line: "", look: "legs") }
 check(sn.on(day(2026, 12, 23, 23)) == sn, "同一天不变"); let s1 = sn.on(day(2026, 12, 24, 1)); check(s1.p == 0 && s1.move == 0 && s1.done == nil && s1.streak == 4 && s1.week[2] && s1.day(day(2026, 12, 24, 1))?.name == "第1天", "第二天"); check(sn.on(day(2026, 12, 28)).week.allSatisfy { !$0 } && sn.on(day(2026, 12, 28)).streak == 0, "下周一"); check(!sn.on(day(2027, 1, 20)).week.contains(true) && sn.day(day(2027, 1, 20)) == nil, "很久没开")
 let wd = WristData(snap: sn, lifts: [.init(id: "squat", name: "深蹲", sets: 4, reps: 8, kg: 60, done: 4)], train: true); check(try! JSONDecoder().decode(WristData.self, from: JSONEncoder().encode(wd)) == wd && wd.lifts[0].full, "手表数据")
+// ===== 1.6：十六块肌肉的恢复 =====
+check(Catalog.all.allSatisfy { Catalog.flesh[$0.id] != nil } && Catalog.flesh.count == Catalog.all.count, "每个动作都写了练到哪块")
+for e in Catalog.all { let f = Catalog.flesh(e); check(!f.main.isEmpty && Set(f.main).isDisjoint(with: f.also) && Set(f.main + f.also).count == f.main.count + f.also.count, "没有重复 \(e.id)") }
+now = day(2026, 12, 23, 20); let hl = Store(file: nil); hl.clock = { now }; check(hl.heal.count == 16 && hl.heal.allSatisfy { $0.percent == 100 && $0.days == 0 && $0.last == nil && $0.by.isEmpty }, "没练过就是全好")
+hl.start(hl.template("legs")!); for i in hl.active!.session.items.indices { hl.go(i); while !hl.active!.session.items[i].full { hl.logSet(); hl.endRest() } }; hl.finish()
+func hp(_ f: Flesh) -> Engine.Heal { hl.heal[f.rawValue] }
+print("练完腿", hl.heal.filter { $0.percent < 100 }.map { "\($0.flesh.name)\($0.percent)" }.joined(separator: " ")); check(hp(.quad).percent < 15 && hp(.quad).days == 3 && hp(.quad).last == 0 && hp(.chest).percent == 100 && hp(.biceps).percent == 100, "刚练完腿"); check(hp(.quad).by.first == "squat" || hp(.quad).by.contains("squat"), "写得出是哪几个动作")
+var seen = hp(.quad).percent; for _ in 0..<71 { now += 3600; let p = hp(.quad).percent; check(p >= seen && p < 100, "一点一点回来 \(p)"); seen = p }; now += 3700; check(hp(.quad).percent == 100 && hp(.quad).days == 0, "三天以后全好"); check(hp(.quad).last == 3, "几天前练的")
+hl.addRun(km: 6, minutes: 38, on: now); check(hp(.calf).percent < 70 && hp(.calf).by.first?.hasPrefix("跑步") == true && hp(.chest).percent == 100, "跑步练到小腿")
+now += 3600; let was1 = hp(.quad).percent; hl.addRun(km: 6, minutes: 38, on: now); check(hp(.quad).percent < was1, "接着练会更累")
+if let md = try? Data(contentsOf: URL(fileURLWithPath: "Resources/flesh.bin")) { let u = { (o: Int) in Int(md.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: UInt32.self) }) }; check(md.prefix(4) == Data("SGM1".utf8) && u(12) == Flesh.allCases.count && md.count == 16 + u(12) * 48 + u(4) * 22 + u(8) * 12, "模型文件对得上") } else { check(false, "没有模型文件") }
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

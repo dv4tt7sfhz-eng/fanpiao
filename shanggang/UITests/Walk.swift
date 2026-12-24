@@ -101,6 +101,15 @@ final class Walk: XCTestCase {
         go("更多"); go("再加几个动作"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("卧推"); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 0).tap(); usleep(700_000); app.buttons.matching(NSPredicate(format: "label CONTAINS '卧推'")).element(boundBy: 1).tap(); usleep(700_000); snap("64-加动作"); go("加上这 2 个")
         go("完成"); go("不记了，直接退出"); snap("65-退出")
     }
+    // 1.6：肌肉人能转、能放大、点得到
+    func testJ_Flesh() {
+        open(); go("计划"); press("恢复"); see("今天适合"); sleep(2); snap("70-肌肉人")
+        press("背阔肌，恢复了"); see("腋下到腰"); sleep(2); snap("71-点名字")
+        let m = app.descendants(matching: .any)["肌肉人"].firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 6))
+        go("正面"); sleep(2); m.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30)).tap(); see("胸口两大块"); snap("72-点身上")
+        m.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).press(forDuration: 0.05, thenDragTo: m.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4))); sleep(3); snap("73-拖着转")
+        m.pinch(withScale: 2, velocity: 2); sleep(1); snap("74-放大"); go("背面"); sleep(2); snap("75-背面"); tap("返回"); see("AI 重排")
+    }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
     func testH_Gear() {
         open(); tap("我的"); press("饭票"); see("吃的交给"); snap("49-饭票"); tap("返回"); press("AirPods"); see("点点头"); snap("50-耳机"); tap("返回"); press("Apple Watch"); see("也能记"); tap("返回"); press("放到桌面"); see("怎么放"); snap("51-桌面"); tap("返回")
