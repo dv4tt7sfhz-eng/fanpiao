@@ -163,13 +163,14 @@ struct WeekView: View {
     private func tall(_ xs: [String]) -> [String] { let s = xs.filter { !Pose.flat.contains($0) && Catalog.map[$0] != nil }; return s.isEmpty ? xs : s }
     @ViewBuilder private func day(_ d: Date, _ pic: String?, _ w: CGFloat) -> some View {
         let away = Engine.days(store.clock(), d), now = away == 0, p = store.plan(on: d), done = away <= 0 ? store.finished(on: d) : nil
-        let name = editing && away >= 0 ? p?.name ?? "休息" : done?.name ?? (away < 0 ? "没练" : p?.name ?? "休息")
+        let began = store.life.since.map { Engine.days($0, d) > 0 } ?? false, skip = away < 0 && p != nil && began      // 刚开始用的那几天不说「没练」
+        let name = editing && away >= 0 ? p?.name ?? "休息" : done?.name ?? (away < 0 ? (skip ? "没练" : began ? "休息" : "") : p?.name ?? "休息")
         let r = RoundedRectangle(cornerRadius: now ? 17 : 14)
         let label = VStack(spacing: 0) {
             Text(String(Engine.dayNames[Engine.weekday(d)].dropFirst())).font(.system(size: 13, weight: now ? .bold : .regular)).foregroundStyle(now ? Color.chalk : Color.mute).frame(height: 18)
             ZStack {
                 Color.white.opacity(0.05)
-                if away < 0 && done == nil || pic == nil { Text(away < 0 && p != nil ? "没练" : "歇").font(.system(size: 13)).foregroundStyle(Color.mute.opacity(0.8)) }
+                if away < 0 && done == nil || pic == nil { Text(away < 0 ? (skip ? "没练" : began ? "歇" : "") : "歇").font(.system(size: 13)).foregroundStyle(Color.mute.opacity(0.8)) }
                 else if let pic {
                     if let e = store.ex(pic) { Image(exPhoto(e)).resizable().scaledToFill().frame(width: w, height: now ? 116 : 104) } else { Cover(name: pic) }
                     if done == nil, !now { Color.ink.opacity(0.4) }
