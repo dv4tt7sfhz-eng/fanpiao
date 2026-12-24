@@ -23,7 +23,9 @@ LIST=$(git log -1 --pretty=%B | sed -n 's/.*\[shots:\([^]]*\)\].*/\1/p')
 for n in $LIST; do
   xcrun simctl terminate "$DEV" $ID >/dev/null 2>&1 || true
   perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl launch "$DEV" $ID -bwShot "$n" >/dev/null || echo "没打开：$n"
-  sleep $([ "$n" = warmup ] && echo 30 || ([ "$n" = breathe ] && echo 8 || echo 11))
+  # Intel 机器慢，多等一会儿
+  W=$([ "$(uname -m)" = arm64 ] && echo 0 || echo 14)
+  sleep $((W + $([ "$n" = warmup ] && echo 40 || ([ "$n" = breathe ] && echo 8 || echo 11))))
   xcrun simctl io "$DEV" screenshot "shots/$n.png" >/dev/null 2>&1
 done
 xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Runner"' 2>/dev/null | grep -iE "fatal|crash|precondition|uncaught" | tail -40 > shots/log.txt || true
