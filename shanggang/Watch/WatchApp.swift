@@ -134,7 +134,7 @@ struct MoveTab: View {
     @State private var b = Workout.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("动一动").font(Look.hei(28)); if !b.say.isEmpty { Text(b.say).font(.system(size: 13)).foregroundStyle(Look.yellow) }
+            Text("动一动").font(Look.hei(28)); if !b.say.isEmpty { Text(b.say).font(.system(size: 13)).foregroundStyle(Look.soft) }
             Button("跑步") { b.start("跑步") }.buttonStyle(Bold()); HStack(spacing: 8) { Button("走路") { b.start("走路") }.buttonStyle(Bold(main: false)); Button("骑车") { b.start("骑车") }.buttonStyle(Bold(main: false)) }
         }.padding(.horizontal, 6).foregroundStyle(Look.chalk)
     }
@@ -145,9 +145,9 @@ struct RunFace: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let t = Int(b.time)
             VStack(alignment: .leading, spacing: 0) {
-                Text(t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)).font(Look.num(58)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(b.paused ? Look.yellow : Look.chalk)
+                Text(t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)).font(Look.num(58)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(b.paused ? Look.soft : Look.chalk)
                 HStack(alignment: .firstTextBaseline, spacing: 4) { Text(String(format: "%.2f", b.km)).font(Look.num(34)); Text("公里").font(.system(size: 13)).foregroundStyle(Look.mute) }
-                HStack(alignment: .firstTextBaseline, spacing: 4) { Text(b.beat.map { Look.n($0) } ?? "—").font(Look.num(34)).foregroundStyle(Look.red); Text("心率").font(.system(size: 13)).foregroundStyle(Look.mute) }
+                HStack(alignment: .firstTextBaseline, spacing: 4) { Text(b.beat.map { Look.n($0) } ?? "—").font(Look.num(34)).foregroundStyle(Look.chalk); Text("心率").font(.system(size: 13)).foregroundStyle(Look.mute) }
                 Spacer(minLength: 4)
                 HStack(spacing: 8) { Button(b.paused ? "接着来" : "暂停") { b.hold() }.buttonStyle(Bold(main: !b.paused)); if b.paused { Button("结束") { b.end() }.buttonStyle(Bold()) } }
             }.padding(.horizontal, 6).foregroundStyle(Look.chalk).frame(maxWidth: .infinity, alignment: .leading)

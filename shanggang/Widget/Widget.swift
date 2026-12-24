@@ -32,7 +32,7 @@ struct TodayEntry: View {
     }
 }
 struct RingsWidget: Widget {
-    var body: some WidgetConfiguration { StaticConfiguration(kind: "rings", provider: Source()) { e in RingsFace(snap: e.snap, now: e.date).containerBackground(Look.c(0x101417), for: .widget).widgetURL(URL(string: "shanggang://body")) }.configurationDisplayName("三个圆环").description("今天动了多少、蛋白够不够、睡得够不够。").supportedFamilies([.systemSmall]) }
+    var body: some WidgetConfiguration { StaticConfiguration(kind: "rings", provider: Source()) { e in RingsFace(snap: e.snap, now: e.date).containerBackground(Look.c(0x101417), for: .widget).widgetURL(URL(string: "shanggang://body")) }.configurationDisplayName("今天三件事").description("今天动了多少、蛋白够不够、睡得够不够。").supportedFamilies([.systemSmall]) }
 }
 struct DayWidget: Widget {
     var body: some WidgetConfiguration { StaticConfiguration(kind: "day", provider: Source()) { e in DayFace(snap: e.snap, now: e.date).containerBackground(for: .widget) { DayBack() }.widgetURL(URL(string: "shanggang://plan")) }.configurationDisplayName("日历").description("连着动了几天。").supportedFamilies([.systemSmall]).contentMarginsDisabled() }

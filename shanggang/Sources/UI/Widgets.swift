@@ -5,7 +5,7 @@ struct WidgetBoard: View {
     @Environment(Store.self) private var store
     @State private var edit = false
     @State private var add = false
-    static let names: [(id: String, name: String)] = [("coach", "教练便签"), ("streak", "日历"), ("muscle", "肌肉恢复"), ("fanpiao", "饭票"), ("sleep", "睡觉"), ("hours", "本月训练"), ("load", "这周练得多不多"), ("rings", "三个圆环"), ("weight", "体重")]
+    static let names: [(id: String, name: String)] = [("coach", "教练便签"), ("streak", "日历"), ("muscle", "肌肉恢复"), ("fanpiao", "饭票"), ("sleep", "睡觉"), ("hours", "本月训练"), ("load", "这周练得多不多"), ("rings", "今天三件事"), ("weight", "体重")]
     var body: some View {
         let ws = store.data.widgets.filter { w in Self.names.contains { $0.id == w } }
         VStack(alignment: .leading, spacing: 12) {
@@ -28,7 +28,7 @@ struct WidgetBoard: View {
                 HStack(spacing: 10) { round("chevron.left", "往前") { move(w, -1) }.opacity(w == ws.first ? 0.3 : 1); round("minus", "拿掉") { drop(w) }; round("chevron.right", "往后") { move(w, 1) }.opacity(w == ws.last ? 0.3 : 1) } }
         }.clipShape(RoundedRectangle(cornerRadius: 20))
     }
-    private func round(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: i).font(.system(size: 16, weight: .bold)).foregroundStyle(i == "minus" ? Color.white : Color.ink).frame(width: 44, height: 44).background(i == "minus" ? Color(hex: 0xD2342D) : Color.chalk, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(l) }
+    private func round(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: i).font(.system(size: 16, weight: .bold)).foregroundStyle(Color.ink).frame(width: 44, height: 44).background(Color.chalk, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(l) }
     @ViewBuilder private func tile(_ w: String) -> some View {
         switch w {
         case "coach": CoachTile(); case "streak": StreakTile(); case "muscle": MuscleTile(); case "fanpiao": FanpiaoTile(); case "sleep": SleepTile(); case "weight": WeightTile(); case "load": LoadTile(); case "rings": RingsTile(); default: HoursTile()
@@ -54,8 +54,7 @@ struct CoachTile: View {
                     Spacer(minLength: 0)
                     HStack { Text("教练便签"); Spacer(); Text("换一条") }.font(.system(size: 13)).foregroundStyle(Color(hex: 0x5C6266))
                 }.padding(.horizontal, 14).padding(.top, 20).padding(.bottom, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(LinearGradient(colors: [Color(hex: 0xEDEEE9), Color(hex: 0xD9DBD6)], startPoint: .topLeading, endPoint: .bottomTrailing)).padding(.horizontal, 12).padding(.vertical, 13).rotationEffect(.degrees(-1.6)).shadow(color: .black.opacity(0.5), radius: 8, y: 5)
-                    .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xAEB6BC).opacity(0.62)).frame(width: 54, height: 17).rotationEffect(.degrees(2)).offset(y: 5) }
+                    .background { Image("tex-note").resizable().scaledToFill() }.clipped().padding(.horizontal, 12).padding(.vertical, 13).rotationEffect(.degrees(-1.6)).shadow(color: .black.opacity(0.5), radius: 8, y: 5)
             }
         }.buttonStyle(Press()).accessibilityLabel("教练便签：" + xs[k % xs.count]).accessibilityHint("点一下换一条")
     }
@@ -67,11 +66,11 @@ struct StreakTile: View {
         let d = store.clock(), n = store.streak
         Button { nav.tab = .plan; nav.planTab = .month } label: {
             VStack(spacing: 0) {
-                Text("\(Engine.cal.component(.month, from: d)) 月，\(Engine.dayNames[store.today])").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 36).background(Color(hex: 0xD2342D))
+                Text("\(Engine.cal.component(.month, from: d)) 月，\(Engine.dayNames[store.today])").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 36).background { Image("tex-rubber").resizable().scaledToFill() }.clipped()
                 Text("\(Engine.cal.component(.day, from: d))").font(.num(72)).foregroundStyle(Color(hex: 0x15181A)).frame(maxHeight: .infinity)
                 HStack(spacing: 5) { ForEach(store.week(0), id: \.self) { x in let on = store.finished(on: x) != nil; Circle().fill(on ? Color(hex: 0x15181A) : .clear).overlay(Circle().strokeBorder(Color(hex: 0x8B9297), lineWidth: 1)).frame(width: 9, height: 9) } }
                 Text(n == 0 ? "今天动一动吧" : "连着动了 \(n) 天").font(.system(size: 13, weight: .medium)).foregroundStyle(Color(hex: 0x4A5054)).padding(.vertical, 9)
-            }.background(LinearGradient(colors: [Color(hex: 0xEFF0EC), Color(hex: 0xDADCD7)], startPoint: .top, endPoint: .bottom))
+            }.background { Image("tex-paper").resizable().scaledToFill() }.clipped()
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
@@ -85,7 +84,7 @@ struct MuscleTile: View {
                 Text(store.fit.t.map { "适合练\($0.name)" } ?? "今天歇着").font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 3)
                 Spacer(minLength: 6)
                 HStack(alignment: .bottom, spacing: 8) { ForEach(ms, id: \.self) { m in let d = r[m]?.days ?? 0
-                    VStack(spacing: 5) { ZStack(alignment: .bottom) { RoundedRectangle(cornerRadius: 6).fill(Color.slate); RoundedRectangle(cornerRadius: 6).fill(d > 0 ? Color.tired : Color.chalk).frame(height: 62 * (d == 0 ? 1 : d == 1 ? 0.62 : 0.3)) }.frame(height: 62); Text(m.rawValue).font(.system(size: 13)) } } }
+                    VStack(spacing: 5) { ZStack(alignment: .bottom) { RoundedRectangle(cornerRadius: 6).fill(Color.slate); RoundedRectangle(cornerRadius: 6).fill(Color.chalk.opacity(d > 0 ? 0.42 : 1)).frame(height: 62 * (d == 0 ? 1 : d == 1 ? 0.62 : 0.3)) }.frame(height: 62); Text(m.rawValue).font(.system(size: 13)) } } }
             }
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }
@@ -96,17 +95,11 @@ struct RingsTile: View {
     var body: some View {
         let e = store.eaten, h = store.slept(on: store.clock())?.hours ?? 0
         let min = store.data.sessions.filter { Engine.days($0.end, store.clock()) == 0 }.reduce(0) { $0 + $1.minutes }
-        let v: [(String, Double, UInt32)] = [("动", Double(min) / 30, 0xD2342D), ("蛋白", (e?.pGoal ?? 0) > 0 && e?.nonum != true ? e!.p / e!.pGoal : 0, 0x2C9A57), ("睡觉", h / 8, 0x2F6FE4)]
-        Button { nav.tab = .records; nav.recTab = .body } label: {
-            VStack(spacing: 8) {
-                ZStack { ForEach(0..<3, id: \.self) { i in ring(v[i].1, Color(hex: v[i].2)).padding(CGFloat(i) * 17) } }.frame(width: 112, height: 112)
-                HStack(spacing: 9) { ForEach(0..<3, id: \.self) { i in HStack(spacing: 4) { Circle().fill(Color(hex: v[i].2)).frame(width: 8, height: 8); Text(v[i].0).font(.system(size: 13)) } } }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(hex: 0x101417))
-        }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel(v.map { "\($0.0)完成了 \(Int(Swift.min($0.1, 9) * 100))%" }.joined(separator: "，"))
+        let p = (e?.pGoal ?? 0) > 0 && e?.nonum != true ? e!.p / e!.pGoal : 0
+        Button { nav.tab = .records } label: { Bars(rows: [("动", "\(min) 分钟", Double(min) / 30), ("蛋白", p > 0 ? "\(whole(e!.p)) 克" : "没记", p), ("睡觉", h > 0 ? "\(Engine.num((h * 10).rounded() / 10)) 小时" : "没记", h / 8)], big: 21).padding(16).background(Color(hex: 0x101417)) }.buttonStyle(Press())
     }
-    private func ring(_ p: Double, _ c: Color) -> some View { ZStack { Circle().stroke(c.opacity(0.22), lineWidth: 13); Circle().trim(from: 0, to: Swift.min(1, p)).stroke(c, style: StrokeStyle(lineWidth: 13, lineCap: .round)).rotationEffect(.degrees(-90)) }.padding(6.5) }
 }
-// 本月练了几小时：一把钢尺，红线指着现在
+// 本月练了几小时：一把钢尺，粗线指着现在
 struct HoursTile: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
@@ -119,12 +112,12 @@ struct HoursTile: View {
                 GeometryReader { g in
                     let step: CGFloat = 15   // 一小时一格，窗口跟着走
                     ZStack(alignment: .topLeading) {
-                        LinearGradient(colors: [Color(hex: 0xDDE1E4), Color(hex: 0x8D969D)], startPoint: .top, endPoint: .bottom)
+                        Image("tex-steel").resizable().scaledToFill().frame(width: g.size.width, height: g.size.height).clipped()
                         ForEach(0..<40, id: \.self) { i in
                             let x = g.size.width / 2 + (CGFloat(i) - CGFloat(h)) * step
                             if x > -20, x < g.size.width + 20 { Rectangle().fill(Color(hex: 0x15181A)).frame(width: 1.5, height: i % 5 == 0 ? 22 : 12).position(x: x, y: i % 5 == 0 ? 11 : 6); if i % 5 == 0 { Text("\(i)").font(.num(15)).foregroundStyle(Color(hex: 0x15181A)).position(x: x, y: 33) } }
                         }
-                        Rectangle().fill(Color(hex: 0xD2342D)).frame(width: 2.5).position(x: g.size.width / 2, y: g.size.height / 2)
+                        Rectangle().fill(Color.black).frame(width: 4).position(x: g.size.width / 2, y: g.size.height / 2)
                     }
                 }.frame(height: 46).clipShape(RoundedRectangle(cornerRadius: 6)).padding(.horizontal, -6)
             }
@@ -138,7 +131,7 @@ struct SleepTile: View {
     @Environment(Nav.self) private var nav
     var body: some View {
         let s = store.slept(on: store.clock())
-        Button { nav.tab = .records; nav.recTab = .body } label: {
+        Button { nav.tab = .records } label: {
             ZStack(alignment: .bottomLeading) {
                 Color(hex: 0x090B0D)
                 Moon(lit: Vital.moon(s?.hours ?? 8), off: s == nil).frame(width: 128).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).offset(x: 22, y: -14)
@@ -197,7 +190,7 @@ struct FanpiaoTile: View {
                         }
                     } else { Text("吃喝都在饭票里记。连上以后，这里能看今天吃了多少。").font(.system(size: 14, weight: .medium)).lineSpacing(3) }
                     Spacer(minLength: 0)
-                }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 13).frame(maxHeight: .infinity).background(Color(hex: 0xECEDE8)).clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 9)
+                }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 13).frame(maxHeight: .infinity).background { Image("tex-paper").resizable().scaledToFill() }.clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 9)
             }
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }

@@ -11,15 +11,18 @@ struct PlanPage: View {
             case .month: MonthView()
             case .market: MarketView()
             }
-            HStack {
-                HStack(spacing: 0) {
+            HStack(spacing: 9) {
+                HStack(spacing: 20) {
                     ForEach(PlanTab.allCases, id: \.self) { t in
+                        let on = nav.planTab == t
                         Button { Feel.tick(store.data.settings); withAnimation(.snappy) { nav.planTab = t } } label: {
-                            Text(t.rawValue).font(.system(size: 16, weight: .medium)).foregroundStyle(nav.planTab == t ? Color.ink : Color.chalk).padding(.horizontal, 15).frame(height: 38).background(nav.planTab == t ? Color.chalk : .clear, in: Capsule()).contentShape(Rectangle())
-                        }.buttonStyle(Press()).accessibilityAddTraits(nav.planTab == t ? .isSelected : [])
+                            Text(t.rawValue).font(.system(size: 18, weight: .bold)).foregroundStyle(on ? Color.chalk : Color.mute).frame(height: 44)
+                                .overlay(alignment: .bottom) { if on { Capsule().fill(Color.chalk).frame(height: 3).padding(.bottom, 4) } }.contentShape(Rectangle())
+                        }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                     }
-                }.padding(3).background(.ultraThinMaterial, in: Capsule())
-                Spacer()
+                }
+                Spacer(minLength: 0)
+                Button { nav.path.append(.cardio) } label: { Text("有氧").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 17).frame(height: 44).glass(Capsule()) }.buttonStyle(Press())
                 Menu {
                     Section("排一周") {
                         Button("让 AI 排", systemImage: "sparkles") { nav.path.append(.aiPlan) }
@@ -34,8 +37,8 @@ struct PlanPage: View {
                         Button("拍照或者手写的计划", systemImage: "camera.viewfinder") { nav.path.append(.scan) }
                         Button("粘贴别人分享的", systemImage: "doc.on.clipboard") { take() }
                     }
-                } label: { Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.ink).frame(width: 44, height: 44).background(Color.chalk, in: Circle()) }.accessibilityLabel("添加")
-            }.padding(.horizontal, 20).padding(.top, 4)
+                } label: { GlassIcon(icon: "plus") }.accessibilityLabel("添加")
+            }.padding(.horizontal, 18).padding(.top, 4)
         }
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
         .alert(paste, isPresented: Binding(get: { !paste.isEmpty }, set: { if !$0 { paste = "" } })) { Button("知道了") {} }
@@ -70,113 +73,158 @@ struct WeekView: View {
     @State private var q = ""
     var body: some View {
         let days = store.week(off)
-        ScrollView {
-            ZStack(alignment: .top) {
-                GeometryReader { g in
-                    Image("plates").resizable().scaledToFill().frame(width: g.size.width, height: g.size.width * 4 / 3).offset(y: -g.size.width * 0.06)
-                        .overlay(LinearGradient(stops: [stop(0.35, 0), stop(0, 0.3), stop(1, 0.88)], startPoint: .top, endPoint: .bottom))
-                }.accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 250)
-                    HStack(spacing: 0) {
-                        Text(title(days)).font(.hei(38)).kerning(-0.5).lineLimit(1).minimumScaleFactor(0.6)
-                        Spacer(minLength: 6)
-                        arrow("chevron.left", "上一周") { off -= 1 }; arrow("chevron.right", "下一周") { off += 1 }
-                    }
-                    HStack(spacing: 8) {
-                        pill("AI 重排") { nav.path.append(.aiPlan) }; pill("有氧") { nav.path.append(.cardio) }; pill("恢复") { nav.path.append(.recovery) }; pill("动作库") { nav.path.append(.library) }
-                    }.padding(.top, 12)
-                    if let f = store.following { following(f).padding(.top, 14) }
-                    HStack {
-                        if editing, off == 0 { Chip(title: "每周都这样", on: every) { every = true }; Chip(title: "只改这周", on: !every) { every = false } }
-                        else { Text(editing ? "只改这一周" : range(days)).font(.system(size: 15)).foregroundStyle(Color.mute) }
-                        Spacer()
-                        Button(editing ? "改好了" : "改安排") { withAnimation(.snappy) { editing.toggle() } }.font(.system(size: 16, weight: .medium)).frame(height: 44)
-                    }.padding(.top, 10)
-                    VStack(spacing: 0) { ForEach(days, id: \.self) { row($0) } }
-                    if let a = store.data.avoid {
-                        HStack {
-                            Text("现在避开会压到\(a.rawValue)的动作").font(.system(size: 15)).foregroundStyle(Color.mute)
-                            Spacer()
-                            Button("已经好了") { store.change { $0.avoid = nil } }.font(.system(size: 15, weight: .medium)).frame(height: 44)
-                        }.padding(.top, 6)
-                    }
-                    mine.padding(.top, 26)
-                }.padding(.horizontal, 24).padding(.bottom, 24)
-            }
-        }.scrollIndicators(.hidden).ignoresSafeArea(edges: .top)
+        GeometryReader { g in
+            ScrollView {
+                ZStack(alignment: .top) {
+                    Wall()
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .bottom, spacing: 0) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(title(days)).font(.hei(36)).kerning(-1).lineLimit(1).minimumScaleFactor(0.6)
+                                Text(sub(days)).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                            Spacer(minLength: 6)
+                            arrow("chevron.left", "上一周") { off -= 1 }; arrow("chevron.right", "下一周") { off += 1 }
+                        }.padding(.top, g.safeAreaInsets.top + 62)
+                        strip(days, g.size.width - 36).padding(.top, 14)
+                        HStack(spacing: 8) {
+                            if editing, off == 0 { Chip(title: "每周都这样", on: every) { every = true }; Chip(title: "只改这周", on: !every) { every = false } }
+                            else { Text(editing ? "点一天，换成别的" : range(days)).font(.system(size: 14)).foregroundStyle(Color.mute) }
+                            Spacer(minLength: 0)
+                            Button(editing ? "改好了" : "改安排") { withAnimation(.snappy) { editing.toggle() } }.font(.system(size: 15, weight: .semibold)).frame(height: 44)
+                        }.padding(.top, 4)
+                        if let f = store.following { following(f).padding(.top, 4).padding(.bottom, 10) }
+                        if off == 0 { today.padding(.top, 2) }
+                        if let a = store.data.avoid {
+                            HStack {
+                                Text("现在避开会压到\(a.rawValue)的动作").font(.system(size: 15)).foregroundStyle(Color.mute)
+                                Spacer()
+                                Button("已经好了") { store.change { $0.avoid = nil } }.font(.system(size: 15, weight: .medium)).frame(height: 44)
+                            }.padding(.top, 6)
+                        }
+                        mine.padding(.top, off == 0 ? 11 : 6)
+                        HStack(spacing: 9) { pill("AI 重排", "sparkles") { nav.path.append(.aiPlan) }; pill("恢复", "figure.arms.open") { nav.path.append(.recovery) }; pill("动作库", "books.vertical") { nav.path.append(.library) } }.padding(.top, 14)
+                    }.padding(.horizontal, 18).padding(.bottom, 22)
+                }
+            }.scrollIndicators(.hidden).topFade(56).ignoresSafeArea(edges: .top)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .editWeek)) { _ in off = 0; withAnimation(.snappy) { editing = true } }
     }
     private func arrow(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View {
-        Button { Feel.tick(store.data.settings); withAnimation(.snappy) { f() } } label: { Image(systemName: i).font(.system(size: 18, weight: .semibold)).frame(width: 42, height: 44).contentShape(Rectangle()) }.accessibilityLabel(l)
+        Button { Feel.tick(store.data.settings); withAnimation(.snappy) { f() } } label: { Image(systemName: i).font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.soft).frame(width: 42, height: 40).contentShape(Rectangle()) }.accessibilityLabel(l)
     }
     private func title(_ d: [Date]) -> String {
         if off < 0 { let n = d.filter { store.finished(on: $0) != nil }.count; return (off == -1 ? "上周" : "那周") + (n == 0 ? "没练" : "练了 \(n) 天") }
         let n = d.filter { store.plan(on: $0) != nil }.count
         return (off == 0 ? "这周" : off == 1 ? "下周" : "那周") + (n == 0 ? "还没排" : "练 \(n) 天")
     }
+    private func sub(_ d: [Date]) -> String {
+        guard off == 0 else { return range(d) }
+        let n = d.filter { store.finished(on: $0) != nil }.count, p = store.plan(on: store.clock())?.name
+        return (n == 0 ? "还没开始" : "练完 \(n) 天") + "，今天" + (store.todayDone != nil ? "练过了" : p.map { "练\($0)" } ?? "休息")
+    }
     private func range(_ d: [Date]) -> String { let a = Engine.cal.dateComponents([.month, .day], from: d[0]), b = Engine.cal.dateComponents([.month, .day], from: d[6]); return "\(a.month ?? 1) 月 \(a.day ?? 1) 日到 \(b.month ?? 1) 月 \(b.day ?? 1) 日" }
-    private func pill(_ t: String, _ f: @escaping () -> Void) -> some View {
-        Button(action: f) { Text(t).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 46).background(Color.slate, in: Capsule()) }.buttonStyle(Press())
+    private func pill(_ t: String, _ i: String, _ f: @escaping () -> Void) -> some View {
+        Button(action: f) { HStack(spacing: 6) { Image(systemName: i).font(.system(size: 14, weight: .semibold)); Text(t).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8) }.frame(maxWidth: .infinity).frame(height: 48).glass(Capsule()) }.buttonStyle(Press()).accessibilityLabel(t)
     }
     private func following(_ f: (g: Program, week: Int, done: Bool)) -> some View {
         Button { nav.path.append(.program(f.g.id)) } label: {
             HStack(spacing: 12) {
-                Cover(name: f.g.photo).frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 10))
+                Cover(name: f.g.photo).frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(f.g.name).font(.system(size: 16, weight: .bold)).lineLimit(1)
                     Text(f.done ? "\(f.g.weeks.count) 周都走完了" : Engine.days(store.clock(), store.data.program!.start) > 0 ? "\(Engine.days(store.clock(), store.data.program!.start)) 天以后开始" : "第 \(f.week) 周，一共 \(f.g.weeks.count) 周").font(.system(size: 14)).foregroundStyle(Color.mute)
                 }
                 Spacer(); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.mute)
-            }.padding(10).background(Color.ink.opacity(0.55), in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.slate))
+            }.padding(10).padding(.trailing, 6).glass(RoundedRectangle(cornerRadius: 20))
         }.buttonStyle(Press())
     }
-    @ViewBuilder private func row(_ d: Date) -> some View {
-        let away = Engine.days(store.clock(), d), now = away == 0, p = store.plan(on: d)
-        let done = away <= 0 ? store.finished(on: d) : nil
-        let dim = (p == nil || done != nil || away < 0) && !now
-        let color: Color = now ? .ink : dim ? Color(hex: 0x9AA3AB) : .chalk
-        let label = HStack(spacing: 0) {
-            Text(Engine.dayNames[Engine.weekday(d)]).frame(width: 62, alignment: .leading)
-            Text(editing && away >= 0 ? p?.name ?? "休息" : done?.name ?? (away < 0 ? "没练" : p?.name ?? "休息")).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 6)
-            if editing, away >= 0 || (off == 0 && every) { Image(systemName: "chevron.up.chevron.down").font(.system(size: 13, weight: .semibold)) }
-            else { Text(done != nil ? "练完了" : now ? "今天" : away < 0 ? "" : count(p)).font(.system(size: 15)).foregroundStyle(now ? Color.ink : Color.mute) }
-        }.font(.system(size: 17)).foregroundStyle(color).padding(.horizontal, 16).frame(height: 54).background(now ? Color.chalk : .clear, in: RoundedRectangle(cornerRadius: 14)).contentShape(Rectangle())
-        Group {
-            if editing, away >= 0 || (off == 0 && every) {
-                PlanMenu { id in if off == 0, every { store.set(id, every: Engine.weekday(d)) } else { store.set(id, on: d) } } label: { label }
-            } else if let done { Button { nav.path.append(.session(done.id)) } label: { label }.buttonStyle(Press())
-            } else if away >= 0, let p { Button { nav.path.append(p.route) } label: { label }.buttonStyle(Press()) } else { label }
-        }.padding(.horizontal, -16)
+
+    // 七天七张竖的小照片：练完的打勾，今天的大一圈，后面几天暗一点
+    private func strip(_ days: [Date], _ width: CGFloat) -> some View {
+        let gap: CGFloat = 7, hot = off == 0, one = (width - gap * 6) / (hot ? 6.34 + 1 : 7)
+        var seen: [String: Int] = [:]
+        let pics: [String?] = days.map { d in
+            if let s = Engine.days(store.clock(), d) <= 0 ? store.finished(on: d) : nil {
+                let k = seen[s.name, default: 0]; seen[s.name] = k + 1
+                return s.items.isEmpty ? photo(s.look) : s.items[k % s.items.count].ex
+            }
+            switch store.plan(on: d) {
+            case .t(let t): let xs = store.items(t); guard !xs.isEmpty else { return photo(t.look) }; let k = seen[t.name, default: 0]; seen[t.name] = k + 1; return xs[k % xs.count].ex
+            case .c(let c): return photo(c.photo)
+            case nil: return nil
+            }
+        }
+        return HStack(alignment: .center, spacing: gap) {
+            ForEach(Array(days.enumerated()), id: \.element) { i, d in day(d, pics[i], hot && Engine.days(store.clock(), d) == 0 ? one * 1.34 : one) }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func count(_ p: Planned?) -> String { switch p { case .t(let t): "\(store.items(t).count) 个动作"; case .c(let c): "\(c.minutes) 分钟"; case nil: "" } }
+    @ViewBuilder private func day(_ d: Date, _ pic: String?, _ w: CGFloat) -> some View {
+        let away = Engine.days(store.clock(), d), now = away == 0, p = store.plan(on: d), done = away <= 0 ? store.finished(on: d) : nil
+        let name = editing && away >= 0 ? p?.name ?? "休息" : done?.name ?? (away < 0 ? "没练" : p?.name ?? "休息")
+        let r = RoundedRectangle(cornerRadius: now ? 17 : 14)
+        let label = VStack(spacing: 0) {
+            Text(String(Engine.dayNames[Engine.weekday(d)].dropFirst())).font(.system(size: 13, weight: now ? .bold : .regular)).foregroundStyle(now ? Color.chalk : Color.mute).frame(height: 18)
+            ZStack {
+                Color.white.opacity(0.05)
+                if away < 0 && done == nil || pic == nil { Text(away < 0 && p != nil ? "没练" : "歇").font(.system(size: 13)).foregroundStyle(Color.mute.opacity(0.8)) }
+                else if let pic {
+                    if let e = store.ex(pic) { Image(exPhoto(e)).resizable().scaledToFill().frame(width: w, height: now ? 116 : 104) } else { Cover(name: pic) }
+                    if done == nil, !now { Color.ink.opacity(0.4) }
+                }
+            }.frame(width: w, height: now ? 116 : 104).clipShape(r)
+                .overlay(alignment: .bottom) { if done != nil { Image(systemName: "checkmark").font(.system(size: 11, weight: .black)).foregroundStyle(Color.ink).frame(width: 22, height: 22).background(Color.chalk, in: Circle()).padding(.bottom, 8) } }
+                .overlay(alignment: .bottom) { if editing, away >= 0 || (off == 0 && every) { Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.ink).frame(width: 22, height: 22).background(Color.chalk, in: Circle()).padding(.bottom, 8) } }
+                .overlay { r.strokeBorder(.white.opacity(0.1), lineWidth: 0.8) }
+                .overlay { if now { RoundedRectangle(cornerRadius: 20).strokeBorder(Color.chalk, lineWidth: 1.8).padding(-3.4) } }.padding(.vertical, now ? 4 : 10)
+            Text("\(Engine.cal.component(.day, from: d))").font(.num(20)).foregroundStyle(now || done != nil ? Color.chalk : Color.mute)
+            Text(name).font(.system(size: 12, weight: now ? .bold : .regular)).foregroundStyle(now ? Color.chalk : Color.mute).lineLimit(1).minimumScaleFactor(0.62).frame(width: w)
+        }.contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel("\(Engine.dayNames[Engine.weekday(d)])、\(name)\(done != nil ? "、练完了" : now ? "、今天" : "")")
+        if editing, away >= 0 || (off == 0 && every) {
+            PlanMenu { id in if off == 0, every { store.set(id, every: Engine.weekday(d)) } else { store.set(id, on: d) } } label: { label }.buttonStyle(.plain)
+        } else if let done { Button { nav.path.append(.session(done.id)) } label: { label }.buttonStyle(Press())
+        } else if away >= 0, let p { Button { nav.path.append(p.route) } label: { label }.buttonStyle(Press()) } else { label }
+    }
+
+    // 今天练的那套，大照片
+    @ViewBuilder private var today: some View {
+        if let a = store.active {
+            Button { nav.training = true } label: { PhotoCard(title: a.session.name, sub: "练到一半，做了 \(a.session.setCount) 组", h: 204, fs: 48, fig: store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex).map(exPhoto)) { WhitePill(t: "接着练") } }.buttonStyle(Press())
+        } else if let s = store.todayDone {
+            Button { nav.path.append(.session(s.id)) } label: { PhotoCard(title: "练完了", sub: "\(s.name)，" + (s.setCount > 0 ? "\(s.setCount) 组，" : "") + "用了 \(s.minutes) 分钟", h: 204, fs: 48, cover: "done") { EmptyView() } }.buttonStyle(Press())
+        } else {
+            switch store.plan(on: store.clock()) {
+            case .t(let t):
+                let xs = store.items(t), top = xs.first.flatMap { store.ex($0.ex) }
+                Button { nav.path.append(.template(t.id)) } label: {
+                    PhotoCard(title: t.name, sub: "\(xs.count) 个动作，大约 \(store.minutes(t)) 分钟" + (top.flatMap { e in Engine.best(e.id, in: store.data.sessions).flatMap { $0.kg > 0 ? "\n\(e.name)最重做过 \(Engine.num($0.kg)) 公斤" : nil } } ?? ""), h: 204, fs: 50, fig: top.map(exPhoto), cover: top == nil ? photo(t.look) : nil) { WhitePill(t: "开始") }
+                }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("今天练\(t.name)，看动作")
+            case .c(let c):
+                Button { nav.path.append(.course(c.id)) } label: { PhotoCard(title: c.name, sub: "\(c.minutes) 分钟，\(effortNames[max(0, min(3, c.effort - 1))])", h: 204, fs: 42, cover: photo(c.photo)) { WhitePill(t: "开始") } }.buttonStyle(Press())
+            case nil:
+                Button { nav.path.append(.cardio) } label: { PhotoCard(title: "今天休息", sub: "想动一动，可以慢跑或者散步", h: 180, fs: 42, cover: "rest") { EmptyView() } }.buttonStyle(Press())
+            }
+        }
+    }
     private var mine: some View {
         let k = q.trimmingCharacters(in: .whitespacesAndNewlines)
-        let list = store.data.templates.filter { t in k.isEmpty || t.name.localizedCaseInsensitiveContains(k) || t.items.contains { store.ex($0.ex)?.name.contains(k) ?? false } }
-        return VStack(alignment: .leading, spacing: 4) {
-            Text("我的训练").font(.system(size: 20, weight: .bold)).padding(.bottom, 6)
+        var id: String?; if off == 0, store.active == nil, store.todayDone == nil, case .t(let t)? = store.plan(on: store.clock()) { id = t.id }
+        let list = store.data.templates.filter { t in k.isEmpty ? t.id != id : t.name.localizedCaseInsensitiveContains(k) || t.items.contains { store.ex($0.ex)?.name.contains(k) ?? false } }
+        return VStack(alignment: .leading, spacing: 11) {
             if store.data.templates.count > 4 {
-                HStack(spacing: 10) { Image(systemName: "magnifyingglass").foregroundStyle(Color.mute); TextField("搜名字或者动作", text: $q).font(.system(size: 17)).autocorrectionDisabled() }.padding(.horizontal, 16).frame(height: 48).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)).padding(.bottom, 4)
+                HStack(spacing: 10) { Image(systemName: "magnifyingglass").foregroundStyle(Color.mute); TextField("搜名字或者动作", text: $q).font(.system(size: 17)).autocorrectionDisabled() }.padding(.horizontal, 17).frame(height: 48).glass(Capsule())
             }
-            if list.isEmpty { Text("没有找到。").font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 44) }
-            ForEach(list) { t in
-                Button { nav.path.append(.template(t.id)) } label: {
-                    HStack(spacing: 14) {
-                        Cover(name: photo(t.look)).brightness(0.05).frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 12))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(t.name).font(.system(size: 18, weight: .bold))
-                            Text(t.items.isEmpty ? "还没有动作" : "\(store.items(t).count) 个动作，大约 \(store.minutes(t)) 分钟").font(.system(size: 15)).foregroundStyle(Color.mute)
-                        }
-                        Spacer()
-                    }.frame(height: 74).contentShape(Rectangle())
-                }.buttonStyle(Press())
+            if list.isEmpty, !k.isEmpty { Text("没有找到。").font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 44) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible())], spacing: 11) {
+                ForEach(list) { t in
+                    Button { nav.path.append(.template(t.id)) } label: { PhotoCard(title: t.name, sub: t.items.isEmpty ? "还没有动作" : "\(store.items(t).count) 个动作，\(store.minutes(t)) 分钟", h: 166, fs: 27, cover: photo(t.look)) { EmptyView() } }.buttonStyle(Press()).accessibilityElement(children: .combine)
+                }
             }
         }
     }
 }
 
-// 整月日历：颜色越重越累
+// 整月日历：越白越累
 struct MonthView: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
@@ -190,6 +238,8 @@ struct MonthView: View {
         let month = Engine.cal.component(.month, from: f), year = Engine.cal.component(.year, from: f)
         let done = store.data.sessions.filter { Engine.cal.isDate($0.end, equalTo: f, toGranularity: .month) }
         ScrollView {
+          ZStack(alignment: .top) {
+            Wall().padding(.top, -70)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
                     Text(year == Engine.cal.component(.year, from: store.clock()) ? "\(month) 月" : "\(String(year)) 年 \(month) 月").font(.hei(46)).kerning(-1).lineLimit(1).minimumScaleFactor(0.6)
@@ -203,9 +253,10 @@ struct MonthView: View {
                     ForEach(0..<lead, id: \.self) { i in Color.clear.frame(height: 50).id("空\(i)") }
                     ForEach(days, id: \.self) { cell($0) }
                 }.padding(.top, 16)
-                HStack(spacing: 14) { ForEach(1...4, id: \.self) { i in HStack(spacing: 6) { Circle().fill(effortColor(i)).frame(width: 10, height: 10); Text(effortNames[i - 1]).font(.system(size: 14)).foregroundStyle(Color.mute) } } }.padding(.top, 14)
+                HStack(spacing: 14) { ForEach(1...4, id: \.self) { i in HStack(spacing: 6) { RoundedRectangle(cornerRadius: 4).fill(effortColor(i)).frame(width: 13, height: 13); Text(effortNames[i - 1]).font(.system(size: 14)).foregroundStyle(Color.mute) } } }.padding(.top, 14)
                 panel(sel ?? (off == 0 ? store.clock() : f)).padding(.top, 22)
-            }.padding(.horizontal, 24).padding(.bottom, 24)
+            }.padding(.horizontal, 18).padding(.bottom, 24)
+          }
         }.scrollIndicators(.hidden)
     }
     private func summary(_ s: [Session]) -> String {
@@ -219,10 +270,10 @@ struct MonthView: View {
         let on = sel.map { Engine.cal.isDate($0, inSameDayAs: d) } ?? (away == 0)
         return Button { Feel.tick(store.data.settings); withAnimation(.snappy) { sel = d } } label: {
             VStack(spacing: 4) {
-                Text("\(Engine.cal.component(.day, from: d))").font(.num(21)).foregroundStyle(s != nil ? Color.white : away < 0 ? Color(hex: 0x7C858C) : Color.chalk)
+                Text("\(Engine.cal.component(.day, from: d))").font(.num(21)).foregroundStyle(s != nil ? ((s!.effort ?? 0) >= 3 ? Color.ink : Color.white) : away < 0 ? Color(hex: 0x7C858C) : Color.chalk)
                 Circle().fill(p != nil ? Color.chalk : .clear).frame(width: 5, height: 5)
             }.frame(maxWidth: .infinity).frame(height: 50)
-                .background(s != nil ? effortColor(s!.effort) : away == 0 ? Color.slate : .clear, in: RoundedRectangle(cornerRadius: 12))
+                .background(s != nil ? effortColor(s!.effort) : away == 0 ? Color.white.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 12))
                 .overlay { if on { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.chalk, lineWidth: 2) } }.contentShape(Rectangle())
         }.buttonStyle(Press()).accessibilityLabel("\(Engine.cal.component(.day, from: d)) 日" + (s.map { "，\($0.name)" } ?? p.map { "，安排了\($0.name)" } ?? ""))
     }
@@ -240,115 +291,6 @@ struct MonthView: View {
                 if store.changed(on: d) { Button("改回每周的安排") { withAnimation(.snappy) { store.unset(on: d) } }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44) }
             } else if ss.isEmpty { Text("这天没有记录").font(.system(size: 17)).foregroundStyle(Color.soft).frame(height: 40) }
         }
-    }
-}
-struct Thumb: View {
-    var name: String
-    var size: CGFloat
-    var top = false
-    var body: some View {
-        Color.slate.frame(width: size, height: size).overlay(alignment: top ? .top : .center) {
-            Image(name).resizable().scaledToFill().frame(width: size * (top ? 1.25 : 1), height: size * (top ? 2.22 : 1)).offset(y: top ? -size * 0.16 : 0).brightness(top ? 0.08 : 0)
-        }.clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
-    }
-}
-
-// 一套训练里有哪些动作
-struct TemplatePage: View {
-    var id: String
-    @Environment(Store.self) private var store
-    @Environment(Nav.self) private var nav
-    @Environment(\.dismiss) private var dismiss
-    @State private var editing = false
-    @State private var name = ""
-    @State private var pick: PlanItem?
-    @State private var adding = false
-    @State private var remove = false
-    @State private var swap = false
-    var body: some View {
-        if let t = store.template(id) { page(t).onAppear { if ProcessInfo.processInfo.arguments.contains("edit") { name = t.name; editing = true } } } else { Color.ink.ignoresSafeArea().onAppear { dismiss() } }
-    }
-    // 这套主要练到哪里：组数多的排前面
-    private func hits(_ xs: [PlanItem]) -> [String] {
-        var c: [Muscle: Int] = [:]; for i in xs { for m in store.ex(i.ex)?.main ?? [] { c[m, default: 0] += i.sets } }
-        return c.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.rawValue < $1.key.rawValue }.prefix(3).map(\.key.rawValue)
-    }
-    private func page(_ t: Template) -> some View {
-        let shown = editing ? t.items.filter { store.ex($0.ex) != nil } : store.items(t)
-        return ZStack(alignment: .bottom) {
-            Backdrop(name: photo(t.look), video: nav.training ? nil : video(t.look), lift: 60, stops: [stop(0.35, 0), stop(0.1, 0.12), stop(0.95, 0.3), stop(1, 0.36)])
-            List {
-                VStack(alignment: .leading, spacing: 4) {
-                    Color.clear.frame(height: 66)
-                    if editing {
-                        TextField("名字", text: $name).font(.hei(44)).submitLabel(.done).onSubmit(rename)
-                    } else { Text(t.name).font(.hei(t.name.count <= 3 ? 60 : 48)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6) }
-                    Text(shown.isEmpty ? "还没有动作，点下面加几个" : "\(shown.count) 个动作，大约 \(Engine.minutes(shown, store.ex)) 分钟").font(.system(size: 16)).foregroundStyle(Color.soft)
-                    if !editing, !shown.isEmpty { Text("主要练" + hits(shown).joined(separator: "、")).font(.system(size: 16)).foregroundStyle(Color.soft) }
-                    if !editing, let a = store.data.avoid, Set(shown.map(\.ex)) != Set(t.items.map(\.ex)) { Text("现在避开\(a.rawValue)，换掉了几个动作").font(.system(size: 15)).foregroundStyle(Color.tired) }
-                }.plain()
-                ForEach(shown) { i in
-                    if let e = store.ex(i.ex) {
-                        Button { pick = i } label: { ItemRow(e: e, i: i, kg: store.kg(e.id)) }.buttonStyle(.plain).plain()
-                    }
-                }
-                .onMove(perform: editing ? { a, b in change { $0.items.move(fromOffsets: a, toOffset: b) } } : nil)
-                .onDelete(perform: editing ? { a in change { $0.items.remove(atOffsets: a) } } : nil)
-                if editing || shown.isEmpty {
-                    BigButton(title: "加动作", main: false, height: 54) { adding = true }.padding(.top, 10).plain()
-                }
-                if editing {
-                    VStack(spacing: 0) {
-                        Button("换一张照片") { swap = true }.frame(maxWidth: .infinity).frame(height: 50)
-                        Button("删掉这套训练") { remove = true }.foregroundStyle(Color(hex: 0xFF7A70)).frame(maxWidth: .infinity).frame(height: 50)
-                    }.buttonStyle(.plain).font(.system(size: 16)).plain()
-                }
-                Color.clear.frame(height: 110).plain()
-            }
-            .listStyle(.plain).scrollContentBackground(.hidden).scrollIndicators(.hidden).environment(\.editMode, .constant(editing ? .active : .inactive)).environment(\.defaultMinListRowHeight, 1)
-            if !editing, !shown.isEmpty {
-                BigButton(title: store.active == nil ? "开始训练" : "先接着练刚才那套") {
-                    if store.active == nil { store.start(t) }; Feel.tap(store.data.settings); nav.training = true
-                }.padding(.horizontal, 24).padding(.bottom, 12).padding(.top, 40)
-                    .background(LinearGradient(colors: [Color.ink.opacity(0), Color.ink], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5)).ignoresSafeArea())
-            }
-        }
-        .overlay(alignment: .top) {
-            HStack {
-                BackButton(); Spacer()
-                if !editing, !t.items.isEmpty { ShareLink(item: ShareCode.make(t, store.ex)) { Image(systemName: "square.and.arrow.up").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44) }.accessibilityLabel("分享") }
-                Button(editing ? "改好了" : "改") { if editing { rename() } else { name = t.name }; withAnimation(.snappy) { editing.toggle() } }.font(.system(size: 17, weight: .medium)).padding(.horizontal, 14).frame(height: 44)
-            }.padding(.horizontal, 12)
-        }
-        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-        .sheet(item: $pick) { i in ItemSheet(item: i, saved: t.items.contains { $0.id == i.id && $0.ex == i.ex }, next: t.items.firstIndex { $0.id == i.id }.flatMap { k in t.items.indices.contains(k + 1) ? store.ex(t.items[k + 1].ex)?.name : nil }) { n in change { x in if let k = x.items.firstIndex(where: { $0.id == n.id }) { x.items[k] = n } } } }
-        .sheet(isPresented: $adding) { PickSheet { xs in change { x in for e in xs { x.items.append(PlanItem(ex: e.id, sets: 3, reps: e.seconds ? 30 : 10, rest: 60)) } } } }
-        .confirmationDialog("删掉「\(t.name)」？练过的记录还在。", isPresented: $remove, titleVisibility: .visible) {
-            Button("删掉", role: .destructive) { store.change { d in d.templates.removeAll { $0.id == id }; d.week = d.week.map { $0 == id ? nil : $0 }; d.dates = d.dates.filter { $0.value != id } }; dismiss() }
-        }
-        .confirmationDialog("用哪张照片", isPresented: $swap, titleVisibility: .visible) {
-            ForEach([("扛杠铃", "legs"), ("举哑铃", "push"), ("引体向上", "pull"), ("侧平举", "shoulder"), ("弯举", "arm"), ("俯卧撑", "pushup"), ("拉伸", "stretch"), ("跳绳", "rope")], id: \.1) { n, k in Button(n) { change { $0.look = k } } }
-        }
-    }
-    private func rename() { let n = name.trimmingCharacters(in: .whitespacesAndNewlines); if !n.isEmpty { change { $0.name = String(n.prefix(10)) } } }
-    private func change(_ f: (inout Template) -> Void) { store.change { d in if let k = d.templates.firstIndex(where: { $0.id == id }) { f(&d.templates[k]) } } }
-}
-extension View {
-    func plain() -> some View { listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24)) }
-}
-func dose(_ sets: Int, _ reps: Int, _ e: Exercise) -> String { "\(sets) 组，\(e.perSide ? "每边" : "每组") \(reps) \(e.seconds ? "秒" : "次")" }
-struct ItemRow: View {
-    var e: Exercise, i: PlanItem, kg: Double
-    var body: some View {
-        HStack(spacing: 14) {
-            Thumb(name: "gear-" + e.photo, size: 60)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(e.name).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                Text(dose(i.sets, i.reps, e)).font(.system(size: 15)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75)
-            }
-            Spacer(minLength: 4)
-            Weight(e: e, kg: kg)
-        }.frame(height: 76).contentShape(Rectangle())
     }
 }
 struct Weight: View {
@@ -389,7 +331,7 @@ struct ItemSheet: View {
                 StepRow(title: "几组", value: "\(item.sets)", minus: { set { $0.sets = max(1, $0.sets - 1) } }, plus: { set { $0.sets = min(10, $0.sets + 1) } })
                 StepRow(title: e.seconds ? "每组几秒" : e.perSide ? "每边几次" : "每组几次", value: "\(item.reps)", minus: { set { $0.reps = max(1, $0.reps - r) } }, plus: { set { $0.reps = min(300, $0.reps + r) } })
                 StepRow(title: "组间歇几秒", value: "\(item.rest)", minus: { set { $0.rest = max(15, $0.rest - 15) } }, plus: { set { $0.rest = min(300, $0.rest + 15) } })
-                if let next { Toggle(isOn: Binding(get: { item.link == true }, set: { v in set { $0.link = v ? true : nil } })) { VStack(alignment: .leading, spacing: 1) { Text("和\(next)连着做").font(.system(size: 17)).lineLimit(1); Text("一个做完马上做下一个，一轮完了再歇").font(.system(size: 13)).foregroundStyle(Color.mute) } }.tint(Color(hex: 0x2C9A57)).frame(height: 60) }
+                if let next { Toggle(isOn: Binding(get: { item.link == true }, set: { v in set { $0.link = v ? true : nil } })) { VStack(alignment: .leading, spacing: 1) { Text("和\(next)连着做").font(.system(size: 17)).lineLimit(1); Text("一个做完马上做下一个，一轮完了再歇").font(.system(size: 13)).foregroundStyle(Color.mute) } }.tint(Color.on).frame(height: 60) }
             } else { Text("这是为了避开不舒服的地方换上来的动作，组数次数跟着原来的走。").font(.system(size: 15)).foregroundStyle(Color.mute) }
             if e.gear != .body || e.step > 0 {
                 StepRow(title: e.gear == .body ? "挂多重（公斤）" : e.gear == .dumbbell ? "每只多重（公斤）" : "下次多重（公斤）", value: Engine.num(store.kg(e.id)), minus: { store.setKg(e.id, store.kg(e.id) - k) }, plus: { store.setKg(e.id, store.kg(e.id) + k) })

@@ -55,7 +55,7 @@ struct SettingsPage: View {
     private func toggle(_ t: String, _ d: String, _ k: WritableKeyPath<Settings, Bool>) -> some View {
         Toggle(isOn: Binding(get: { store.data.settings[keyPath: k] }, set: { v in set { $0[keyPath: k] = v } })) {
             VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 17)); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute) }
-        }.tint(Color(hex: 0x2C9A57)).frame(height: 66)
+        }.tint(Color.on).frame(height: 66)
     }
     private func row(_ t: String, _ d: String, red: Bool = false) -> some View {
         HStack { VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 17)).foregroundStyle(red ? Color(hex: 0xFF7A70) : Color.chalk); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 66).contentShape(Rectangle())

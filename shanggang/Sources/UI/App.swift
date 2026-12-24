@@ -4,7 +4,6 @@ import UIKit
 enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
 enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录", me = "我的" }
-enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
 
 @Observable final class Nav {
     static var shared: Nav?
@@ -13,7 +12,6 @@ enum RecTab: String, CaseIterable { case train = "训练", body = "身体" }
     var training = false
     var cardio = false
     var planTab = PlanTab.week
-    var recTab = RecTab.train
     var finished: Session?
 }
 
@@ -134,7 +132,7 @@ struct Root: View {
             if a[i + 1] == "rundone" { store.editCardio { $0.start = $0.start.addingTimeInterval(-1800); $0.outdoors = true; $0.km = 6.2; $0.phase = 18 } }
             nav.cardio = true
         case "records": nav.tab = .records
-        case "body", "bodymore", "sleep": nav.tab = .records; nav.recTab = .body
+        case "body", "bodymore", "sleep": nav.tab = .records
         case "me", "memore": nav.tab = .me
         case "trend": nav.path = [.trend(.sleep)]
         case "trendkg": nav.path = [.trend(.kg)]
@@ -221,14 +219,7 @@ struct Home: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(Tab.allCases, id: \.self) { t in
-                    Button { nav.tab = t } label: {
-                        Text(t.rawValue).font(.system(size: 17, weight: nav.tab == t ? .bold : .regular)).foregroundStyle(nav.tab == t ? Color.chalk : Color(hex: 0x9AA3AB))
-                            .frame(maxWidth: .infinity).frame(height: 52).contentShape(Rectangle())
-                    }.buttonStyle(Press()).accessibilityAddTraits(nav.tab == t ? .isSelected : [])
-                }
-            }.padding(.horizontal, 14).background(Color.ink.ignoresSafeArea().contentShape(Rectangle()).onTapGesture {})
+            TabBar()
         }
         .background(Color.ink.ignoresSafeArea())
     }

@@ -108,7 +108,7 @@ struct BudsPage: View {
         PhotoPage(name: "buds", head: 290, ratio: 4.0 / 3, back: !sheet, bottom: false) {
             Text("手上没空\n就点点头").font(.hei(42)).kerning(-0.5).lineSpacing(2)
             Text("戴着 AirPods 练，这组做完连着点两下头，就记好了。点错了连着摇两下头，撤回刚才那组。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
-            Toggle(isOn: Binding(get: { store.data.settings.nod }, set: { v in store.change { $0.settings.nod = v } })) { VStack(alignment: .leading, spacing: 2) { Text("点头记组").font(.system(size: 18, weight: .medium)); Text("训练时才会用").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color(hex: 0x2C9A57)).frame(height: 68).padding(.top, 14)
+            Toggle(isOn: Binding(get: { store.data.settings.nod }, set: { v in store.change { $0.settings.nod = v } })) { VStack(alignment: .leading, spacing: 2) { Text("点头记组").font(.system(size: 18, weight: .medium)); Text("训练时才会用").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color.on).frame(height: 68).padding(.top, 14)
             Slab {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(b.denied ? "没有允许读动作" : !b.worn ? "还没连上耳机" : said.isEmpty ? "试一下：连着点两下头" : said).font(.system(size: 20, weight: .bold)).contentTransition(.opacity)
@@ -129,8 +129,9 @@ struct BudsPage: View {
 
 // 放歌：Apple Music 能直接控制；别的 App 只能帮你打开
 struct MusicButton: View {
+    var size: CGFloat = 44
     @State private var open = false
-    var body: some View { Button { open = true } label: { Image(systemName: "music.note").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel("放歌").sheet(isPresented: $open) { MusicSheet() } }
+    var body: some View { Button { open = true } label: { GlassIcon(icon: "music.note", size: size) }.buttonStyle(Press()).accessibilityLabel("放歌").sheet(isPresented: $open) { MusicSheet() } }
 }
 struct MusicSheet: View {
     @Environment(\.openURL) private var openURL

@@ -41,7 +41,7 @@ struct LibraryPage: View {
                     ForEach(list) { e in
                         Button { nav.path.append(.exercise(e.id)) } label: {
                             VStack(alignment: .leading, spacing: 0) {
-                                Color.slate.frame(height: 150).overlay { Image("gear-" + e.photo).resizable().scaledToFill() }.clipShape(RoundedRectangle(cornerRadius: 14))
+                                Color(hex: 0x0B0D10).aspectRatio(1.32, contentMode: .fit).overlay { Image(exPhoto(e)).resizable().scaledToFill() }.clipShape(RoundedRectangle(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.09), lineWidth: 0.8) }
                                 Text(e.name).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 10)
                                 Text("练\(e.what)").font(.system(size: 15)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 2)
                             }.contentShape(Rectangle())
@@ -62,10 +62,10 @@ struct ExercisePage: View {
     var body: some View {
         ZStack(alignment: .top) {
             if let e = store.ex(id) {
-                Backdrop(name: "gear-" + e.photo, ratio: 1, stops: [stop(0.3, 0), stop(0, 0.14), stop(0, 0.24), stop(1, 0.46)])
+                GeometryReader { g in Pose(e: e, w: g.size.width, h: 372, top: 52) }.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        Color.clear.frame(height: 262)
+                        Color.clear.frame(height: 268)
                         HowList(e: e)
                         Text("练\(e.what)").font(.system(size: 17)).foregroundStyle(Color.soft).padding(.top, 18)
                         if let b = Engine.best(e.id, in: store.data.sessions) {
@@ -117,7 +117,7 @@ struct PickSheet: View {
                         let k = chosen.firstIndex(of: e.id)
                         Button { if one { pick([e]); dismiss() } else { withAnimation(.snappy) { if let k { chosen.remove(at: k) } else { chosen.append(e.id) } } } } label: {
                             HStack(spacing: 14) {
-                                Thumb(name: "gear-" + e.photo, size: 56)
+                                Fig(e: e, h: 66)
                                 VStack(alignment: .leading, spacing: 2) { Text(e.name).font(.system(size: 18, weight: .bold)); Text("练\(e.what)").font(.system(size: 15)).foregroundStyle(Color.mute) }
                                 Spacer()
                                 if let k { Text("\(k + 1)").font(.num(19)).foregroundStyle(Color.ink).frame(width: 30, height: 30).background(Color.chalk, in: Circle()) } else { Image(systemName: one ? "arrow.right" : "plus").font(.system(size: 18, weight: .semibold)).frame(width: 30) }
@@ -172,7 +172,7 @@ struct RecoveryPage: View {
                 Image("body").resizable().scaledToFill().frame(width: 390 * k, height: 520 * k).clipped().offset(x: dx, y: 40 * k)
                 LinearGradient(stops: [.init(color: .ink, location: 0), .init(color: .ink.opacity(0), location: 0.14), .init(color: .ink.opacity(0), location: 0.74), .init(color: .ink, location: 0.94)], startPoint: .top, endPoint: .bottom).frame(height: 562 * k).allowsHitTesting(false)
                 ForEach(spots, id: \.m) { s in
-                    let d = r[s.m]?.days ?? 0, c = d > 0 ? Color.tired : Color.chalk
+                    let d = r[s.m]?.days ?? 0, c = d > 0 ? Color.mute : Color.chalk
                     let from = CGPoint(x: dx + (s.left ? 90 : 296) * k, y: (s.text.y + 24) * k), to = CGPoint(x: dx + s.dot.x * k, y: s.dot.y * k)
                     Path { p in p.move(to: from); p.addLine(to: to) }.stroke(c, lineWidth: 1.5)
                     Circle().fill(c).frame(width: 10, height: 10).position(to)

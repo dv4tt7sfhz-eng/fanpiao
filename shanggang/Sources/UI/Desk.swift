@@ -16,7 +16,7 @@ import AVFoundation
     }
     static func open(_ u: URL, _ nav: Nav) {
         nav.path = []
-        switch u.host() { case "body": nav.tab = .records; nav.recTab = .body; case "plan": nav.tab = .plan; nav.planTab = .month; default: nav.tab = .today }
+        switch u.host() { case "body": nav.tab = .records; case "plan": nav.tab = .plan; nav.planTab = .month; default: nav.tab = .today }
     }
 }
 extension Store {

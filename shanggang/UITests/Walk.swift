@@ -43,12 +43,17 @@ final class Walk: XCTestCase {
         see("练完了"); snap("6-练完"); tap("好了")
         see("看这次练了什么"); snap("7-今天练完")
         tap("记录"); see("最近练的"); snap("8-记录")
-        tap("计划"); tap("恢复"); see("今天适合"); snap("9-恢复"); tap("返回")
-        tap("动作库"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 5)); f.tap(); f.typeText("lat"); see("没有找到这个动作"); tap("清空"); tap("返回")
-        tap("AI 重排"); tap("5 天"); tap("膝盖"); tap("排好给我看"); see("排好了，练 5 天"); snap("10-排好"); tap("就用这个"); see("这周练 5 天"); see("现在避开会压到膝盖的动作"); snap("11-新计划")
+        tap("计划"); press("恢复"); see("今天适合"); snap("9-恢复"); tap("返回")
+        press("动作库"); let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 5)); f.tap(); f.typeText("lat"); see("没有找到这个动作"); tap("清空"); tap("返回")
+        press("AI 重排"); tap("5 天"); tap("膝盖"); tap("排好给我看"); see("排好了，练 5 天"); snap("10-排好"); tap("就用这个"); see("这周练 5 天"); see("现在避开会压到膝盖的动作"); snap("11-新计划")
         // 关掉重开，都还在
         app.terminate(); app.launch()
         tap("计划"); see("这周练 5 天"); tap("记录"); see("最近练的"); snap("12-重开")
+    }
+    // 准备页是往右滑才开始
+    private func slide(_ line: UInt = #line) {
+        let b = app.buttons["开始训练"].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 12), "找不到往右滑", line: line)
+        b.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).press(forDuration: 0.1, thenDragTo: b.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5))); usleep(900_000)
     }
     private func press(_ s: String, _ line: UInt = #line) {
         let b = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
@@ -72,8 +77,8 @@ final class Walk: XCTestCase {
     }
     // 1.3：身体、我的
     func testG_Body() {
-        app.launch(); tap("记录"); tap("身体"); see("昨晚睡得"); tap("记一下睡觉"); tap("几点起增加"); tap("记下来"); see("昨晚睡了"); snap("40-睡觉")
-        tap("不错"); press("记体重"); tap("加 1 公斤"); tap("记下来"); see("公斤"); snap("41-体重")
+        app.launch(); tap("记录"); see("昨晚睡得"); press("昨晚睡得"); tap("几点起增加"); tap("记下来"); see("昨晚睡了"); snap("40-睡觉")
+        press("不错"); tap("记一笔"); tap("记体重"); tap("加 1 公斤"); tap("记下来"); see("公斤"); snap("41-体重")
         press("写一条"); let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.typeText("今天很顺"); tap("存下来"); see("今天很顺"); snap("42-手记")
         tap("我的"); press("个人情况"); press("半年到两年"); press("膝盖"); see("拼命"); snap("43-个人情况"); tap("返回")
         press("提醒"); app.switches.element(boundBy: 1).tap(); allow(); snap("44-提醒"); tap("返回")
@@ -86,7 +91,7 @@ final class Walk: XCTestCase {
         app.launch(); go("计划")
         let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '臀腿' AND NOT label CONTAINS '练完了'")).firstMatch
         XCTAssertTrue(d.waitForExistence(timeout: 12), "这周没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
-        go("开始训练"); snap("60-倒数"); see("第 1 组做完了")
+        snap("59-准备"); slide(); snap("60-倒数"); see("第 1 组做完了")
         // 倒数还在的时候点哪儿都是「跳过倒数」，等它走完
         let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1)
         go("更多"); go("暂停"); see("暂停了"); snap("61-暂停"); go("接着练")

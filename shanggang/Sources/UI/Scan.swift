@@ -110,7 +110,7 @@ struct ScanPage: View {
     }
     private func row(_ f: FoundItem, _ e: Exercise) -> some View {
         HStack(spacing: 14) {
-            Thumb(name: "gear-" + e.photo, size: 56)
+            Fig(e: e, h: 66)
             VStack(alignment: .leading, spacing: 2) { Text(e.name).font(.system(size: 18, weight: .bold)); Text(dose(f.sets, f.reps, e) + (f.kg.map { "，\(Engine.num($0)) 公斤" } ?? "")).font(.system(size: 15)).foregroundStyle(Color.mute) }
             Spacer()
             Button { withAnimation(.snappy) { found.removeAll { $0.id == f.id } } } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.mute).frame(width: 44, height: 44) }.accessibilityLabel("去掉\(e.name)")

@@ -4,8 +4,8 @@ import AVFoundation
 import UserNotifications
 
 let effortNames = ["轻松", "适中", "困难", "竭尽全力"]
-// 越重的杠铃片越难：绿 10、黄 15、蓝 20、红 25
-func effortColor(_ e: Int?) -> Color { switch e { case 1: Color(hex: 0x2C9A57); case 2: Color(hex: 0xE9B51E); case 3: Color(hex: 0x2F6FE4); case 4: Color(hex: 0xD2342D); default: Color(hex: 0x6B747B) } }
+// 越白越累
+func effortColor(_ e: Int?) -> Color { switch e { case 1: Color(hex: 0x3F464C); case 2: Color(hex: 0x6E777E); case 3: Color(hex: 0xB4BBC0); case 4: Color.chalk; default: Color(hex: 0x4A5157) } }
 
 // 有氧时计时、量距离、说话
 @Observable final class Tracker: NSObject, CLLocationManagerDelegate {
@@ -213,7 +213,7 @@ struct PhaseBar: View {
             HStack(alignment: .bottom, spacing: gap) {
                 ForEach(phases.indices, id: \.self) { i in
                     let ww = max(2, (g.size.width - gap * CGFloat(phases.count - 1)) * w[i] / sum)
-                    RoundedRectangle(cornerRadius: 2.5).fill(effortColor(phases[i].level).opacity(at < 0 || i <= at ? 1 : 0.38))
+                    RoundedRectangle(cornerRadius: 2.5).fill(effortColor(phases[i].level).opacity(at < 0 || i < at ? 1 : i == at ? 0.5 : 0.38))
                         .overlay(alignment: .leading) { if i == at { Rectangle().fill(Color.chalk).frame(width: max(0, ww * min(1, max(0, part)))) } }
                         .clipShape(RoundedRectangle(cornerRadius: 2.5)).frame(width: ww, height: g.size.height * (0.34 + 0.22 * CGFloat(phases[i].level - 1)))
                 }
@@ -227,7 +227,7 @@ struct EffortPick: View {
         HStack(spacing: 8) {
             ForEach(1...4, id: \.self) { i in
                 Button { value = value == i ? nil : i } label: {
-                    VStack(spacing: 6) { Circle().fill(effortColor(i)).frame(width: 12, height: 12); Text(effortNames[i - 1]).font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7) }
+                    VStack(spacing: 6) { EffortBars(level: i, color: value == i ? Color.ink : Color.chalk); Text(effortNames[i - 1]).font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7) }
                         .foregroundStyle(value == i ? Color.ink : Color.chalk).frame(maxWidth: .infinity).frame(height: 58).background(value == i ? Color.chalk : Color.slate, in: RoundedRectangle(cornerRadius: 14))
                 }.buttonStyle(Press()).accessibilityAddTraits(value == i ? .isSelected : [])
             }
@@ -300,7 +300,7 @@ struct CourseRow: View {
             Cover(name: c.photo).frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 3) {
                 Text(c.name).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                HStack(spacing: 6) { Circle().fill(effortColor(c.effort)).frame(width: 9, height: 9); Text("\(c.isTest ? "大约 " : "")\(c.minutes) 分钟，\(effortNames[c.effort - 1])").font(.system(size: 15)).foregroundStyle(Color.mute) }
+                HStack(spacing: 6) { EffortBars(level: c.effort); Text("\(c.isTest ? "大约 " : "")\(c.minutes) 分钟，\(effortNames[c.effort - 1])").font(.system(size: 15)).foregroundStyle(Color.mute) }
             }
             Spacer(minLength: 0)
         }.frame(height: 78).contentShape(Rectangle())
@@ -321,7 +321,7 @@ struct CoursePage: View {
             PhaseBar(phases: c.phases).frame(height: 64).padding(.top, 22)
             VStack(spacing: 0) {
                 ForEach(Array(groups(c).enumerated()), id: \.offset) { _, g in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) { Circle().fill(effortColor(g.2)).frame(width: 9, height: 9); Text(g.0).font(.system(size: 17, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 8); Text(g.1).font(.system(size: 16)).foregroundStyle(Color.mute).lineLimit(1).fixedSize() }.frame(minHeight: 42)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) { EffortBars(level: g.2); Text(g.0).font(.system(size: 17, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 8); Text(g.1).font(.system(size: 16)).foregroundStyle(Color.mute).lineLimit(1).fixedSize() }.frame(minHeight: 42)
                 }
             }.padding(.top, 14)
             if c.kind.hasDistance {

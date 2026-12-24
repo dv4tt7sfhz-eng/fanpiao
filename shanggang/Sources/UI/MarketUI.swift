@@ -29,7 +29,7 @@ struct DetailShell<C: View, B: View>: View {
             HStack(spacing: 0) {
                 BackButton(); Spacer()
                 ShareLink(item: share) { Image(systemName: "square.and.arrow.up").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44) }.accessibilityLabel("分享")
-                Button { Feel.tick(store.data.settings); store.like(id) } label: { Image(systemName: store.liked(id) ? "heart.fill" : "heart").font(.system(size: 20, weight: .medium)).foregroundStyle(store.liked(id) ? Color(hex: 0xD2342D) : Color.chalk).frame(width: 44, height: 44) }.accessibilityLabel(store.liked(id) ? "取消收藏" : "收藏")
+                Button { Feel.tick(store.data.settings); store.like(id) } label: { Image(systemName: store.liked(id) ? "heart.fill" : "heart").font(.system(size: 20, weight: .medium)).foregroundStyle(Color.chalk).frame(width: 44, height: 44) }.accessibilityLabel(store.liked(id) ? "取消收藏" : "收藏")
             }.padding(.horizontal, 12)
         }
         .safeAreaInset(edge: .bottom) { bottom.padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 12).background(Color.ink.ignoresSafeArea()) }
@@ -57,15 +57,17 @@ struct MarketView: View {
     var body: some View {
         let k = q.trimmingCharacters(in: .whitespacesAndNewlines)
         ScrollView {
+          ZStack(alignment: .top) {
+            Wall().padding(.top, -70)
             VStack(alignment: .leading, spacing: 0) {
                 Text("市场").font(.hei(46)).kerning(-1).padding(.top, 64)
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color.mute)
                     TextField("搜训练、跑步课、教程", text: $q).font(.system(size: 17)).autocorrectionDisabled()
                     if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.mute).frame(width: 30, height: 44) }.accessibilityLabel("清空") }
-                }.padding(.horizontal, 16).frame(height: 50).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)).padding(.top, 10)
+                }.padding(.horizontal, 16).frame(height: 50).glass(Capsule()).padding(.top, 10)
                 if k.isEmpty {
-                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Cat.allCases, id: \.self) { c in Chip(title: c.rawValue, on: cat == c) { withAnimation(.snappy) { cat = c } } } }.padding(.horizontal, 24) }.scrollIndicators(.hidden).padding(.horizontal, -24).padding(.top, 14)
+                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Cat.allCases, id: \.self) { c in Chip(title: c.rawValue, on: cat == c) { withAnimation(.snappy) { cat = c } } } }.padding(.horizontal, 18) }.scrollIndicators(.hidden).padding(.horizontal, -18).padding(.top, 14)
                     if cat == .all { ForEach([Cat.cardio, .program, .single, .event, .article], id: \.self) { shelf($0) } }
                     else if cat == .event { events.padding(.top, 20) }
                     else {
@@ -78,7 +80,8 @@ struct MarketView: View {
                     if hit.isEmpty { Text("没有找到。换个词试试，比如「肩」「跑步」「宿舍」。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 26) }
                     grid(hit)
                 }
-            }.padding(.horizontal, 24).padding(.bottom, 24)
+            }.padding(.horizontal, 18).padding(.bottom, 24)
+          }
         }.scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately).background(Color.ink.ignoresSafeArea())
     }
     private func grid(_ cs: [Card]) -> some View {
@@ -89,14 +92,14 @@ struct MarketView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Cover(name: c.photo).brightness(0.05).aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14))
                 Text(c.name).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 9)
-                HStack(spacing: 5) { if let d = c.dot { Circle().fill(effortColor(d)).frame(width: 8, height: 8) }; Text(c.sub).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75) }.padding(.top, 2)
+                HStack(spacing: 5) { if let d = c.dot { EffortBars(level: d) }; Text(c.sub).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75) }.padding(.top, 2)
             }.contentShape(Rectangle())
         }.buttonStyle(Press())
     }
     @ViewBuilder private func shelf(_ c: Cat) -> some View {
         HStack { Text(c.rawValue).font(.system(size: 20, weight: .bold)); Spacer(); Button("全部") { withAnimation(.snappy) { cat = c } }.font(.system(size: 15)).foregroundStyle(Color.mute).frame(height: 44) }.padding(.top, 14)
         if c == .event { events } else {
-            ScrollView(.horizontal) { LazyHStack(alignment: .top, spacing: 12) { ForEach(cards(c)) { card($0).frame(width: 152) } }.padding(.horizontal, 24) }.scrollIndicators(.hidden).padding(.horizontal, -24).frame(height: 206)
+            ScrollView(.horizontal) { LazyHStack(alignment: .top, spacing: 12) { ForEach(cards(c)) { card($0).frame(width: 152) } }.padding(.horizontal, 18) }.scrollIndicators(.hidden).padding(.horizontal, -18).frame(height: 206)
         }
     }
     private var events: some View {
@@ -115,7 +118,7 @@ struct MarketView: View {
                             Text(p == nil ? "参加" : p!.now >= c.goal || p!.left == 0 ? "再来" : "退出").font(.system(size: 15, weight: .bold)).foregroundStyle(p == nil ? Color.ink : Color.chalk).padding(.horizontal, 14).frame(height: 36).background(p == nil ? Color.chalk : Color.slate, in: Capsule())
                         }.buttonStyle(Press())
                     }
-                    if let p { GeometryReader { g in Capsule().fill(Color.slate).overlay(alignment: .leading) { Capsule().fill(p.now >= c.goal ? Color(hex: 0x2C9A57) : Color.chalk).frame(width: g.size.width * min(1, p.now / c.goal)) } }.frame(height: 6).padding(.top, 10) }
+                    if let p { GeometryReader { g in Capsule().fill(Color.slate).overlay(alignment: .leading) { Capsule().fill(Color.chalk).frame(width: g.size.width * min(1, p.now / c.goal)) } }.frame(height: 6).padding(.top, 10) }
                 }
             }
         }

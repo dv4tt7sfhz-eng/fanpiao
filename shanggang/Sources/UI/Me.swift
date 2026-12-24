@@ -5,67 +5,76 @@ import UserNotifications
 struct MePage: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
+    @State private var watch = Wrist.shared
     var body: some View {
-        let f = store.life, l = Vital.load(store.data.sessions, now: store.clock()), d = store.data
-        ScrollView {
-            ZStack(alignment: .top) {
-                GeometryReader { g in
-                    Image("me").resizable().scaledToFill().frame(width: g.size.width, height: g.size.width * 4 / 3)
-                        .overlay(LinearGradient(stops: [stop(0.35, 0), stop(0, 0.2), stop(0.1, 0.42), stop(1, 0.88)], startPoint: .top, endPoint: .bottom))
-                }.accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 286)
-                    if !d.person.name.isEmpty { Text(d.person.name).font(.system(size: 19, weight: .bold)).foregroundStyle(Color.soft) }
-                    Text(f.count == 0 ? "从今天开始" : "练了 \(f.count) 次").font(.hei(52)).kerning(-1).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(f.since.map { let c = Engine.cal.dateComponents([.year, .month, .day], from: $0), y = Engine.cal.component(.year, from: store.clock()); return "从 \(c.year == y ? "" : "\(c.year ?? 0) 年 ")\(c.month ?? 1) 月 \(c.day ?? 1) 日到现在，一共 \(f.hours) 小时" } ?? "练完第一次，这里就会开始数。").font(.system(size: 17)).foregroundStyle(Color.soft).padding(.top, 2)
-                    Button { nav.path.append(.load) } label: { LoadCard(l: l) }.buttonStyle(Press()).padding(.top, 22)
-                    VStack(spacing: 0) {
-                        go("个人情况", person, .person)
-                        go("趋势", "训练、体重、睡觉、心情，一张一张看", .trend(.train))
-                        go("饭票", d.link == nil ? "吃喝在饭票里记，两边互通" : "连着，今天练多少会告诉饭票", .fanpiao)
-                        go("Apple 健康", d.settings.health ? "连上了，步数、心率、睡觉自动进来" : "接上手表和手机记的数", .health)
-                        go("AirPods", d.settings.nod ? "点头记组开着" : "点点头就记一组，跑步数步频", .buds)
-                        go("Apple Watch", "手表上记组、跑步", .watch)
-                        go("蓝牙心率", d.settings.belt == nil ? "胸带、会广播心率的手环都能连" : "练的时候自动连上", .belt)
-                        go("放到桌面", "小组件和灵动岛", .desk)
-                        go("提醒", d.remind.any ? remind : "练、称体重、睡觉，到点叫你", .remind)
-                        go("动作库", "\(store.exercises.count) 个动作", .library)
-                        go("肌肉恢复", store.fit.t.map { "今天适合练\($0.name)" } ?? "今天适合歇着", .recovery)
-                        go("连 AI", d.settings.aiModel.isEmpty ? "还没连" : "\(d.settings.aiName)，\(d.settings.aiModel)", .ai)
-                        go("设置", "声音、备份、清空", .settings)
-                    }.padding(.top, 14)
-                }.padding(.horizontal, 24).padding(.bottom, 24)
-            }
-        }.scrollIndicators(.hidden).defaultScrollAnchor(arg("memore") ? .bottom : .top).topFade().ignoresSafeArea(edges: .top).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-    }
-    private var person: String {
-        guard let b = store.data.body else { return "身高体重、心率、要避开哪里" }
-        return "\(Engine.num(b.cm)) 厘米，\(Engine.num(b.kg)) 公斤，练了\(Vital.years[min(3, max(0, store.data.person.years))].replacingOccurrences(of: "刚开始", with: "不久"))"
+        let f = store.life, l = Vital.load(store.data.sessions, now: store.clock()), d = store.data, pr = d.sessions.reduce(0) { $0 + $1.records.count }
+        GeometryReader { g in
+            ScrollView {
+                ZStack(alignment: .top) {
+                    Image("me").resizable().frame(width: g.size.width, height: g.size.width * 4 / 3).offset(y: g.safeAreaInsets.top - 59 - 18)
+                        .overlay(LinearGradient(stops: [stop(0.45, 0), stop(0.08, 0.2), stop(0.2, 0.4), stop(1, 0.8)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: 158 + g.safeAreaInsets.top)
+                        Button { nav.path.append(.person) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(d.person.name.isEmpty ? "你的名字" : d.person.name).font(.hei(44)).kerning(-1).lineLimit(1).minimumScaleFactor(0.5).shadow(color: .black.opacity(0.6), radius: 10)
+                                Text(f.since.map { let c = Engine.cal.dateComponents([.year, .month, .day], from: $0), y = Engine.cal.component(.year, from: store.clock()); return "从 \(c.year == y ? "" : "\(c.year ?? 0) 年 ")\(c.month ?? 1) 月 \(c.day ?? 1) 日练到现在" } ?? "练完第一次，这里就会开始数").font(.system(size: 15)).foregroundStyle(Color.soft)
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+                        HStack(alignment: .top, spacing: 0) { big("\(f.count)", "次训练"); big("\(f.hours)", "小时"); big("\(pr)", "个纪录"); Color.clear.frame(height: 1) }.padding(.top, 18)
+                        HStack(spacing: 11) {
+                            tile("food", 0.55, "饭票", d.link == nil ? "没连" : "连着", d.link != nil, .fanpiao)
+                            tile("pulse", 0.62, "Apple Watch", watch.installed ? "连着" : "没装", watch.installed, .watch)
+                            tile("buds", 0.3, "AirPods", d.settings.nod ? "点头记组" : "没开", d.settings.nod, .buds)
+                        }.padding(.top, 20)
+                        VStack(spacing: 0) {
+                            go("person", "个人情况", d.body.map { "\(Engine.num($0.cm)) 厘米" } ?? "没填", .person)
+                            go("chart.xyaxis.line", "趋势", "", .trend(.train))
+                            go("chart.bar", "这周练得多不多", l.ratio == nil ? "再练两周" : Vital.words(l).0.replacingOccurrences(of: "\n", with: "").replacingOccurrences(of: "这周练得", with: ""), .load)
+                            go("books.vertical", "动作库", "\(store.exercises.count) 个", .library)
+                            go("figure.arms.open", "肌肉恢复", store.fit.t.map { "适合练\($0.name)" } ?? "今天歇着", .recovery)
+                            go("bell", "提醒", d.remind.any ? remind : "没开", .remind)
+                            go("heart.text.square", "Apple 健康", d.settings.health ? "连着" : "没连", .health)
+                            go("heart", "蓝牙心率", d.settings.belt == nil ? "没连" : "会自己连", .belt)
+                            go("square.grid.2x2", "放到桌面", "小组件", .desk)
+                            go("sparkles", "连 AI", d.settings.aiModel.isEmpty ? "没连" : d.settings.aiName, .ai)
+                            go("gearshape", "设置", "", .settings)
+                        }.padding(.top, 14)
+                    }.padding(.horizontal, 18).padding(.bottom, 26)
+                }
+            }.scrollIndicators(.hidden).defaultScrollAnchor(arg("memore") ? .bottom : .top).topFade().ignoresSafeArea(edges: .top)
+        }
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 0) {
+                Button { nav.path.append(.person) } label: { Image(systemName: "pencil").font(.system(size: 18, weight: .semibold)).frame(width: 50, height: 44).contentShape(Rectangle()) }.accessibilityLabel("改名字")
+                Button { nav.path.append(.settings) } label: { Image(systemName: "gearshape").font(.system(size: 18, weight: .semibold)).frame(width: 50, height: 44).contentShape(Rectangle()) }.accessibilityLabel("打开设置")
+            }.buttonStyle(Press()).glass(Capsule()).padding(.trailing, 18).padding(.top, 4)
+        }
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
     }
     private var remind: String { let r = store.data.remind; return [r.train.map { "训练 \(Vital.clock($0))" }, r.weigh != nil ? "称体重" : nil, r.bed ? "睡觉" : nil].compactMap { $0 }.joined(separator: "，") }
-    private func go(_ t: String, _ s: String, _ r: Route) -> some View { Button { nav.path.append(r) } label: { MoreRow(title: t, sub: s) }.buttonStyle(Press()) }
+    private func big(_ v: String, _ u: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(v).font(.num(44)).lineLimit(1).minimumScaleFactor(0.6); Text(u).font(.system(size: 14)).foregroundStyle(Color.mute) }.frame(width: 88, alignment: .leading).accessibilityElement(children: .combine) }
+    private func tile(_ p: String, _ y: CGFloat, _ t: String, _ s: String, _ on: Bool, _ r: Route) -> some View {
+        Button { nav.path.append(r) } label: {
+            ZStack(alignment: .bottomLeading) {
+                Cover(name: p, y: y).frame(height: 150); LinearGradient(stops: [stop(0, 0.35), stop(0.9, 1)], startPoint: .top, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 3) { Text(t).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7); HStack(spacing: 5) { Circle().fill(Color.chalk.opacity(on ? 1 : 0.35)).frame(width: 6, height: 6); Text(s).font(.system(size: 13)).foregroundStyle(on ? Color.chalk : Color.mute).lineLimit(1).minimumScaleFactor(0.7) } }.padding(11)
+            }.frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 18)).overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.09), lineWidth: 0.8) }.contentShape(RoundedRectangle(cornerRadius: 18))
+        }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("\(t)，\(s)").accessibilityAddTraits(.isButton)
+    }
+    private func go(_ i: String, _ t: String, _ s: String, _ r: Route) -> some View {
+        VStack(spacing: 0) {
+            Hair()
+            Button { nav.path.append(r) } label: {
+                HStack(spacing: 14) { Image(systemName: i).font(.system(size: 18, weight: .regular)).foregroundStyle(Color.soft).frame(width: 26); Text(t).font(.system(size: 17, weight: .medium)).fixedSize(); Spacer(minLength: 8); Text(s).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 57).contentShape(Rectangle())
+            }.buttonStyle(Press()).accessibilityElement(children: .combine)
+        }
+    }
 }
 struct MoreRow: View {
     var title: String, sub: String
     var body: some View {
         HStack { VStack(alignment: .leading, spacing: 2) { Text(title).font(.system(size: 18, weight: .medium)); Text(sub).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 66).contentShape(Rectangle()).accessibilityElement(children: .combine)
-    }
-}
-struct LoadCard: View {
-    var l: Vital.Load
-    var body: some View {
-        let hi = max(l.days.max() ?? 1, 1)
-        Slab {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("这周练得").font(.system(size: 15)).foregroundStyle(Color.mute)
-                    Text(l.ratio == nil ? "再练两周能比" : Vital.words(l).0.replacingOccurrences(of: "\n", with: "").replacingOccurrences(of: "这周练得", with: "")).font(.system(size: 20, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                }
-                Spacer(minLength: 4)
-                HStack(alignment: .bottom, spacing: 5) { ForEach(l.days.indices, id: \.self) { i in RoundedRectangle(cornerRadius: 3).fill(Color.chalk.opacity(l.days[i] > 0 ? 1 : 0.22)).frame(width: 11, height: max(4, 48 * l.days[i] / hi)) } }.frame(height: 48, alignment: .bottom)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.mute)
-            }.accessibilityElement(children: .combine)
-        }
     }
 }
 // 个人情况：身体、练了多久、避开哪里、心率区间、每个动作用多重
@@ -74,7 +83,6 @@ struct PersonPage: View {
     @Environment(Nav.self) private var nav
     @State private var goal = false
     @State private var name = ""
-    private let plate: [(c: UInt32, h: CGFloat)] = [(0xE6E9EA, 26), (0x2C9A57, 32), (0xE9B51E, 38), (0x2F6FE4, 44), (0xD2342D, 50)]
     var body: some View {
         let p = store.data.person, z = store.zones, rest = p.rest ?? store.restAverage, top = p.max ?? 208 - 0.7 * Double(store.data.body?.age ?? 20)
         VStack(alignment: .leading, spacing: 0) {
@@ -93,7 +101,7 @@ struct PersonPage: View {
                     head("心率区间")
                     ForEach(z.indices, id: \.self) { i in
                         HStack(spacing: 14) {
-                            RoundedRectangle(cornerRadius: 3).fill(Color(hex: plate[i].c)).frame(width: 11, height: plate[i].h).frame(width: 14)
+                            HStack(alignment: .bottom, spacing: 2.5) { ForEach(0..<5, id: \.self) { k in Capsule().fill(Color.chalk.opacity(k <= i ? 1 : 0.2)).frame(width: 4, height: 9 + CGFloat(k) * 4.5) } }.frame(width: 32, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) { Text(z[i].name).font(.system(size: 17, weight: .bold)); Text(z[i].about).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8) }
                             Spacer(minLength: 4); Text("\(z[i].lo)–\(z[i].hi)").font(.num(26)).fixedSize()
                         }.frame(height: 60).accessibilityElement(children: .combine)
@@ -170,7 +178,7 @@ struct RemindPage: View {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { ok, _ in DispatchQueue.main.async { denied = !ok; Notices.sync(store) } }
     }
     private func row(_ t: String, _ s: String, _ v: Bool, _ f: @escaping (Bool) -> Void) -> some View {
-        Toggle(isOn: Binding(get: { v }, set: f)) { VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 18, weight: .medium)); Text(s).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8) } }.tint(Color(hex: 0x2C9A57)).frame(height: 68)
+        Toggle(isOn: Binding(get: { v }, set: f)) { VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 18, weight: .medium)); Text(s).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8) } }.tint(Color.on).frame(height: 68)
     }
     private func time(_ m: Int, _ f: @escaping (Int) -> Void) -> some View {
         StepRow(title: "几点", value: Vital.clock(m), minus: { f((m + 1425) % 1440) }, plus: { f((m + 15) % 1440) })

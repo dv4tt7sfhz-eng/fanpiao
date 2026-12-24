@@ -62,7 +62,7 @@ struct BeltPage: View {
             Text("练的时候\n看心率").font(.hei(42)).kerning(-0.5).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             Text("心率胸带、臂带都能连。手表和手环也行，先在它自己的设置里打开「心率广播」（佳明、华为、小米、OPPO 的多数都有；Apple Watch 没有，要用健康那一页）。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
             if let n = b.name {
-                Slab { HStack { VStack(alignment: .leading, spacing: 3) { Text(n).font(.system(size: 18, weight: .bold)); Text(b.beat == nil ? "连上了，等第一个数" : "连着").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); if let v = b.beat { Text(whole(v)).font(.num(48)).contentTransition(.numericText()) }; Image(systemName: "heart.fill").foregroundStyle(Color(hex: 0xD2342D)) } }.padding(.top, 20)
+                Slab { HStack { VStack(alignment: .leading, spacing: 3) { Text(n).font(.system(size: 18, weight: .bold)); Text(b.beat == nil ? "连上了，等第一个数" : "连着").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); if let v = b.beat { Text(whole(v)).font(.num(48)).contentTransition(.numericText()) }; Image(systemName: "heart.fill").foregroundStyle(Color.chalk) } }.padding(.top, 20)
                 Button("断开，以后也不自动连") { b.drop(); store.change { $0.settings.belt = nil } }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 48)
             } else {
                 HStack(spacing: 10) { ProgressView(); Text(b.found.isEmpty ? "正在找，戴好以后靠近手机" : "找到了，点一下连上").font(.system(size: 16)).foregroundStyle(Color.soft) }.padding(.top, 24).opacity(b.say.isEmpty ? 1 : 0)

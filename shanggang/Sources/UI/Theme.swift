@@ -9,7 +9,8 @@ extension Color {
     static let slate = Color(hex: 0x1E2327)    // 次要按钮
     static let soft = Color(hex: 0xD5D9DB)
     static let mute = Color(hex: 0xA3ACB3)
-    static let tired = Color(hex: 0xE9B51E)    // 还没歇好
+    static let tired = Color(hex: 0xB4BBC0)    // 还没歇好、要留意的话
+    static let on = Color(hex: 0x99A1A7)       // 开关打开
 }
 extension Font {
     static func hei(_ s: CGFloat) -> Font { .custom("ShanggangHei-Black", fixedSize: s) }
