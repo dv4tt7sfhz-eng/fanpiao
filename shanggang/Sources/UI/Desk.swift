@@ -66,6 +66,7 @@ extension Store {
 @MainActor enum Voice {
     private static let v = AVSpeechSynthesizer()
     static func say(_ s: String) { let u = AVSpeechUtterance(string: s); u.voice = AVSpeechSynthesisVoice(language: "zh-CN"); u.rate = 0.52; v.speak(u) }
+    static func hush() { v.stopSpeaking(at: .immediate) }
 }
 
 // 桌面小组件：先看样子，再教怎么加

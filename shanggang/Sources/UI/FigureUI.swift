@@ -128,13 +128,26 @@ struct FigInk: Equatable {
 // 一个 3D 画面的状态：放动作，或者放教程
 @MainActor @Observable final class FigStage {
     enum Look { case card, page, full, lesson, map }
-    var id: String, look: Look
-    var ink = FigInk(), step = 0, time: Float = 0, playing = true, speed: Float = 1, loop = true, auto = false, near = false      // 教程放到哪里
+    var id: String
+    var look: Look
+    var ink = FigInk()
+    var step = 0                              // 教程放到第几步、第几秒
+    var time: Float = 0
+    var playing = true
+    var speed: Float = 1
+    var loop = true
+    var auto = false
+    var near = false
     private(set) var reel: FigReel?
-    @ObservationIgnored var turn: Float = 0, tilt: Float = 0, zoom: Float = 1, clock: Float = 0, back: Float = 0, held = false
+    @ObservationIgnored var turn: Float = 0
+    @ObservationIgnored var tilt: Float = 0
+    @ObservationIgnored var zoom: Float = 1
+    @ObservationIgnored var clock: Float = 0
+    @ObservationIgnored var back: Float = 0
+    @ObservationIgnored var held = false
     @ObservationIgnored fileprivate weak var view: MTKView?
-    @ObservationIgnored fileprivate var move: FigBook.Move?, hot: [(g: Int, v: Float)] = []
-    @ObservationIgnored fileprivate var close: Float = 0
+    @ObservationIgnored fileprivate var move: FigBook.Move?
+    @ObservationIgnored fileprivate var hot: [(g: Int, v: Float)] = []
     init(_ id: String, _ look: Look, hot: [(g: Int, v: Float)]? = nil) {
         self.id = id; self.look = look; move = FigBook.shared?.moves[id]; self.hot = hot ?? move?.main ?? []
         if look == .lesson { reel = FigReel(id) }
@@ -295,9 +308,10 @@ struct FigView: UIViewRepresentable {
 
 // 牵出来的字、线、箭头
 struct FigNotes: View {
-    var ink: FigInk
+    var stage: FigStage
     var bottom: CGFloat = 0
     var body: some View {
+        let ink = stage.ink
         Canvas { c, size in
             c.opacity = ink.a
             let line = Color.chalk

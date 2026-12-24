@@ -237,7 +237,7 @@ struct MoveFull: View {
     var body: some View {
         ZStack {
             FigView(stage: stage, high: 0.47).ignoresSafeArea()
-            FigNotes(ink: stage.ink, bottom: 150).ignoresSafeArea()
+            FigNotes(stage: stage, bottom: 150).ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack(alignment: .top) {
                     GlassButton(icon: "xmark", label: "关掉") { dismiss() }
@@ -267,6 +267,24 @@ struct MoveFull: View {
     }
 }
 
+// 一步一段，拖到哪里看到哪里
+struct LessonBar: View {
+    var stage: FigStage, r: FigReel
+    @State private var was = true
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, gap: CGFloat = 4, room = w - gap * CGFloat(r.steps.count - 1)
+            HStack(spacing: gap) {
+                ForEach(r.steps.indices, id: \.self) { i in
+                    let k = CGFloat(min(1, max(0, (stage.time - r.begins[i]) / r.steps[i].dur))), sw = room * CGFloat(r.steps[i].dur / r.total)
+                    Capsule().fill(Color.white.opacity(0.22)).overlay(alignment: .leading) { Capsule().fill(Color.chalk).frame(width: sw * k) }.frame(width: sw, height: 5)
+                }
+            }.frame(height: 30).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { v in if stage.playing { was = true; stage.playing = false }; stage.seek(Float(min(1, max(0, v.location.x / w))) * r.total) }.onEnded { _ in stage.playing = was; stage.wake() })
+        }.frame(height: 30).accessibilityElement().accessibilityLabel("放到第 \(stage.step + 1) 步，一共 \(r.steps.count) 步").accessibilityAdjustableAction { d in stage.go(d == .increment ? min(r.steps.count - 1, stage.step + 1) : max(0, stage.step - 1)) }
+    }
+}
+
 // 教程：镜头自己走，一步一步找到用力的感觉
 struct LessonPage: View {
     var e: Exercise
@@ -275,26 +293,28 @@ struct LessonPage: View {
     @State private var stage: FigStage
     @State private var listing = false
     @State private var was = true
+    @AppStorage("lesson.talk") private var talk = false       // 边做边听，不用看屏幕
     init(e: Exercise) { self.e = e; _stage = State(initialValue: FigStage(e.id, .lesson)) }
     var body: some View {
         ZStack {
             FigView(stage: stage, high: 0.40).ignoresSafeArea()
-            FigNotes(ink: stage.ink, bottom: 300).ignoresSafeArea()
+            FigNotes(stage: stage, bottom: 300).ignoresSafeArea()
             VStack(spacing: 0) { Spacer(); LinearGradient(stops: [stop(0, 0), stop(0.82, 0.42), stop(1, 0.75)], startPoint: .top, endPoint: .bottom).frame(height: 400) }.ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 0) {
                 HStack {
                     GlassButton(icon: "xmark", label: "关掉") { dismiss() }
-                    Spacer(); Text(e.name).font(.system(size: 17, weight: .bold)).shadow(color: .black, radius: 6); Spacer()
+                    Color.clear.frame(width: 44, height: 44); Spacer(minLength: 0); Text(e.name).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).shadow(color: .black, radius: 6); Spacer(minLength: 0)
+                    GlassButton(icon: talk ? "speaker.wave.2.fill" : "speaker.slash.fill", label: talk ? "别念了" : "念给我听") { talk.toggle(); if talk { say() } else { Voice.hush() } }
                     GlassButton(icon: "list.bullet", label: "有哪些步") { was = stage.playing; stage.playing = false; listing = true }
                 }
                 Spacer()
                 if let r = stage.reel {
                     let s = r.steps[min(stage.step, r.steps.count - 1)]
                     words(s).id(stage.step).transition(.opacity.combined(with: .offset(y: 10))).animation(.easeOut(duration: 0.35), value: stage.step).frame(maxWidth: .infinity, alignment: .leading)
-                    bar(r).padding(.top, 18)
+                    LessonBar(stage: stage, r: r).padding(.top, 18)
                     HStack {
                         Button { let v: [Float] = [1, 1.5, 0.5]; stage.speed = v[((v.firstIndex(of: stage.speed) ?? 0) + 1) % 3] } label: { Text(stage.speed == 1 ? "1×" : stage.speed > 1 ? "1.5×" : "0.5×").font(.num(20)).frame(width: 60, height: 56).contentShape(Rectangle()) }.accessibilityLabel("快慢，现在 \(stage.speed == 1 ? "正常" : stage.speed > 1 ? "快一点" : "慢一半")")
-                        Spacer(); step("backward.end.fill", "上一步") { stage.go(stage.time - r.begins[stage.step] > 1.5 ? stage.step : max(0, stage.step - 1)) }.disabled(stage.step == 0 && stage.time < 1.5)
+                        Spacer(); step("backward.end.fill", "上一步") { stage.go(stage.time - r.begins[stage.step] > 1.5 ? stage.step : max(0, stage.step - 1)) }
                         Spacer(); Button { stage.playing.toggle(); stage.wake() } label: { Image(systemName: stage.playing ? "pause.fill" : "play.fill").font(.system(size: 26, weight: .bold)).foregroundStyle(Color.ink).frame(width: 68, height: 68).background(Color.chalk, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(stage.playing ? "停一下" : "接着放")
                         Spacer(); step("forward.end.fill", "下一步") { if stage.step + 1 < r.steps.count { stage.go(stage.step + 1) } else { stage.go(0) } }
                         Spacer(); Button { stage.loop.toggle() } label: { Image(systemName: "repeat").font(.system(size: 19, weight: .semibold)).foregroundStyle(stage.loop ? Color.chalk : Color.mute.opacity(0.6)).frame(width: 60, height: 56).contentShape(Rectangle()) }.accessibilityLabel("放完从头再放").accessibilityAddTraits(stage.loop ? .isSelected : [])
@@ -308,8 +328,13 @@ struct LessonPage: View {
                 if let i = a.firstIndex(of: "-sgStep"), i + 1 < a.count, let k = Int(a[i + 1]), let r = stage.reel, r.steps.indices.contains(k) { stage.playing = false; stage.time = r.begins[k] + 2.9; stage.step = k }
                 if arg("lessonlist") { listing = true }
             }
-            .onDisappear { UIApplication.shared.isIdleTimerDisabled = store.active != nil }
+            .onChange(of: stage.step) { _, _ in if talk, stage.playing { say() } }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = store.active != nil; Voice.hush() }
             .sheet(isPresented: $listing, onDismiss: { stage.playing = was; stage.wake() }) { steps }
+    }
+    private func say() {
+        guard let r = stage.reel, r.steps.indices.contains(stage.step) else { return }
+        let s = r.steps[stage.step]; Voice.hush(); Voice.say(s.fix.map { $0.map { "如果" + $0[0] + "。" + $0[1] }.joined(separator: " ") } ?? s.title + "。" + s.line)
     }
     @ViewBuilder private func words(_ s: FigStep) -> some View {
         if let fix = s.fix {
@@ -322,19 +347,6 @@ struct LessonPage: View {
         } else {
             VStack(alignment: .leading, spacing: 6) { Text(s.title).font(.hei(34)).lineLimit(1).minimumScaleFactor(0.62); Text(s.line).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(4).fixedSize(horizontal: false, vertical: true) }.frame(minHeight: 96, alignment: .bottomLeading)
         }
-    }
-    // 一步一段，拖到哪里看到哪里
-    private func bar(_ r: FigReel) -> some View {
-        GeometryReader { g in
-            let w = g.size.width, gap: CGFloat = 4, room = w - gap * CGFloat(r.steps.count - 1)
-            HStack(spacing: gap) {
-                ForEach(r.steps.indices, id: \.self) { i in
-                    let k = CGFloat(min(1, max(0, (stage.time - r.begins[i]) / r.steps[i].dur))), sw = room * CGFloat(r.steps[i].dur / r.total)
-                    Capsule().fill(Color.white.opacity(0.22)).overlay(alignment: .leading) { Capsule().fill(Color.chalk).frame(width: sw * k) }.frame(width: sw, height: 5)
-                }
-            }.frame(height: 30).contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { v in if stage.playing { was = true; stage.playing = false }; stage.seek(Float(min(1, max(0, v.location.x / w))) * r.total) }.onEnded { _ in stage.playing = was; stage.wake() })
-        }.frame(height: 30).accessibilityElement().accessibilityLabel("放到第 \(stage.step + 1) 步，一共 \(r.steps.count) 步").accessibilityAdjustableAction { d in stage.go(d == .increment ? min(r.steps.count - 1, stage.step + 1) : max(0, stage.step - 1)) }
     }
     private func step(_ i: String, _ t: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: i).font(.system(size: 21, weight: .semibold)).frame(width: 56, height: 56).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel(t) }
     private var steps: some View {
