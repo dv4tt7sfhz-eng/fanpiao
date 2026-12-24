@@ -314,9 +314,9 @@ struct LessonPage: View {
                     LessonBar(stage: stage, r: r).padding(.top, 18)
                     HStack {
                         Button { let v: [Float] = [1, 1.5, 0.5]; stage.speed = v[((v.firstIndex(of: stage.speed) ?? 0) + 1) % 3] } label: { Text(stage.speed == 1 ? "1×" : stage.speed > 1 ? "1.5×" : "0.5×").font(.num(20)).frame(width: 60, height: 56).contentShape(Rectangle()) }.accessibilityLabel("快慢，现在 \(stage.speed == 1 ? "正常" : stage.speed > 1 ? "快一点" : "慢一半")")
-                        Spacer(); step("backward.end.fill", "上一步") { stage.go(stage.time - r.begins[stage.step] > 1.5 ? stage.step : max(0, stage.step - 1)) }
+                        Spacer(); step("backward.end.fill", "上一步") { stage.go(stage.playing && stage.time - r.begins[stage.step] > 1.5 ? stage.step : max(0, stage.step - 1)) }
                         Spacer(); Button { stage.playing.toggle(); stage.wake() } label: { Image(systemName: stage.playing ? "pause.fill" : "play.fill").font(.system(size: 26, weight: .bold)).foregroundStyle(Color.ink).frame(width: 68, height: 68).background(Color.chalk, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(stage.playing ? "停一下" : "接着放")
-                        Spacer(); step("forward.end.fill", "下一步") { if stage.step + 1 < r.steps.count { stage.go(stage.step + 1) } else { stage.go(0) } }
+                        Spacer(); step("forward.end.fill", "下一步") { stage.go((stage.step + 1) % r.steps.count) }
                         Spacer(); Button { stage.loop.toggle() } label: { Image(systemName: "repeat").font(.system(size: 19, weight: .semibold)).foregroundStyle(stage.loop ? Color.chalk : Color.mute.opacity(0.6)).frame(width: 60, height: 56).contentShape(Rectangle()) }.accessibilityLabel("放完从头再放").accessibilityAddTraits(stage.loop ? .isSelected : [])
                     }.padding(.top, 8)
                 } else { Text("这个动作还没有教程").font(.system(size: 17)).padding(.bottom, 60) }
@@ -354,7 +354,7 @@ struct LessonPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(e.name)教程").font(.hei(30)).padding(.bottom, 10)
                 if let r = stage.reel { ForEach(r.steps.indices, id: \.self) { i in
-                    Button { listing = false; stage.go(i); was = true } label: {
+                    Button { listing = false; was = true; stage.playing = true; stage.go(i) } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 14) {
                             Text("\(i + 1)").font(.num(24)).frame(width: 18)
                             VStack(alignment: .leading, spacing: 3) { Text(r.steps[i].title).font(.system(size: 18, weight: .bold)); Text(r.steps[i].fix.map { $0.map { $0[0] }.joined(separator: "、") } ?? r.steps[i].line).font(.system(size: 15)).foregroundStyle(Color.mute).lineLimit(2) }

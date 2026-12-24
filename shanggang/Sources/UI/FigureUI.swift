@@ -57,7 +57,7 @@ import MetalKit
         o.fib = float3(v.f.xyz) / 127.0; float sh = float(v.p.w) / 32767.0; float gain = mix(u.heat.x, u.heat.y, smoothstep(-0.015, 0.015, p.x));
         o.hot = mix(float(ha[i]), float(hb[i]), u.heat.z) / 255.0 * gain;
         float3 c = v.n.w == 1 ? float3(0.285, 0.292, 0.297) : float3(0.200, 0.209, 0.218); c *= pow(0.32 + 0.68 * sh, 1.15);
-        o.col = mix(c, float3(0.60, 0.012, 0.015) * (0.32 + 0.68 * sh), saturate(o.hot)); o.a = float4(0.52, 0, 1, 0.45 + 0.55 * sh); return o;
+        o.col = mix(c, float3(0.40, 0.0025, 0.0045) * (0.32 + 0.68 * sh), saturate(o.hot)); o.a = float4(0.52 + 0.10 * saturate(o.hot), 0, 1, 0.45 + 0.55 * sh); return o;
     }
     constant float3 MC[13] = { float3(.62,.63,.65), float3(.72,.73,.75), float3(.55,.56,.58), float3(.018,.019,.021), float3(.030,.031,.034), float3(.032,.034,.038), float3(.060,.063,.069), float3(.020,.021,.024), float3(.11,.112,.118), float3(.036,.039,.043), float3(.16,.165,.17), float3(.55,.56,.57), float3(.045,.047,.052) };
     constant float3 MM[13] = { float3(.24,1,3), float3(.12,1,0), float3(.38,1,4), float3(.62,0,2), float3(.55,0,2), float3(.38,.55,0), float3(.42,.5,0), float3(.44,0,2), float3(.6,0,0), float3(.85,0,2), float3(.35,.7,0), float3(.5,0,0), float3(.45,.5,0) };
@@ -104,7 +104,7 @@ import MetalKit
         float3 rf = 2 * dot(N, V) * N - V, F0 = mix(float3(0.04), col, met); float fr = pow(1 - nv, 5.0) * (1 - rough * 0.7); float3 ev = env(float3(dot(rf, u.R.xyz), rf.y, -dot(rf, u.F.xyz)), rough) * (F0 + fr * 0.35) * ao;
         float3 rim = (lit(N, V, u.L1.xyz, col, met, rough, 0) * u.L1.w + lit(N, V, u.L2.xyz, col, met, rough, 0) * u.L2.w) * (0.35 + 0.65 * ao);
         c = (c + amb + ev + rim) * (0.55 + 0.45 * ao); float h = saturate(i.hot);
-        c += float3(1.0, 0.07, 0.05) * pow(h, 1.4) * 0.075 * (0.35 + 0.65 * nv) * (0.5 + 0.5 * ao);
+        c += float3(1.0, 0.03, 0.02) * pow(h, 1.4) * 0.050 * (0.35 + 0.65 * nv) * (0.5 + 0.5 * ao);
         return done(c * u.lit.y);
     }
     struct FO { float4 at [[position]]; float3 w; };
@@ -151,12 +151,13 @@ struct FigInk: Equatable {
     init(_ id: String, _ look: Look, hot: [(g: Int, v: Float)]? = nil) {
         self.id = id; self.look = look; move = FigBook.shared?.moves[id]; self.hot = hot ?? move?.main ?? []
         if look == .lesson { reel = FigReel(id) }
+        if look == .card { zoom = Pose.flat.contains(id) ? 1.24 : 1.07 }
         if ProcessInfo.processInfo.arguments.contains("-sgStill") { playing = false; clock = 0.9 * (move?.period ?? 1) / 3 }
     }
     static func has(_ id: String) -> Bool { FigBook.shared?.moves[id] != nil }
     var total: Float { reel?.total ?? 1 }
     func seek(_ t: Float) { time = min(max(0, t), total - 0.01); wake() }
-    func go(_ i: Int) { guard let r = reel, r.steps.indices.contains(i) else { return }; turn = 0; tilt = 0; zoom = 1; time = r.begins[i] + (i == 0 ? 0 : 0.001); step = i; playing = true; wake() }
+    func go(_ i: Int) { guard let r = reel, r.steps.indices.contains(i) else { return }; turn = 0; tilt = 0; zoom = 1; time = r.begins[i] + (playing ? (i == 0 ? 0 : 0.001) : min(2.2, r.steps[i].dur - 0.5)); step = i; wake() }      // 停着的时候一步一步翻：直接看到画好线的样子
     func home() { near = false; auto = false; turn -= (turn / 360).rounded() * 360; withHome = true; wake() }
     @ObservationIgnored fileprivate var withHome = false
     func wake() { view?.isPaused = false }
