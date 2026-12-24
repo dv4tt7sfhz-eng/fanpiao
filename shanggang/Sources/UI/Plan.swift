@@ -276,7 +276,7 @@ struct TemplatePage: View {
     private func page(_ t: Template) -> some View {
         let shown = editing ? t.items.filter { store.ex($0.ex) != nil } : store.items(t)
         return ZStack(alignment: .bottom) {
-            Backdrop(name: photo(t.look), lift: 60, stops: [stop(0.35, 0), stop(0.1, 0.12), stop(0.95, 0.3), stop(1, 0.36)])
+            Backdrop(name: photo(t.look), video: nav.training ? nil : video(t.look), lift: 60, stops: [stop(0.35, 0), stop(0.1, 0.12), stop(0.95, 0.3), stop(1, 0.36)])
             List {
                 VStack(alignment: .leading, spacing: 4) {
                     Color.clear.frame(height: 66)

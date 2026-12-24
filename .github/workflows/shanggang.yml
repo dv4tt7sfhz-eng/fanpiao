@@ -64,6 +64,10 @@ jobs:
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$DEV" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
           echo "$DEV" > ../dev.txt
+          # [video]：把会动的几页录下来看
+          if [[ "$(git log -1 --pretty=%B)" == *"[video]"* ]]; then mkdir -p ../shots/video; I=com.shanggang.app
+            xcrun simctl launch "$DEV" $I -sgDemo -sgPage today; sleep 25
+            for p in opening today push pull rest breath finish record template; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p; sleep 14; kill -INT $R; wait $R || true; done; ls -la ../shots/video; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* ]]; then echo "这次不截图"; exit 0; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then bash shots.sh "$DEV" ../shots "pausing belt buds train"; exit 0; fi   # 只改了几处：少截几张、少点几遍
           bash shots.sh "$DEV" ../shots

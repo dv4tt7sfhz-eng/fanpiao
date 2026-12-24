@@ -149,6 +149,8 @@ struct Root: View {
         case "desk": nav.path = [.desk]
         case "shots": nav.path = [.shots]
         case "template", "edit": nav.path = [.template("legs")]
+        case "push", "pull": nav.path = [.template(a[i + 1])]
+        case "rest": store.set(nil, on: store.clock())
         case "library": nav.path = [.library]
         case "exercise": nav.path = [.library, .exercise("squat")]
         case "recovery": nav.path = [.recovery]
