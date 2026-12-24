@@ -13,6 +13,8 @@ struct TemplatePage: View {
     @State private var remove = false
     @State private var swap = false
     @State private var want: Template?
+    @State private var saying: Saying?
+    private struct Saying: Identifiable { var id = UUID(); var text: String? }
     @State private var watch = Wrist.shared
     // 点在哪里：照片按 390 宽算
     private struct Spot { var m: Muscle; var dot: CGPoint }
@@ -40,6 +42,8 @@ struct TemplatePage: View {
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
         .sheet(item: $pick) { i in ItemSheet(item: i, saved: t.items.contains { $0.id == i.id && $0.ex == i.ex }, next: t.items.firstIndex { $0.id == i.id }.flatMap { k in t.items.indices.contains(k + 1) ? store.ex(t.items[k + 1].ex)?.name : nil }) { n in change { x in if let k = x.items.firstIndex(where: { $0.id == n.id }) { x.items[k] = n } } } }
         .starter($want)
+        .sheet(item: $saying) { s in SaySheet(t: t, first: s.text) }
+        .onAppear { if arg("flowsay") { saying = Saying(text: "今天只有半小时，膝盖有点酸") } }
         .sheet(isPresented: $adding) { PickSheet { xs in change { x in for e in xs { x.items.append(PlanItem(ex: e.id, sets: 3, reps: e.seconds ? 30 : 10, rest: 60)) } } } }
         .confirmationDialog("删掉「\(t.name)」？练过的记录还在。", isPresented: $remove, titleVisibility: .visible) {
             Button("删掉", role: .destructive) { store.change { d in d.templates.removeAll { $0.id == id }; d.week = d.week.map { $0 == id ? nil : $0 }; d.dates = d.dates.filter { $0.value != id } }; dismiss() }
@@ -58,16 +62,18 @@ struct TemplatePage: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 252 + g.safeAreaInsets.top)
                         Text(t.name).font(.hei(t.name.count <= 3 ? 58 : 46)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6).shadow(color: .black.opacity(0.6), radius: 10)
-                        Text(xs.isEmpty ? "还没有动作，点下面加几个" : "\(xs.count) 个动作，\(sets) 组，大约 \(store.minutes(t)) 分钟").font(.system(size: 16)).foregroundStyle(Color.soft).padding(.top, 2)
+                        Text(xs.isEmpty ? "还没有动作，点下面加几个" : "\(xs.count) 个动作，\(sets) 组，大约 \(store.minutes(t)) 分钟，算上热身").font(.system(size: 16)).foregroundStyle(Color.soft).padding(.top, 2)
+                        if let n = hint(t) { Text(n).font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 3) }
                         if let a = store.data.avoid, Set(xs.map(\.ex)) != Set(t.items.map(\.ex)) { Text("现在避开\(a.rawValue)，换掉了几个动作").font(.system(size: 15)).foregroundStyle(Color.mute).padding(.top, 3) }
-                        gear.padding(.top, 15).padding(.bottom, 8)
+                        if !xs.isEmpty { AskPills { saying = Saying(text: $0) }.padding(.top, 14).padding(.bottom, 6) }
                         ForEach(Array(xs.enumerated()), id: \.element.id) { k, i in
                             if let e = store.ex(i.ex) {
                                 if k > 0 { Hair() }
-                                Button { pick = i } label: { ItemRow(e: e, i: i, kg: store.kg(e.id), last: store.last(e.id)?.done.map(\.kg).max()) }.buttonStyle(Press())
+                                Button { pick = i } label: { if store.flow != nil, Flow.isLesson(t.id) { LessonRow(i: i, e: e, lesson: t.id) } else { ItemRow(e: e, i: i, kg: store.kg(e.id), last: store.last(e.id)?.done.map(\.kg).max()) } }.buttonStyle(Press())
                             }
                         }
                         if xs.isEmpty { BigButton(title: "加动作", main: false, height: 54) { adding = true }.padding(.top, 10) }
+                        gear.padding(.top, 18)
                         Color.clear.frame(height: 14)
                     }.padding(.horizontal, 18)
                 }
@@ -82,6 +88,12 @@ struct TemplatePage: View {
                     .background(LinearGradient(stops: [stop(0, 0), stop(0.9, 0.42), stop(1, 0.7)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
             }
         }
+    }
+    // 名字下面那行小字：没睡够、按你说的改过
+    private func hint(_ t: Template) -> String? {
+        if let o = store.data.over[t.id], !o.said.isEmpty, o.until >= Store.key(store.clock()) { return "按你说的改过了：" + o.said }
+        guard store.flow != nil, Flow.isLesson(t.id), store.todayPlan?.id == t.id, store.todayDone == nil else { return nil }
+        return store.plain ? "今天照原来的练" : store.short(store.clock()) != nil ? "昨晚没睡够，每组少做一两次也算完成" : store.flow?.light == true ? "这周轻一点，每个动作少 1 组" : nil
     }
     // 照片上标出练到哪里、歇好了没有
     private func map(_ h: [Muscle], _ w: CGFloat, _ top: CGFloat) -> some View {

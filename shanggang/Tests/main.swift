@@ -45,7 +45,7 @@ while let a = s.active, guardN < 200 { guardN += 1
     let r = s.logSet(); now += 90; let left = s.active!.session.items.contains { !$0.full }; check(r == left, "最后一组不歇"); s.endRest() }
 check(s.nextIndex == nil, "都做完了")
 let one = s.finish()!; check(one.setCount == 31, "31 组，得到 \(one.setCount)"); check(one.records.isEmpty, "第一次不算纪录"); check(s.active == nil, "收工"); check(s.kg("squat") == 22.5, "下次 22.5"); check(s.finished(on: now) != nil, "今天练完")
-var r = s.recovery; check(r[.leg]!.days == 3 && r[.glute]!.days == 3, "腿歇 3 天 \(r[.leg]!)"); check(r[.chest]!.days == 0, "胸没练"); check(s.fit.t?.id != "legs", "今天不再练腿")
+var r = s.recovery; check((2...3).contains(r[.leg]!.days) && (2...3).contains(r[.glute]!.days), "腿歇 2 天 \(r[.leg]!)"); check(r[.chest]!.days == 0, "胸没练"); check(s.fit.t?.id != "legs", "今天不再练腿")
 now = day(2026, 12, 26, 19); check(s.recovery[.leg]!.days == 0, "周六腿歇好"); check(s.fit.t?.id == "legs", "周六练腿")
 s.start(s.template(s.todayPlan!.id)!); s.logSet(); let two = s.finish()!; check(two.records == ["squat"], "破纪录 \(two.records)"); check(two.items.count == 1, "没做的不记")
 let c = Engine.curve(sq, s.data.sessions); check(c.points.map(\.v) == [20, 22.5], "曲线"); check(Engine.headline("深蹲", c.points, c.kind) == ("深蹲这几天", "多了 2.5 公斤"), "\(Engine.headline("深蹲", c.points, c.kind))")
@@ -158,8 +158,8 @@ for e in Catalog.all { let f = Catalog.flesh(e); check(!f.main.isEmpty && Set(f.
 now = day(2026, 12, 23, 20); let hl = Store(file: nil); hl.clock = { now }; check(hl.heal.count == 16 && hl.heal.allSatisfy { $0.percent == 100 && $0.days == 0 && $0.last == nil && $0.by.isEmpty }, "没练过就是全好")
 hl.start(hl.template("legs")!); for i in hl.active!.session.items.indices { hl.go(i); while !hl.active!.session.items[i].full { hl.logSet(); hl.endRest() } }; hl.finish()
 func hp(_ f: Flesh) -> Engine.Heal { hl.heal[f.rawValue] }
-print("练完腿", hl.heal.filter { $0.percent < 100 }.map { "\($0.flesh.name)\($0.percent)" }.joined(separator: " ")); check(hp(.quad).percent < 30 && hp(.quad).days == 3 && hp(.quad).last == 0 && hp(.chest).percent == 100 && hp(.biceps).percent == 100, "刚练完腿"); check(hp(.quad).by.first == "squat" || hp(.quad).by.contains("squat"), "写得出是哪几个动作")
-var seen = hp(.quad).percent; for _ in 0..<70 { now += 3600; let p = hp(.quad).percent; check(p >= seen && p < 100, "一点一点回来 \(p)"); seen = p }; now += 7300; check(hp(.quad).percent == 100 && hp(.quad).days == 0, "三天以后全好"); check(hp(.quad).last == 3, "几天前练的")
+print("练完腿", hl.heal.filter { $0.percent < 100 }.map { "\($0.flesh.name)\($0.percent)" }.joined(separator: " ")); check(hp(.quad).percent < 30 && (2...3).contains(hp(.quad).days) && hp(.quad).last == 0 && hp(.chest).percent == 100 && hp(.biceps).percent == 100, "刚练完腿"); check(hp(.quad).by.first == "squat" || hp(.quad).by.contains("squat"), "写得出是哪几个动作")
+var seen = hp(.quad).percent; for _ in 0..<50 { now += 3600; let p = hp(.quad).percent; check(p >= seen && p < 100, "一点一点回来 \(p)"); seen = p }; now += 7300 + 20 * 3600; check(hp(.quad).percent == 100 && hp(.quad).days == 0, "三天以后全好"); check(hp(.quad).last == 3, "几天前练的")
 hl.addRun(km: 6, minutes: 38, on: now); check(hp(.calf).percent < 70 && hp(.calf).by.first?.hasPrefix("跑步") == true && hp(.chest).percent == 100, "跑步练到小腿")
 now += 3600; let was1 = hp(.quad).percent; hl.addRun(km: 6, minutes: 38, on: now); check(hp(.quad).percent < was1, "接着练会更累")
 if let md = try? Data(contentsOf: URL(fileURLWithPath: "Resources/flesh.bin")) { let u = { (o: Int) in Int(md.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: UInt32.self) }) }; check(md.prefix(4) == Data("SGM1".utf8) && u(12) == Flesh.allCases.count && md.count == 16 + u(12) * 48 + u(4) * 22 + u(8) * 12, "模型文件对得上") } else { check(false, "没有模型文件") }
@@ -193,6 +193,69 @@ check(Engine.others(for: Catalog.map["bench"]!, all: Catalog.all, used: ["dbbenc
 now = day(2026, 12, 24, 19); let rp = Store.demo(now: now); rp.clock = { now }; rp.start(rp.template("legs")!); rp.replace(0, "frontsquat"); check(rp.active!.session.items[0].ex == "frontsquat" && rp.active!.session.items.count == 9, "没做过就整个换"); rp.skipWarm(); now += 60; rp.logSet(); rp.logSet(work: true); let tot = rp.active!.session.items[0].sets; rp.replace(0, "airsquat"); check(rp.active!.session.items[0].ex == "frontsquat" && rp.active!.session.items[0].done.count == 2 && rp.active!.session.items[0].full && rp.active!.session.items[1].ex == "airsquat" && rp.active!.session.items[1].sets == tot - 2 && rp.active!.index == 1 && rp.active!.session.items.count == 10, "做过的留着")
 // ===== 1.6：很久没练 =====
 let sd = Store.demo(now: day(2026, 12, 23, 18)); print("很久没练", sd.stale.map { "\($0.flesh.name)\($0.last ?? -1)" }.joined(separator: " ")); check(!sd.stale.isEmpty && sd.stale.allSatisfy { ($0.last ?? 99) >= 7 && $0.percent == 100 }, "七天以上"); check(Store(file: nil).stale.isEmpty, "刚开始用不说"); for f in Flesh.allCases { check(!sd.moves(for: f).isEmpty || [.trap, .calf, .side].contains(f), "\(f.name) 有动作练") }
+// ===== 1.7：会变的课表 =====
+func show(_ s: Store) -> String { s.week(0).map { d in Engine.dayNames[Engine.weekday(d)].dropFirst() + (s.plan(on: d).map { $0.name + String($0.id.suffix(1)) } ?? "歇") + (s.finished(on: d) != nil ? "✓" : "") }.joined(separator: " ") }
+// 每一种选法都排得出来，而且合理
+for n in 3...5 { for m in [30, 45, 60] { for pl in Place.allCases { for lv in 0...2 {
+    now = day(2026, 12, 21, 9); let g = Store(file: nil); g.clock = { now }; g.begin(days: n, minutes: m, place: pl, level: lv); let id = "\(n) 天 \(m) 分 \(pl.rawValue) \(lv)"
+    check(g.lessons.count == n && g.weekCount == n && g.flow != nil, "\(id) 节数 \(show(g))")
+    for l in g.lessons { check(l.items.count >= 2 && Set(l.items.map(\.ex)).count == l.items.count && l.items.allSatisfy { i in let e = Catalog.map[i.ex]!; return pl.has(e) && (2...4).contains(i.sets) && Engine.band(e).contains(i.reps) }, "\(id) \(l.name) \(l.items.map { "\($0.ex)\($0.sets)x\($0.reps)" })"); check(g.mins(l.items) <= m, "\(id) \(l.name) 超时 \(g.mins(l.items))") }
+    // 大块的每周至少练两次（空手的背只有一个动作，也排两次）
+    for z in [0, 1, 2, 5] { let c = g.lessons.filter { Engine.zone(z, Engine.volume($0.items.map { ($0.ex, $0.sets) }, g.ex)) > 0 }.count; check(c >= 2 || m == 30, "\(id) \(Engine.zones[z].name) 一周 \(c) 次") }
+    // 同一块地方不会连着两天
+    let ks = (0..<7).map { k in g.plan(on: g.week(0)[k]).map { g.kind($0.id) } }; for k in 0..<6 { if let a = ks[k], let b = ks[k + 1] { check(!Flow.clash(a, b), "\(id) 连着 \(show(g))") } }
+    let v0 = Engine.volume(g.lessons.flatMap { $0.items.map { ($0.ex, $0.sets) } }, g.ex); if m == 45 { print(id, g.data.flow!.sets, g.lessons.map { g.mins($0.items) }, Engine.zones.indices.map { "\(Engine.zones[$0].name)\(Engine.num(Engine.zone($0, v0)))" }.joined(separator: " ")) }
+    // 每周全练完，练十二周：组数一点点加，加到够就停，时间不超
+    var sums = [g.data.flow!.sets[0]]
+    for w in 0..<12 { for k in 0..<7 { now = day(2026, 12, 21 + w * 7 + k, 9); g.roll(); if case .t(let t)? = g.todayPlan { now = day(2026, 12, 21 + w * 7 + k, 19); g.start(t); for i in g.active!.session.items.indices { g.go(i); while !g.active!.session.items[i].full { now += 100; g.logSet(work: true); g.endRest() } }; g.finish() } }; now = day(2026, 12, 21 + w * 7 + 7, 9); g.roll(); sums.append(g.data.flow!.sets.last!) }
+    check(zip(sums, sums.dropFirst()).allSatisfy { $1 - $0 <= 4 && $0 - $1 <= 10 } && sums[12] >= sums[0] - 14, "\(id) 组数 \(sums)"); if m == 45 { print("    十二周", sums) }; check(g.lessons.allSatisfy { g.mins($0.items) <= m + 5 && $0.items.allSatisfy { $0.sets <= 4 } }, "\(id) 十二周以后 \(g.lessons.map { g.mins($0.items) })")
+    check(g.data.flow!.sets.count == 13 && g.data.sessions.count == n * 12, "\(id) 一次都没漏 \(g.data.sessions.count)")
+} } } }
+// 例图里的那个人：第 4 周，周二没来，昨晚睡了 5 小时 20 分
+let ft = day(2026, 12, 24, 18); let fl = Store.demoFlow(now: ft); print(show(fl)); print(fl.data.flow!.sets, fl.data.sessions.count, "次", fl.arcs.map { "\($0.from)→\($0.to)" })
+for l in fl.lessons { print(l.name, fl.mins(fl.items(l)), "分钟", fl.items(l).map { i in let w = fl.was(i, l.id); return "\(Catalog.map[i.ex]!.name) \(w.map { "(\(Engine.num($0.kg))x\($0.reps)x\($0.sets ?? 0))" } ?? "") \(Engine.num(fl.kg(i.ex)))x\(i.reps)x\(i.sets) \(fl.data.note[i.ex] ?? "")" }.joined(separator: "；")) }
+for x in fl.shifts { print("  ", x.why, "｜", x.old ?? "", x.new) }; print(fl.weekly.map { "\($0.name)\(Engine.num($0.done))/\(Engine.num($0.want))" }.joined(separator: " "), fl.weeklySets)
+check(fl.arcs.map { [$0.from, $0.to] } == [[1, 3], [3, 4], [5, 6]] && fl.weekCount == 4 && fl.missed.count == 1, "三次往后挪"); check(fl.shifts.map(\.id) == ["miss", "sleep", "up", "more"] && fl.shifts[2].old == "57.5" && fl.shifts[2].new == "加到 60 公斤", "改了四处")
+check(fl.weekly.first { $0.name == "胸" }!.done == 4 && fl.weekly.first { $0.name == "屁股" }!.done == 0 && fl.weeklySets.count == 4 && fl.weeklySets[3].done == 17, "这周练够了没有")
+let snap0 = fl.export()
+// 照原来的，再改回来
+fl.keepOriginal(); check(show(fl) == "一上半身0✓ 二下半身1 三歇 四上半身2 五歇 六下半身3 日歇" && fl.shifts.isEmpty && fl.arcs.isEmpty && !fl.loose("flow-2") && fl.kg("fly") == 7, "照原来的 \(show(fl))"); fl.roll(); check(fl.arcs.isEmpty, "点了照原来的就不再挪")
+fl.undoOriginal(); check(show(fl) == "一上半身0✓ 二下半身1 三歇 四下半身1 五上半身2 六歇 日下半身3" && fl.kg("squat") == 60 && fl.arcs.count == 3, "还是改 \(show(fl))")
+// 今天不练了：再往后挪，排不下的不补
+fl.skipToday(); print("不练", show(fl), fl.arcs.map { "\($0.from)→\($0.to)" }, fl.data.flow!.lost, fl.shifts.map { $0.why + "｜" + $0.new }); check(fl.todayPlan == nil && fl.lessons.map(\.id).filter { i in (4..<7).contains { fl.plan(on: fl.week(0)[$0])?.id == i } }.count == 3, "周五六日排三次"); check(fl.restore(snap0), "还原")
+// 只有半小时，膝盖酸
+let lt = fl.template("flow-1")!, a1 = Listen.read("今天只有半小时，膝盖有点酸"); check(a1 == Ask(minutes: 30, joint: .knee), "听懂 \(a1)"); let f1 = fl.fit(lt, a1)
+print(f1.over.items.map { "\(Catalog.map[$0.ex]!.name) \($0.sets)x\($0.reps) \(f1.over.note[$0.ex] ?? "")" }, f1.over.gone.map { Catalog.map[$0.ex]!.name + $0.why }, f1.swap?.items.map { Catalog.map[$0.ex]!.name } ?? [], fl.mins(f1.over.items))
+check(f1.over.items.allSatisfy { !Catalog.map[$0.ex]!.stress.contains(.knee) } && fl.mins(f1.over.items) <= 30 && f1.over.items[0].ex == "hipthrust" && f1.over.was["hipthrust"] == "squat" && f1.over.items[0].reps == 12, "换成臀推"); check(f1.swap?.id == "flow-3" && f1.swap!.items.contains { $0.ex == "squat" && $0.sets == 4 } && !f1.swap!.items.contains { $0.ex == "hipthrust" }, "深蹲去周日")
+fl.use(lt, f1.over, f1.swap); check(fl.items(lt).map(\.ex) == f1.over.items.map(\.ex) && fl.items(fl.template("flow-3")!).contains { $0.ex == "squat" } && fl.template("flow-1")!.items == lt.items, "只改这一次"); check(fl.start(lt) == () && fl.active!.session.items.count == f1.over.items.count, "照改过的练")
+for i in fl.active!.session.items.indices { fl.go(i); while !fl.active!.session.items[i].full { fl.logSet(work: true); fl.endRest() } }; let fz1 = fl.finish()!; check(fl.data.over["flow-1"] == nil && fl.data.over["flow-3"] != nil && fl.items(fl.template("flow-1")!).map(\.ex) == lt.items.map(\.ex), "练完就回到原来的"); check(fl.template("flow-3")!.items.first { $0.ex == "hipthrust" }!.reps == 8 && fl.kg("hipthrust") == 70, "做满 12 次就加重 \(fl.kg("hipthrust"))")
+fl.setEffort(fz1.id, 4); check(fl.kg("rdl") == 47.5 && fl.template("flow-1")!.items[1].reps == 11, "说很吃力就稳一稳"); fl.setEffort(fz1.id, 1); check(fl.kg("rdl") == 50 && fl.template("flow-1")!.items[1].reps == 8, "说轻松就直接加重"); fl.setEffort(fz1.id, 2); check(fl.kg("rdl") == 47.5 && fl.template("flow-1")!.items[1].reps == 12, "改回适中又重算"); check(fl.restore(snap0), "还原")
+// 每种改法都合理
+for pl in Place.allCases { for n in 3...5 { now = day(2026, 12, 21, 9); let g = Store(file: nil); g.clock = { now }; g.begin(days: n, minutes: 45, place: pl, level: 1)
+    for l in g.lessons { for m in [nil, 10, 15, 20, 30, 45, 90] as [Int?] { for j in [nil, .knee, .waist, .shoulder] as [Joint?] { for q in [nil, .dumbbell, .body] as [Place?] { for tr in [false, true] {
+        let a = Ask(minutes: m, joint: j, place: q, tired: tr), r = g.fit(l, a), id = "\(pl.rawValue) \(n) \(l.name) \(a)"
+        check(!r.over.items.isEmpty && Set(r.over.items.map(\.ex)).count == r.over.items.count && r.over.items.allSatisfy { $0.sets >= 2 && $0.sets <= 4 }, "\(id) \(r.over.items.map(\.ex))")
+        check(r.over.items.allSatisfy { i in let e = Catalog.map[i.ex]!; return !(j.map { e.stress.contains($0) } ?? false) && (q?.has(e) ?? true) }, "\(id) 换得不对 \(r.over.items.map(\.ex))"); if let m, m >= 20 { check(g.mins(r.over.items) <= m, "\(id) 超时 \(g.mins(r.over.items))") }
+        if let s = r.swap { check(Set(s.items.map(\.ex)).count == s.items.count, "\(id) 后面那节重复") } } } } } } } }
+// 听话
+for (t, a) in [("我就二十分钟", Ask(minutes: 20)), ("一个半小时都行", Ask(minutes: 90)), ("今天能练1小时", Ask(minutes: 60)), ("一小时二十分钟", Ask(minutes: 80)), ("赶时间", Ask(minutes: 30)), ("昨晚只睡了五个小时", Ask(tired: true)), ("昨晚只睡了五小时，今天只有40分钟", Ask(minutes: 40, tired: true)), ("好累啊", Ask(tired: true)), ("一点都不累", Ask()), ("腰有点不舒服", Ask(joint: .waist)), ("肩膀扭了一下", Ask(joint: .shoulder)), ("想练肩", Ask()), ("膝盖已经好了", Ask()), ("今天在宿舍练", Ask(place: .body)), ("只有哑铃", Ask(place: .dumbbell)), ("感冒了", Ask(sick: true)), ("胸口有点闷疼", Ask(sick: true)), ("今天没空，不练了", Ask(skip: true)), ("随便", Ask())] { check(Listen.read(t) == a, "听错「\(t)」\(Listen.read(t))") }
+check(Listen.parse("好的\n{\"minutes\":25,\"joint\":\"腰\",\"place\":null,\"tired\":true}") == Ask(minutes: 25, joint: .waist, tired: true) && Listen.parse("不知道") == nil && Listen.parse("{\"joint\":\"手腕\"}") == Ask(), "AI 听的"); check(Listen.number("四十五") == 45 && Listen.number("十") == 10 && Listen.number("二十") == 20 && Listen.number("十五") == 15, "数字")
+// 没来的各种情况：哪天开始不来都行，同一块地方不连着，来过的不动
+for n in 3...5 { for miss in 0..<128 { now = day(2026, 12, 14, 9); let g = Store(file: nil); g.clock = { now }; g.begin(days: n, minutes: 45, place: .gym, level: 1); var got = 0
+    for k in 0..<14 { now = day(2026, 12, 14 + k, 9); g.roll(); let ks = (g.today..<7).map { i in g.plan(on: g.week(0)[i]).map { g.kind($0.id) } }; for i in ks.indices.dropLast() { if let a = ks[i], let b = ks[i + 1] { check(!Flow.clash(a, b), "\(n) \(miss) 第 \(k) 天连着 \(show(g))") } }
+        let ids = (g.today..<7).compactMap { g.plan(on: g.week(0)[$0])?.id }; check(Set(ids).count == ids.count, "\(n) \(miss) 排重 \(show(g))"); check(ids.allSatisfy { i in !(0..<g.today).contains { d in g.data.sessions.contains { $0.template == i && cal.isDate($0.end, inSameDayAs: g.week(0)[d]) } } }, "\(n) \(miss) 练过的又排 \(show(g))")
+        if case .t(let t)? = g.todayPlan, miss >> (k % 7) & 1 == 0 { now = day(2026, 12, 14 + k, 19); g.start(t); g.logSet(work: true); g.finish(); got += 1; check(g.todayDone != nil, "今天练完了") } }
+    check(got >= 1 || miss == 127 || miss.nonzeroBitCount >= 4, "\(n) \(miss) 一次都没练") } }
+// 歇了三周回来先轻一点；连着拼尽全力就轻一周；一周没练完不加组
+now = day(2027, 1, 18, 9); fl.clock = { now }; let kg1 = fl.kg("squat"), set1 = fl.data.flow!.sets.last!; fl.roll(); check(fl.data.flow!.away == 4 && fl.kg("squat") < kg1 && fl.data.flow!.sets.count == 8 && fl.data.flow!.sets.last! == set1 && fl.shifts.first?.id == "away", "歇了四周 \(fl.data.flow!.away) \(fl.kg("squat")) \(fl.shifts)"); check(fl.restore(snap0), "还原"); now = ft
+for k in 0..<4 { now = day(2026, 12, 24 + k, 19); fl.roll(); if case .t(let t)? = fl.todayPlan { fl.start(t); for i in fl.active!.session.items.indices { fl.go(i); while !fl.active!.session.items[i].full { fl.logSet(work: true); fl.endRest() } }; let x = fl.finish()!; fl.setEffort(x.id, 4) } }
+now = day(2026, 12, 28, 9); fl.roll(); check(fl.data.flow!.light && fl.data.flow!.sets.count == 5 && fl.data.flow!.sets[4] < 69 && fl.items(fl.lessons[0]).reduce(0) { $0 + $1.sets } < fl.lessons[0].items.reduce(0) { $0 + $1.sets } && fl.shifts.first?.id == "light", "轻一周 \(fl.data.flow!.sets)"); now = day(2027, 1, 4, 9); fl.roll(); check(!fl.data.flow!.light && fl.data.over.isEmpty && fl.data.flow!.sets.last! >= 69, "下周恢复 \(fl.data.flow!.sets)")
+// 从半中间开始用：这周剩下几天能排几次排几次，过去的不算没来；自己改的日子不动；换别的排法就停
+now = day(2026, 12, 24, 10); let mf = Store(file: nil); mf.clock = { now }; mf.begin(days: 4, minutes: 45, place: .gym, level: 0); print("周四开始", show(mf)); check(mf.todayPlan?.id == "flow-0" && mf.missed.isEmpty && mf.shifts.isEmpty && mf.arcs.isEmpty && mf.weekCount >= 3, "周四开始 \(show(mf)) \(mf.weekCount)"); now = day(2026, 12, 28, 10); mf.roll(); check(show(mf).hasPrefix("一上半身0 二下半身1 三歇 四上半身2") && mf.weekCount == 4, "下周照常 \(show(mf))")
+mf.set("r-30", on: day(2026, 12, 31)); now = day(2026, 12, 30, 10); mf.roll(); print("周四去跑步", show(mf)); check(mf.plan(on: day(2026, 12, 31))?.id == "r-30", "自己改的不动"); mf.apply(WeekDraft(why: "", week: Engine.schedule(days: 3, goal: .all), made: [], byAI: false), avoid: nil); check(mf.flow == nil && mf.lessons.isEmpty && mf.trainingDays > 0, "换别的排法就停"); mf.begin(days: 3, minutes: 30, place: .body, level: 0); mf.endFlow(); check(mf.flow == nil && mf.trainingDays >= 3 && mf.data.templates.filter { $0.name == "全身" }.count == 3, "不用了课还在 \(show(mf))")
+let fe = Store(file: nil); check(fe.restore(fl.export()) && fe.data.flow == fl.data.flow && fe.data.over == fl.data.over, "存得下来")
+// 加重的门槛：轻哑铃多做几次再加
+check(Engine.peak(Catalog.map["squat"]!, kg: 57.5) == 12 && Engine.peak(Catalog.map["lateral"]!, kg: 3) == 20 && Engine.peak(Catalog.map["bulgarian"]!, kg: 12) == 14, "几次加重")
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

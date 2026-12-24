@@ -25,6 +25,7 @@ struct PlanPage: View {
                 Button { nav.path.append(.cardio) } label: { Text("有氧").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 17).frame(height: 44).glass(Capsule()) }.buttonStyle(Press())
                 Menu {
                     Section("排一周") {
+                        Button("会变的课表", systemImage: "arrow.triangle.2.circlepath") { nav.path.append(.grow) }
                         Button("让 AI 排", systemImage: "sparkles") { nav.path.append(.aiPlan) }
                         Button("用豆包或 ChatGPT 排", systemImage: "bubble.left.and.text.bubble.right") { nav.path.append(.askWeek) }
                         Button("自己排", systemImage: "calendar") { nav.planTab = .week; NotificationCenter.default.post(name: .editWeek, object: nil) }
@@ -86,15 +87,18 @@ struct WeekView: View {
                             Spacer(minLength: 6)
                             arrow("chevron.left", "上一周") { off -= 1 }; arrow("chevron.right", "下一周") { off += 1 }
                         }.padding(.top, g.safeAreaInsets.top + 62)
-                        strip(days, g.size.width - 36).padding(.top, 14)
-                        HStack(spacing: 8) {
+                        let arcs = off == 0 && !editing ? store.arcs : []
+                        if !arcs.isEmpty { ArcLines(arcs: arcs, xs: centers(g.size.width - 36)).padding(.top, 6) }
+                        strip(days, g.size.width - 36).padding(.top, arcs.isEmpty ? 14 : 2)
+                        if store.flow != nil, off == 0, !editing { ShiftCard().padding(.top, 12).padding(.bottom, 9) } else { HStack(spacing: 8) {
                             if editing, off == 0 { Chip(title: "每周都这样", on: every) { every = true }; Chip(title: "只改这周", on: !every) { every = false } }
                             else { Text(editing ? "点一天，换成别的" : range(days)).font(.system(size: 14)).foregroundStyle(Color.mute) }
                             Spacer(minLength: 0)
                             Button(editing ? "改好了" : "改安排") { withAnimation(.snappy) { editing.toggle() } }.font(.system(size: 15, weight: .semibold)).frame(height: 44)
-                        }.padding(.top, 4)
+                        }.padding(.top, 4) }
                         if let f = store.following { following(f).padding(.top, 4).padding(.bottom, 10) }
                         if off == 0 { today.padding(.top, 2) }
+                        if off == 0 { Group { if store.flow == nil { FlowInvite() } else { EnoughRow() } }.padding(.top, 11) }
                         if let a = store.data.avoid {
                             HStack {
                                 Text("现在避开会压到\(a.rawValue)的动作").font(.system(size: 15)).foregroundStyle(Color.mute)
@@ -103,7 +107,7 @@ struct WeekView: View {
                             }.padding(.top, 6)
                         }
                         mine.padding(.top, off == 0 ? 11 : 6)
-                        HStack(spacing: 9) { pill("AI 重排", "sparkles") { nav.path.append(.aiPlan) }; pill("恢复", "figure.arms.open") { nav.path.append(.recovery) }; pill("动作库", "books.vertical") { nav.path.append(.library) } }.padding(.top, 14)
+                        HStack(spacing: 9) { pill(store.flow == nil ? "AI 重排" : "重新排", store.flow == nil ? "sparkles" : "arrow.triangle.2.circlepath") { nav.path.append(store.flow == nil ? .aiPlan : .grow) }; pill("恢复", "figure.arms.open") { nav.path.append(.recovery) }; pill("动作库", "books.vertical") { nav.path.append(.library) } }.padding(.top, 14)
                     }.padding(.horizontal, 18).padding(.bottom, 22)
                 }
             }.scrollIndicators(.hidden).topFade(56).ignoresSafeArea(edges: .top)
@@ -115,13 +119,13 @@ struct WeekView: View {
     }
     private func title(_ d: [Date]) -> String {
         if off < 0 { let n = d.filter { store.finished(on: $0) != nil }.count; return (off == -1 ? "上周" : "那周") + (n == 0 ? "没练" : "练了 \(n) 天") }
-        let n = d.filter { store.plan(on: $0) != nil }.count
+        let n = off == 0 ? store.weekCount : d.filter { store.plan(on: $0) != nil }.count
         return (off == 0 ? "这周" : off == 1 ? "下周" : "那周") + (n == 0 ? "还没排" : "练 \(n) 天")
     }
     private func sub(_ d: [Date]) -> String {
         guard off == 0 else { return range(d) }
         let n = d.filter { store.finished(on: $0) != nil }.count, p = store.plan(on: store.clock())?.name
-        return (n == 0 ? "还没开始" : "练完 \(n) 天") + "，今天" + (store.todayDone != nil ? "练过了" : p.map { "练\($0)" } ?? "休息")
+        return (store.flow.map { "第 \($0.sets.count) 周，" } ?? "") + (n == 0 ? "还没开始" : "练完 \(n) 天") + "，今天" + (store.todayDone != nil ? "练过了" : p.map { "练\($0)" } ?? "休息")
     }
     private func range(_ d: [Date]) -> String { let a = Engine.cal.dateComponents([.month, .day], from: d[0]), b = Engine.cal.dateComponents([.month, .day], from: d[6]); return "\(a.month ?? 1) 月 \(a.day ?? 1) 日到 \(b.month ?? 1) 月 \(b.day ?? 1) 日" }
     private func pill(_ t: String, _ i: String, _ f: @escaping () -> Void) -> some View {
@@ -140,6 +144,12 @@ struct WeekView: View {
         }.buttonStyle(Press())
     }
 
+    // 每一天的中间在哪里：画箭头用
+    private func centers(_ width: CGFloat) -> [CGFloat] {
+        let gap: CGFloat = 7, one = (width - gap * 6) / 7.34; var x: CGFloat = 0, out: [CGFloat] = []
+        for k in 0..<7 { let w = k == store.today ? one * 1.34 : one; out.append(x + w / 2); x += w + gap }
+        return out
+    }
     // 七天七张竖的小照片：练完的打勾，今天的大一圈，后面几天暗一点
     private func strip(_ days: [Date], _ width: CGFloat) -> some View {
         let gap: CGFloat = 7, hot = off == 0, one = (width - gap * 6) / (hot ? 6.34 + 1 : 7)
@@ -220,11 +230,13 @@ struct WeekView: View {
             if list.isEmpty, !k.isEmpty { Text("没有找到。").font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 44) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible())], spacing: 11) {
                 ForEach(list) { t in
-                    Button { nav.path.append(.template(t.id)) } label: { PhotoCard(title: t.name, sub: t.items.isEmpty ? "还没有动作" : "\(store.items(t).count) 个动作，\(store.minutes(t)) 分钟", h: 166, fs: 27, cover: photo(t.look)) { EmptyView() } }.buttonStyle(Press()).accessibilityElement(children: .combine)
+                    Button { nav.path.append(.template(t.id)) } label: { PhotoCard(title: t.name, sub: t.items.isEmpty ? "还没有动作" : which(t) + "\(store.items(t).count) 个动作，\(store.minutes(t)) 分钟", h: 166, fs: 27, cover: photo(t.look)) { EmptyView() } }.buttonStyle(Press()).accessibilityElement(children: .combine)
                 }
             }
         }
     }
+    // 会变的课表里有同名的，写上是哪天的
+    private func which(_ t: Template) -> String { guard Flow.isLesson(t.id), let d = store.data.week.firstIndex(of: t.id) else { return "" }; return Engine.dayNames[d] + "，" }
 }
 
 // 整月日历：越白越累

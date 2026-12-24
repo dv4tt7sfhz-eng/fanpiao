@@ -231,6 +231,8 @@ struct AppData: Codable {
     var dropped: [String: Double] = [:]     // 删掉的体重、心情，别从饭票那边又回来
     var forgot: Forgot?                     // 忘了点结束，自己收工的那次
     var leftSeen: UUID?                     // 哪次训练剩下的动作已经问过了
+    var flow: Flow?                         // 会变的课表
+    var over: [String: Over] = [:]          // 只改这一次的：训练编号 → 改成什么样
     static let allWidgets = ["coach", "streak", "muscle", "fanpiao", "sleep", "hours", "load", "rings"]
     init() {}
     // 以后加新东西，老版本存的数据也要读得出来：没有的就用默认值，有但是坏的才报错
@@ -272,6 +274,8 @@ struct AppData: Codable {
         dropped = try c.decodeIfPresent([String: Double].self, forKey: .dropped) ?? [:]
         forgot = try c.decodeIfPresent(Forgot.self, forKey: .forgot)
         leftSeen = try c.decodeIfPresent(UUID.self, forKey: .leftSeen)
+        flow = try c.decodeIfPresent(Flow.self, forKey: .flow)
+        over = try c.decodeIfPresent([String: Over].self, forKey: .over) ?? [:]
         // 1.4 拿掉了吃喝的小组件：老数据里有的去掉，原来全是默认的就换成新的默认
         if widgets.contains(where: { ["left", "water", "caffeine", "receipt", "supp"].contains($0) }) {
             let keep = widgets.filter { !["left", "water", "caffeine", "receipt", "supp"].contains($0) }

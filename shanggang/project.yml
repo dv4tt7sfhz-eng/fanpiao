@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.6.0"
-    CURRENT_PROJECT_VERSION: "9"
+    MARKETING_VERSION: "1.7.0"
+    CURRENT_PROJECT_VERSION: "10"
 targets:
   Shanggang:
     type: application
@@ -45,6 +45,8 @@ targets:
         NSLocationWhenInUseUsageDescription: 跑步、走路、骑车的时候量你走了多远。只存在手机里。
         NSHealthShareUsageDescription: 读步数、心率、睡觉、体重和手表记的训练，让你看到自己的变化。只存在手机里。
         NSHealthUpdateUsageDescription: 把你在上杠记的体重和训练写进「健康」。
+        NSMicrophoneUsageDescription: 听你说今天有多少时间、哪里不舒服，好改今天的训练。
+        NSSpeechRecognitionUsageDescription: 把你说的话变成字，好改今天的训练。
         NSMotionUsageDescription: 用 AirPods 认出点头和摇头，跑步时数步频。
         NSAppleMusicUsageDescription: 训练的时候控制 Apple Music 放歌。
         NSBluetoothAlwaysUsageDescription: 连心率胸带、手环，练的时候看心率。

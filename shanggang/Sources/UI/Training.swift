@@ -447,9 +447,34 @@ struct FinishPage: View {
     @Environment(Nav.self) private var nav
     @State private var effort: Int?
     private var first: Exercise? { s.records.first.flatMap(store.ex) }
-    var body: some View {
+    var body: some View { if store.flow != nil, Flow.isLesson(s.template) { lesson } else { plain } }
+    // 会变的课表：直接看下次怎么变。说了感觉，下次的数字马上跟着变
+    private var lesson: some View {
         let pr = !s.records.isEmpty
-        ZStack(alignment: .bottomLeading) {
+        return GeometryReader { g in
+            ScrollView {
+                ZStack(alignment: .top) {
+                    Image(pr ? "record" : "done").resizable().scaledToFill().frame(width: g.size.width, height: 300).clipped().overlay(LinearGradient(stops: [stop(0.3, 0), stop(0, 0.26), stop(0.1, 0.46), stop(1, 0.96)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: g.safeAreaInsets.top + 88)
+                        Text(pr ? "破纪录了" : "练完了").font(.hei(62)).kerning(-2).lineLimit(1).minimumScaleFactor(0.6)
+                        Text("\(s.name)，\(s.setCount) 组，用了 \(s.minutes) 分钟" + (s.hr.map { "，平均心率 \(whole($0))" } ?? "")).font(.system(size: 16)).foregroundStyle(Color.soft).padding(.top, 6)
+                        if let e = first, let l = s.items.first(where: { $0.ex == e.id }) { Text(e.name + (l.top > 0 ? "做到 \(Engine.num(l.top)) 公斤" : "做到一组 \(l.topReps) \(e.seconds ? "秒" : "次")") + (s.records.count > 1 ? "，还有 \(s.records.count - 1) 个动作也破了" : "")).font(.system(size: 16, weight: .bold)).padding(.top, 4) }
+                        NextList(s: s).padding(.top, 22)
+                        Text("这次感觉怎么样").font(.system(size: 16, weight: .bold)).padding(.top, 16)
+                        Text("说了以后，下次的重量会跟着变").font(.system(size: 13)).foregroundStyle(Color.mute).padding(.top, 2).padding(.bottom, 9)
+                        EffortPick(value: $effort).onChange(of: effort) { _, e in withAnimation(.snappy) { store.setEffort(s.id, e) } }
+                        Button("再来一段有氧") { close(); nav.path.append(.cardio) }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 50).padding(.top, 6)
+                    }.padding(.horizontal, 18)
+                }
+            }.scrollIndicators(.hidden).ignoresSafeArea(edges: .top)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { BigButton(title: "好了", action: close).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8).background(Color.ink.ignoresSafeArea()) }
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+    }
+    private var plain: some View {
+        let pr = !s.records.isEmpty
+        return ZStack(alignment: .bottomLeading) {
             Backdrop(name: pr ? "record" : "done", video: pr ? "clip08" : "clip07", loop: false, sound: store.data.settings.sound, stops: [stop(0.25, 0), stop(0, 0.14), stop(0, 0.34), stop(0.88, 0.52), stop(1, 0.66)])
             VStack(alignment: .leading, spacing: 0) {
                 Text(pr ? "破纪录了" : "练完了").font(.hei(pr ? 72 : 84)).kerning(-2).lineLimit(1).minimumScaleFactor(0.6)

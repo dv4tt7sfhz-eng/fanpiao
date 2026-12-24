@@ -114,7 +114,7 @@ extension Store {
     private var lastLift: Session? { data.sessions.last { $0.run == nil && $0.from == nil } }
     // 一周之内的那次，还没问过的；今天这套里已经有的不算。最多三个，不然今天练不完
     func left(for t: Template) -> [PlanItem] {
-        guard let s = lastLift, let l = s.left, data.leftSeen != s.id, (0...7).contains(Engine.days(s.end, clock())) else { return [] }
+        guard !Flow.isLesson(t.id), let s = lastLift, let l = s.left, data.leftSeen != s.id, (0...7).contains(Engine.days(s.end, clock())) else { return [] }
         let have = Set(items(t).map(\.ex))
         return Array(l.filter { i in !have.contains(i.ex) && (ex(i.ex).map { e in !(data.avoid.map { e.stress.contains($0) } ?? false) } ?? false) }.prefix(3))
     }
@@ -151,6 +151,9 @@ extension Store {
         change { d in
             d.sessions.removeAll { $0.id == f.id }
             for l in f.active.session.items { d.next[l.ex] = f.next[l.ex]; d.fails[l.ex] = f.fails[l.ex]; d.note[l.ex] = f.note[l.ex] }
+            if let b = d.flow?.back, b.id == f.id {         // 会变的课表也还回去
+                for l in f.active.session.items { d.flow!.aim[l.ex] = b.aim[l.ex]; d.flow!.slip[l.ex] = b.slip[l.ex]; for i in d.templates.indices where Flow.isLesson(d.templates[i].id) { for k in d.templates[i].items.indices where d.templates[i].items[k].ex == l.ex { d.templates[i].items[k].reps = b.aim[l.ex] ?? l.reps } } }
+            }
             var a = f.active
             a.session.paused = (a.session.paused ?? 0) + max(0, n.timeIntervalSince(a.pausedAt ?? min(a.touched, n)))      // 没练的那段不算时间
             a.pausedAt = nil; a.restUntil = nil; a.awake = n; d.active = a; d.forgot = nil

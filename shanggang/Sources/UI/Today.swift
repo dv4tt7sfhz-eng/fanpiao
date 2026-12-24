@@ -66,7 +66,7 @@ struct TodayPage: View {
             let it = store.items(t)
             Button { nav.path.append(.template(t.id)) } label: { title(t.name) }.buttonStyle(Press()).accessibilityHint("看动作")
             line("\(it.count) 个动作，大约 \(store.minutes(t)) 分钟")
-            if let f = it.first, let e = store.ex(f.ex) { line(firstLine(e)) }
+            if let m = moved(t) { line(m) } else if let f = it.first, let e = store.ex(f.ex) { line(firstLine(e)) }
             BigButton(title: "开始训练") { begin(t) }.padding(.top, 20)
         } else if case .c(let c)? = store.todayPlan {
             Button { nav.path.append(.course(c.id)) } label: { title(c.name) }.buttonStyle(Press()).accessibilityHint("看这节课")
@@ -81,6 +81,11 @@ struct TodayPage: View {
                 if store.trainingDays == 0 { nav.path.append(.aiPlan) } else { picking = true }
             }.padding(.top, 20)
         }
+    }
+    // 会变的课表挪到今天的，说一声
+    private func moved(_ t: Template) -> String? {
+        guard Flow.isLesson(t.id), let a = store.arcs.first(where: { $0.to == store.today && store.flow?.from[t.id] == Store.key(store.week(0)[$0.from]) }) else { return nil }
+        return Engine.dayNames[a.from] + (a.from < store.today ? "没来，挪到今天练" : "的，挪到今天练")
     }
     private func firstLine(_ e: Exercise) -> String {
         let k = store.kg(e.id)

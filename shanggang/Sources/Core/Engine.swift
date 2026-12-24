@@ -31,14 +31,14 @@ enum Engine {
     }
 
     // 练一次大概多久（分钟，凑到 5）
-    static func minutes(_ items: [PlanItem], _ find: (String) -> Exercise?) -> Int {
-        let s = items.reduce(0.0) { t, i in
+    static func seconds(_ items: [PlanItem], _ find: (String) -> Exercise?) -> Double {
+        items.reduce(0.0) { t, i in
             let e = find(i.ex)
             let one = (e?.seconds ?? false) ? Double(i.reps) : Double(i.reps) * 3 * ((e?.perSide ?? false) ? 2 : 1)
             return t + Double(i.sets) * (one + Double(i.rest)) + 20
         }
-        return max(5, Int((s / 300).rounded()) * 5)
     }
+    static func minutes(_ items: [PlanItem], _ find: (String) -> Exercise?) -> Int { max(5, Int((seconds(items, find) / 300).rounded()) * 5) }
 
     // 下次用多重：都做满就加，没做满不变，连着 3 次没做满就退一点
     struct Step: Equatable { var kg: Double; var fails: Int; var note: String }

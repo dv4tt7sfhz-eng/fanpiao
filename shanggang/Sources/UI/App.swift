@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
 enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录", me = "我的" }
 
@@ -24,9 +24,10 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
         let a = ProcessInfo.processInfo.arguments
         if a.contains("-sgDemo") {
             // 截图用：固定在 2026 年 12 月 23 日
-            let d = Engine.cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 18, minute: 30))!
+            let flow = a.contains { $0.hasPrefix("flow") }                  // 会变的课表：第 4 周的周四，周二没来
+            let d = Engine.cal.date(from: DateComponents(year: 2026, month: 12, day: flow ? 24 : 23, hour: 18, minute: 30))!
             let t0 = Date()
-            let s = Store.demo(now: d); s.clock = { d.addingTimeInterval(Date().timeIntervalSince(t0)) }
+            let s = flow ? Store.demoFlow(now: d) : Store.demo(now: d); s.clock = { d.addingTimeInterval(Date().timeIntervalSince(t0)) }
             _store = State(initialValue: s)
         } else {
             let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -87,6 +88,8 @@ struct Root: View {
                         case .watch: WatchPage()
                         case .desk: DeskPage()
                         case .ai: AISetupPage()
+                        case .grow: FlowSetup()
+                        case .enough: EnoughPage()
                         }
                     }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden()
                 }
@@ -95,11 +98,11 @@ struct Root: View {
         }
         .fullScreenCover(isPresented: $nav.training) { TrainingPage() }
         .onAppear(perform: jump)
-        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if phase == .active { quiet() } } }
+        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if phase == .active { quiet(); turn() } } }
         .onOpenURL { if !Bridge.take($0, store) { Desk.open($0, nav) } }
         // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
         .onChange(of: phase, initial: true) { _, p in
-            if p == .active { quiet() }
+            if p == .active { quiet(); turn() }
             guard p != .inactive else { return }
             Notices.sync(store)
             if !ProcessInfo.processInfo.arguments.contains("-sgDemo") { Wrist.shared.start(store); Bridge.pull(store); Desk.flush(store) }
@@ -109,6 +112,9 @@ struct Root: View {
             }
         }
     }
+    // 换了一天：没来的课往后挪，新的一周加组
+    @State private var day = ""
+    private func turn() { let k = Store.key(store.clock()); if day != k { day = k; store.roll() } }
     // 忘了点结束：到时间就问，再过五分钟没人理就自己收工
     private func quiet() {
         guard !ProcessInfo.processInfo.arguments.contains("-sgDemo") else { return }
@@ -126,7 +132,16 @@ struct Root: View {
         if a[i + 1] == "opening" { store.change { $0.entered = false } }
         func t(_ id: String) -> Template { store.template(id)! }
         switch a[i + 1] {
-        case "plan": nav.tab = .plan
+        case "plan", "flowplan": nav.tab = .plan
+        case "flowset": nav.path = [.grow]
+        case "flowenough": nav.path = [.enough]
+        case "flowlesson", "flowsay": nav.path = [.template("flow-1")]
+        case "flowhome": break
+        case "flowdone":
+            store.start(t("flow-1"))
+            store.edit { $0.session.start = $0.session.start.addingTimeInterval(-43 * 60); for k in $0.session.items.indices { $0.session.items[k].warm = nil } }
+            for (k, xs) in [[8, 8, 7, 7], [11, 11, 11], [14, 14, 13], [13, 12, 12], [8, 7, 7, 7]].enumerated() where k < store.active!.session.items.count { store.go(k); for r in xs where !store.active!.session.items[k].full { store.edit { $0.session.items[k].doing = r }; store.logSet(work: true); store.endRest() } }
+            nav.finished = store.finish(); nav.training = true
         case "fanpiao": nav.path = [.fanpiao]
         case "belt": nav.path = [.belt]
         case "nolink": store.change { $0.link = nil }; nav.path = [.fanpiao]
@@ -210,7 +225,7 @@ struct Opening: View {
     var done: () -> Void
     @State private var gone = false
     private var first: Bool { !store.data.entered }
-    private func leave() { guard !gone else { return }; gone = true; if first { store.change { $0.entered = true } }; done() }
+    private func leave() { guard !gone else { return }; gone = true; if first { store.change { $0.entered = true }; if store.data.sessions.isEmpty { Nav.shared?.path = [.grow] } }; done() }
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Backdrop(name: "opening", video: "clip01", loop: false, sound: store.data.settings.sound, stops: [stop(0, 0.3), stop(0.85, 0.52), stop(1, 0.62)], onEnd: { if !first { leave() } })

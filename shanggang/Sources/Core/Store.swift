@@ -50,10 +50,12 @@ enum Planned: Hashable {
     func ex(_ id: String) -> Exercise? { Catalog.map[id] ?? data.custom.first { $0.id == id } }
     func template(_ id: String?) -> Template? { id.flatMap { i in data.templates.first { $0.id == i } } }
     func items(_ t: Template) -> [PlanItem] {
-        let x = Engine.avoid(t.items.filter { ex($0.ex) != nil }, data.avoid, all: exercises)
-        return x.map(\.id) == t.items.map(\.id) ? x : x.map { var i = $0; i.link = nil; return i }      // 换掉过动作，超级组就拆开
+        // 只改了这一次的先用改过的
+        let mine = data.over[t.id].flatMap { $0.until >= Self.key(clock()) ? $0.items : nil } ?? t.items
+        let x = Engine.avoid(mine.filter { ex($0.ex) != nil }, data.avoid, all: exercises)
+        return x.map(\.id) == mine.map(\.id) ? x : x.map { var i = $0; i.link = nil; return i }      // 换掉过动作，超级组就拆开
     }
-    func minutes(_ t: Template) -> Int { Engine.minutes(items(t), ex) }
+    func minutes(_ t: Template) -> Int { mins(items(t)) }       // 算上热身
     func kg(_ id: String) -> Double { data.next[id] ?? ex(id)?.start ?? 0 }
     func setKg(_ id: String, _ v: Double) { change { $0.next[id] = max(0, v); $0.note[id] = nil } }
 
@@ -71,13 +73,13 @@ enum Planned: Hashable {
         return planned(data.week[Engine.weekday(d)])
     }
     func changed(on d: Date) -> Bool { data.dates[Self.key(d)] != nil }
-    func set(_ id: String?, on d: Date) { change { $0.dates[Self.key(d)] = id ?? "rest" } }
+    func set(_ id: String?, on d: Date) { let k = Self.key(d); change { $0.dates[k] = id ?? "rest"; $0.flow?.mine.removeAll { $0 == k } } }
     func set(_ id: String?, every wd: Int) {
         change { x in x.week[wd] = id
             // 每周都改了，这周以后单独改过的同一天就跟着走
             x.dates = x.dates.filter { k, _ in guard let d = Self.date(k) else { return false }; return !(Engine.weekday(d) == wd && Engine.days(self.clock(), d) >= 0) } }
     }
-    func unset(on d: Date) { change { $0.dates[Self.key(d)] = nil } }
+    func unset(on d: Date) { let k = Self.key(d); change { $0.dates[k] = nil; $0.flow?.mine.removeAll { $0 == k } } }
     static func date(_ k: String) -> Date? { let p = k.split(separator: "-").compactMap { Int($0) }; return p.count == 3 ? Engine.cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12)) : nil }
     // 第几周的七天（0 是这周）
     func week(_ off: Int) -> [Date] { (0..<7).map { Engine.cal.date(byAdding: .day, value: $0 - today + off * 7, to: clock()) ?? clock() } }
@@ -233,13 +235,20 @@ enum Planned: Hashable {
         guard !s.items.isEmpty else { cancel(); return nil }
         s.end = s.items.flatMap(\.done).map(\.at).max() ?? clock()
         s.records = s.items.filter { l in ex(l.ex).map { Engine.isRecord(l, $0, before: data.sessions) } ?? false }.map(\.ex)
+        let lesson = data.flow != nil && Flow.isLesson(s.template), free = loose(s.template)
         change { d in
-            for l in s.items {
+            if lesson {
+                d.flow!.back = Flow.Back(id: s.id, next: d.next, note: d.note, aim: d.flow!.aim, slip: d.flow!.slip, loose: free)
+                Self.settle(&d, s, loose: free, effort: nil, self.ex); d.flow!.before = nil
+            }
+            if let t = s.template { d.over[t] = nil }
+            for l in s.items where !lesson {
                 guard let e = self.ex(l.ex), let p = Engine.progress(l, e, fails: d.fails[l.ex] ?? 0, bar: d.settings.bar) else { continue }
                 d.next[l.ex] = p.kg; d.fails[l.ex] = p.fails; d.note[l.ex] = p.note
             }
             d.sessions.append(s); d.active = nil; d.forgot = nil
         }
+        if lesson { roll() }
         return s
     }
     func addRun(km: Double, minutes: Double, on d: Date, kind: CardioKind = .run) {
@@ -274,6 +283,7 @@ enum Planned: Hashable {
                 if let t = Catalog.templates.first(where: { $0.id == id }) { x.templates.append(t) }
             }
             x.week = d.week; x.avoid = avoid
+            x.flow = nil; x.over = [:]; x.templates.removeAll { Flow.isLesson($0.id) }        // 换了别的排法，会变的课表就停了
             // 重新排了一周，以后单独改过的日子和正在跟的计划都不要了
             x.dates = x.dates.filter { k, _ in Self.date(k).map { Engine.days(self.clock(), $0) < 0 } ?? false }; x.program = nil
         }
@@ -302,6 +312,7 @@ enum Planned: Hashable {
                 if let id, let t = Catalog.templates.first(where: { $0.id == id }), !d.templates.contains(where: { $0.id == id }) { d.templates.append(t) }
             } }
             d.program = Joined(id: g.id, start: Engine.cal.startOfDay(for: start))
+            d.flow = nil; d.over = [:]; d.templates.removeAll { Flow.isLesson($0.id) }; d.week = d.week.map { Flow.isLesson($0) ? nil : $0 }
         }
     }
     func unfollow() { change { d in d.program = nil; d.dates = d.dates.filter { k, _ in Self.date(k).map { Engine.days(self.clock(), $0) < 0 } ?? false } } }
@@ -351,7 +362,7 @@ enum Planned: Hashable {
         change { $0.sessions.append(s); $0.cardio = nil }
         return s
     }
-    func setEffort(_ id: UUID, _ e: Int?) { change { d in if let k = d.sessions.firstIndex(where: { $0.id == id }) { d.sessions[k].effort = e } } }
+    func setEffort(_ id: UUID, _ e: Int?) { change { d in if let k = d.sessions.firstIndex(where: { $0.id == id }) { d.sessions[k].effort = e } }; resettle(id, e) }
 
     // MARK: 截图用的样子（只有带 -sgDemo 打开才用，不会存进真数据）
     static func demo(now: Date) -> Store {

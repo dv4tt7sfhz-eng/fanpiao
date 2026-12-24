@@ -17,8 +17,10 @@ final class Walk: XCTestCase {
     }
     private func allow() { let b = XCUIApplication(bundleIdentifier: "com.apple.springboard"); for t in ["允许", "Allow"] where b.buttons[t].waitForExistence(timeout: 3) { b.buttons[t].tap(); return } }
 
+    // 第一次进去会先请他排课表，先不排
+    private func enter() { if app.buttons["进去"].waitForExistence(timeout: 3) { app.buttons["进去"].tap(); if app.buttons["就这样排"].waitForExistence(timeout: 5) { usleep(600_000); app.buttons["返回"].firstMatch.tap(); usleep(800_000) } } }
     func testA_Walk() {
-        open(); tap("进去")
+        open(); XCTAssertTrue(app.buttons["进去"].waitForExistence(timeout: 12)); enter()
         // 今天要是休息日，就挑一套来练
         if app.buttons["开始训练"].waitForExistence(timeout: 6) { app.buttons["开始训练"].tap() } else { tap("今天还是想练"); tap("臀腿") }
         see("第 1 个动作")
@@ -35,7 +37,7 @@ final class Walk: XCTestCase {
     func testB_Finish() {
         app.launchArguments = []
         open()
-        if app.buttons["进去"].waitForExistence(timeout: 3) { app.buttons["进去"].tap(); sleep(1) }
+        enter()
         if app.buttons["接着练"].waitForExistence(timeout: 6) { app.buttons["接着练"].tap() } else if app.buttons["开始训练"].exists { app.buttons["开始训练"].tap() } else { tap("今天还是想练"); tap("臀腿") }
         if app.buttons["不歇了"].waitForExistence(timeout: 3) { app.buttons["不歇了"].tap() }
         let log = app.buttons.matching(NSPredicate(format: "label ENDSWITH '组做完了'")).firstMatch
@@ -120,7 +122,7 @@ final class Walk: XCTestCase {
     private func counted() { let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1) }
     private func begins(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
     func testK_Smart() {
-        app.launchArguments = ["-sgWipe"]; open(); if app.buttons["进去"].waitForExistence(timeout: 3) { app.buttons["进去"].tap(); sleep(1) }; app.launchArguments = []
+        app.launchArguments = ["-sgWipe"]; open(); enter(); app.launchArguments = []
         start("臀腿"); fresh(); see("组做完了"); counted()
         // 改成 60 公斤，热身就出来了
         let kg = app.descendants(matching: .any).matching(NSPredicate(format: "label == '20 公斤'")).firstMatch; XCTAssertTrue(kg.waitForExistence(timeout: 8)); kg.tap()
@@ -134,6 +136,21 @@ final class Walk: XCTestCase {
         // 忘了点结束：四十几分钟后打开会问，再久就自己收工
         sleep(2); app.terminate(); app.launchArguments = ["-sgLater", "47"]; open(); see("还在练吗"); snap("86-还在练吗"); go("接着练"); see("第 1 个动作"); sleep(2)
         app.terminate(); app.launchArguments = ["-sgLater", "160"]; open(); see("忘了点结束"); snap("87-自己收工"); go("接着练"); see("第 1 个动作"); snap("88-接着练"); app.launchArguments = []
+    }
+    // 1.7：会变的课表：排一份 → 说只有半小时 → 练 → 下次怎么变 → 下周三打开，周一周二没来
+    func testL_Flow() {
+        app.launchArguments = ["-sgWipe"]; open(); enter(); app.launchArguments = []
+        go("计划"); press("换成会变的课表"); see("答四个问题就排好"); snap("90-开始前"); go("空手"); see("空手练不到多少背"); go("健身房"); go("5 天"); go("一年多"); snap("91-换了选项"); go("4 天"); go("几个月"); go("就这样排")
+        see("第 1 周"); snap("92-课表"); press("这周练够了没有"); see("那块肉越亮"); sleep(2); snap("93-练够了没有"); go("返回")
+        // 今天可能是休息：从「我的训练」里点一节
+        let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '半身' AND label CONTAINS '个动作'")).firstMatch; XCTAssertTrue(d.waitForExistence(timeout: 12)); for _ in 0..<6 where !d.isHittable || d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
+        see("算上热身"); snap("94-今天的课"); go("只有 30 分钟"); see("就这样练"); snap("95-半小时"); go("再说一句")
+        let f = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText("只有20分钟，膝盖疼"); go("改给我看"); see("不压膝盖"); snap("96-膝盖疼"); go("就这样练"); see("按你说的改过了"); snap("97-改好了")
+        slide(); see("组做完了"); counted(); for _ in 0..<2 { begins("第").tap(); allow(); if app.buttons["不歇了"].waitForExistence(timeout: 4) { app.buttons["不歇了"].tap(); usleep(700_000) } }
+        go("完成"); go("练到这里，记下来"); see("下次这样练"); snap("98-下次怎么变"); go("轻松"); usleep(600_000); snap("99-说轻松"); go("好了"); sleep(1)
+        // 下周三再打开：周一、周二没来，往后挪
+        let c = Calendar(identifier: .gregorian), n = Date(), wd = (c.component(.weekday, from: n) + 5) % 7, noon = c.date(bySettingHour: 12, minute: 0, second: 0, of: c.date(byAdding: .day, value: 7 - wd + 2, to: n)!)!
+        app.terminate(); app.launchArguments = ["-sgLater", "\(Int(noon.timeIntervalSince(n) / 60))"]; open(); go("计划"); see("第 2 周"); see("周一、周二没来"); see("后面"); snap("100-没来往后挪"); go("照原来的"); see("今天照原来的练"); snap("101-照原来的"); go("还是改"); see("周一、周二没来"); app.launchArguments = []
     }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
     func testH_Gear() {

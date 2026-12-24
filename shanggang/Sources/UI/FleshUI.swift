@@ -41,11 +41,13 @@ struct FleshView: UIViewRepresentable {
     var sel: Flesh?
     var top: CGFloat, bottom: CGFloat              // 人站在上下多少之间
     var stage: FleshStage
+    var glow = false                               // 「这周练够了没有」：不是红蓝，练得越够越亮
+    var back: Bool?                                // 一开始朝哪边，不写就自己转到最累的那边
     var pick: (Flesh?) -> Void
     func makeCoordinator() -> FleshEye { FleshEye() }
     func makeUIView(context: Context) -> MTKView {
         let e = context.coordinator, v = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        e.stage = stage; stage.eye = e; e.pick = pick; e.band = (top, bottom); e.start(v, tired, cold)
+        e.stage = stage; stage.eye = e; e.pick = pick; e.band = (top, bottom); e.glow = glow; e.start(v, tired, cold, back)
         return v
     }
     func updateUIView(_ v: MTKView, context: Context) {
@@ -57,10 +59,11 @@ struct FleshView: UIViewRepresentable {
 }
 
 @MainActor final class FleshEye: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate {
-    fileprivate struct Uni { var mvp: simd_float4x4, rot: simd_float4x4, eye: SIMD4<Float> }
+    fileprivate struct Uni { var mvp: simd_float4x4, rot: simd_float4x4, eye: SIMD4<Float>, mode: SIMD4<Float> }
     weak var stage: FleshStage?
     var pick: (Flesh?) -> Void = { _ in }
     var band: (CGFloat, CGFloat) = (110, 600)
+    var glow = false
     private weak var view: MTKView?
     private var queue: MTLCommandQueue?, pipe: MTLRenderPipelineState?, depth: MTLDepthStencilState?
     private var pos: MTLBuffer?, nor: MTLBuffer?, ao: MTLBuffer?, idx: MTLBuffer?, mark: MTLBuffer?
@@ -70,9 +73,9 @@ struct FleshView: UIViewRepresentable {
     private let far: Float = 5.2
     private var calm: Bool { UIAccessibility.isReduceMotionEnabled }
 
-    func start(_ v: MTKView, _ t: [Double], _ c0: Set<Flesh>) {
+    func start(_ v: MTKView, _ t: [Double], _ c0: Set<Flesh>, _ side: Bool?) {
         view = v; v.colorPixelFormat = .bgra8Unorm; v.depthStencilPixelFormat = .depth32Float; v.sampleCount = 4; v.clearColor = MTLClearColor(red: 5 / 255, green: 6 / 255, blue: 7 / 255, alpha: 1)
-        v.isMultipleTouchEnabled = true; v.isAccessibilityElement = true; v.accessibilityLabel = "肌肉人"; v.accessibilityHint = "左右拖能转，点一块肉看恢复了多少"
+        v.isMultipleTouchEnabled = true; v.isAccessibilityElement = true; v.accessibilityLabel = "肌肉人"; v.accessibilityHint = glow ? "左右拖能转，越亮练得越够" : "左右拖能转，点一块肉看恢复了多少"
         let a = UIPanGestureRecognizer(target: self, action: #selector(pan)), b = UIPinchGestureRecognizer(target: self, action: #selector(pinch)), c = UITapGestureRecognizer(target: self, action: #selector(tap))
         for g in [a, b, c] as [UIGestureRecognizer] { g.delegate = self; v.addGestureRecognizer(g) }
         guard let dev = v.device, let md = FleshModel.shared else { return }
@@ -88,8 +91,8 @@ struct FleshView: UIViewRepresentable {
             pipe = try dev.makeRenderPipelineState(descriptor: p)
         } catch { print("肌肉人画不出来：\(error)") }
         // 先转到最累的那一面，进来的时候转过去
-        let worst = Flesh.allCases.max { t[$0.rawValue] < t[$1.rawValue] }, back = worst.map { t[$0.rawValue] > 0.05 && $0.back } ?? false
-        face(back ? .pi + 0.4 : -0.35); if calm { yaw = goal ?? yaw } else { yaw = (goal ?? 0) - 1.5 }
+        let worst = Flesh.allCases.max { t[$0.rawValue] < t[$1.rawValue] }, back = side ?? (worst.map { t[$0.rawValue] > 0.05 && $0.back } ?? false)
+        face(back ? .pi + 0.4 : -0.35); if calm || side != nil { yaw = goal ?? yaw } else { yaw = (goal ?? 0) - 1.5 }
         show(t, c0, nil); v.delegate = self; v.preferredFramesPerSecond = 60; wake()
     }
     func wake() { last = CACurrentMediaTime(); view?.isPaused = false }
@@ -145,7 +148,7 @@ struct FleshView: UIViewRepresentable {
         var move = matrix_identity_float4x4; move.columns.3 = SIMD4(0, -lift, -far, 1)
         let c = cos(yaw), n = sin(yaw), a = cos(pitch), b = sin(pitch)
         let ry = simd_float4x4(SIMD4(c, 0, -n, 0), SIMD4(0, 1, 0, 0), SIMD4(n, 0, c, 0), SIMD4(0, 0, 0, 1)), rx = simd_float4x4(SIMD4(1, 0, 0, 0), SIMD4(0, a, b, 0), SIMD4(0, -b, a, 0), SIMD4(0, 0, 0, 1))
-        return Uni(mvp: pr * move, rot: rx * ry, eye: SIMD4(0, lift, far, lit))
+        return Uni(mvp: pr * move, rot: rx * ry, eye: SIMD4(0, lift, far, lit), mode: SIMD4(glow ? 1 : 0, 0, 0, 0))
     }
     private static let mid = SIMD3<Float>(0, 0.86, 0)
     private func place(_ p: SIMD3<Float>, _ u: Uni, _ v: UIView) -> (CGPoint, Float) {
@@ -203,7 +206,7 @@ struct FleshView: UIViewRepresentable {
     private static let shader = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Uni { float4x4 mvp, rot; float4 eye; };
+    struct Uni { float4x4 mvp, rot; float4 eye, mode; };
     struct VO { float4 at [[position]]; float3 n, v, p; float4 a; };
     vertex VO vs(uint i [[vertex_id]], const device packed_float3 *pos [[buffer(0)]], const device packed_char3 *nor [[buffer(1)]], const device uchar *ao [[buffer(2)]], const device packed_float3 *mark [[buffer(3)]], constant Uni &u [[buffer(4)]]) {
         VO o; float3 q = (u.rot * float4(float3(pos[i]) - float3(0, 0.86, 0), 1)).xyz;
@@ -227,6 +230,12 @@ struct FleshView: UIViewRepresentable {
         // 很久没练：透蓝光，比别处更透
         float3 blue = col * float3(0.42, 0.74, 1.18) + float3(0.012, 0.05, 0.115) * (0.5 + 0.5 * nv) + rim * float3(0.05, 0.16, 0.34);
         col = mix(col, blue, smoothstep(0.15, 0.85, ice) * 0.92);
+        // 这周练得越够越亮：没练到的是暗玻璃，练够的从里面透白光
+        if (u.mode.x > 0.5) {
+            float3 raw = body * lit * ao + sp * ao + rim * mix(1.0, ao, 0.6);
+            float3 dark = raw * float3(0.115, 0.122, 0.128) + rim * 0.16, shine = float3(0.90, 0.91, 0.885) * (0.12 + 0.66 * lit * ao * ao) * (0.45 + 0.55 * nv) + sp * 1.1 + rim * 0.35;
+            col = mix(dark, shine, min(1.0, pow(t * 1.22, 1.9)));
+        }
         // 点中的那块：亮一点，边上一圈细白线
         float w = fwidth(s) * 1.1 + 0.0005, e = (1 - smoothstep(w * 0.6, w * 1.6, abs(s - 0.5))) * 0.85;
         col += sel * smoothstep(0.35, 0.65, s) * (0.05 + 0.10 * nv) * float3(1.0, 0.98, 0.95); col = mix(col, float3(0.97, 0.97, 0.94), sel * e * 0.92);
@@ -298,7 +307,8 @@ struct RecoveryPage: View {
         guard let d = x.last else { return head + "最近没练过" }
         let when: String = d == 0 ? "今天" : d == 1 ? "昨天" : "\(d) 天前"
         let by: [String] = x.by.prefix(3).map { store.ex($0)?.name ?? $0 }
-        return head + when + "练过：" + by.joined(separator: "、")
+        let own: String = x.pace < 1 ? "。看你的记录，这块好得比较快" : x.pace > 1 ? "。看你的记录，这块好得比较慢" : ""
+        return head + when + "练过：" + by.joined(separator: "、") + own
     }
     private func state(_ x: Engine.Heal, _ old: Bool) -> String { old ? gap(x) : rest(x) }
     private func spoken(_ x: Engine.Heal, _ old: Bool) -> String { old ? gap(x) : "恢复了 \(x.percent)%，" + rest(x) }
