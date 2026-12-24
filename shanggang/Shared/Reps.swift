@@ -5,21 +5,31 @@ import Foundation
 // 把「几分之几次」加起来就是次数。方向怎么戴、左手右手都行。
 // 模型是用微软公开的 RecoFit 数据教的：94 个人、78 小时。
 struct RepNet: Sendable {
-    static let dil = [1, 2, 4, 8, 12, 8, 4, 1], reach = 82, wide = 32      // 前后各看 82 格，6.5 秒
+    static let reach = 82                          // 前后各看 82 格，6.5 秒
+    private static let e = 16, c = 32, near = [1, 2, 4], far = [8, 12, 8, 4, 1]
+    // 从 12 个方向看同一只手（正二十面体的 12 个角），再合起来：表怎么戴都一样
+    private static let eyes: [SIMD3<Float>] = {
+        let g = Float((1 + 5.0.squareRoot()) / 2), l = (1 + g * g).squareRoot(); var o: [SIMD3<Float>] = []
+        for a: Float in [1, -1] { for b: Float in [1, -1] { o.append(SIMD3(0, a, b * g) / l) } }
+        for a: Float in [1, -1] { for b: Float in [1, -1] { o.append(SIMD3(a, b * g, 0) / l) } }
+        for a: Float in [1, -1] { for b: Float in [1, -1] { o.append(SIMD3(b * g, 0, a) / l) } }
+        return o
+    }()
+    private static let total = 5 * 4 * e + e + near.count * (5 * e * e + e) + (2 * e * c + c) + far.count * (5 * c * c + c) + 2 * c + 2
     private let f: [Float]
     init?(_ d: Data?) {
-        guard let d, d.count == 4 * (32 * (30 + 1 + Self.dil.count * 161 + 2) + 2) else { return nil }
+        guard let d, d.count == 4 * Self.total else { return nil }
         f = d.withUnsafeBytes { p in (0..<(d.count / 4)).map { p.loadUnaligned(fromByteOffset: $0 * 4, as: Float.self) } }
     }
-    // 一层：每格往前往后各看两个，隔 gap 格
-    @inline(__always) private static func layer(_ x: UnsafePointer<Float>, _ y: UnsafeMutablePointer<Float>, _ n: Int, _ into: Int, _ gap: Int, _ w: UnsafePointer<Float>, _ add: Bool) {
-        let c = wide, bias = w + 5 * into * c
+    // 一层：每格往前往后各看 half 个，隔 gap 格
+    @inline(__always) private static func layer(_ x: UnsafePointer<Float>, _ y: UnsafeMutablePointer<Float>, _ n: Int, _ into: Int, _ c: Int, _ half: Int, _ gap: Int, _ w: UnsafePointer<Float>, _ add: Bool) {
+        let taps = 2 * half + 1, bias = w + taps * into * c
         withUnsafeTemporaryAllocation(of: Float.self, capacity: c) { b in
             let s = b.baseAddress!
             for t in 0..<n {
                 for o in 0..<c { s[o] = bias[o] }
-                for k in 0..<5 {
-                    let u = t &+ (k &- 2) &* gap; if u < 0 || u >= n { continue }
+                for k in 0..<taps {
+                    let u = t &+ (k &- half) &* gap; if u < 0 || u >= n { continue }
                     let z = x + u &* into, r = w + k &* into &* c
                     for i in 0..<into { let v = z[i]; if v == 0 { continue }; let q = r + i &* c; for o in 0..<c { s[o] += q[o] * v } }
                 }
@@ -30,16 +40,22 @@ struct RepNet: Sendable {
     }
     // x：一格一格的 3 个加速度、3 个转动。返回每格做了几分之几次、在练的把握
     func run(_ x: [SIMD8<Float>]) -> [SIMD2<Float>] {
-        let n = x.count, c = Self.wide; guard n > 0 else { return [] }
-        var a = [Float](repeating: 0, count: n * 6); for t in 0..<n { for k in 0..<6 { a[t * 6 + k] = x[t][k] } }
-        var h = [Float](repeating: 0, count: n * c), g = h, out = [SIMD2<Float>](repeating: .zero, count: n)
-        f.withUnsafeBufferPointer { p in
-            var w = p.baseAddress!
-            a.withUnsafeBufferPointer { i in h.withUnsafeMutableBufferPointer { o in Self.layer(i.baseAddress!, o.baseAddress!, n, 6, 1, w, false) } }; w += 31 * c
-            for d in Self.dil {
-                h.withUnsafeBufferPointer { i in g.withUnsafeMutableBufferPointer { o in Self.layer(i.baseAddress!, o.baseAddress!, n, c, d, w, true) } }; w += 161 * c; swap(&h, &g)
+        let n = x.count, e = Self.e, c = Self.c; guard n > 0 else { return [] }
+        var a = [Float](repeating: 0, count: n * 4), h = [Float](repeating: 0, count: n * e), g = h
+        var sum = [Float](repeating: 0, count: n * 2 * e); for t in 0..<n { for k in e..<(2 * e) { sum[t * 2 * e + k] = -.infinity } }
+        var p = [Float](repeating: 0, count: n * c), q = p, out = [SIMD2<Float>](repeating: .zero, count: n)
+        f.withUnsafeBufferPointer { fp in
+            let w0 = fp.baseAddress!, w1 = w0 + 5 * 4 * e + e, one = 5 * e * e + e
+            for d in Self.eyes {
+                for t in 0..<n { let v = x[t], u = SIMD3(v[0], v[1], v[2]), r = SIMD3(v[3], v[4], v[5]); a[t * 4] = (u * d).sum(); a[t * 4 + 1] = (r * d).sum() * 0.4; a[t * 4 + 2] = (u * u).sum().squareRoot(); a[t * 4 + 3] = (r * r).sum().squareRoot() * 0.4 }
+                a.withUnsafeBufferPointer { i in h.withUnsafeMutableBufferPointer { o in Self.layer(i.baseAddress!, o.baseAddress!, n, 4, 16, 2, 1, w0, false) } }
+                for (k, gap) in Self.near.enumerated() { h.withUnsafeBufferPointer { i in g.withUnsafeMutableBufferPointer { o in Self.layer(i.baseAddress!, o.baseAddress!, n, 16, 16, 2, gap, w1 + k * one, true) } }; swap(&h, &g) }
+                sum.withUnsafeMutableBufferPointer { s in h.withUnsafeBufferPointer { h in for t in 0..<n { let r = s.baseAddress! + t * 2 * e, z = h.baseAddress! + t * e; for k in 0..<16 { r[k] += z[k] / 12; r[16 + k] = max(r[16 + k], z[k]) } } } }
             }
-            for t in 0..<n { var u = w[2 * c], v = w[2 * c + 1]; for k in 0..<c { u += h[t * c + k] * w[k]; v += h[t * c + k] * w[c + k] }; out[t] = SIMD2(log(1 + exp(min(u, 30))), 1 / (1 + exp(-v))) }
+            var w = w1 + Self.near.count * one
+            sum.withUnsafeBufferPointer { i in p.withUnsafeMutableBufferPointer { o in Self.layer(i.baseAddress!, o.baseAddress!, n, 32, 32, 0, 1, w, false) } }; w += 2 * e * c + c
+            for gap in Self.far { p.withUnsafeBufferPointer { i in q.withUnsafeMutableBufferPointer { o in Self.layer(i.baseAddress!, o.baseAddress!, n, 32, 32, 2, gap, w, true) } }; w += 5 * c * c + c; swap(&p, &q) }
+            for t in 0..<n { var u = w[2 * c], v = w[2 * c + 1]; for k in 0..<c { u += p[t * c + k] * w[k]; v += p[t * c + k] * w[c + k] }; out[t] = SIMD2(log(1 + exp(min(u, 30))), 1 / (1 + exp(-v))) }
         }
         return out
     }

@@ -53,7 +53,7 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
     }
     private func counting(_ k: Int) {
         guard d.train, let l = lift, auto(l) else { return }
-        if d.until != nil { guard k >= 3 else { return }; withAnimation { rested(true) } }      // 没歇完就又开始做了
+        if d.until != nil { guard k >= max(3, target / 2) else { return }; withAnimation { rested(true) } }      // 没歇完就又开始做了
         if k >= 2, last != nil { flush(); last = nil }
         let n = shown(k), dev = WKInterfaceDevice.current()
         if n == target { dev.play(.directionUp) }

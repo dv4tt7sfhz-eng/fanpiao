@@ -27,11 +27,17 @@ extension RepNote { var curve: [Double] { line.map { min(1, max(0, Double($0) / 
 // 训练页：手表正在数的这一组
 struct LiveCard: View {
     var x: WristLive, nth: Int, goal: Int
+    // 每个高点放一个圆点
+    private var tops: [Int] {
+        let y = x.line; var t: [Int] = []; guard y.count > 6 else { return [] }
+        for i in 1..<(y.count - 1) where y[i] > 0.6 && y[i] >= y[i - 1] && y[i] > y[i + 1] { if let l = t.last, y[l...i].min()! > 0.5 { if y[i] > y[l] { t[t.count - 1] = i } } else { t.append(i) } }
+        return t
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack { Text(x.side > 0 ? "第 \(nth) 组，另一边" : "第 \(nth) 组").font(.system(size: 15, weight: .bold)); Spacer(); Image(systemName: "applewatch").font(.system(size: 14, weight: .semibold)); Text("手表正在数").font(.system(size: 14)) }.foregroundStyle(Color.soft)
             HStack(alignment: .lastTextBaseline, spacing: 8) { Text("\(x.n)").font(.num(112)).monospacedDigit().contentTransition(.numericText()).frame(height: 100); Text("次，要做 \(goal) 次").font(.system(size: 15)).foregroundStyle(Color.mute) }.padding(.top, 4)
-            HandLine(y: x.line.map { Double(min(1, max(0, $0))) }).frame(height: 62).padding(.trailing, -16).opacity(x.line.count > 6 ? 1 : 0)
+            HandLine(y: x.line.map { Double(min(1, max(0, $0))) }, tops: tops).frame(height: 62).padding(.trailing, -16).opacity(x.line.count > 6 ? 1 : 0)
         }.padding(.horizontal, 16).padding(.top, 13).padding(.bottom, 15).background(Color(hex: 0x171B1E), in: RoundedRectangle(cornerRadius: 22)).clipped()
             .accessibilityElement(children: .ignore).accessibilityLabel("手表正在数，第 \(nth) 组，\(x.n) 次")
     }
@@ -123,7 +129,7 @@ struct MarksPage: View {
     @Environment(Store.self) private var store
     var body: some View {
         let ms = Counting.marks(store.data.sessions), all = ms.reduce(0) { $0 + $1.sets }, same = ms.reduce(0) { $0 + $1.same }, still = Catalog.all.filter { Counting.way($0) == .no && !$0.seconds }.map(\.name)
-        PhotoPage(name: "countlit", head: 236, ratio: 420.0 / 402, back: true) {
+        PhotoPage(name: "countlit", head: 296, ratio: 420.0 / 402, back: true) {
             Text("手表数得准吗").font(.hei(42)).kerning(-1.4).lineLimit(1).minimumScaleFactor(0.7)
             Text(all == 0 ? "还没数过。戴着手表练一次，这里就有你自己的数。" : "数了 \(all) 组，\(same) 组不用改。你改过几次，它就记住你怎么做。").font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(5).padding(.top, 5)
             VStack(spacing: 0) { ForEach(ms.prefix(12), id: \.ex) { m in if let e = store.ex(m.ex) { row(m, e) } } }.padding(.top, 12)
@@ -139,13 +145,13 @@ struct MarksPage: View {
             Hair()
             HStack(spacing: 10) {
                 Fig(e: e, h: 62)
-                VStack(alignment: .leading, spacing: 8) { Text(e.name).font(.system(size: 17, weight: .heavy)).lineLimit(1); HStack(spacing: 4) { ForEach(0..<min(12, m.sets), id: \.self) { k in Circle().strokeBorder(Color.mute, lineWidth: 1.4).background(Circle().fill(Double(k) < Double(m.same) * Double(min(12, m.sets)) / Double(m.sets) - 0.01 ? Color.chalk : .clear)).frame(width: 10, height: 10) } } }
+                VStack(alignment: .leading, spacing: 8) { Text(e.name).font(.system(size: 17, weight: .heavy)).lineLimit(1); HStack(spacing: 4) { ForEach(0..<min(10, m.sets), id: \.self) { k in Circle().strokeBorder(Color.mute, lineWidth: 1.4).background(Circle().fill(Double(k) < Double(m.same) * Double(min(10, m.sets)) / Double(m.sets) - 0.01 ? Color.chalk : .clear)).frame(width: 9, height: 9) } } }
                 Spacer(minLength: 4)
-                Text("\(m.sets) 组，" + (m.same == m.sets ? "没改过" : "改过 \(m.sets - m.same) 组")).font(.system(size: 14)).foregroundStyle(Color.mute).fixedSize()
+                Text("\(m.sets) 组，" + (m.same == m.sets ? "没改过" : "改过 \(m.sets - m.same) 组")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8)
             }.frame(height: 70)
         }.accessibilityElement(children: .combine)
     }
-    private func part(_ t: String, _ s: String) -> some View { VStack(alignment: .leading, spacing: 5) { Text(t).font(.system(size: 17, weight: .heavy)); Text(s).font(.system(size: 14.5)).foregroundStyle(Color.mute).lineSpacing(5) }.padding(.top, 16) }
+    private func part(_ t: String, _ s: String) -> some View { VStack(alignment: .leading, spacing: 5) { Text(t).font(.system(size: 17, weight: .heavy)); Text(s).font(.system(size: 14.5)).foregroundStyle(Color.mute).lineSpacing(5).fixedSize(horizontal: false, vertical: true) }.padding(.top, 16) }
 }
 // 数次数的模型在没见过的人身上测出来的
 enum Tested { static let sets = 703, same = "—", near = "—" }
@@ -156,7 +162,7 @@ struct WatchPage: View {
     @State private var w = Wrist.shared
     var body: some View {
         PhotoPage(name: "pulse", head: 280, ratio: 4.0 / 3, back: true, bottom: false) {
-            Text("手表帮你\n数次数").font(.hei(42)).kerning(-0.5).lineSpacing(2)
+            Text("手表帮你\n数次数").font(.hei(42)).kerning(-0.5).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             Text(w.installed ? "手表上的上杠已经装好，和手机连着。" : w.paired ? "手表连着手机，但是还没装手表上的上杠。" : "没找到配对的 Apple Watch。").font(.system(size: 17, weight: .bold)).foregroundStyle(w.installed ? Color.chalk : Color.tired).padding(.top, 10)
             Text("拿起来就开始数，放下就记好，不用点。越做越慢会提醒你。数错了，转表冠改。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
             Toggle(isOn: Binding(get: { store.data.settings.hand }, set: { v in store.change { $0.settings.hand = v } })) { VStack(alignment: .leading, spacing: 2) { Text("自动数次数").font(.system(size: 18, weight: .medium)); Text("关掉就做完一组点一下").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color.on).frame(height: 68).padding(.top, 12)

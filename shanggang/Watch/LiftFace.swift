@@ -97,11 +97,11 @@ struct CountFace: View {
                     VStack(alignment: .trailing, spacing: 4 * k) { Text("越来越慢").font(Look.hei(19 * k)); Text(hand.d.limit != nil ? "再来一次就好" : "动作别变形").font(.system(size: 15 * k)).foregroundStyle(Look.soft) }.lineLimit(1).fixedSize()
                 }.padding(.horizontal, 14 * k).padding(.top, 34 * k).frame(height: 156 * k, alignment: .top)
             } else { Text("\(n)").font(Look.num(168 * k)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.5).frame(width: 208 * k, height: 164 * k).padding(.top, 22 * k) }
-            VStack { Spacer(); Bars(n: n, goal: hand.target, each: Arm.shared.each, h: (slow ? 64 : 40) * k, k: k).padding(.horizontal, 18 * k).padding(.bottom, 20 * k) }
+            VStack { Spacer(); RepBars(n: n, goal: hand.target, each: Arm.shared.each, h: (slow ? 64 : 40) * k, k: k).padding(.horizontal, 18 * k).padding(.bottom, 20 * k) }
         }.animation(.snappy(duration: 0.2), value: n).accessibilityElement(children: .ignore).accessibilityLabel("数到 \(n)" + (slow ? "，越来越慢" : ""))
     }
 }
-struct Bars: View {        // 一次一根，越慢越高
+struct RepBars: View {        // 一次一根，越慢越高
     var n: Int, goal: Int, each: [Double], h: CGFloat, k: CGFloat
     var body: some View {
         let t = max(goal, n), top = each.max() ?? 1, gap: CGFloat = t > 14 ? 3 : 6.6, w = min(11, (172 - gap * CGFloat(t - 1)) / CGFloat(max(1, t)))
