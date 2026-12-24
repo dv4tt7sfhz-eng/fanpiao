@@ -65,7 +65,7 @@ import HealthKit
         case "spare": if let id = m.id { s.spare(id, Int(m.a)) }
         case "undo": s.undoSet()
         case "rest": s.afterRest()
-        case "end": s.finish()
+        case "end": live = nil; let x = s.finish(); if eyes, let x { withAnimation { Nav.shared?.finished = x } }      // 手机开着训练页，就接着看练完了那一页
         case "run": s.bring([Session(id: UUID(uuidString: m.id ?? "") ?? UUID(), name: (CardioKind(rawValue: m.text ?? "") ?? .run).rawValue + (m.a > 0 ? " \(Engine.num(m.a)) 公里" : ""), look: m.text == "走路" ? "longroad" : m.text == "骑车" ? "bike" : "run", start: m.at, end: m.at.addingTimeInterval(m.b), run: RunLog(km: m.a, minutes: m.b / 60, kind: CardioKind(rawValue: m.text ?? "") ?? .run, hr: m.hr), from: "手表")])
         default: break
         }

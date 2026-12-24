@@ -109,7 +109,7 @@ struct RepsPage: View {
             }.padding(.horizontal, 18).padding(.bottom, 30)
         }.scrollIndicators(.hidden).foregroundStyle(Color.chalk).presentationDetents([.large]).presentationBackground(Color.ink).presentationDragIndicator(.visible)
     }
-    private func head(_ s: Double?) -> String { switch s { case nil: "手表数的这一组"; case ..<0.05?: "从头到尾一样快"; case ..<0.15?: "后面慢了一点点"; default: "做到后面慢了" } }
+    private func head(_ s: Double?) -> String { guard let s else { return "手表数的这一组" }; return s < 0.05 ? "从头到尾一样快" : s < 0.15 ? "后面慢了一点点" : "做到后面慢了" }
     private func line(_ s: SetLog, _ n: RepNote?) -> String {
         var t = ""
         if let x = n?.each, x.count > 1 { t = String(format: "第一次 %.1f 秒，最后一次 %.1f 秒。", x[0], x[x.count - 1]) } else if n != nil { t = "这一组\(n!.raw == s.reps ? "" : "你改过次数，")分不清每一次几秒，只记了次数。" }
