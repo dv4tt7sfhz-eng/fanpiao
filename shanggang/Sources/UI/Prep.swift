@@ -87,7 +87,7 @@ struct TemplatePage: View {
         let r = store.recovery, k: CGFloat = 0.8, show = spots.filter { h.contains($0.m) }, low = show.contains { $0.m == .leg || $0.m == .glute }
         let x0 = w - 390 * k + (low ? 26 : -8), y0 = top - 33 - (low ? 108 : 0), ys = heights(show.map { y0 + $0.dot.y * k }, top + 209)
         return ZStack(alignment: .topLeading) {
-            Image("body").resizable().frame(width: 390 * k, height: 520 * k).offset(x: x0, y: y0)
+            Image("body").resizable().frame(width: 390 * k, height: 520 * k).mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.72), .init(color: .clear, location: 0.98)], startPoint: .top, endPoint: .bottom)).offset(x: x0, y: y0)
             LinearGradient(stops: [stop(0.35, 0), stop(0, 0.2), stop(0, 0.66), stop(0.92, 0.93), stop(1, 1)], startPoint: .top, endPoint: .bottom)
             LinearGradient(stops: [stop(1, 0), stop(0, 0.42)], startPoint: .leading, endPoint: .trailing)
             ForEach(Array(show.enumerated()), id: \.element.m) { i, s in
