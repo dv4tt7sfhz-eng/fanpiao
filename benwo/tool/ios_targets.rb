@@ -35,7 +35,11 @@ emb.symbol_dst_subfolder_spec = :plug_ins
   run.add_dependency(t)
   emb.add_file_reference(t.product_reference, true)
 end
-run.build_configurations.each { |c| c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'Runner/Runner.entitlements' }
+run.build_configurations.each do |c|
+  c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'Runner/Runner.entitlements'
+  # 主程序的调试版原来没有这一项，截图用的 #if DEBUG 会整段失效
+  c.build_settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = '$(inherited) DEBUG' if c.name == 'Debug'
+end
 # 放在 Flutter 的「Thin Binary」前面，不然会报循环依赖
 ph = run.build_phases
 thin = ph.index { |x| x.display_name == 'Thin Binary' }

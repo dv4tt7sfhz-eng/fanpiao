@@ -28,4 +28,6 @@ for n in $LIST; do
 done
 xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Runner"' 2>/dev/null | grep -iE "fatal|crash|precondition|uncaught" | tail -40 > shots/log.txt || true
 ls shots; cat shots/log.txt
+# 几张一模一样 = 没真的翻到那一屏
+md5 -r shots/*.png | sort | awk '{n[$1]++; f[$1]=f[$1]" "$2} END{for(k in n) if(n[k]>1) print "⚠️ 一模一样的截图："f[k]}'
 swiftc -O -suppress-warnings -o /tmp/sc tool/ios_shot_check.swift && /tmp/sc shots | tee shots/check.txt

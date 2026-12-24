@@ -39,7 +39,8 @@ enum Demo {
     g(45, 12, "xhs", ["旅行": 5, "美食": 3], ["大阪三天两晚怎么走最省钱"], 48)
     g(9, 8, "douyin", ["科技": 4, "搞笑": 3], ["这个机器人会自己叠衣服"], 37)
     if n.hasPrefix("share") { Bridge.write("share.json", sh); s.pull() } else { Bridge.write("share.json", { var x = sh; x.on = true; return x }()); s.pull() }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+    Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 6_000_000_000)
       RoadFlow.fast = n != "breathe"
       let p = n.split(separator: "-").map(String.init)
       switch p[0] {
