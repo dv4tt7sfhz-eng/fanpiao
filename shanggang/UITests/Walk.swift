@@ -161,4 +161,11 @@ final class Walk: XCTestCase {
         let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.tap(); e.typeText("深蹲 4x8 60kg\n臀推 3x12\n怪动作 3x10"); tap("认一下")
         see("认出了 2 个动作"); see("怪动作"); snap("28-导入"); tap("加进我的训练"); see("开始训练"); see("臀推"); see("换掉了几个动作"); snap("29-导入好了")
     }
+    // 1.8：手表数好的一组，歇着的时候点「还能做几次」、看每一次多快
+    func testM_Count() {
+        app.launchArguments = ["-sgDemo", "-sgPage", "counted"]; app.launch(); see("手表数了 10 次"); snap("m1-歇着")
+        tap("还能做 2 次"); XCTAssertTrue(app.buttons["还能做 2 次"].isSelected); tap("还能做 2 次"); XCTAssertFalse(app.buttons["还能做 2 次"].isSelected); tap("还能做三次以上")
+        tap("看这一组每一次多快"); see("做到后面慢了"); see("可以再重一点"); snap("m2-每一次"); let two = app.buttons["看第 1 组，10 次"].firstMatch; if !two.isHittable { app.swipeUp() }; two.tap(); see("后面慢了一点点"); snap("m3-第一组"); if !app.buttons["返回"].firstMatch.isHittable { app.swipeDown() }; tap("返回"); tap("不歇了")
+        app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "watch"]; app.launch(); see("自动数次数"); let m = app.buttons.matching(NSPredicate(format: "label CONTAINS '数得准吗'")).firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 8)); m.tap(); see("先拿别人的数据测过"); snap("m4-数得准吗")
+    }
 }

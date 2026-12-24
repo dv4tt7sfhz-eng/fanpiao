@@ -118,7 +118,7 @@ struct RepsPage: View {
     private func head(_ s: Double?) -> String { guard let s else { return "手表数的这一组" }; return s < 0.05 ? "从头到尾一样快" : s < 0.15 ? "后面慢了一点点" : "做到后面慢了" }
     private func line(_ s: SetLog, _ n: RepNote?) -> String {
         var t = ""
-        if let x = n?.each, x.count > 1 { t = String(format: "第一次 %.1f 秒，最后一次 %.1f 秒。", x[0], x[x.count - 1]) } else if n != nil { t = "这一组\(n!.raw == s.reps ? "" : "你改过次数，")分不清每一次几秒，只记了次数。" }
+        if let x = n?.each, x.count > 1 { t = String(format: "第一次 %.1f 秒，最后一次 %.1f 秒。", x[0], x[x.count - 1]) } else if n != nil { t = "这一组\((n!.said ?? n!.raw) == s.reps ? "" : "你改过次数，")分不清每一次几秒，只记了次数。" }
         switch s.spare { case 0?: t += "你说一次都做不动了。偶尔可以，不用每组都这样。"; case 1?, 2?: t += "你说还能做 \(s.spare!) 次，刚刚好。"; case 3?: t += "你说还能做三次以上，可以再重一点。"; default: break }
         return t
     }

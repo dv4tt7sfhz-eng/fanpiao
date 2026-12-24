@@ -3,6 +3,7 @@ import Foundation
 // 1.8 手表数次数：手机这边的规矩。怎么数在 Shared/Reps.swift
 struct RepNote: Codable, Hashable {     // 手表数的这一组
     var raw: Int                        // 手表数了几次（次数可能被改过，这个不变）
+    var said: Int?                      // 当时手表上写的几次（记住你的习惯以后，会先补上）
     var each: [Double]                  // 每一次用了几秒；对不上就是空的
     var line: [Int]                     // 手的线，0 到 100
     var tops: [Int]                     // 每一次最高的地方在线上第几个
@@ -44,7 +45,7 @@ enum Counting {
     // 数得准吗：每个动作数了几组、几组没改过
     struct Mark: Hashable { var ex: String, sets: Int, same: Int }
     static func marks(_ ss: [Session]) -> [Mark] {
-        Dictionary(grouping: sets(ss), by: \.ex).map { k, v in Mark(ex: k, sets: v.count, same: v.filter { $0.note.raw == $0.set.reps }.count) }.sorted { ($0.sets, $1.ex) > ($1.sets, $0.ex) }
+        Dictionary(grouping: sets(ss), by: \.ex).map { k, v in Mark(ex: k, sets: v.count, same: v.filter { ($0.note.said ?? $0.note.raw) == $0.set.reps }.count) }.sorted { ($0.sets, $1.ex) > ($1.sets, $0.ex) }
     }
     // 存之前压小：最多 120 个点
     static func small(_ y: [Float], _ tops: [Int]) -> (line: [Int], tops: [Int]) {

@@ -66,7 +66,7 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
         felt = false; guard d.train, d.until == nil, let l = lift, auto(l), !l.full else { return }
         switch l.way {
         case "sides" where half.isEmpty, "arm" where half.isEmpty: withAnimation { half = [r] }; WKInterfaceDevice.current().play(.click)
-        case "sides": half.append(r); both()
+        case "sides", "arm": half.append(r); both()
         case "steps": var x = r; x.n = max(1, Int((Double(r.n) / 2).rounded())); x.each = []; save(l, x)
         default: save(l, r)
         }
@@ -128,7 +128,7 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
     fileprivate func take(_ w: WristData) {
         let was = d; d = w
         if was.until == nil, w.until != nil, last == nil || last!.id != lift?.id { Arm.shared.again(); half = [] }      // 手机上先点了，别再记一遍
-        if was.lifts.indices.contains(was.index), w.lifts.indices.contains(w.index), was.lifts[was.index].id != w.lifts[w.index].id, w.until == nil { Arm.shared.again(); half = [] }
+        if was.lifts.indices.contains(was.index), w.lifts.indices.contains(w.index), was.lifts[was.index].id != w.lifts[w.index].id { half = []; if was.until == nil, w.until == nil { Arm.shared.again() } }      // 歇完自己换的不清：可能已经开始做了
         if was.train != w.train || was.hand != w.hand || was.index != w.index { sync() }
     }
 }
@@ -150,12 +150,14 @@ extension Hand: WCSessionDelegate {
     @ObservationIgnored private var s: HKWorkoutSession?
     @ObservationIgnored private var b: HKLiveWorkoutBuilder?
     @ObservationIgnored private var kind = "跑步"
+    @ObservationIgnored private var busy = false       // 正在开，别开两次
     var time: TimeInterval { b?.elapsedTime ?? 0 }
 
     func start(_ k: String?) {
-        guard s == nil, HKHealthStore.isHealthDataAvailable() else { return }
-        kind = k ?? ""; km = 0; beat = nil; say = ""
+        guard s == nil, !busy, HKHealthStore.isHealthDataAvailable() else { return }
+        kind = k ?? ""; km = 0; beat = nil; say = ""; busy = true
         Task {
+            defer { busy = false }
             let read: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKQuantityType(.activeEnergyBurned)]
             do { try await hk.requestAuthorization(toShare: [HKObjectType.workoutType(), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKQuantityType(.activeEnergyBurned)], read: read) } catch { if k != nil { say = "签名里没有健康权限，手表量不了" } else { Stay.shared.start() }; return }
             let c = HKWorkoutConfiguration(); c.activityType = k == nil ? .traditionalStrengthTraining : k == "走路" ? .walking : k == "骑车" ? .cycling : .running; c.locationType = k == nil ? .indoor : .outdoor

@@ -57,7 +57,7 @@ import HealthKit
             if a.index != i { s.go(i) }
             withAnimation(.snappy) { live = nil }; let plan = a.session.items[i].later?[a.session.items[i].done.count + 1] == nil ? a.session.items[i].doing : nil      // 下一组还是打算的次数，除非单独改过
             s.edit { $0.session.items[i].kg = m.a; $0.session.items[i].doing = max(1, Int(m.b)) }; s.logSet(work: true)
-            if let r = m.raw, let id = m.id { let y = Counting.small(m.line ?? [], m.tops ?? []); s.note(id, RepNote(raw: r, each: m.each ?? [], line: y.line, tops: y.tops)) }
+            if let r = m.raw, let id = m.id { let y = Counting.small(m.line ?? [], m.tops ?? []); s.note(id, RepNote(raw: r, said: Int(m.b), each: m.each ?? [], line: y.line, tops: y.tops)) }
             if let plan { s.edit { if $0.session.items.indices.contains(i) { $0.session.items[i].doing = plan } } }
         case "warm": if let i = m.id.flatMap({ id in s.active?.session.items.firstIndex { $0.ex == id } }), s.active?.session.items[i].warmNow != nil { if s.active?.index != i { s.go(i) }; withAnimation(.snappy) { live = nil }; s.logSet() }
         case "skip": if let i = m.id.flatMap({ id in s.active?.session.items.firstIndex { $0.ex == id } }) { if s.active?.index != i { s.go(i) }; s.skipWarm() }
