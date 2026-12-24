@@ -87,7 +87,7 @@ struct QuietPage: View {
                 Text("还在练吗").font(.hei(64)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(store.active?.session.setCount == 0 ? "一组都还没记。" : "上一组是 \(store.quiet) 分钟以前。").font(.system(size: 18)).foregroundStyle(Color.soft)
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    if case .ask(let u) = store.idle { let s = max(0, Int(u.timeIntervalSince(store.clock()).rounded(.up))); Text("不管它的话，\(s / 60):\(String(format: "%02d", s % 60)) 以后自己结束，记到最后一组").font(.system(size: 16)).foregroundStyle(Color.mute).multilineTextAlignment(.center).monospacedDigit() }
+                    if case .ask(let u) = store.idle { let s = max(0, Int(u.timeIntervalSince(store.clock()).rounded(.up))); Text("再过 \(s / 60):\(String(format: "%02d", s % 60)) 自己结束，记到最后一组").font(.system(size: 16)).foregroundStyle(Color.mute).multilineTextAlignment(.center).monospacedDigit() }
                 }
                 BigButton(title: "还在练", height: 64, action: stay).padding(.top, 22)
                 Button(store.active?.session.setCount == 0 ? "不练了" : "结束，记到最后一组", action: end).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 52)
@@ -104,7 +104,7 @@ struct ForgotCard: View {
             let c = Engine.cal.dateComponents([.hour, .minute], from: s.end), d = Engine.days(s.end, store.clock())
             let when: String = String(format: "%d:%02d", c.hour ?? 0, c.minute ?? 0), whose: String = (d == 1 ? "昨天的" : "") + f.active.session.name
             VStack(alignment: .leading, spacing: 12) {
-                Text("\(whose)忘了点结束。已经帮你记好 \(s.setCount) 组，时间算到最后一组，\(when)。").font(.system(size: 16)).lineSpacing(4)
+                Text("\(whose)忘了点结束。已经帮你记好 \(s.setCount) 组，时间算到最后一组，\(when)。").font(.system(size: 16)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Button { Feel.tap(store.data.settings); if store.reopen() { nav.training = true } } label: { Text("接着练").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 46).background(Color.chalk, in: Capsule()) }
                     Button { withAnimation(.snappy) { store.forgotSeen() } } label: { Text("知道了").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity).frame(height: 46).background(Color.white.opacity(0.14), in: Capsule()) }

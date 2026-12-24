@@ -129,10 +129,10 @@ final class Walk: XCTestCase {
         // 被占了，换一个：做过的那组留着
         press("器械被占了"); see("做过的 1 组留着"); see("这个等会儿再做"); snap("82-换动作"); begins("换成").tap(); usleep(900_000); see("第 2 个动作"); snap("83-换好了")
         // 练到这里，剩下的下次先补
-        go("完成"); go("练到这里，记下来"); see("好了"); go("好了")
-        go("计划"); start("胸肩"); see("没练到。先补上吗"); snap("84-先补"); go("先补上"); see("组做完了"); counted(); see("第 1 个动作"); snap("85-补在前面"); go(begins("第 1 组做完了").exists ? "第 1 组做完了" : "跳过热身"); if begins("第 1 组做完了").exists { go("第 1 组做完了") }
+        go("完成"); go("练到这里，记下来"); see("好了"); go("好了"); go("返回")
+        start("胸肩"); see("没练到。先补上吗"); snap("84-先补"); go("先补上"); see("组做完了"); counted(); see("第 1 个动作"); snap("85-补在前面"); go(begins("第 1 组做完了").exists ? "第 1 组做完了" : "跳过热身"); if begins("第 1 组做完了").exists { go("第 1 组做完了") }
         // 忘了点结束：四十几分钟后打开会问，再久就自己收工
-        app.terminate(); app.launchArguments = ["-sgLater", "47"]; open(); see("还在练吗"); snap("86-还在练吗"); go("接着练"); see("第 1 个动作")
+        sleep(2); app.terminate(); app.launchArguments = ["-sgLater", "47"]; open(); see("还在练吗"); snap("86-还在练吗"); go("接着练"); see("第 1 个动作"); sleep(2)
         app.terminate(); app.launchArguments = ["-sgLater", "160"]; open(); see("忘了点结束"); snap("87-自己收工"); go("接着练"); see("第 1 个动作"); snap("88-接着练"); app.launchArguments = []
     }
     // 1.4：耳机、手表、桌面这几页打得开，训练里撤得回
