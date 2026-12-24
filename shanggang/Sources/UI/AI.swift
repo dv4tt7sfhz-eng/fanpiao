@@ -239,7 +239,7 @@ struct AISetupPage: View {
                                 HStack { Text(j.name).font(.system(size: 17)); Spacer(); Text(AI.name(s, j)).font(.system(size: 17, weight: .bold)); Image(systemName: "chevron.up.chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 56).contentShape(Rectangle())
                             }.accessibilityLabel("\(j.name)，现在是\(AI.name(s, j))"); Hair()
                         }
-                        Text("看照片要用会看图的模型。DeepSeek 多半不会看，豆包、千问、ChatGPT、Claude、Gemini 会。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(4).padding(.top, 10)
+                        Text("看照片要用会看图的模型。它说看不了，就在这里交给别家，或者进去换一个模型。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(4).padding(.top, 10)
                     }
                     head(ls.isEmpty ? "国内能直接用的" : "再连一家").padding(.top, ls.isEmpty ? 0 : 30)
                     ForEach(left.filter { !$0.far }) { w in link(w.name, "") { nav.path.append(.aiLink(w.id)) } }

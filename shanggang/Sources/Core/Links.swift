@@ -21,10 +21,10 @@ struct AIWho: Identifiable, Hashable {
     var claude = false
     // 地址都是各家官方文档里的（2026 年 12 月查过）
     static let all: [AIWho] = [
-        .init(id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com", home: "https://platform.deepseek.com/api_keys", how: "登录后点「创建 API key」。要先充一点钱，一块钱能用很久。", tips: ["deepseek-chat"], good: ["flash", "chat", "deepseek"]),
+        .init(id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com", home: "https://platform.deepseek.com/api_keys", how: "登录后点「创建 API key」。要先充一点钱，一块钱能用很久。", tips: ["deepseek-flash", "deepseek-v4-pro"], good: ["deepseek-flash", "flash", "deepseek"]),
         .init(id: "doubao", name: "豆包", base: "https://ark.cn-beijing.volces.com/api/v3", home: "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey", how: "豆包的密钥在「火山方舟」拿。登录后先在「开通管理」打开一个豆包模型，再到「API Key 管理」创建。", tips: ["doubao-seed-1-8-251228", "doubao-seed-1-6-251015"], good: ["doubao-seed-2", "doubao-seed", "doubao"]),
         .init(id: "qwen", name: "通义千问", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", home: "https://bailian.console.aliyun.com/", how: "千问的密钥在「阿里云百炼」拿。登录后右上角头像旁边找「API Key」，地区选北京。", tips: ["qwen-plus", "qwen-vl-plus"], good: ["qwen-plus", "qwen3", "qwen"]),
-        .init(id: "kimi", name: "Kimi", base: "https://api.moonshot.cn/v1", home: "https://platform.moonshot.cn/console/api-keys", how: "登录后到「API Key 管理」新建。要先充一点钱。", tips: ["kimi-k2.5", "moonshot-v1-32k"], good: ["kimi-k", "kimi", "moonshot-v1-32k"]),
+        .init(id: "kimi", name: "Kimi", base: "https://api.moonshot.cn/v1", home: "https://platform.kimi.com/console/api-keys", how: "登录后到「API Key 管理」新建。要先充一点钱。", tips: ["kimi-k2.6", "kimi-k3"], good: ["kimi-k", "kimi", "moonshot-v1-32k"]),
         .init(id: "glm", name: "智谱清言", base: "https://open.bigmodel.cn/api/paas/v4", home: "https://bigmodel.cn/usercenter/proj-mgmt/apikeys", how: "登录后到「API Keys」新建。", tips: ["glm-4.7", "glm-4-flash"], good: ["glm-4.7", "glm-5", "glm-4", "glm"]),
         .init(id: "ernie", name: "文心一言", base: "https://qianfan.baidubce.com/v2", home: "https://console.bce.baidu.com/qianfan/ais/console/apiKey", how: "文心的密钥在「百度千帆」拿。登录后点「创建 API Key」，是 bce-v3 开头的一长串。", tips: ["ernie-5.0-thinking-preview", "deepseek-v3.2"], good: ["ernie-5", "ernie-4.5", "ernie"]),
         .init(id: "hunyuan", name: "腾讯混元", base: "https://tokenhub.tencentmaas.com/v1", home: "https://cloud.tencent.com/product/tokenhub", how: "元宝用的就是混元。密钥在腾讯云的「TokenHub」拿，开通以后进控制台，找「API Key 管理」。", tips: ["hy3", "hy3-preview"], good: ["hy4", "hy3", "hunyuan"]),
@@ -48,7 +48,9 @@ struct AIWho: Identifiable, Hashable {
 }
 extension Settings {
     // 以前只能连一家：第一次打开新版的时候搬过来
-    var links: [AILink] { ais ?? (aiBase.isEmpty || aiModel.isEmpty ? [] : [AILink(id: AIWho.all.first { $0.base == aiBase }?.id ?? "own-old", name: aiName.isEmpty ? "AI" : aiName, base: aiBase, model: aiModel)]) }
+    // DeepSeek 2026-07-24 停了两个老名字，以前连的自动换成新的
+    var links: [AILink] { had.map { l in var l = l; if l.id == "deepseek", ["deepseek-chat", "deepseek-reasoner"].contains(l.model) { l.model = "deepseek-flash" }; return l } }
+    private var had: [AILink] { ais ?? (aiBase.isEmpty || aiModel.isEmpty ? [] : [AILink(id: AIWho.all.first { $0.base == aiBase }?.id ?? "own-old", name: aiName.isEmpty ? "AI" : aiName, base: aiBase, model: aiModel)]) }
     func link(_ j: AIJob) -> AILink? { let l = links; return l.first { $0.id == aiJobs?[j.rawValue] } ?? l.first }
 }
 

@@ -188,7 +188,7 @@ struct Root: View {
         case "move": nav.path = [.library, .exercise(a.firstIndex(of: "-sgMove").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } ?? "bench")]
         case "recovery", "flesh", "cold": nav.path = [.recovery]
         case "ai", "aidone": nav.path = [.aiPlan]
-        case "ailinks": store.change { $0.settings.ais = [.init(id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com", model: "deepseek-chat"), .init(id: "doubao", name: "豆包", base: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seed-1-8-251228")]; $0.settings.aiJobs = ["look": "doubao"] }; nav.path = [.ai]
+        case "ailinks": store.change { $0.settings.ais = [.init(id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com", model: "deepseek-flash"), .init(id: "doubao", name: "豆包", base: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seed-1-8-251228")]; $0.settings.aiJobs = ["look": "doubao"] }; nav.path = [.ai]
         case "ainone": nav.path = [.ai]
         case "ailink": nav.path = [.ai, .aiLink("doubao")]
         case "aibrief": nav.path = [.ai, .aiBrief]
