@@ -128,7 +128,7 @@ struct TabBar: View {
                 }.buttonStyle(Press()).accessibilityLabel(t.rawValue).accessibilityAddTraits(on ? .isSelected : [])
             }
         }.padding(4).glass(Capsule()).padding(.horizontal, 26).padding(.top, 10).padding(.bottom, edge ? -12 : 8).onAppear { edge = ((UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.keyWindow?.safeAreaInsets.bottom) ?? 34) > 0 }
-            .background { LinearGradient(colors: [Color.ink.opacity(0), Color.ink.opacity(0.92)], startPoint: .top, endPoint: .center).ignoresSafeArea().contentShape(Rectangle()).onTapGesture {} }
+            .background { LinearGradient(stops: [stop(0, 0), stop(0.88, 0.42), stop(1, 0.72)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().contentShape(Rectangle()).onTapGesture {} }
     }
     private func icon(_ t: Tab, _ on: Bool) -> String { switch t { case .today: on ? "house.fill" : "house"; case .plan: on ? "list.clipboard.fill" : "list.clipboard"; case .records: on ? "chart.bar.fill" : "chart.bar"; case .me: "person" } }
 }

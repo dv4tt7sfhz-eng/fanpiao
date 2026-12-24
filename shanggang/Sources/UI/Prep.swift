@@ -77,20 +77,21 @@ struct TemplatePage: View {
                     if store.active == nil { SlideStart { store.start(t); nav.training = true } }
                     else { BigButton(title: "先接着练刚才那套") { Feel.tap(store.data.settings); nav.training = true } }
                 }.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
-                    .background(LinearGradient(colors: [Color.ink.opacity(0), Color.ink.opacity(0.94)], startPoint: .top, endPoint: .center).ignoresSafeArea())
+                    .background(LinearGradient(stops: [stop(0, 0), stop(0.9, 0.42), stop(1, 0.7)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
             }
         }
     }
     // 照片上标出练到哪里、歇好了没有
     private func map(_ h: [Muscle], _ w: CGFloat, _ top: CGFloat) -> some View {
-        let r = store.recovery, k: CGFloat = 0.8, x0 = w - 390 * k + 26, y0 = top - 33
-        let show = spots.filter { h.contains($0.m) }
+        // 练腿的时候照片往上挪，露出屁股和腿
+        let r = store.recovery, k: CGFloat = 0.8, show = spots.filter { h.contains($0.m) }, low = show.contains { $0.m == .leg || $0.m == .glute }
+        let x0 = w - 390 * k + (low ? 26 : -8), y0 = top - 33 - (low ? 108 : 0), ys = heights(show.map { y0 + $0.dot.y * k }, top + 209)
         return ZStack(alignment: .topLeading) {
             Image("body").resizable().frame(width: 390 * k, height: 520 * k).offset(x: x0, y: y0)
             LinearGradient(stops: [stop(0.35, 0), stop(0, 0.2), stop(0, 0.66), stop(0.92, 0.93), stop(1, 1)], startPoint: .top, endPoint: .bottom)
             LinearGradient(stops: [stop(1, 0), stop(0, 0.42)], startPoint: .leading, endPoint: .trailing)
             ForEach(Array(show.enumerated()), id: \.element.m) { i, s in
-                let d = r[s.m]?.days ?? 0, dot = CGPoint(x: x0 + s.dot.x * k, y: y0 + s.dot.y * k), y = min(dot.y, top + 209 - CGFloat(show.count - 1 - i) * 54)
+                let d = r[s.m]?.days ?? 0, dot = CGPoint(x: x0 + s.dot.x * k, y: y0 + s.dot.y * k), y = ys[i]
                 Path { p in p.move(to: .init(x: 82, y: y)); p.addLine(to: .init(x: 112, y: y)); p.addLine(to: dot) }.stroke(Color.chalk.opacity(d > 0 ? 0.5 : 0.85), lineWidth: 1.2)
                 Circle().fill(d > 0 ? Color.ink : Color.chalk).overlay { Circle().strokeBorder(Color.chalk, lineWidth: 1.6) }.frame(width: 9, height: 9).position(dot)
                 VStack(alignment: .leading, spacing: 1) { Text(s.m.rawValue).font(.system(size: 16, weight: .bold)); Text(d > 0 ? "再歇 \(d) 天" : "歇好了").font(.system(size: 13)).foregroundStyle(Color.mute) }
@@ -98,6 +99,8 @@ struct TemplatePage: View {
             }
         }.frame(width: w, height: 383 + top)
     }
+    // 字和点尽量一样高；挤在一起就往上让
+    private func heights(_ d: [CGFloat], _ limit: CGFloat) -> [CGFloat] { var o = d.map { min($0, limit) }; for i in o.indices.dropLast().reversed() { o[i] = min(o[i], o[i + 1] - 48) }; return o }
     // 练的时候会用到的几样
     private var gear: some View {
         let s = store.data.settings

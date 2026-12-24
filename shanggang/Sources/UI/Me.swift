@@ -11,8 +11,8 @@ struct MePage: View {
         GeometryReader { g in
             ScrollView {
                 ZStack(alignment: .top) {
-                    Image("me").resizable().frame(width: g.size.width, height: g.size.width * 4 / 3).offset(y: g.safeAreaInsets.top - 59 - 18)
-                        .overlay(LinearGradient(stops: [stop(0.45, 0), stop(0.08, 0.2), stop(0.2, 0.4), stop(1, 0.8)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
+                    Image("me").resizable().frame(width: g.size.width, height: g.size.width * 4 / 3).offset(y: g.safeAreaInsets.top - 59 - 104)
+                        .overlay(LinearGradient(stops: [stop(0.45, 0), stop(0.08, 0.2), stop(0.2, 0.36), stop(1, 0.74)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 158 + g.safeAreaInsets.top)
                         Button { nav.path.append(.person) } label: {

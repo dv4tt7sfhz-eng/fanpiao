@@ -113,7 +113,7 @@ struct TrainingPage: View {
         .overlay(alignment: .top) { bar(a, l, e).padding(.horizontal, 14).padding(.top, 2) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottom(a, l, e, rest).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
-                .background(LinearGradient(colors: [Color.ink.opacity(0), Color.ink.opacity(0.95)], startPoint: .top, endPoint: .center).ignoresSafeArea())
+                .background(LinearGradient(stops: [stop(0, 0), stop(0.9, 0.42), stop(1, 0.7)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         }
         .background(Color.ink.ignoresSafeArea())
         .alert(e.gear == .body ? "挂多少公斤" : "多少公斤", isPresented: $typing) {
@@ -242,11 +242,11 @@ struct TrainingPage: View {
         let r = e.seconds ? 5 : 1, body = e.gear == .body, s = e.gear == .barbell ? 2.5 : max(0.5, e.step), low = body ? 0 : e.gear == .barbell ? store.data.settings.bar : 0.5
         return VStack(alignment: .leading, spacing: 8) {
             HStack { Text(pick == nil ? "第 \(i + 1) 组" : d ? "改第 \(i + 1) 组，做完的" : "改第 \(i + 1) 组").font(.system(size: 15, weight: .bold)); Spacer(minLength: 8); Text(tip(p.kg, e)).font(.system(size: 14)).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8) }
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 if !body || e.step > 0 {
-                    stepper(p.kg == 0 && body ? "不挂" : Engine.num(p.kg), p.kg == 0 && body ? "" : "公斤", "少一点", "多一点", tap: { typed = ""; typing = true }, minus: { change(i) { $0.kg = max(min(low, $0.kg), $0.kg - s) } }, plus: { change(i) { $0.kg = min(500, $0.kg + s) } }).layoutPriority(1)
+                    stepper(p.kg == 0 && body ? "不挂" : Engine.num(p.kg), p.kg == 0 && body ? "" : "公斤", "少一点", "多一点", tap: { typed = ""; typing = true }, minus: { change(i) { $0.kg = max(min(low, $0.kg), $0.kg - s) } }, plus: { change(i) { $0.kg = min(500, $0.kg + s) } })
                 }
-                stepper("\(p.reps)", e.seconds ? "秒" : "次", "次数少一点", "次数多一点", tap: nil, minus: { change(i) { $0.reps = max(1, $0.reps - r) } }, plus: { change(i) { $0.reps = min(600, $0.reps + r) } })
+                stepper("\(p.reps)", e.seconds ? "秒" : "次", "次数少一点", "次数多一点", tap: nil, minus: { change(i) { $0.reps = max(1, $0.reps - r) } }, plus: { change(i) { $0.reps = min(600, $0.reps + r) } }).frame(width: !body || e.step > 0 ? 152 : nil)
             }
         }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 13).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20))
     }

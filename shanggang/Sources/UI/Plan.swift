@@ -147,10 +147,10 @@ struct WeekView: View {
         let pics: [String?] = days.map { d in
             if let s = Engine.days(store.clock(), d) <= 0 ? store.finished(on: d) : nil {
                 let k = seen[s.name, default: 0]; seen[s.name] = k + 1
-                return s.items.isEmpty ? photo(s.look) : s.items[k % s.items.count].ex
+                let xs = tall(s.items.map(\.ex)); return xs.isEmpty ? photo(s.look) : xs[k % xs.count]
             }
             switch store.plan(on: d) {
-            case .t(let t): let xs = store.items(t); guard !xs.isEmpty else { return photo(t.look) }; let k = seen[t.name, default: 0]; seen[t.name] = k + 1; return xs[k % xs.count].ex
+            case .t(let t): let xs = tall(store.items(t).map(\.ex)); guard !xs.isEmpty else { return photo(t.look) }; let k = seen[t.name, default: 0]; seen[t.name] = k + 1; return xs[k % xs.count]
             case .c(let c): return photo(c.photo)
             case nil: return nil
             }
@@ -159,6 +159,8 @@ struct WeekView: View {
             ForEach(Array(days.enumerated()), id: \.element) { i, d in day(d, pics[i], hot && Engine.days(store.clock(), d) == 0 ? one * 1.34 : one) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
+    // 竖的小照片只放站着的动作，躺着的裁不全
+    private func tall(_ xs: [String]) -> [String] { let s = xs.filter { !Pose.flat.contains($0) && Catalog.map[$0] != nil }; return s.isEmpty ? xs : s }
     @ViewBuilder private func day(_ d: Date, _ pic: String?, _ w: CGFloat) -> some View {
         let away = Engine.days(store.clock(), d), now = away == 0, p = store.plan(on: d), done = away <= 0 ? store.finished(on: d) : nil
         let name = editing && away >= 0 ? p?.name ?? "休息" : done?.name ?? (away < 0 ? "没练" : p?.name ?? "休息")

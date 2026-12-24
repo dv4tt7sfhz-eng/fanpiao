@@ -213,7 +213,7 @@ struct Slope: View {
             let a = points[0].at, sp = max(1, points[points.count - 1].at.timeIntervalSince(a)), lo = points.map(\.v).min() ?? 0, hi = points.map(\.v).max() ?? 1, top: CGFloat = 20, base = g.size.height - 34
             let c = points.map { p in CGPoint(x: -4 + (g.size.width - 40) * CGFloat(p.at.timeIntervalSince(a) / sp), y: hi - lo < 0.05 ? (top + base) / 2 : base - CGFloat((p.v - lo) / (hi - lo)) * (base - top)) }
             ZStack(alignment: .topLeading) {
-                curve(c, close: g.size.height - 24).fill(LinearGradient(colors: [Color.chalk.opacity(0.17), Color.chalk.opacity(0)], startPoint: .top, endPoint: .bottom))
+                curve(c, close: g.size.height - 24).fill(LinearGradient(stops: [.init(color: Color.chalk.opacity(0.17), location: 0), .init(color: Color.chalk.opacity(0.03), location: 0.7), .init(color: Color.chalk.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)).mask(LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 0.93)], startPoint: .leading, endPoint: .trailing))
                 curve(c, close: nil).stroke(Color.chalk, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
                 if let e = c.last { Circle().fill(Color.chalk).frame(width: 11, height: 11).background { Circle().fill(Color.ink).padding(-4) }.position(e) }
                 HStack { Text(word(a)); Spacer(); if points.count > 4 { Text(word(a.addingTimeInterval(sp / 2))); Spacer() }; Text(word(points[points.count - 1].at)) }.font(.system(size: 13)).foregroundStyle(Color.mute).padding(.horizontal, 18).offset(y: g.size.height - 18)
