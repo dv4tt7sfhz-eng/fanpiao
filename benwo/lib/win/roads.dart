@@ -338,13 +338,27 @@ abstract final class Roads {
   /// 安心刷刚结束、还没问过值不值
   static Calm? calmOver(RoadState st, int now) => st.calms.where((c) => !c.asked && now >= c.end && now - c.end < 30 * MIN).lastOrNull;
 
-  static Gate? gate(RoadState st, String road, int now) {
+  /// 不看学到的时段，本来会认成哪条
+  static String natural(RoadState st, Sig s, int now) {
+    final kept = {...st.fixes};
+    st.fixes.clear();
+    final road = recognise(st, s, now).road;
+    st.fixes.addAll(kept);
+    return road;
+  }
+
+  /// 几条路里最紧的阶段；停着的不算
+  static int tightest(RoadState st, Iterable<String> roads) =>
+      roads.map(st.road).where((r) => !r.paused).fold(OBSERVE, (a, r) => r.stage > a ? r.stage : a);
+
+  /// floor：这一次原本认成的路。改成别的路，门照两边更紧的那个来，停着的路也不能直接放行
+  static Gate? gate(RoadState st, String road, int now, {Iterable<String> floor = const []}) {
     if (calmNow(st, now) != null) return null;
-    final r = st.road(road);
-    if (r.paused || r.stage == OBSERVE) return null;
+    final r = st.road(road), stage = tightest(st, [...floor, road]);
+    if (stage == OBSERVE) return null;
     final h = r.h();
-    return Gate(road, r.stage, h, h.ladder[amountIdx(st, r, now)],
-        auto: road == TIRED && h.kind != 'app', enter: r.stage == BUILD ? 0 : (r.stage == FIRM ? 1 : 2));
+    return Gate(road, stage, h, h.ladder[amountIdx(st, r, now)],
+        auto: road == TIRED && h.kind != 'app', enter: stage == BUILD ? 0 : (stage == FIRM ? 1 : 2));
   }
 
   /// 观察期里「试一次」：按建立阶段的样子出来，只做最小的

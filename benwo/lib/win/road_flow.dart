@@ -252,7 +252,16 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     _go('do');
   }
 
+  DateTime _ticked = Win.clock();
+
   void _tick() {
+    // 电脑睡着了、时间被改了：跳过去的那一段不算做过
+    final gap = now.difference(_ticked);
+    _ticked = now;
+    if (gap.isNegative || gap.inSeconds >= 30) {
+      t0 = t0.add(gap);
+      shown = shown.add(gap);
+    }
     if (!mounted || screen != 'do') return;
     final h = _habit;
     if (h.kind != 'sound' && h.kind != 'timer') return;
@@ -292,7 +301,11 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
       final f = File('${d.path}\\写的开头 ${n.year}-${'${n.month}'.padLeft(2, '0')}-${'${n.day}'.padLeft(2, '0')}.txt');
       await f.writeAsString('${f.existsSync() ? '\r\n\r\n' : ''}${n.hour}:${'${n.minute}'.padLeft(2, '0')}  ${st.next(n)}\r\n${text.text.trim()}', mode: FileMode.append, flush: true);
       saved = f.path;
-    } catch (_) {}
+    } catch (_) {
+      // 磁盘满了、「文档」被安全软件拦着：字不能就这么没了
+      await Clipboard.setData(ClipboardData(text: text.text.trim()));
+      await WinHost.notify('刚写的没存进文件', '字已经复制好了，找个地方粘贴一下。');
+    }
     st.setFirstStep(text.text, now);
   }
 
@@ -446,7 +459,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
             ),
             if (screen == 'ask' && gate != null && !r.oftenWorks(now) && r.mode == 'gate')
               Positioned(left: 28, top: 26, child: Reachable(_work, child: GlassButton('我来做事', expand: false, height: 44, color: t.ink, onPressed: _work))),
-            if (screen != 'ask') Positioned(right: 28, top: 26, child: RoundGlass(CupertinoIcons.xmark, tip: '离开（Esc）', onTap: esc)),
+            if (screen != 'ask') Positioned(right: 28, top: 26, child: ExcludeFocus(child: RoundGlass(CupertinoIcons.xmark, tip: '离开（Esc）', onTap: esc))), // 键盘用 Esc：第一下 Tab 留给要做的事
             if (screen == 'do' && _raining)
               Positioned(
                 left: 28,

@@ -427,6 +427,10 @@ void Host::Balloon(const std::wstring& title, const std::wstring& text) {
 
 void Host::Menu() {
   HMENU m = CreatePopupMenu();
+  if (!next_.empty()) {
+    AppendMenuW(m, MF_STRING, 4, (L"\u4e0b\u4e00\u4ef6\uff1a" + next_).c_str());
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+  }
   AppendMenuW(m, MF_STRING, 1, L"\u6253\u5f00\u672c\u6211");
   AppendMenuW(m, MF_STRING, 2, L"\u4e13\u6ce8\u4e00\u4f1a\u513f");
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
@@ -437,9 +441,9 @@ void Host::Menu() {
   const int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, p.x, p.y, 0, window_, nullptr);
   DestroyMenu(m);
   if (c == 1) ShowMain();
-  if (c == 2) {
+  if (c == 2 || c == 4) {
     if (!covering_) ShowMain();
-    Tell("route", "focusNew");
+    Tell("route", c == 4 ? next_route_ : "focusNew");
   }
   if (c == 3) {
     // 先让 Dart 把记录存好，它存完会叫 quit；万一没回话，两秒后也退
@@ -463,6 +467,16 @@ std::optional<LRESULT> Host::Handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
       if (covering_) {
         SetWindowPos(hwnd, HWND_TOPMOST, cover_.left, cover_.top, cover_.right - cover_.left, cover_.bottom - cover_.top, SWP_NOACTIVATE);
         return 0;
+      }
+      break;
+    case WM_DISPLAYCHANGE:
+      // 盖着的时候拔了屏幕、改了分辨率：按现在这块屏幕重新铺满
+      if (covering_) {
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
+        cover_ = mi.rcMonitor;
+        SetWindowPos(hwnd, HWND_TOPMOST, cover_.left, cover_.top, cover_.right - cover_.left, cover_.bottom - cover_.top, SWP_NOACTIVATE);
       }
       break;
     case WM_QUERYENDSESSION:
@@ -573,6 +587,11 @@ void Host::OnCall(const flutter::MethodCall<Value>& call, Result result) {
   }
   if (m == "minimize") {
     if (HWND w = Win(a, "hwnd")) ShowWindowAsync(w, SW_MINIMIZE);
+    return result->Success();
+  }
+  if (m == "next") {
+    next_ = Wide(Str(a, "text"));
+    next_route_ = Str(a, "route");
     return result->Success();
   }
   if (m == "canQuit") {

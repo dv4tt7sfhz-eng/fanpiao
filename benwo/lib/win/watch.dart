@@ -83,6 +83,7 @@ class Win {
   String _coverApp = '';
   int _coverHwnd = 0, _grabs = 0;
   final _urls = <String, String>{};
+  final _urlMiss = <String, int>{}; // 这个分页读网址落空几次
   final _switches = <DateTime>[], _backs = <DateTime>[];
   int _screen = 0, _study = 0; // 连续用了几秒、连续学了几秒
   int _idle = 0, _ticks = 0, _ms = 0;
@@ -92,6 +93,7 @@ class Win {
   bool _analyzing = false;
   int _wipes = 0; // 删过几次记录：删之前发出去的分析回来了也不记
   String _reminded = ''; // 今天提醒过的任务
+  String _tray = ''; // 托盘菜单里现在写的「下一件」
   final names = <String, String>{}; // 程序文件名 → 名字
 
   ({String road, String app, DateTime until})? _pass;
@@ -227,8 +229,8 @@ class Win {
   }
 
   Activity _activity(DateTime now) {
-    _switches.removeWhere((t) => now.difference(t).inMinutes >= 5);
-    _backs.removeWhere((t) => now.difference(t).inMinutes >= 30);
+    _switches.removeWhere((t) => now.difference(t).inMinutes.abs() >= 5);
+    _backs.removeWhere((t) => now.difference(t).inMinutes.abs() >= 30);
     return (screen: _screen ~/ 60, study: _study ~/ 60, switches5: _switches.length, pickups30: _backs.length);
   }
 
@@ -255,6 +257,9 @@ class Win {
       await _quitLock(now);
       // 过了很久的「放行到点」不再问
       if (_pass != null && now.difference(_pass!.until).inMinutes >= 10) _pass = null;
+      // 时间被往回拨：放行和「我来做事」不能跟着变长
+      if (_pass != null && _pass!.until.difference(now).inMinutes > Roads.PASS_MIN) _pass = null;
+      if (_work != null && _work!.until.difference(now).inMinutes > Roads.WORK_MIN) _work = null;
     }
     if (s.hwnd == 0) {
       seen = Seen.none;
@@ -299,8 +304,16 @@ class Win {
     var x = _look(s, url);
     if (x.ask && url.isEmpty && s.title.isNotEmpty) {
       url = await WinHost.url(s.hwnd);
-      if (_urls.length > 200) _urls.clear();
-      _urls[key] = url.isEmpty ? '-' : url;
+      if (_urls.length > 200 || _urlMiss.length > 200) {
+        _urls.clear();
+        _urlMiss.clear();
+      }
+      // 浏览器头一次被读常常什么都不给（它这时才打开辅助功能）：落空 3 次才认了
+      if (url.isNotEmpty) {
+        _urls[key] = url;
+      } else if ((_urlMiss[key] = (_urlMiss[key] ?? 0) + 1) >= 3) {
+        _urls[key] = '-';
+      }
       x = _look(s, url);
       // 读网址可能花一两秒：这中间你已经换了窗口或分页，就不能按刚才那个盖
       final n = await WinHost.snap();
@@ -380,10 +393,10 @@ class Win {
       if (r != null) return cover(r, s, x);
       return;
     }
-    if (roads.isAllowed(x.app, now) || now.isBefore(_quiet)) return;
+    if (roads.isAllowed(x.app, now) || now.isBefore(_quiet) && _quiet.difference(now).inSeconds <= 8) return;
     if (!changed && _pass?.app == x.app) return;
     // 一直停在上面的只在整分钟看一次（观察期刚结束、安心刷刚过）
-    if (!changed && !(now.second == 0 && now.difference(_since).inSeconds > 20)) return;
+    if (!changed && !(now.second == 0 && now.difference(_since).inSeconds.abs() > 20)) return;
     _since = now;
     final r = roads.reach(x.app, now, changed: changed);
     if (r != null) await cover(r, s, x);
@@ -574,11 +587,13 @@ class Win {
         a[seen.app] = (a[seen.app] ?? 0) + dt;
       }
     }
-    if (_ticks % 30 == 0) {
-      roads.tick(now);
-      _remind(now);
+    if (_ticks % 30 == 0) roads.tick(now);
+    // 10 拍看一次：读网址卡住时会漏拍，30 拍一次可能整分钟都对不上。错开半拍，两个气泡不互相盖掉
+    if (_ticks % 10 == 5) _remind(now);
+    if (_ticks % 10 == 0) {
+      _taskRemind(now);
+      unawaited(_trayNext(now));
     }
-    if (_ticks % 10 == 0) _taskRemind(now);
     if (_ticks % 60 == 0) {
       _save();
       unawaited(analyze(now).catchError((Object e) => log('分析出错：$e')));
@@ -619,6 +634,17 @@ class Win {
     }
   }
 
+  /// 托盘菜单里的「下一件」。菜单里单个 & 会被吞掉，要写两个
+  Future<void> _trayNext(DateTime now) async {
+    var t = roads.next(now);
+    if (t.runes.length > 24) t = '${String.fromCharCodes(t.runes.take(24))}…';
+    t = t.replaceAll('&', '&&').replaceAll(RegExp(r'\s+'), ' ');
+    final go = RoadStore.focusRoute(roads.nextOf(now));
+    if ('$go $t' == _tray) return;
+    _tray = '$go $t';
+    await WinHost.next(t, go);
+  }
+
   /// 任务到点提醒一次。睡醒以后只补最近 30 分钟的
   void _taskRemind(DateTime now) {
     if (covering) return;
@@ -633,12 +659,13 @@ class Win {
     final day = _day(now), nowMin = now.hour * 60 + now.minute;
     if (!_reminded.startsWith('$day;')) _reminded = '$day;';
     for (final k in list) {
-      if (k.done || k.at.isEmpty || _reminded.contains(';${k.id};')) continue;
+      final key = k.id.isEmpty ? k.t : k.id;
+      if (k.done || k.at.isEmpty || _reminded.contains(';$key;')) continue;
       final late = nowMin - (int.parse(k.at.substring(0, 2)) * 60 + int.parse(k.at.substring(3)));
       if (late < 0 || late > 30) continue;
-      _reminded += '${k.id};';
+      _reminded += '$key;';
       unawaited(prefs.setString('win.reminded', _reminded));
-      WinHost.notify('该${k.t}了', k.cue.isNotEmpty ? k.cue : (k.min > 0 ? '${k.min} 分钟就好。' : '现在开始就好。'), 'focusNew');
+      WinHost.notify('该${k.t}了', k.cue.isNotEmpty ? k.cue : (k.min > 0 ? '${k.min} 分钟就好。' : '现在开始就好。'), RoadStore.focusRoute(k));
       return; // 气泡一次只放得下一个，下一件过几秒再发
     }
   }
@@ -725,7 +752,16 @@ class Win {
     _analyses = [];
     names.clear();
     _urls.clear();
+    _urlMiss.clear();
     _list = null;
+    _switches.clear();
+    _backs.clear();
+    _screen = _study = 0;
+    // 日志里有什么时候打开了什么
+    try {
+      final f = _log;
+      if (f != null && f.existsSync()) f.deleteSync();
+    } catch (_) {}
     await _save();
   }
 
@@ -814,6 +850,7 @@ class Win {
         conf = jsonDecode('$arg') as Map;
         roads.setConfig(conf);
         await _quitLock(now, force: true);
+        await _trayNext(now);
         return null;
       case 'roads':
         return jsonEncode(roads.snapshot(now));

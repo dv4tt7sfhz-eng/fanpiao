@@ -934,8 +934,11 @@ void main() {
       final m = RoadStore(MemKV()).snapshot(now);
       expect(m.keys.toSet(), {
         'day', 'line', 'roads', 'habits', 'studyApp', 'book', 'calm', 'softToday', 'softLeft', 'notice', 'trying', 'selfWeek', 'steps', 'stepsBefore',
-        'guesses', 'wrongs', 'rhythm' //
+        'guesses', 'wrongs', 'rhythm', 'firstStep', 'calmLog' //
       });
+      expect(m['firstStep'], isNull);
+      expect(m['calmLog'], isA<List>());
+      expect(m['calmLog'], isEmpty);
       expect(m['day'], 1);
       expect(m['line'], '头 3 天只看不拦，先认识你。');
       expect(m['calm'], isNull);
@@ -951,6 +954,41 @@ void main() {
       expect((habits[bored] as List).map((h) => (h as Map)['name']), ['读书', '出去拍照片', '打开学习软件']);
       expect((habits[avoid] as List).map((h) => (h as Map)['name']), ['只写开头', '写下第一步', '收拾桌面']);
       expect((m['rhythm'] as List).length, 12);
+      expect(jsonDecode(jsonEncode(m)), m);
+    });
+
+    test('改了原因门不变松：取更紧的，停着的不算，学到的时段不改原本认成哪条', () {
+      final (s, _) = ready();
+      final st = s.state, ms = now.millisecondsSinceEpoch;
+      const night = Sig(23 * 60 + 30);
+      st.road(tired).stage = Roads.HOLD;
+      Roads.correct(st, night, tired, bored);
+      expect(Roads.recognise(st, night, ms).road, bored);
+      expect(Roads.natural(st, night, ms), tired);
+      expect(st.fixes.values, [bored]);
+      final g = Roads.gate(st, bored, ms, floor: [tired])!;
+      expect((g.road, g.stage, g.enter), (bored, Roads.HOLD, 2));
+      st.road(bored).paused = true;
+      expect(Roads.gate(st, bored, ms, floor: [tired])?.enter, 2);
+      expect(Roads.gate(st, bored, ms), isNull);
+      st.road(bored)
+        ..paused = false
+        ..stage = Roads.HOLD;
+      st.road(tired).stage = Roads.BUILD;
+      expect(Roads.gate(st, bored, ms, floor: [tired])?.enter, 2, reason: '改成紧的路就照紧的');
+    });
+
+    test('snapshot 里的 firstStep 是 {text,t}，calmLog 只列过完的安心刷、新的在前', () {
+      final (s, _) = ready();
+      s.setFirstStep('打开文档\n第二行', now);
+      final ms = now.millisecondsSinceEpoch;
+      s.state.calms.addAll([Calm(ms - 9 * Roads.HOUR, ms - 8 * Roads.HOUR)..worth = 2, Calm(ms - 3 * Roads.HOUR, ms - 2 * Roads.HOUR), Calm(ms + Roads.HOUR, ms + 2 * Roads.HOUR)]);
+      final m = s.snapshot(now);
+      expect(m['firstStep'], {'text': '打开文档', 't': ms});
+      expect(m['calmLog'], [
+        {'start': ms - 3 * Roads.HOUR, 'end': ms - 2 * Roads.HOUR, 'worth': -1},
+        {'start': ms - 9 * Roads.HOUR, 'end': ms - 8 * Roads.HOUR, 'worth': 2},
+      ]);
       expect(jsonDecode(jsonEncode(m)), m);
     });
 
