@@ -3,7 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:benwo/ai/talk.dart' show todoToday;
+import 'package:benwo/ai/talk.dart' show addSmall, todoToday;
+import 'package:benwo/core/advise.dart';
 import 'package:benwo/core/dates.dart';
 import 'package:benwo/core/models.dart';
 import 'package:benwo/core/rulebook.dart';
@@ -179,14 +180,14 @@ Object? fakeNative(MethodCall c) {
         },
         'apps': {},
         'events': [
-          {'t': now - 60000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'kind': 'open', 'level': 2},
+          {'t': now - 60000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'kind': 'road', 'road': 'tired', 'reason': '用了很久'},
           {'t': now - 30000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'kind': 'pass', 'level': 3, 'reason': '老师发了讲解视频', 'minutes': 10},
           {'t': now - 20000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'kind': 'limit', 'reason': '短视频今天用了 60 分钟'},
           {'t': now - 10000, 'kind': 'lockEnd', 'title': '背单词', 'reason': '有急事'},
           {'t': now - 5000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'kind': 'rule', 'rule': 'night', 'act': 'reason', 'reason': '已经过了你定的睡觉时间 23:30。'},
         ],
         'analyses': [
-          {'t': now - 3600000, 'summary': '这一小时刷了 30 分钟短视频', 'risk': 70, 'tighten': 'strict', 'advice': '先做 5 分钟任务'},
+          {'t': now - 3600000, 'summary': '这一小时刷了 30 分钟短视频', 'risk': 70, 'good': 5, 'junk': 30, 'advice': '先做 5 分钟任务'},
         ],
         'brainLog': [
           {'t': now - 90000, 'p': 'com.ss.android.ugc.aweme', 'label': '抖音', 'doing': '在抖音刷搞笑短视频', 'cat': 'shortvideo', 'action': 'wait', 'say': '先把背单词做了吧', 'ms': 2300},
@@ -328,6 +329,7 @@ void main() {
     // 直接读文件：测试里用 rootBundle 读资源，跨测试会卡住
     RuleBook.use(File('assets/rulebook.json').readAsStringSync());
     Tips.use(File('assets/tips.json').readAsStringSync());
+    DoTips.use(File('assets/tips.json').readAsStringSync(), File('assets/road_tips.json').readAsStringSync());
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -641,6 +643,71 @@ void main() {
     fakeRoadData = roadsFixture('observe');
     await show(tester, RecordPage(store: s));
     expect(find.text('再过几天，这里会告诉你什么时候最容易伸手。'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('「记录」：照记录给一条能做的，放进今天；上一小时；报告里数得出被拦下几次', (tester) async {
+    phone(tester);
+    final s = makeStore();
+    await show(tester, RecordPage(store: s));
+    expect(find.textContaining('今晚试试：'), findsOneWidget);
+    expect(find.text('可靠程度：${s.advised.single.id < 0 ? '' : (await DoTips.all()).firstWhere((x) => x.id == s.advised.single.id).ev}'), findsOneWidget);
+    expect(find.text('上一小时：刷了 30 分钟，学习和阅读 5 分钟'), findsOneWidget);
+    expect(find.text('先做 5 分钟任务'), findsOneWidget);
+    await tap(tester, find.text('放进今天'));
+    final k = s.dayOf(s.active!, todayStr())!.tasks.last;
+    expect((k.src, find.text('今晚试试：${k.title}。').evaluate().length), ('me', 1));
+    await tap(tester, find.text('在今天的计划里了'));
+    expect(s.dayOf(s.active!, todayStr())!.tasks.where((x) => x.title == k.title), hasLength(1), reason: '再点不叠加');
+    fakeRoadData = roadsFixture('observe');
+    await show(tester, RecordPage(store: s..advised = []));
+    expect(find.text('放进今天'), findsNothing);
+    fakeRoadData = roadsFixture();
+    await show(tester, ReportPage(store: s));
+    await tester.scrollUntilVisible(find.textContaining('近7天被拦下 1 次'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.textContaining(' · 刷了 30 分钟，学习和阅读 5 分钟'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('复盘：写了明天第一件事，存完说放进明天了；「计划」里看得到，每天固定的能停掉、能放回去', (tester) async {
+    phone(tester);
+    final s = makeStore(), tomorrow = addDays(todayStr(), 1);
+    await addSmall(s, title: '背 10 个单词', at: '23:59', min: 10, day: '每天', cue: '吃完晚饭');
+    await show(tester, Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => DayReviewPage(store: s))), child: const Text('去复盘'))))));
+    await tap(tester, find.text('去复盘'));
+    await tester.enterText(find.byType(TextField).last, '晚上九点半给妈妈打电话');
+    await tap(tester, find.text('保存'));
+    expect(find.text('放进明天了：21:30 给妈妈打电话'), findsOneWidget);
+    expect(s.dayOf(s.active!, tomorrow)!.tasks.last.src, 'review');
+    await show(tester, PlanTab(store: s, onTalk: () {}));
+    await tester.scrollUntilVisible(find.text('给妈妈打电话'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('23:59，10 分钟，吃完晚饭就做'), 250, scrollable: find.byType(Scrollable).first);
+    await tap(tester, find.byTooltip('停掉'));
+    expect(s.active!.daily, isEmpty);
+    expect(find.text('背 10 个单词'), findsNothing);
+    await tester.tap(find.text('放回去'));
+    await settle(tester);
+    expect(s.active!.daily.single.title, '背 10 个单词');
+    expect(s.dayOf(s.active!, tomorrow)!.tasks.where((k) => k.from.isNotEmpty), hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('几天没打开：打开就续上三天，把换路页写的第一步放进今天，都推给原生', (tester) async {
+    phone(tester);
+    final s = makeStore()..rolledOn = todayStr();
+    s.active!.plan!.days.removeWhere((d) => d.date.compareTo(todayStr()) >= 0);
+    fakeRoadData = {...roadsFixture(), 'firstStep': {'text': '打开论文文档', 't': DateTime.now().millisecondsSinceEpoch}};
+    await show(tester, app(s));
+    await settle(tester);
+    final days = (configs.last['goal'] as Map)['days'] as List;
+    expect([for (final d in days) d['date']], [for (var i = 0; i < 3; i++) addDays(todayStr(), i)]);
+    expect([for (var i = 0; i < 3; i++) s.dayOf(s.active!, addDays(todayStr(), i))!.by], ['tpl', 'tpl', 'tpl']);
+    expect([for (final k in days[0]['tasks']) if (k['t'] == '打开论文文档') k['min']], [5]);
+    // 回到前台再看一次：不会多出一件
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    expect(s.dayOf(s.active!, todayStr())!.tasks.where((k) => k.src == 'road'), hasLength(1));
     await tester.pumpWidget(const SizedBox());
   });
 

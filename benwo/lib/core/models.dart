@@ -24,13 +24,31 @@ class Profile {
 
 class TaskItem {
   String id, time, title, how, tip;
+
+  /// 从哪来：plan 计划排的 / me 自己加的 / review 复盘写的 / road 换路页写的
+  String src;
+
+  /// 是「每天固定」里的哪一件（空的就不是）；接在哪件事后面（吃完晚饭）
+  String from, cue;
   int min;
+
+  /// 心情很低时减半之前是几分钟（0 = 没减过）
+  int full;
   bool done, skip;
   int? doneAt;
-  TaskItem({String? id, this.time = '--:--', this.title = '任务', this.how = '', this.tip = '', this.min = 20, this.done = false, this.skip = false, this.doneAt})
+  TaskItem(
+      {String? id, this.time = '--:--', this.title = '任务', this.how = '', this.tip = '', this.min = 20, this.done = false, this.skip = false, this.doneAt, this.src = 'plan', this.from = '', this.cue = '', this.full = 0})
       : id = id ?? newId();
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'time': time, 'title': title, 'how': how, 'tip': tip, 'min': min, 'done': done, 'skip': skip, 'doneAt': doneAt};
+
+  /// 复盘和换路页里写的是心里话：名字不出这台设备，发给云端的只有件数
+  bool get secret => src == 'road' || src == 'review';
+
+  /// 几点做；没定时间的是空的
+  String get at => time.startsWith('-') ? '' : time;
+  Map<String, dynamic> toJson() => {
+        'id': id, 'time': time, 'title': title, 'how': how, 'tip': tip, 'min': min, 'done': done, 'skip': skip, 'doneAt': doneAt,
+        'src': src, 'from': from, 'cue': cue, 'full': full,
+      };
   factory TaskItem.fromJson(Map m) => TaskItem(
       id: _s(m, 'id', newId()),
       time: _s(m, 'time', '--:--'),
@@ -40,16 +58,36 @@ class TaskItem {
       min: _i(m, 'min', 20),
       done: _b(m, 'done'),
       skip: _b(m, 'skip'),
-      doneAt: m['doneAt'] is int ? m['doneAt'] as int : null);
+      doneAt: m['doneAt'] is int ? m['doneAt'] as int : null,
+      src: _s(m, 'src', 'plan'),
+      from: _s(m, 'from'),
+      cue: _s(m, 'cue'),
+      full: _i(m, 'full'));
+}
+
+/// 每天固定的一件事。看和打勾用的还是按天的 TaskItem，这里只记「每天都要有它」
+class Daily {
+  String id, title, at, cue, src;
+
+  /// 从哪天开始（今天那个点已经过了，就从明天）
+  String since;
+  int min;
+  Daily({String? id, required this.title, this.at = '19:30', this.min = 10, this.cue = '', this.src = 'me', this.since = ''}) : id = id ?? newId();
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'at': at, 'min': min, 'cue': cue, 'src': src, 'since': since};
+  factory Daily.fromJson(Map m) => Daily(
+      id: _s(m, 'id', newId()), title: _s(m, 'title', '任务'), at: _s(m, 'at', '19:30'), min: _i(m, 'min', 10), cue: _s(m, 'cue'), src: _s(m, 'src', 'me'), since: _s(m, 'since'));
 }
 
 class DayPlan {
   String date;
   List<TaskItem> tasks;
-  DayPlan(this.date, this.tasks);
-  Map<String, dynamic> toJson() => {'date': date, 'tasks': tasks.map((t) => t.toJson()).toList()};
+
+  /// 计划排过这天没有：plan 排过（空的是休息日）/ tpl 用模板先顶着 / 空 = 还没排，只有自己加的事
+  String by;
+  DayPlan(this.date, this.tasks, {this.by = 'plan'});
+  Map<String, dynamic> toJson() => {'date': date, 'by': by, 'tasks': tasks.map((t) => t.toJson()).toList()};
   factory DayPlan.fromJson(Map m) =>
-      DayPlan(_s(m, 'date'), _l(m, 'tasks').whereType<Map>().map(TaskItem.fromJson).toList());
+      DayPlan(_s(m, 'date'), _l(m, 'tasks').whereType<Map>().map(TaskItem.fromJson).toList(), by: _s(m, 'by', 'plan'));
 }
 
 class WeekPlan {
@@ -104,9 +142,13 @@ class Goal {
   String id, title, target, deadline, level, why, obs;
   int days, minutes, created;
   Plan? plan;
-  Goal({String? id, required this.title, this.target = '', this.deadline = '', this.level = '', this.why = '', this.obs = '', this.days = 5, this.minutes = 30, int? created, this.plan})
+
+  /// 每天固定的事。放在目标上，重新排计划时不会丢
+  List<Daily> daily;
+  Goal({String? id, required this.title, this.target = '', this.deadline = '', this.level = '', this.why = '', this.obs = '', this.days = 5, this.minutes = 30, int? created, this.plan, List<Daily>? daily})
       : id = id ?? newId(),
-        created = created ?? DateTime.now().millisecondsSinceEpoch;
+        created = created ?? DateTime.now().millisecondsSinceEpoch,
+        daily = daily ?? [];
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
@@ -119,6 +161,7 @@ class Goal {
         'minutes': minutes,
         'created': created,
         'plan': plan?.toJson(),
+        'daily': daily.map((e) => e.toJson()).toList(),
       };
   factory Goal.fromJson(Map m) => Goal(
         id: _s(m, 'id', newId()),
@@ -132,6 +175,7 @@ class Goal {
         minutes: _i(m, 'minutes', 30),
         created: _i(m, 'created', DateTime.now().millisecondsSinceEpoch),
         plan: m['plan'] is Map ? Plan.fromJson(m['plan'] as Map) : null,
+        daily: _l(m, 'daily').whereType<Map>().map(Daily.fromJson).toList(),
       );
   String describe() =>
       '$title；具体想做到：${target.isEmpty ? '没填' : target}；截止日期：${deadline.isEmpty ? '没定' : deadline}；现在的水平：${level.isEmpty ? '没填' : level}；为什么想做：${why.isEmpty ? '没填' : why}；最可能拦住我的事：${obs.isEmpty ? '没填' : obs}；每周练 $days 天；每天最多 $minutes 分钟';

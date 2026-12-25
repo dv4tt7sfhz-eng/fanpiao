@@ -1,9 +1,13 @@
 // 首页下面的两页：「计划」只排三天，「记录」看你什么时候爱拿手机。「自己」在 mine.dart。
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../ai/talk.dart' show planDays;
+import '../ai/report.dart';
+import '../ai/talk.dart' show addSmall, planDays;
+import '../core/advise.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
@@ -26,6 +30,33 @@ class PlanTab extends StatefulWidget {
 
 class _PlanTabState extends State<PlanTab> {
   AppStore get s => widget.store;
+
+  @override
+  void initState() {
+    super.initState();
+    // 刚写的「第一步」：点进来就看得到
+    unawaited(Guard.roads().then(s.takeFirstStep).then((hit) => hit && mounted ? setState(() {}) : null));
+  }
+
+  /// 每天固定的停掉一件：做过的留着。点错了能放回去
+  Future<void> _stop(Goal g, Daily x) async {
+    s.dropDaily(g, x, DateTime.now());
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('「${x.title}」停了'),
+        action: SnackBarAction(
+            label: '放回去',
+            onPressed: () async {
+              g.daily.add(x);
+              s.fillDaily(g, DateTime.now());
+              await s.save();
+              if (mounted) setState(() {});
+            }),
+      ));
+    await s.save();
+  }
 
   Future<void> _done(TaskItem k) async {
     k
@@ -62,7 +93,7 @@ class _PlanTabState extends State<PlanTab> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(k.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.headline.copyWith(color: t.ink)),
                 const SizedBox(height: 2),
-                Text([if (!k.time.startsWith('-')) k.time, '${k.min} 分钟', if (k.skip) '跳过了'].join('，'), style: Tx.callout.copyWith(color: t.ink2)),
+                Text([if (!k.time.startsWith('-')) k.time, '${k.min} 分钟', if (k.from.isNotEmpty) '每天', if (k.skip) '跳过了'].join('，'), style: Tx.callout.copyWith(color: t.ink2)),
               ]),
             ),
           ),
@@ -108,6 +139,17 @@ class _PlanTabState extends State<PlanTab> {
       actions: [RoundGlass(CupertinoIcons.mic, tip: '说一句，排进去', onTap: widget.onTalk)],
       children: [
         ...rows,
+        if (g != null && g.daily.isNotEmpty) ...[
+          const SectionLabel('每天固定', top: 20),
+          GroupList(children: [
+            for (final x in g.daily)
+              GroupRow(
+                title: x.title,
+                subtitle: [x.at, '${x.min} 分钟', if (x.cue.isNotEmpty) '${x.cue}就做'].join('，'),
+                trailing: IconButton(icon: Icon(CupertinoIcons.xmark, color: t.ink2, size: 18), tooltip: '停掉', onPressed: () => _stop(g, x)),
+              ),
+          ]),
+        ],
         const SizedBox(height: 16),
         GroupList(children: [
           GroupRow(leading: const Icon(CupertinoIcons.flag, color: kAccent, size: 22), title: '目标和长期安排', subtitle: g?.title, onTap: () => _push(PlanPage(store: s))),
@@ -121,24 +163,9 @@ class _PlanTabState extends State<PlanTab> {
 /// 图里三种原因的颜色（累 / 无聊 / 躲事）
 const _reasonColors = [kAccent, Color(0xFF9DA1A5), Color(0xFF5C6064)];
 
-/// rhythm 是 12 格（每两小时）× [累, 无聊, 躲事]
-List<List<int>> rhythmOf(dynamic v) => List.generate(12, (i) {
-      final row = v is List && i < v.length && v[i] is List ? v[i] as List : const [];
-      return List.generate(3, (j) => j < row.length ? asInt(row[j]) : 0);
-    });
-
 String rhythmFinding(List<List<int>> r) {
-  final totals = [for (final x in r) x[0] + x[1] + x[2]];
-  if (totals.fold(0, (a, b) => a + b) < 5) return '再过几天，这里会告诉你什么时候最容易伸手。';
-  var i = 0;
-  for (var k = 1; k < 12; k++) {
-    if (totals[k] > totals[i]) i = k;
-  }
-  var j = 0;
-  for (var k = 1; k < 3; k++) {
-    if (r[i][k] > r[i][j]) j = k;
-  }
-  return '你最常在 ${i * 2} 点到 ${i * 2 + 2} 点伸手，多半因为${roadNames[roadIds[j]]}。';
+  final p = peakOf(r);
+  return p == null ? '再过几天，这里会告诉你什么时候最容易伸手。' : peakText(p.slot, p.road);
 }
 
 /// 「记录」：一天里什么时候伸手、自己走了几次、进去值不值
@@ -152,6 +179,8 @@ class RecordPage extends StatefulWidget {
 
 class _RecordPageState extends State<RecordPage> {
   Map<String, dynamic> data = {};
+  Advice? tip;
+  ({String text, String advice})? last;
 
   @override
   void initState() {
@@ -160,8 +189,38 @@ class _RecordPageState extends State<RecordPage> {
   }
 
   Future<void> refresh() async {
-    final d = await Guard.roads();
-    if (mounted) setState(() => data = d);
+    final d = await Guard.roads(), use = await Guard.data();
+    if (!mounted) return;
+    setState(() {
+      data = d;
+      last = Reporter.lastHour(use, DateTime.now());
+    });
+    final a = widget.store.adviceToday(await DoTips.all(), d);
+    if (mounted) setState(() => tip = a);
+  }
+
+  /// 照你的记录，今天给一条能做的
+  Widget _tip(Advice a) {
+    final t = Bw.of(context), s = widget.store, g = s.active, on = g != null && (s.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[]).any((k) => k.title == a.tip.text);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: R.gap),
+      child: Glass(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(a.why, style: Tx.callout.copyWith(color: t.ink2)),
+          const SizedBox(height: 4),
+          Text('${a.when}：${a.tip.text}。', style: Tx.headline.copyWith(color: t.ink)),
+          const SizedBox(height: 4),
+          Text('可靠程度：${a.tip.ev}', style: Tx.caption.copyWith(color: t.ink3)),
+          const SizedBox(height: 12),
+          GlassButton(on ? '在今天的计划里了' : '放进今天', height: 44, onPressed: on ? null : () => _put(a)),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _put(Advice a) async {
+    await addSmall(widget.store, title: a.tip.text, at: a.at, min: a.tip.min, day: planDays.first);
+    if (mounted) setState(() {});
   }
 
   Future<void> _push(Widget p) async {
@@ -186,10 +245,21 @@ class _RecordPageState extends State<RecordPage> {
         );
     return ScenePage(
       title: '记录',
-      line: rhythmFinding(rhythmOf(data['rhythm'])),
+      line: tip == null ? rhythmFinding(rhythmOf(data['rhythm'])) : null,
       root: widget.root,
       onRefresh: refresh,
       children: [
+        if (tip != null) _tip(tip!),
+        if (last != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: R.gap),
+            child: Glass(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('上一小时：${last!.text}', style: Tx.headline.copyWith(color: t.ink)),
+                if (last!.advice.isNotEmpty) ...[const SizedBox(height: 2), Text(last!.advice, style: Tx.callout.copyWith(color: t.ink2))],
+              ]),
+            ),
+          ),
         _chart(),
         if (roads.isNotEmpty) ...[
           fact('没等拦，自己就走了', '这周 ${asInt(data['selfWeek'])} 次，上周 ${sum('weekBefore', const ['self'])} 次'),

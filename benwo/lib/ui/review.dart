@@ -32,11 +32,9 @@ class _DayReviewPageState extends State<DayReviewPage> {
       ..stuck = stuck.text.trim()
       ..next = next.text.trim()
       ..mood = mood;
-    s.reviews.removeWhere((x) => x.date == t);
-    s.reviews.insert(0, r);
-    await s.save();
+    final put = await s.saveReview(r);
     if (!mounted) return;
-    toast(context, '复盘好了。早点睡。');
+    toast(context, put != null ? '放进明天了：${put.time} ${put.title}' : '复盘好了。早点睡。');
     Navigator.of(context).pop();
   }
 

@@ -231,7 +231,7 @@ class _ReportPageState extends State<ReportPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
             child: Text(
-              '近7天${Guard.win ? '换路页出来 ${ev.where((e) => e['kind'] == 'road').length}' : '被拦下 ${ev.where((e) => e['kind'] == 'open').length}'} 次，识别到成人内容 ${ev.where((e) => e['kind'] == 'adult').length} 次。'
+              '近7天${Guard.win ? '换路页出来 ${ev.where((e) => e['kind'] == 'road').length}' : '被拦下 ${ev.where((e) => e['kind'] == 'road').length}'} 次，识别到成人内容 ${ev.where((e) => e['kind'] == 'adult').length} 次。'
               '${week.total == 0 ? '\n守护开着用一会儿，上面就有数字了。' : ''}',
               style: Tx.footnote.copyWith(color: c.ink2),
             ),
@@ -246,7 +246,7 @@ class _ReportPageState extends State<ReportPage> {
             GlassButton(analyzing ? '正在分析…' : '现在分析一次', onPressed: analyzing ? null : _analyze),
             ...analyses.map((a) {
               final d = DateTime.fromMillisecondsSinceEpoch(a['t'] is int ? a['t'] as int : 0);
-              const tight = {'loose': '放松一点', 'normal': '保持', 'strict': '收紧'};
+              final said = Reporter.hourText(a);
               return Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: Glass(
@@ -254,7 +254,7 @@ class _ReportPageState extends State<ReportPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${pad2(d.hour)}:${pad2(d.minute)} · ${tight[a['tighten']] ?? '保持'}',
+                        '${pad2(d.hour)}:${pad2(d.minute)}${said.isEmpty ? '' : ' · $said'}',
                         style: Tx.callout.copyWith(color: kAccent, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),

@@ -1,7 +1,10 @@
 // 主框架：首页是灯球（orb.dart）。第一次打开（或从旧版本升级上来）先走一遍设置。
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/planner.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
@@ -29,6 +32,8 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool started = false;
+  Timer? hour;
+  String? goal;
 
   final page = GlobalKey<OrbPageState>();
 
@@ -42,13 +47,25 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       Win.me.onChange = _refresh;
       Win.me.onRoute = (_) => _onResume();
     }
+    // 软件一直开着（电脑、平板）：每小时看一眼计划要不要续上
+    hour = Timer.periodic(const Duration(hours: 1), (_) => _keep(push: true));
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
-  void _refresh() => page.currentState?.refresh();
+  void _refresh() {
+    page.currentState?.refresh();
+    if (widget.store.loaded) unawaited(Guard.roads().then(widget.store.takeFirstStep));
+  }
+
+  /// 计划续到 3 天。没变化时也推一次：日子可能已经翻过去了
+  Future<void> _keep({bool push = false}) async {
+    final s = widget.store;
+    if (s.loaded && !await Planner.keepUp(s) && push) await Guard.pushConfig(s);
+  }
 
   @override
   void dispose() {
+    hour?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.store.removeListener(_changed);
     super.dispose();
@@ -84,6 +101,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    // 换了一个目标：它的计划可能停在好几天前
+    if (started && goal != widget.store.active?.id) {
+      goal = widget.store.active?.id;
+      unawaited(_keep());
+    }
     // 冷静期：刚才改松的设置没有马上生效，告诉一声
     final n = widget.store.justDelayed;
     if (n > 0) {
@@ -113,6 +135,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (s.pendingGuard.any((p) => p.at <= now)) await s.save();
     await Guard.pushConfig(s);
     _refresh();
+    goal = s.active?.id;
+    unawaited(_keep());
     final r = await Guard.takeRoute();
     if (!mounted || !s.roadsReady) return;
     if (r == null || r.isEmpty) {

@@ -7,11 +7,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/bigfive.dart';
 import '../data/challenges.dart';
 import '../guard/guard.dart';
+import 'advise.dart';
 import 'cooldown.dart';
 import 'dates.dart';
 import 'models.dart';
 import 'more_models.dart';
 import 'rulebook.dart';
+import 'when.dart';
 
 class AppStore extends ChangeNotifier {
   static const _key = 'benwo.data.v1';
@@ -56,6 +58,15 @@ class AppStore extends ChangeNotifier {
   int justDelayed = 0;
 
   int lastBackup = 0;
+
+  /// 哪天自动排过计划（一天最多自动问一次 AI）
+  String rolledOn = '';
+
+  /// 换路页写的「第一步」收到哪一条了（那一条的时间）
+  int stepAt = 0;
+
+  /// 「记录」页给过的建议，新的在前
+  List<Given> advised = [];
 
   /// 本地大脑是否可以用（模型已下载并打开）；由「本地大脑」页面刷新
   bool brainReady = false;
@@ -111,6 +122,9 @@ class AppStore extends ChangeNotifier {
     roadsReady = m['roadsReady'] == true;
     pendingGuard = (m['pendingGuard'] is List ? m['pendingGuard'] as List : []).whereType<Map>().map(PendingChange.fromJson).toList();
     lastBackup = m['lastBackup'] is int ? m['lastBackup'] as int : 0;
+    rolledOn = '${m['rolledOn'] ?? ''}';
+    stepAt = m['stepAt'] is int ? m['stepAt'] as int : 0;
+    advised = _list(m, 'advised', Given.fromJson).where((x) => isYmd(x.date)).toList();
   }
 
   Map<String, dynamic> _toMap() => {
@@ -139,6 +153,9 @@ class AppStore extends ChangeNotifier {
         'roadsReady': roadsReady,
         'pendingGuard': pendingGuard.map((p) => p.toJson()).toList(),
         'lastBackup': lastBackup,
+        'rolledOn': rolledOn,
+        'stepAt': stepAt,
+        'advised': advised.take(30).map((x) => x.toJson()).toList(),
       };
 
   static Map<String, dynamic> _copy(Map<String, dynamic> m) => jsonDecode(jsonEncode(m)) as Map<String, dynamic>;
@@ -277,38 +294,120 @@ class AppStore extends ChangeNotifier {
     return n >= 1 && n <= w.length && n <= 26 ? w[n - 1] : null;
   }
 
-  /// 给原生守护服务用的目标摘要：今天完成情况、是否落后、本周目标
-  /// 还没到的倒数日（加上当前目标的截止日期），近的在前
-  List<Countdown> upcoming() {
-    final t = todayStr();
-    final out = countdowns.where((c) => c.date.compareTo(t) >= 0).toList();
-    final g = active;
-    if (g != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(g.deadline) && g.deadline.compareTo(t) >= 0) {
-      out.add(Countdown(id: 'goal', title: g.title, date: g.deadline));
+  // ---------- 往计划里放事 ----------
+  /// 现在这个目标，计划也备好；一个目标都没有就先建「我的小事」
+  Goal ensureGoal({required DateTime now, int min = 10}) {
+    var g = active;
+    if (g == null) {
+      goals.add(g = Goal(title: '我的小事', days: 7, minutes: min));
+      activeId = g.id;
+      g.plan = Plan(by: 'me', start: ymd(now));
     }
-    out.sort((a, b) => a.date.compareTo(b.date));
-    return out;
+    g.plan ??= Plan(by: 'tpl', start: ymd(now));
+    return g;
   }
 
-  Map<String, dynamic> goalSummary() {
+  /// 那一天；没有就添一天（计划还没排过它）
+  DayPlan dayFor(Goal g, String d) {
+    var x = dayOf(g, d);
+    if (x == null) g.plan!.days.add(x = DayPlan(d, [], by: ''));
+    return x;
+  }
+
+  /// 今天起 3 天，把「每天固定」的事补齐。已经在的不动。有变化返回 true
+  bool fillDaily(Goal g, DateTime now) {
+    final t = ymd(now);
+    var hit = false;
+    for (final x in g.daily) {
+      // 开始那天最多是明天；比明天还晚，说明当时系统时间不对，不理它
+      final from = isYmd(x.since) && daysBetween(t, x.since) == 1 ? 1 : 0;
+      for (var i = from; i < 3; i++) {
+        final d = addDays(t, i);
+        if (dayOf(g, d)?.tasks.any((k) => k.from == x.id) == true) continue;
+        dayFor(g, d).tasks.add(TaskItem(title: x.title, time: x.at, min: x.min, how: x.cue.isEmpty ? '' : '${x.cue}就做', cue: x.cue, src: x.src, from: x.id));
+        hit = true;
+      }
+    }
+    return hit;
+  }
+
+  /// 「每天固定」里停掉一件：今天起还没做的也拿走，做过的留着
+  void dropDaily(Goal g, Daily x, DateTime now) {
+    g.daily.remove(x);
+    for (final d in g.plan?.days ?? <DayPlan>[]) {
+      if (d.date.compareTo(ymd(now)) >= 0) d.tasks.removeWhere((k) => k.from == x.id && !k.done);
+    }
+  }
+
+  /// 今天起 3 天里计划还没排到的日子。「我的小事」没有计划可接；过了截止日期就不再排
+  List<String> gaps(Goal g, String t) => [
+        if (g.plan != null && g.plan!.by != 'me')
+          for (final d in [t, addDays(t, 1), addDays(t, 2)])
+            if ((dayOf(g, d)?.by ?? '').isEmpty && !(isYmd(g.deadline) && d.compareTo(g.deadline) > 0)) d
+      ];
+
+  /// 换路页写的「第一步」：放进今天，放到马上。同一条只放一次；超过一天的是以前写的，记下就算。放了返回 true
+  Future<bool> takeFirstStep(Map roads, {DateTime? now}) async {
+    final m = roads['firstStep'], n = now ?? DateTime.now();
+    if (m is! Map || m['t'] is! num) return false;
+    final at = (m['t'] as num).toInt();
+    var text = '${m['text'] ?? ''}'.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (text.length < 2 || at <= 0 || at == stepAt) return false;
+    if (text.length > 60) text = text.substring(0, 60);
+    stepAt = at;
+    var put = n.millisecondsSinceEpoch - at < 86400000;
+    if (put) {
+      final day = dayFor(ensureGoal(now: n), ymd(n));
+      put = !day.tasks.any((k) => k.src == 'road' && k.title == text && !k.done);
+      if (put) day.tasks.add(TaskItem(title: text, time: soonHm(n), min: 5, src: 'road'));
+    }
+    await save();
+    return put;
+  }
+
+  /// 给原生守护服务用的目标摘要。全部留在这台设备上，标题不许发给云端。
+  /// date、tasks、todayDone 这些是给旧版原生的，只有推的那一天有效。
+  /// days 是今天起 3 天：原生自己按「今天的日期」取那一天，现算「过了点还没做的」和「下一件」，
+  /// 所以早上没打开本我也知道今天要做什么。
+  /// at 是 HH:MM，没定时间就是空的；cue 是接在哪件事后面，可以是空的；按时间排好，跳过的不带
+  Map<String, dynamic> goalSummary({DateTime? now}) {
     final g = active;
     if (g == null) return {};
-    final t = todayStr();
-    final ts = dayOf(g, t)?.tasks ?? [];
-    final now = nowHm();
-    final behind = ts.where((k) => !k.done && !k.skip && k.time.compareTo(now) < 0).length;
-    final w = currentWeek(g, t);
+    final n = now ?? DateTime.now(), t = ymd(n), hm = hmOf(n), w = currentWeek(g, t);
+    List<TaskItem> of(String d) => [...?dayOf(g, d)?.tasks]..sort((a, b) => (a.at.isEmpty ? '99' : a.at).compareTo(b.at.isEmpty ? '99' : b.at));
+    final ts = of(t), next = ts.where((k) => !k.done && !k.skip).firstOrNull;
     return {
       'title': g.title,
       'week': w == null ? '' : '${w.focus}；目标：${w.target}',
       'todayDone': ts.where((k) => k.done).length,
       'todayTotal': ts.length,
-      'behind': behind > 0,
-      'nextTask': ts.where((k) => !k.done && !k.skip).map((k) => '${k.time} ${k.title}').firstOrNull ?? '',
-      // 原生那边按现在的时间重新算「有没有任务过了时间」，不用等 App 再打开
+      'behind': ts.any((k) => !k.done && !k.skip && k.at.isNotEmpty && k.at.compareTo(hm) < 0),
+      'nextTask': next == null ? '' : '${next.at} ${next.title}'.trim(),
       'date': t,
-      'tasks': ts.map((k) => {'time': k.time, 'title': k.title, 'done': k.done, 'skip': k.skip}).toList(),
+      'tasks': ts.map((k) => {'time': k.at, 'title': k.title, 'done': k.done, 'skip': k.skip}).toList(),
+      'days': [
+        for (final d in [t, addDays(t, 1), addDays(t, 2)])
+          {
+            'date': d,
+            'tasks': [
+              for (final k in of(d))
+                if (!k.skip) {'id': k.id, 't': k.title, 'at': k.at, 'min': k.min, 'cue': k.cue, 'done': k.done}
+            ],
+          }
+      ],
     };
+  }
+
+  /// 还没到的倒数日（加上当前目标的截止日期），近的在前
+  List<Countdown> upcoming() {
+    final t = todayStr();
+    final out = countdowns.where((c) => c.date.compareTo(t) >= 0).toList();
+    final g = active;
+    if (g != null && isYmd(g.deadline) && g.deadline.compareTo(t) >= 0) {
+      out.add(Countdown(id: 'goal', title: g.title, date: g.deadline));
+    }
+    out.sort((a, b) => a.date.compareTo(b.date));
+    return out;
   }
 
   // ---------- 复盘 ----------
@@ -317,6 +416,54 @@ class AppStore extends ChangeNotifier {
       if (r.date == d) return r;
     }
     return null;
+  }
+
+  /// 存复盘，也让它改变明天：「明天第一件事」放进明天（再存一次是换掉，不叠加），心情很低就把明天减半。
+  /// 返回放进去的那件事，没写就是 null
+  Future<TaskItem?> saveReview(DayReview r, {DateTime? now}) async {
+    reviews.removeWhere((x) => x.date == r.date);
+    reviews.insert(0, r);
+    final d = addDays(r.date, 1), wake = RegExp(r'^\d{2}:\d{2}$').hasMatch(profile?.wake ?? '') ? profile!.wake : '07:00';
+    for (final g in goals) {
+      dayOf(g, d)?.tasks.removeWhere((k) => k.src == 'review' && !k.done);
+    }
+    TaskItem? k;
+    if (r.next.trim().isNotEmpty) {
+      final w = readWhen(r.next, wake: wake), l = dayFor(ensureGoal(now: now ?? DateTime.now()), d).tasks;
+      k = TaskItem(title: w.title.length > 60 ? w.title.substring(0, 60) : w.title, time: w.at.isEmpty ? addMin(wake, 60) : w.at, min: w.min, src: 'review');
+      if (!l.any((x) => x.src == 'review' && x.title == k!.title)) l.add(k);
+    }
+    if (active != null) ease(active!, d);
+    await save();
+    return k;
+  }
+
+  /// 前一天心情 1～2 档：这天计划排的减半（最少 5 分钟，只减一次）。心情改回来就还原
+  void ease(Goal g, String d) {
+    final m = reviewOf(addDays(d, -1))?.mood ?? 3, low = m == 1 || m == 2;
+    for (final k in dayOf(g, d)?.tasks ?? <TaskItem>[]) {
+      if (k.src != 'plan' || k.done) continue;
+      if (low && k.full == 0 && k.min > 5) {
+        k.full = k.min;
+        k.min = k.min ~/ 2 < 5 ? 5 : k.min ~/ 2;
+      } else if (!low && k.full > 0) {
+        k.min = k.full;
+        k.full = 0;
+      }
+    }
+  }
+
+  // ---------- 照你的记录给一条能做的事 ----------
+  /// 今天这一条：一天只给一条，给过的记着，14 天内不重复。数据还不够就是 null
+  Advice? adviceToday(List<DoTip> all, Map roads, {DateTime? now}) {
+    final t = ymd(now ?? DateTime.now()), had = advised.where((x) => x.date == t).firstOrNull, tip = all.where((x) => x.id == had?.id).firstOrNull;
+    if (tip != null) return Advice(tip, had!.road, had.slot);
+    final a = pickAdvice(all, rhythm: rhythmOf(roads['rhythm']), roads: roadWeeks(roads), date: t, recent: [for (final x in advised) if (daysBetween(x.date, t).abs() < 14) x.id]);
+    if (a != null) {
+      advised.insert(0, Given(t, a.tip.id, a.road, a.slot));
+      save();
+    }
+    return a;
   }
 
   // ---------- 大五人格 ----------

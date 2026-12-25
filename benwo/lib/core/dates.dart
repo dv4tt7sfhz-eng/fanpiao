@@ -3,6 +3,9 @@ String pad2(int n) => n.toString().padLeft(2, '0');
 
 String ymd(DateTime d) => '${d.year}-${pad2(d.month)}-${pad2(d.day)}';
 
+final _ymd = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+bool isYmd(String s) => _ymd.hasMatch(s);
+
 DateTime parseYmd(String s) {
   final p = s.split('-').map(int.parse).toList();
   return DateTime(p[0], p[1], p[2]);
@@ -27,9 +30,12 @@ String mdCn(String s) {
   return '${d.month}月${d.day}日';
 }
 
-String nowHm() {
-  final n = DateTime.now();
-  return '${pad2(n.hour)}:${pad2(n.minute)}';
+String hmOf(DateTime n) => '${pad2(n.hour)}:${pad2(n.minute)}';
+
+/// 放到马上：下一个整十分；快半夜了就 23:59，不绕到零点
+String soonHm(DateTime n) {
+  final a = addMin('${pad2(n.hour)}:${pad2(n.minute ~/ 10 * 10)}', 10);
+  return a.compareTo(hmOf(n)) < 0 ? '23:59' : a;
 }
 
 String addMin(String hm, int m) {

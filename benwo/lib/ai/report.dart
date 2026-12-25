@@ -64,6 +64,25 @@ class Reporter {
   static List<Map> events(Map<String, dynamic> data, int sinceMs) =>
       (data['events'] is List ? data['events'] as List : []).whereType<Map>().where((e) => (e['t'] is int ? e['t'] as int : 0) >= sinceMs).toList();
 
+  /// 一次每小时分析，把数字说成一句。cats（类别 → 分钟）有就照着说，没有就用 junk、good 两个总数。
+  /// iPhone 的「看看今天」没有分钟数，返回空的
+  static String hourText(Map a) {
+    final c = a['cats'] is Map ? a['cats'] as Map : const {};
+    final top = [for (final e in c.entries) if (e.key != 'adult' && categoryNames.containsKey(e.key) && e.value is int && (e.value as int) > 0) e]..sort((x, y) => (y.value as int) - (x.value as int));
+    if (top.isNotEmpty) return top.take(2).map((e) => '${categoryNames[e.key]} ${e.value} 分钟').join('，');
+    if (a['junk'] is! int || a['good'] is! int) return '';
+    final l = [if ((a['junk'] as int) > 0) '刷了 ${a['junk']} 分钟', if ((a['good'] as int) > 0) '学习和阅读 ${a['good']} 分钟'];
+    return l.isEmpty ? '没有刷' : l.join('，');
+  }
+
+  /// 上一小时：最后那次分析，一个半小时以前的就不算「上一小时」了。没有返回 null
+  static ({String text, String advice})? lastHour(Map data, DateTime now) {
+    final a = (data['analyses'] is List ? data['analyses'] as List : const []).whereType<Map>().lastOrNull, t = a?['t'];
+    if (a == null || t is! int || (now.millisecondsSinceEpoch - t).abs() > 5400000) return null;
+    final text = hourText(a);
+    return text.isEmpty ? null : (text: text, advice: '${a['advice'] ?? ''}'.trim());
+  }
+
   static String _taskText(AppStore s) {
     final g = s.active;
     if (g == null) return '还没有目标';
