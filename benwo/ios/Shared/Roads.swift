@@ -100,6 +100,8 @@ enum Roads {
     var s: Int64
     var e: Int64
     var a = false
+    /// 结束后答的「值吗」：0 不值 / 1 一般 / 2 值；没答是 nil（旧存档里没有，所以要可选）
+    var w: Int?
   }
 
   struct State: Codable {
@@ -196,6 +198,13 @@ enum Roads {
 
   static func calmNow(_ st: State, _ now: Int64) -> Calm? { st.calms.first { now >= $0.s && now < $0.e } }
   static func calmOver(_ st: State, _ now: Int64) -> Int? { st.calms.lastIndex { !$0.a && now >= $0.e && now - $0.e < 30 * min } }
+
+  /// 「这段值吗」记在最近结束、还没答过的那一段上（通知可能隔很久才点）
+  static func priceCalm(_ st: inout State, _ v: Int, _ now: Int64) {
+    guard let i = st.calms.lastIndex(where: { now >= $0.e && now - $0.e < day && $0.w == nil }) else { return }
+    st.calms[i].a = true
+    st.calms[i].w = v
+  }
 
   static func gate(_ st: State, _ road: String, _ now: Int64) -> Gate? {
     if calmNow(st, now) != nil { return nil }

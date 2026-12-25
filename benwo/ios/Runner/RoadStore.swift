@@ -40,6 +40,10 @@ final class RoadStore {
   private func lockSync() {
     let w = !state.roads.contains { $0.stage >= Roads.build && !$0.paused }
     if Locker.conf.watching != w { Locker.change { $0.watching = w } }
+    // 锁那边只记得住一段安心刷：总是交给它最近的、还没结束的那一段（原来后定的会盖掉先定的）
+    let now = Roads.nowMs(), next = state.calms.first { $0.e > now }, l = Locker.conf
+    let s = next.map { Double($0.s) / 1000 } ?? 0, e = next.map { Double($0.e) / 1000 } ?? 0
+    if next != nil ? (l.calmS != s || l.calmE != e) : l.calmE > Double(now) / 1000 { Locker.calm(s, e) }
   }
 
   func editSide(_ f: (inout AppSide) -> Void) { f(&side); push() }
@@ -85,7 +89,13 @@ final class RoadStore {
     if share.on && Roads.nowMs() - share.beat > 10 * Roads.min { share.on = false; if share.endedBy.isEmpty { share.endedBy = "被系统停掉了" } }
   }
 
-  private func take(_ s: ShareSide) {
+  private func take(_ got: ShareSide) {
+    var s = got
+    // 扩展还没来得及忘掉的，这边先不认，删掉的才不会又回来
+    let f = Set(side.forget)
+    s.segments.removeAll { f.contains($0.id) || $0.end <= side.forgetBefore }
+    s.happens.removeAll { $0.t <= side.forgetBefore }
+    if (s.forgot ?? 0) < side.forgetBefore { s.base = [:] }
     share = s
     let last = Int64(d.double(forKey: "happenAt"))
     let l = s.happens.filter { $0.t > last }.sorted { $0.t < $1.t }
@@ -111,6 +121,9 @@ final class RoadStore {
     guard let o = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return }
     let p = o["profile"] as? [String: Any], g = o["goal"] as? [String: Any]
     setOpt("nextTask", g?["nextTask"] as? String ?? "")
+    let days = Today.parse(g), m = o["session"] as? [String: Any]
+    setOpt("focusStart", "\((m?["start"] as? NSNumber)?.int64Value ?? 0)")
+    setOpt("focusEnd", "\((m?["end"] as? NSNumber)?.int64Value ?? 0)")
     editSide {
       $0.sleep = Self.hm(p?["sleep"]) ?? 23 * 60
       $0.wake = Self.hm(p?["wake"]) ?? 6 * 60 + 30
@@ -120,8 +133,13 @@ final class RoadStore {
       $0.tasks = (g?["tasks"] as? [[String: Any]] ?? []).compactMap { t in
         Self.hm(t["time"]).map { AppSide.TaskLite(time: $0, done: (t["done"] as? Bool ?? false) || (t["skip"] as? Bool ?? false)) }
       }
+      $0.days = days.isEmpty ? nil : days
     }
+    Notes.plan()
   }
+
+  /// 下一件没做的事，按现在算
+  func nextTask() -> String { Today.tasks(side.days ?? [], Date()).map(Today.next) ?? opt("nextTask") }
 
   func sig(_ now: Int64) -> Roads.Sig {
     let date = Date(timeIntervalSince1970: Double(now) / 1000)
@@ -131,7 +149,7 @@ final class RoadStore {
 
   // ---------------- 伸手（快捷指令、锁定页、通知都走这里） ----------------
 
-  struct Reach: Codable { var mode: String; var road: String; var app: String; var label: String; var unsure = false; var trial = false; var t = Roads.nowMs() }
+  struct Reach: Codable { var mode: String; var road: String; var app: String; var label: String; var unsure = false; var trial = false; var t = Roads.nowMs(); var why: String? }
 
   /// 打开了一个刷的 App：要不要停一下。要停就把换路页准备好
   func reach(_ id: String, _ label: String) -> Bool {
@@ -147,7 +165,7 @@ final class RoadStore {
       return false
     }
     editSide { $0.handledAt = now }
-    pending = Reach(mode: "gate", road: g.road, app: id, label: label, unsure: g.unsure, trial: trial)
+    pending = Reach(mode: "gate", road: g.road, app: id, label: label, unsure: g.unsure, trial: trial, why: g.why)
     return true
   }
 
@@ -202,6 +220,9 @@ final class RoadStore {
     }
     out["rhythm"] = slots
     out["share"] = shareView(now)
+    let text = opt("firstStep"), at = Int64(opt("firstStepAt")) ?? 0
+    if at > 0 && !text.isEmpty { out["firstStep"] = ["text": text, "t": at] as [String: Any] }
+    out["calmLog"] = s.calms.reversed().filter { $0.e <= now }.map { ["start": $0.s, "end": $0.e, "worth": $0.w ?? -1] as [String: Any] }
     return out
   }
 
@@ -257,9 +278,11 @@ final class RoadStore {
     case "habit": if ok { edit { Roads.setHabit(&$0, road, a["k"] as? String ?? "") } }
     case "app": setOpt("app", a["pkg"] as? String ?? ""); setOpt("appLabel", a["label"] as? String ?? "")
     case "calm": edit { msg = Roads.planCalm(&$0, ms("start"), ms("end"), now) }
-      if msg.isEmpty { Notes.calm(end: ms("end")); Locker.calm(Double(ms("start")) / 1000, Double(ms("end")) / 1000) }
-    case "calmCancel": edit { msg = Roads.cancelCalm(&$0, ms("start"), now) ? "" : "已经开始了，不能取消。" }
-      if msg.isEmpty { Notes.cancel("calm"); Locker.calm(0, 0) }
+      if msg.isEmpty { Notes.calm(end: ms("end")) }
+    case "calmCancel":
+      let end = state.calms.first { $0.s == ms("start") }?.e
+      edit { msg = Roads.cancelCalm(&$0, ms("start"), now) ? "" : "已经开始了，不能取消。" }
+      if msg.isEmpty, let end { Notes.cancel("calm\(end)") }
     case "soft": edit { msg = Roads.soften(&$0, now) ? "" : "这周的 2 次用完了。" }
     case "moved": edit { Roads.moved(&$0) }
     case "resume": if ok { edit { $0[road].paused = false } }
@@ -271,9 +294,16 @@ final class RoadStore {
       if ok, [Roads.new, Roads.old, Roads.left].contains(r) {
         edit { if let i = $0[road].hits.firstIndex(where: { $0.t == t }) { $0[road].hits[i].r = r; msg = "" } }
       }
+    // 删除全部记录：记下的、看到的、分析、第一步、值不值都清；设置、锁机、名单不动
     case "clear":
-      edit { for i in $0.roads.indices { $0.roads[i].hits = [] }; $0.base = [:]; $0.fixes = [:]; $0.works = [:] }
+      Bridge.write("taps.json", [Happen]())
       forget(nil)
+      edit {
+        for i in $0.roads.indices { $0.roads[i].hits = []; $0.roads[i].undo = nil }
+        for i in $0.calms.indices { $0.calms[i].w = nil }
+        $0.base = [:]; $0.fixes = [:]; $0.works = [:]
+      }
+      for k in ["analyses", "firstStep", "firstStepAt"] { setOpt(k, "") }
     case "analysis":
       let l = (analyses + [["t": now, "summary": a["summary"] as? String ?? "", "advice": a["advice"] as? String ?? ""]]).suffix(30)
       if let j = try? JSONSerialization.data(withJSONObject: Array(l)) { setOpt("analyses", String(data: j, encoding: .utf8) ?? "") }
@@ -292,12 +322,20 @@ final class RoadStore {
       let p = Book.page()
       if let j = try? JSONSerialization.data(withJSONObject: ["title": p.0, "text": p.1]) { msg = String(data: j, encoding: .utf8) ?? "" }
     case "turn": _ = Book.pages(); Book.next() // 先切好页，才知道翻的是自己的书还是短文
-    case "first":
-      let t = (a["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-      if t.utf16.count >= 2 { setOpt("firstStep", t) }
+    case "first": setFirstStep(a["text"] as? String ?? "")
+    // 首页把第一步收走了
+    case "stepTaken":
+      if ms("t") == Int64(opt("firstStepAt")) { setOpt("firstStep", ""); setOpt("firstStepAt", "") }
     default: msg = "不认识这个操作。"
     }
     return msg
+  }
+
+  /// 首页会问一句「接着做吗」，所以连写下的时间一起记
+  func setFirstStep(_ text: String) {
+    guard let line = Today.firstStep(text) else { return }
+    setOpt("firstStep", line)
+    setOpt("firstStepAt", "\(Roads.nowMs())")
   }
 
   /// 删掉看过的记录：一条，或者全部（nil）
@@ -311,6 +349,8 @@ final class RoadStore {
       side.forget = []
       share.segments = []
       share.happens = []
+      share.base = [:]
+      share.forgot = now
     }
     if !share.on { Bridge.write("share.json", share) }
     push()
@@ -451,15 +491,32 @@ enum Notes {
     add("worth", "worth", "刚才值吗？", "\(minutes) 分钟到了。照实说，它只记账。按住这条，选一个。", ["go": "worth", "road": road, "app": app, "label": label], Double(minutes) * 60)
   }
   static func calm(end: Int64) {
-    add("calm", "calm", "安心刷到时间了", "这段值吗？按住这条，选一个。", ["go": "calm", "road": Roads.bored], Double(end - Roads.nowMs()) / 1000)
+    // 一段一个编号：原来都叫 calm，定第二段会把第一段的提醒顶掉
+    add("calm\(end)", "calm", "安心刷到时间了", "这段值吗？按住这条，选一个。", ["go": "calm", "road": Roads.bored], Double(end - Roads.nowMs()) / 1000)
   }
   static func test() { ask { _ in add("test", "road", "提醒能出来", "以后伸手的时候，它就这样叫你。", [:], 3) } }
   static func cancel(_ id: String) { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id]) }
 
+  /// 每件事到点提醒一次。数据一变就整批重排；响过的记在 reminded 里
+  static func plan() {
+    let st = RoadStore.me, d = UserDefaults.standard, now = Roads.nowMs()
+    let old = (d.dictionary(forKey: "reminded") ?? [:]).compactMapValues { ($0 as? NSNumber)?.int64Value }
+    cancel(old.filter { $0.value > now }.map { "task|\($0.key)" })
+    let l = Today.reminders(st.side.days ?? [], now: now, sleep: st.side.sleep, wake: st.side.wake,
+                            focus: (Int64(st.opt("focusStart")) ?? 0, Int64(st.opt("focusEnd")) ?? 0), sent: old)
+    var keep = old.filter { $0.value <= now && now - $0.value < 4 * Roads.day }
+    for r in l {
+      keep[r.key] = r.time
+      add("task|\(r.key)", "", r.title, r.body, ["go": "focus"], Double(r.time - Roads.nowMs()) / 1000)
+    }
+    d.set(keep.mapValues { NSNumber(value: $0) }, forKey: "reminded")
+  }
+  private static func cancel(_ ids: [String]) { if !ids.isEmpty { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) } }
+
   /// 记「值不值」
   static func price(_ v: Int, _ road: String, calm: Bool) {
     RoadStore.me.edit { s in
-      if calm { if let i = Roads.calmOver(s, Roads.nowMs()) { s.calms[i].a = true } } else if let i = s[road].hits.lastIndex(where: { $0.r == Roads.old }) { s[road].hits[i].w = v }
+      if calm { Roads.priceCalm(&s, v, Roads.nowMs()) } else if let i = s[road].hits.lastIndex(where: { $0.r == Roads.old }) { s[road].hits[i].w = v }
     }
   }
 }

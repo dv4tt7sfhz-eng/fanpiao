@@ -79,6 +79,58 @@ do {
   ok(Roads.soften(&q, t0) && Roads.soften(&q, t0 + D) && !Roads.soften(&q, t0 + 2 * D), "放轻一周两次")
 }
 
+// ---------------- 当天的事、第一步、到点提醒、安心刷值吗、删记录 ----------------
+do {
+  let now = Date(timeIntervalSince1970: Double(t0) / 1000) // 12-07 12:00
+  let goal: [String: Any] = ["days": [
+    ["date": "2026-12-07", "tasks": [["id": "b", "t": "背单词", "at": "19:30", "min": 10, "cue": "", "done": false], ["id": "a", "t": "跑步", "at": "08:00", "min": 0, "cue": "起床", "done": false],
+                                     ["id": "n", "t": "整理", "at": "", "done": false], ["id": "z", "t": "夜里的事", "at": "23:30", "done": false]]],
+    ["date": "2026-12-08", "tasks": [["id": "c", "t": "读书", "at": "07:00", "min": 5, "cue": "早饭后", "done": false], ["id": "d", "t": "做完了", "at": "09:00", "done": true]]],
+  ]]
+  let days = Today.parse(goal), l = Today.tasks(days, now)!
+  let ids: [String] = l.map(\.id), head: String = Today.next(l)
+  ok(ids == ["a", "b", "z", "n"], "今天的事按时间排", "\(l)")
+  ok(head == "08:00 跑步", "下一件现算", head)
+  ok(Today.overdue(l, 720) && !Today.overdue(l, 480), "过没过点现算")
+  let tomorrow = Today.tasks(days, now.addingTimeInterval(86400)), later = Today.tasks(days, now.addingTimeInterval(5 * 86400))
+  ok(tomorrow?.first?.id == "c", "按今天的日期取")
+  ok(later?.isEmpty == true, "过了三天就没有清单")
+  ok(Today.tasks([], now) == nil, "没推过清单")
+  let old = Today.parse(["date": "2026-12-07", "tasks": [["time": "09:00", "title": "旧的", "done": false, "skip": false], ["time": "10:00", "title": "跳过", "done": false, "skip": true]]])
+  ok(old.count == 1 && old[0].tasks.map(\.t) == ["旧的"] && Today.parse([:]).isEmpty, "没有 days 就用旧字段", "\(old)")
+  var a = AppSide(); a.days = days
+  ok(a.pending(now), "过了点没做算有事")
+  let j = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(AppSide())) as! [String: Any]
+  ok(j["days"] == nil && (try? JSONDecoder().decode(AppSide.self, from: JSONSerialization.data(withJSONObject: j))) != nil, "旧的 app.json 还读得出")
+
+  let r = Today.reminders(days, now: t0, sleep: 23 * 60, wake: 390, focus: (0, 0), sent: [:])
+  let keys: [String] = r.map(\.key), words: [String] = r.map { $0.title + "/" + $0.body }
+  ok(keys == ["2026-12-07|b", "2026-12-08|c"], "只排以后的、没做的、醒着的", "\(r)")
+  ok(words == ["该背单词了/10 分钟就好。", "该读书了/早饭后"], "提醒只说做什么", "\(words)")
+  ok(Today.reminders(days, now: t0, sleep: 23 * 60, wake: 390, focus: (t0 + 7 * H, t0 + 8 * H), sent: [:]).map(\.key) == ["2026-12-08|c"], "专注中的不排")
+  ok(Today.reminders(days, now: t0, sleep: 23 * 60, wake: 390, focus: (0, 0), sent: ["2026-12-07|b": t0 - MIN]).count == 1, "响过的不再排")
+  let many = [DayList(date: "2026-12-08", tasks: (0..<80).map { DayTask(id: "\($0)", t: "事", at: 600 + $0) })]
+  ok(Today.reminders(many, now: t0, sleep: 23 * 60, wake: 390, focus: (0, 0), sent: [:]).count == 50, "总数有上限")
+
+  let long = String(repeating: "字", count: 40)
+  ok(Today.firstStep("  打开文档\n别的 ") == "打开文档", "第一步只留第一行")
+  ok(Today.firstStep("一") == nil, "一个字不算")
+  ok(Today.firstStep(long)?.count == 24, "最多 24 字")
+
+  var s = state()
+  s.calms = [.init(s: t0 - 3 * H, e: t0 - 2 * H)]
+  Roads.priceCalm(&s, 0, t0)
+  ok(s.calms[0].w == 0 && s.calms[0].a, "安心刷过了半小时再答也记得住")
+
+  var side = AppSide(); side.forgetBefore = t0
+  var out = ShareSide(); out.base = [3: [1, 2, 50]]
+  let w = Watcher(app: side, out: out)
+  w.apply(side)
+  ok(w.out.base.isEmpty && w.out.forgot == t0, "删记录把学到的也清掉")
+  w.out.base = [3: [1, 2, 1]]; w.apply(side)
+  ok(!w.out.base.isEmpty, "同一次删除只清一回")
+}
+
 // ---------------- 看懂屏幕（直接给字） ----------------
 func L(_ s: String, _ x: Double, _ y: Double, _ h: Double = 0.016) -> TextLine { TextLine(s: s, x: x, y: y, w: 0.1, h: h) }
 let douyin = [L("推荐", 0.6, 0.06), L("关注", 0.45, 0.06), L("团购", 0.3, 0.06), L("首页", 0.05, 0.94), L("朋友", 0.25, 0.94), L("消息", 0.7, 0.94), L("我", 0.9, 0.94),
