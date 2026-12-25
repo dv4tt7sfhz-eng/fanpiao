@@ -151,6 +151,25 @@ std::wstring ReadUrl(HWND w) {
   return out;
 }
 
+// 换路页关掉以后，该轮到谁在最前面：找一个还开着的普通窗口
+struct Next {
+  HWND mine;
+  HWND skip;
+  HWND found;
+};
+BOOL CALLBACK FindNext(HWND w, LPARAM l) {
+  auto* n = reinterpret_cast<Next*>(l);
+  if (w == n->mine || w == n->skip || !IsWindowVisible(w) || IsIconic(w) || GetWindow(w, GW_OWNER) || GetWindowTextLengthW(w) == 0) return TRUE;
+  if (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return TRUE;
+  DWORD cloaked = 0;
+  DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+  wchar_t cls[64];
+  GetClassNameW(w, cls, 64);
+  if (cloaked || wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0) return TRUE;
+  n->found = w;
+  return FALSE;
+}
+
 struct UrlJob {
   std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result;
   std::wstring url;
@@ -289,11 +308,19 @@ void Host::Uncover(HWND minimize, HWND back) {
   SetWindowLongPtrW(window_, GWL_EXSTYLE, ex_);
   SetWindowPos(window_, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
   if (!was_visible_) place_.showCmd = SW_HIDE;
-  if (was_visible_ && back) place_.showCmd = SW_SHOWNOACTIVATE;
+  if (was_visible_) place_.showCmd = place_.showCmd == SW_SHOWMAXIMIZED ? SW_SHOWMAXIMIZED : SW_SHOWNOACTIVATE;
   SetWindowPlacement(window_, &place_);
-  if (back) {
-    if (IsIconic(back)) ShowWindowAsync(back, SW_RESTORE);
-    SetForegroundWindow(back);
+  HWND go = back;
+  if (!go) {
+    // 你走开了：把前面让给别的窗口，本我自己不跳出来
+    Next n{window_, minimize, nullptr};
+    EnumWindows(&FindNext, reinterpret_cast<LPARAM>(&n));
+    go = n.found;
+  }
+  if (go) {
+    if (was_visible_) SetWindowPos(window_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (IsIconic(go)) ShowWindowAsync(go, SW_RESTORE);
+    SetForegroundWindow(go);
   }
 }
 

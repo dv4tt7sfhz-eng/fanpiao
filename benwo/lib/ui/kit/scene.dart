@@ -18,6 +18,7 @@ export 'scene_table.dart';
 class Art {
   static final _img = <String, ui.Image>{};
   static final _img0 = <String, Future<ui.Image?>>{};
+  static final _big = <String>[];
   static final _fx = <String, ui.FragmentProgram>{};
   static final _fx0 = <String, Future<ui.FragmentProgram?>>{};
 
@@ -36,6 +37,15 @@ class Art {
         final c = await ui.instantiateImageCodec(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes), targetWidth: width);
         final i = (await c.getNextFrame()).image;
         c.dispose();
+        // 大图只留最近用过的几张，别把内存占满；正在用的画面自己拿着，不受影响
+        if (path.startsWith('scene/') && !path.startsWith('scene/m/')) {
+          _big.add(key);
+          while (_big.length > 7) {
+            final old = _big.removeAt(0);
+            _img.remove(old);
+            _img0.remove(old);
+          }
+        }
         return _img[key] = i;
       } catch (_) {
         _img0.remove(key);
@@ -118,7 +128,9 @@ class SceneView extends StatefulWidget {
   final Color? ink;
   final List<double>? fade;
   final Offset? focus;
-  const SceneView(this.name, {super.key, this.fit = SceneFit.full, this.control, this.play = true, this.next, this.hour, this.ink, this.fade, this.focus});
+  /// 不从黑里淡入（接着上一张画面时用）
+  final bool instant;
+  const SceneView(this.name, {super.key, this.fit = SceneFit.full, this.control, this.play = true, this.next, this.hour, this.ink, this.fade, this.focus, this.instant = false});
 
   /// 关掉动画（省电、测试）：只画一帧
   static final stillness = ValueNotifier(Platform.environment.containsKey('FLUTTER_TEST'));
@@ -150,7 +162,7 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   ui.FragmentShader? shader;
   ui.Image? a, b, m;
   bool wide = false, asked = false;
-  double shown = 0;
+  late double shown = widget.instant ? 1.0 : 0.0;
   String loadedFor = '';
 
   SceneDef get def => sceneTable[wide && sceneTable.containsKey('${widget.name}_w') ? '${widget.name}_w' : widget.name] ?? sceneTable['now']!;
@@ -225,9 +237,28 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
     if (n != Art.pulse.value) Art.pulse.value = n;
   }
 
+  /// 画面有多宽就解多大的图，省内存
+  double box = 0;
+  int? _fit(SceneDef d) {
+    final w = d.im.endsWith('_w');
+    final need = box * MediaQuery.devicePixelRatioOf(context) * 1.06;
+    for (final x in w ? const [900, 1280, 1920] : const [560, 820, 1180]) {
+      if (need <= x) return x;
+    }
+    return null;
+  }
+
+  /// 先把一条路的图和着色器备好，等会儿接上时不断
+  static Future<void> warm(String name, {required bool wide, required int? width}) async {
+    final d = sceneTable[wide && sceneTable.containsKey('${name}_w') ? '${name}_w' : name];
+    if (d == null) return;
+    await Future.wait([Art.load('scene/${d.im}.webp', width: width), if (d.im2.endsWith('_blur')) Art.load('scene/m/${d.im2}.webp'), Art.load('scene/m/${d.map}.webp'), Art.fx(d.fx)]);
+  }
+
   Future<void> _load() async {
+    if (!mounted) return;
     final d = def;
-    final small = widget.fit == SceneFit.card ? 720 : null;
+    final small = _fit(d);
     var ia = d.im, ib = d.im2;
     if (widget.name == 'now') {
       final s = SceneView.sky(widget.hour ?? DateTime.now());
@@ -237,6 +268,7 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
     }
     final nx = widget.next;
     if (nx != null && d.fx == 'water') ib = (sceneTable[wide && sceneTable.containsKey('${nx}_w') ? '${nx}_w' : nx] ?? d).im;
+    if (nx != null) unawaited(warm(nx, wide: wide, width: small));
     final key = '${d.fx}|$ia|$ib|${d.map}|$small';
     if (key == loadedFor) return;
     loadedFor = key;
@@ -262,8 +294,11 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
     final ink = widget.ink ?? Bw.of(context).canvas;
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth > box.maxHeight * 1.15;
-      if (w != wide || !asked) {
+      // 盖得住整块的那张图，要按多宽来解
+      final need = math.max(box.maxWidth, box.maxHeight * (w ? 16 / 9 : 3 / 4));
+      if (w != wide || !asked || (need - this.box).abs() > 60) {
         asked = true;
+        this.box = need;
         wide = w;
         scheduleMicrotask(_load);
       }

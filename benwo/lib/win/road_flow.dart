@@ -339,14 +339,17 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         child: Scaffold(
           backgroundColor: t.canvas,
           body: Stack(fit: StackFit.expand, children: [
-            if (!arrived)
-              Listener(onPointerDown: (e) => pool.ripple(Offset(e.position.dx / size.width, e.position.dy / size.height), 0.8), child: SceneView('water', control: pool, next: r.road))
-            else
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 1200),
-                layoutBuilder: (c, p) => Stack(fit: StackFit.expand, children: [...p, ?c]),
-                child: SceneView(r.road, key: ValueKey(r.road), control: lamp),
-              ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 900),
+              switchOutCurve: const Interval(0.55, 1),
+              layoutBuilder: (c, p) => Stack(fit: StackFit.expand, children: [...p, ?c]),
+              child: arrived
+                  ? SceneView(r.road, key: ValueKey(r.road), control: lamp, instant: r.mode == 'gate')
+                  : Listener(
+                      key: const ValueKey('water'),
+                      onPointerDown: (e) => pool.ripple(Offset(e.position.dx / size.width, e.position.dy / size.height), 0.8),
+                      child: SceneView('water', control: pool, next: r.road)),
+            ),
             // 听雨的时候屏幕自己暗下来
             IgnorePointer(child: AnimatedOpacity(opacity: dim && screen == 'do' ? 0.55 : 0, duration: const Duration(seconds: 4), child: const ColoredBox(color: Colors.black))),
             AnimatedSwitcher(
