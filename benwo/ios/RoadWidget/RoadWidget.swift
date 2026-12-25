@@ -30,14 +30,31 @@ private let icons = ["tired": "cloud.rain.fill", "bored": "book.fill", "avoid": 
 private let ink = Color(red: 0.945, green: 0.953, blue: 0.961)
 private func link(_ r: String) -> URL { URL(string: "benwo://road/\(r)")! }
 
-/// 那条路的地方，拍成一张小照片（tool/scene 的画面存下来的）
-private struct Place: View {
-  let road: String
+private let night = Color(red: 0.008, green: 0.012, blue: 0.012)
+private let lake = UIImage(named: "w_lake.jpg")
+private let plate = UIImage(named: "w_plate.png")?.cgImage
+
+/// 夜里的湖，光球浮在上面（和本我里是同一张照片），下面压暗一点放字
+private struct Lake: View {
   var body: some View {
     ZStack {
-      Color(red: 0.043, green: 0.047, blue: 0.055)
-      if let i = UIImage(named: "w_\(road).jpg") { Image(uiImage: i).resizable().scaledToFill() }
-      LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: Color(red: 0.03, green: 0.035, blue: 0.045).opacity(0.86), location: 1)], startPoint: .top, endPoint: .bottom)
+      night
+      if let i = lake { Image(uiImage: i).resizable().scaledToFill() }
+      LinearGradient(stops: [.init(color: night.opacity(0), location: 0.42), .init(color: night.opacity(0.9), location: 0.92)], startPoint: .top, endPoint: .bottom)
+    }
+  }
+}
+
+/// 喷砂的钛板：四个角按照片原样，中间拉开（和主程序的 Slab 一样）。on：现在最该走的那条，亮一点
+private struct Plate: View {
+  @Environment(\.widgetRenderingMode) private var mode
+  let on: Bool
+  var body: some View {
+    // 桌面调成单色时，系统会把照片整块涂成一个颜色，字就看不见了：换成一圈细边
+    if mode == .fullColor, let g = plate {
+      Image(uiImage: UIImage(cgImage: g, scale: 78 / 18, orientation: .up)).resizable(capInsets: EdgeInsets(top: 19, leading: 19, bottom: 19, trailing: 19), resizingMode: .stretch).colorMultiply(Color(white: on ? 1 : 0.62))
+    } else {
+      RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(on ? 0.7 : 0.25), lineWidth: 1)
     }
   }
 }
@@ -63,25 +80,23 @@ struct Face: View {
         HStack(spacing: 8) {
           ForEach(Roads.all, id: \.self) { r in
             Link(destination: link(r)) {
-              ZStack(alignment: .bottomLeading) {
-                Place(road: r).frame(width: (g.size.width - 16) / 3, height: g.size.height)
-                VStack(alignment: .leading, spacing: 2) {
-                  Text(Roads.names[r]!).font(.system(size: 17, weight: .bold)).foregroundStyle(ink).soft()
-                  Text(e.say[r] ?? "").font(.system(size: 12)).foregroundStyle(ink.opacity(0.85)).lineLimit(2).minimumScaleFactor(0.8).soft()
-                }.padding(11)
+              VStack(alignment: .leading, spacing: 2) {
+                Image(systemName: icons[r]!).font(.system(size: 14, weight: .medium)).foregroundStyle(ink.opacity(r == e.road ? 0.95 : 0.6)).accessibilityHidden(true)
+                Spacer(minLength: 0)
+                Text(Roads.names[r]!).font(.system(size: 17, weight: .bold)).foregroundStyle(ink)
+                Text(e.say[r] ?? "").font(.system(size: 12)).foregroundStyle(ink.opacity(r == e.road ? 0.85 : 0.7)).lineLimit(2).minimumScaleFactor(0.8)
               }
-              .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-              .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(.white.opacity(r == e.road ? 0.55 : 0.14), lineWidth: r == e.road ? 1.2 : 0.8))
+              .padding(12).frame(width: (g.size.width - 16) / 3, height: g.size.height, alignment: .leading).background(Plate(on: r == e.road))
             }
           }
         }
-      }.back { Color(red: 0.043, green: 0.047, blue: 0.055) }
+      }.back { night }
     default:
       VStack(alignment: .leading, spacing: 2) {
         Spacer(minLength: 0)
-        Text(e.say[e.road] ?? "").font(.system(size: 20, weight: .bold)).foregroundStyle(ink).minimumScaleFactor(0.8).soft()
+        Text(e.say[e.road] ?? "").font(.system(size: 20, weight: .bold)).foregroundStyle(ink).lineLimit(2).minimumScaleFactor(0.8).soft()
         Text("点一下就开始").font(.system(size: 12)).foregroundStyle(ink.opacity(0.75)).soft()
-      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).widgetURL(link(e.road)).back { Place(road: e.road) }
+      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).widgetURL(link(e.road)).back { Lake() }
     }
   }
 }

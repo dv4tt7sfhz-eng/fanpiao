@@ -22,9 +22,8 @@
 		A1B2C3D4E5F6000000000602 /* TripPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000601 /* TripPath.swift */; };
 		A1B2C3D4E5F6000000000702 /* Trip.metal in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000701 /* Trip.metal */; };
 		A1B2C3D4E5F6000000000802 /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000801 /* Voice.swift */; };
-		A1B2C3D4E5F6000000000402 /* w_tired.jpg in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000401 /* w_tired.jpg */; };
-		A1B2C3D4E5F6000000000412 /* w_bored.jpg in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000411 /* w_bored.jpg */; };
-		A1B2C3D4E5F6000000000422 /* w_avoid.jpg in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000421 /* w_avoid.jpg */; };
+		A1B2C3D4E5F6000000000402 /* w_lake.jpg in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000401 /* w_lake.jpg */; };
+		A1B2C3D4E5F6000000000412 /* w_plate.png in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000411 /* w_plate.png */; };
 		1649F382CBD1C852CDCFAE93 /* Rain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEC13F753931C84EEF9FA8F /* Rain.swift */; };
 		171588F25F306D97F0E71F88 /* ScreenSense.swift in Sources */ = {isa = PBXBuildFile; fileRef = 037B25BE38576CC301D57E4D /* ScreenSense.swift */; };
 		1814BC5200530ED93C2D84A2 /* ScreenSense.swift in Sources */ = {isa = PBXBuildFile; fileRef = 037B25BE38576CC301D57E4D /* ScreenSense.swift */; };
@@ -201,9 +200,8 @@
 		A1B2C3D4E5F6000000000601 /* TripPath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TripPath.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000701 /* Trip.metal */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.metal; path = Trip.metal; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000801 /* Voice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F6000000000401 /* w_tired.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = w_tired.jpg; sourceTree = "<group>"; };
-		A1B2C3D4E5F6000000000411 /* w_bored.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = w_bored.jpg; sourceTree = "<group>"; };
-		A1B2C3D4E5F6000000000421 /* w_avoid.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = w_avoid.jpg; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000401 /* w_lake.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = w_lake.jpg; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000411 /* w_plate.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = w_plate.png; sourceTree = "<group>"; };
 		9BEC13F753931C84EEF9FA8F /* Rain.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Rain.swift; sourceTree = "<group>"; };
 		9C215258422616D9057A9A21 /* RoadWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RoadWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A3F541715517B4BCE0BDE60E /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
@@ -424,9 +422,8 @@
 			isa = PBXGroup;
 			children = (
 				45FF19BFA3B85BC8C88A25B4 /* RoadWidget.swift */,
-				A1B2C3D4E5F6000000000401 /* w_tired.jpg */,
-				A1B2C3D4E5F6000000000411 /* w_bored.jpg */,
-				A1B2C3D4E5F6000000000421 /* w_avoid.jpg */,
+				A1B2C3D4E5F6000000000401 /* w_lake.jpg */,
+				A1B2C3D4E5F6000000000411 /* w_plate.png */,
 				05B2E309C2641DC52D5426B8 /* Info.plist */,
 				E06DFFE73011BB72E6547826 /* RoadWidget.entitlements */,
 			);
@@ -649,9 +646,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A1B2C3D4E5F6000000000402 /* w_tired.jpg in Resources */,
-				A1B2C3D4E5F6000000000412 /* w_bored.jpg in Resources */,
-				A1B2C3D4E5F6000000000422 /* w_avoid.jpg in Resources */,
+				A1B2C3D4E5F6000000000402 /* w_lake.jpg in Resources */,
+				A1B2C3D4E5F6000000000412 /* w_plate.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

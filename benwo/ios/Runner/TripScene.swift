@@ -1,183 +1,7 @@
 import MetalKit
 import SwiftUI
 
-// 换路页的「一镜到底」：小屋、雨窗、书、台灯下的纸，中间是一段段镜头。着色器在 Trip.metal（tool/trip/ 生成），走哪一段在 TripPath.swift。
-
-/// 镜头：在哪、要去哪、走到哪了。画面（TripCanvas）每画一帧让它走一步
-@MainActor
-final class RoadCamera {
-  private(set) var at: TripPath.Spot
-  private(set) var goal: TripPath.Spot
-  private(set) var move: TripPath.Move?
-  private(set) var close = 0.0
-  private(set) var failed = false
-  /// 开头走了多少：0 光球在湖上，1 已经在窗里（没有开头也是 1）
-  private(set) var intro: Double
-  /// 画面第一次出来是什么时候
-  var lit: Double?
-  /// 「画面会动」关了、系统开了「减弱动态效果」
-  let still: Bool
-  /// 不走路，直接到位（still，或者测试时的 RoadFlow.fast）
-  let instant: Bool
-  private var closeTo = 0.0
-  private var extra: [TripPath.Spot] = []
-  private var began = 0.0
-  private var waiting: Double?
-  private var toldNear = false
-  private var toldLanded = false
-
-  var ready: (([TripPath.Res]) -> Bool)?
-  var poke: (() -> Void)?
-  /// 差 0.4 秒就到了
-  var near: ((TripPath.Spot) -> Void)?
-  /// 到了，画面也备好了
-  var landed: ((TripPath.Spot) -> Void)?
-
-  init(at: TripPath.Spot, fast: Bool, lamp: Bool = false) {
-    self.at = at
-    goal = at
-    still = UIAccessibility.isReduceMotionEnabled || UserDefaults.standard.bool(forKey: "flutter.sceneStill")
-    instant = still || fast
-    intro = lamp && !instant ? 0 : 1
-  }
-
-  /// 要去哪；close：到了以后走近；then：之后可能还要去哪（先备好）
-  func head(_ to: TripPath.Spot, close on: Bool, then: [TripPath.Spot]) {
-    closeTo = on ? 1 : 0
-    extra = then
-    if to != goal {
-      goal = to
-      toldNear = false
-      toldLanded = false
-      waiting = nil
-    }
-    poke?()
-  }
-
-  var moving: Bool { (intro > 0 && intro < 1) || move != nil || abs((at == goal ? closeTo : 0) - close) > 0.002 }
-
-  /// 现在要备着的，按先后排好：眼前的、路上的、目的地的、做事要用的。不在里面的图可以放掉
-  var wanted: [TripPath.Res] {
-    var l = intro < 1 ? TripPath.lampNeeds : []
-    l += TripPath.needs(at)
-    if let m = move { l += TripPath.needs(m) }
-    l += TripPath.needs(from: at, to: goal)
-    var s = goal
-    for e in extra {
-      l += TripPath.needs(from: s, to: e)
-      s = e
-    }
-    var seen = Set<TripPath.Res>()
-    return l.filter { seen.insert($0).inserted }
-  }
-
-  /// 着色器、图用不了：以后只换静止的照片
-  func fail() {
-    if failed { return }
-    failed = true
-    intro = 1
-    move = nil
-    poke?()
-  }
-
-  /// 开头那段用不了：直接从小屋开始
-  func skipLamp() {
-    intro = 1
-    poke?()
-  }
-
-  func step(_ t: Double, _ dt: Double) {
-    if intro < 1 && !failed {
-      // 先看清光球（亮起来以后），小屋也备好了，再动身
-      let ok = (lit.map { t - $0 > 0.35 } ?? false) && has(TripPath.needs(at))
-      if ok { waiting = nil } else { wait(t) }
-      intro = TripPath.lamp(intro, dt, ready: ok)
-      if intro < 1 { return }
-      poke?()
-    }
-    if instant || failed {
-      at = goal
-      move = nil
-      close = closeTo
-      if failed || has(TripPath.needs(at)) { arrive() } else { wait(t) }
-      return
-    }
-    if let m = move {
-      let u = t - began, end = TripPath.end(m)
-      let seconds: Double
-      switch m {
-      case let .ride(_, _, _, s): seconds = s
-      case let .dip(y, s):
-        seconds = s
-        if u >= s / 2 && at != .place(y) { at = .place(y); close = 0 }
-      }
-      if end == goal && u >= seconds - 0.4 { tellNear() }
-      if u >= seconds {
-        at = end
-        move = nil
-        poke?()
-      }
-      return
-    }
-    let target = at == goal ? closeTo : 0
-    close += (target - close) * (1 - exp(-dt * 1.9))
-    if abs(target - close) < 0.0005 { close = target }
-    if at != goal, let m = TripPath.next(at, goal) {
-      // 走近着的时候先退回来，再走下一段
-      if case .ride = m, close > 0.02 { return }
-      // 那一段还没备好就等
-      if has(TripPath.needs(m)) {
-        move = m
-        began = t
-        waiting = nil
-        poke?()
-      } else {
-        wait(t)
-      }
-    } else if has(TripPath.needs(at)) {
-      waiting = nil
-      arrive()
-    } else {
-      wait(t)
-    }
-  }
-
-  private func has(_ l: [TripPath.Res]) -> Bool { ready?(l) ?? false }
-
-  /// 等了太久：当它用不了
-  private func wait(_ t: Double) {
-    if ready == nil { return }
-    if let w = waiting { if t - w > 12 { fail() } } else { waiting = t }
-  }
-
-  private func tellNear() {
-    if toldNear { return }
-    toldNear = true
-    let g = goal
-    DispatchQueue.main.async { [weak self] in self?.near?(g) }
-  }
-
-  private func arrive() {
-    tellNear()
-    if toldLanded { return }
-    toldLanded = true
-    let g = goal
-    DispatchQueue.main.async { [weak self] in self?.landed?(g) }
-  }
-
-  /// 这一帧画什么
-  func view(_ t: Double) -> (fx: String, p: Double, close: Double, expo: Double) {
-    if case let .ride(shot, from, to, seconds)? = move {
-      return (shot, from + (to - from) * TripPath.smooth((t - began) / seconds), 0, 1)
-    }
-    var expo = 1.0
-    if case let .dip(_, seconds)? = move { expo = TripPath.dipExpo(t - began, seconds) }
-    switch at {
-    case let .place(x): return ("place_\(x)", 0, close, expo)
-    case let .paper(s): return (TripPath.page, TripPath.paperP(s), 0, expo)
-    }
-  }
-}
+// 换路页的「一镜到底」：小屋、雨窗、书、台灯下的纸，中间是一段段镜头。着色器在 Trip.metal（tool/trip/ 生成），镜头走到哪在 TripPath.swift。
 
 struct RoadScene: UIViewRepresentable {
   let cam: RoadCamera
@@ -216,6 +40,7 @@ final class TripCanvas: UIView, MTKViewDelegate {
     photo.clipsToBounds = true
     photo.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     addSubview(photo)
+    cam.eye = self
     cam.ready = { [weak self] l in self?.has(l) ?? false }
     cam.poke = { [weak self] in DispatchQueue.main.async { self?.sync() } }
     if let g = Gpu.dev, Gpu.queue != nil, Gpu.lib != nil {
@@ -256,8 +81,7 @@ final class TripCanvas: UIView, MTKViewDelegate {
     stopped = true
     mtk?.isPaused = true
     mtk?.delegate = nil
-    cam.poke = nil
-    cam.ready = nil
+    if cam.eye === self { cam.poke = nil; cam.ready = nil }
     tex = [:]
     pipes = [:]
     if live { live = false; Tilt.me.use(false) }
@@ -365,7 +189,8 @@ final class TripCanvas: UIView, MTKViewDelegate {
   func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
   func draw(in view: MTKView) {
-    if stopped { return }
+    // 在后台画会被系统判成出错，攒够几次就再也不动了
+    if stopped || UIApplication.shared.applicationState == .background { return }
     let t = SceneClock.t, dt = min(0.05, max(0, t - last))
     last = t
     cam.step(t, dt)

@@ -5,6 +5,31 @@ final class Rain {
   static let me = Rain()
   private var engine: AVAudioEngine?
   private(set) var on = false
+  /// 是你自己按了「开声音」，不是因为戴着耳机。中间停过再接着放时照这个来
+  private var asked = false
+  /// 正在被电话、闹钟占着
+  private var cut = false
+
+  private init() {
+    let c = NotificationCenter.default
+    // 来电话、闹钟响会把声音停掉，完了接着放
+    c.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+      guard let self, let v = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+      self.cut = v == AVAudioSession.InterruptionType.began.rawValue
+      if self.on && !self.cut { self.resume() }
+    }
+    // 插拔耳机时引擎会自己停。拔了耳机就跟着静音开关走，不会突然外放。
+    // 要等通知发完再换引擎：苹果说在通知里面拆引擎会卡死
+    c.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] _ in
+      DispatchQueue.main.async {
+        guard let self, self.on, !self.cut, let e = self.engine, !e.isRunning else { return }
+        self.resume()
+      }
+    }
+  }
+
+  /// 接着放，响不响照原来的
+  func resume() { start(loud: asked || Self.ears) }
 
   /// 插着或连着耳机
   static var ears: Bool {
@@ -14,6 +39,8 @@ final class Rain {
   /// loud：你自己按了「开声音」，或者戴着耳机，才不管静音开关；否则跟着手机的静音开关走
   func start(loud: Bool) {
     stop(keep: true)
+    Voice.me.giveUp() // 雨声和话筒抢同一个声音开关，只能开一样
+    asked = loud && !Self.ears
     let s = AVAudioSession.sharedInstance()
     try? s.setCategory(loud ? .playback : .soloAmbient)
     try? s.setActive(true)
@@ -43,6 +70,7 @@ final class Rain {
 
   /// 刚出现时轻轻抢一下声音，正在放的视频多半会自己停
   static func hush() {
+    if me.on { return } // 正听着雨：视频早就停了，再抢会把雨声改成锁屏就断的那种
     let s = AVAudioSession.sharedInstance()
     try? s.setCategory(.soloAmbient)
     try? s.setActive(true)

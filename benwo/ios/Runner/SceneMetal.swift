@@ -4,7 +4,7 @@ import ImageIO
 import MetalKit
 import SwiftUI
 
-// 会动的画面：和 Flutter 那边（lib/ui/kit/scene.dart）是同一份着色器、同一张参数表，由 tool/scene/ 生成。
+// 原生页面共用的东西：手机倾斜、显卡、照片做的金属和夜里的湖。
 
 /// 手机倾斜，-1 到 1。原生画面自己用，也通过 benwo/tilt 送给 Flutter
 @MainActor
@@ -14,17 +14,33 @@ final class Tilt: NSObject, FlutterStreamHandler {
   private var zero: (Double, Double)?
   private(set) var now = CGPoint.zero
   private var users = 0
+  private var away = false
   private var sink: FlutterEventSink?
+
+  private override init() {
+    super.init()
+    // 听着雨锁屏时 App 还在跑，看不见的倾斜就不用算了，省电
+    for (n, v) in [(UIApplication.didEnterBackgroundNotification, true), (UIApplication.willEnterForegroundNotification, false)] {
+      NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.away = v; self?.sync() }
+      }
+    }
+  }
 
   func use(_ on: Bool) {
     users = max(0, users + (on ? 1 : -1))
-    if users > 0, !m.isDeviceMotionActive, m.isDeviceMotionAvailable, !UIAccessibility.isReduceMotionEnabled {
+    sync()
+  }
+
+  private func sync() {
+    let on = users > 0 && !away && !UIAccessibility.isReduceMotionEnabled
+    if on, !m.isDeviceMotionActive, m.isDeviceMotionAvailable {
       m.deviceMotionUpdateInterval = 1 / 30
       m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in
         guard let d else { return }
         MainActor.assumeIsolated { self?.take(d.attitude.roll, d.attitude.pitch) }
       }
-    } else if users == 0 { m.stopDeviceMotionUpdates(); zero = nil }
+    } else if !on, m.isDeviceMotionActive { m.stopDeviceMotionUpdates(); zero = nil }
   }
 
   /// 拿着的姿势慢慢当成「正」，所以怎么拿都行
@@ -51,33 +67,13 @@ enum SceneClock {
   static var t: Double { 9 + CACurrentMediaTime() - t0 }
 }
 
-struct SceneView: UIViewRepresentable {
-  let name: String
-  /// 开始暗、全暗、多暗、右边从哪开始暗。不给就用表里的（整屏）
-  var fade: [Float]?
-
-  func makeUIView(context: Context) -> SceneCanvas { SceneCanvas() }
-  func updateUIView(_ v: SceneCanvas, context: Context) { v.show(name, fade: fade) }
-  static func dismantleUIView(_ v: SceneCanvas, coordinator: ()) { v.stop() }
-}
-
-/// 显卡这边：图读成贴图、着色器编好，都只做一次。可以在后台线程里做
+/// 显卡这边：图读成贴图；着色器只编一次。可以在后台线程里做
 enum Gpu {
   static let dev = MTLCreateSystemDefaultDevice()
   static let queue = dev?.makeCommandQueue()
   static let lib = dev?.makeDefaultLibrary()
   private static let lock = NSLock()
   private static var pipes: [String: MTLRenderPipelineState] = [:]
-  private static let cache = NSCache<NSString, AnyObject>()
-
-  static func picture(_ p: String) -> UIImage? { Asset.url("assets/scene/\(p).webp").flatMap { UIImage(contentsOfFile: $0.path) } }
-
-  static func texture(_ p: String) -> MTLTexture? {
-    if let t = cache.object(forKey: p as NSString) as? MTLTexture { return t }
-    guard let c = picture(p)?.cgImage, let t = upload(c) else { return nil }
-    cache.setObject(t, forKey: p as NSString, cost: c.width * c.height * 4)
-    return t
-  }
 
   /// 读一张图原样传给显卡，不进缓存（换路页自己管，关掉就放掉）
   static func load(_ url: URL) -> MTLTexture? {
@@ -103,7 +99,6 @@ enum Gpu {
     return t
   }
 
-  static func pipe(_ fx: String) -> MTLRenderPipelineState? { make("scene_v", "scene_\(fx)") }
   /// 换路页的镜头（Trip.metal）
   static func trip(_ fx: String) -> MTLRenderPipelineState? { make("trip_v", "f_\(fx)") }
 
@@ -131,147 +126,76 @@ enum Gpu {
     lock.unlock()
     return p
   }
-
-}
-
-final class SceneCanvas: UIView, MTKViewDelegate {
-  private var mtk: MTKView?
-  private let still = UIImageView()
-  private var key = ""
-  private var def: SceneDef?
-  private var tex: [MTLTexture] = []
-  private var fade: [Float] = []
-  private var born = SceneClock.t
-  private var tilt = CGPoint.zero
-  private var live = false
-
-  override init(frame: CGRect) {
-    super.init(frame: frame)
-    backgroundColor = UIColor(red: 0.043, green: 0.047, blue: 0.055, alpha: 1)
-    isAccessibilityElement = false
-    still.contentMode = .scaleAspectFill
-    still.clipsToBounds = true
-    still.frame = bounds
-    still.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    addSubview(still)
-    guard let g = Gpu.dev, Gpu.queue != nil, Gpu.lib != nil else { return }
-    let v = MTKView(frame: bounds, device: g)
-    v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    v.colorPixelFormat = .bgra8Unorm
-    v.framebufferOnly = true
-    v.isOpaque = true
-    // 「画面会动」关了、系统开了「减弱动态效果」、没有显卡的模拟器：慢慢动
-    let quiet = UIAccessibility.isReduceMotionEnabled || UserDefaults.standard.bool(forKey: "flutter.sceneStill")
-    v.preferredFramesPerSecond = quiet ? 1 : 60
-    v.delegate = self
-    v.isPaused = true
-    addSubview(v)
-    mtk = v
-  }
-  required init?(coder: NSCoder) { fatalError() }
-
-  override func didMoveToWindow() {
-    super.didMoveToWindow()
-    let on = window != nil
-    if on != live { live = on; Tilt.me.use(on) }
-    mtk?.isPaused = !on || tex.isEmpty
-  }
-  func stop() { mtk?.isPaused = true; if live { live = false; Tilt.me.use(false) } }
-
-  func show(_ name: String, fade: [Float]?) {
-    guard let d = SceneTable.all[name] else { return }
-    self.fade = fade ?? Array(d.v[2..<6])
-    let k = name
-    if k == key { return }
-    key = k
-    def = d
-    born = SceneClock.t
-    let two = d.im2.isEmpty ? d.im : (d.im2.hasSuffix("_blur") ? "m/" + d.im2 : d.im2)
-    let names = [d.im, two, "m/" + d.map]
-    guard mtk != nil else { still.image = Gpu.picture(d.im); return }
-    DispatchQueue.global(qos: .userInitiated).async {
-      let l = names.compactMap { Gpu.texture($0) }
-      DispatchQueue.main.async { [weak self] in
-        guard let self, self.key == k else { return }
-        if l.count == 3, Gpu.pipe(d.fx) != nil {
-          self.tex = l
-          self.born = SceneClock.t
-          self.mtk?.isPaused = self.window == nil
-        } else {
-          self.mtk?.isHidden = true
-          self.still.image = Gpu.picture(d.im)
-        }
-      }
-    }
-  }
-
-  func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
-
-  func draw(in view: MTKView) {
-    guard tex.count == 3, let d = def, let p = Gpu.pipe(d.fx), let r = view.currentRenderPassDescriptor, let b = Gpu.queue?.makeCommandBuffer(),
-          let e = b.makeRenderCommandEncoder(descriptor: r) else { return }
-    let t = SceneClock.t
-    let goal = Tilt.me.now
-    tilt.x += (goal.x - tilt.x) * 0.06; tilt.y += (goal.y - tilt.y) * 0.06
-    let s = view.drawableSize, open = Float(min(1, (t - born) / 0.8))
-    var u: [Float] = [Float(s.width), Float(s.height), Float(t), 0, Float(tilt.x), Float(tilt.y), d.v[0], d.v[1], Float(tex[0].width), Float(tex[0].height), 1 - (1 - open) * (1 - open), 1]
-    u += fade
-    u += [0.043, 0.047, 0.055, 0.5 + 0.5 * sin(Float(t) * 0.21)]
-    u += d.v[6..<18]
-    u += d.v[18..<26]; u += [0, 0, -1, 0, 0, 0, -1, 0]
-    e.setRenderPipelineState(p)
-    e.setFragmentBytes(u, length: u.count * 4, index: 0)
-    for i in 0..<3 { e.setFragmentTexture(tex[i], index: i) }
-    e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-    e.endEncoding()
-    if let w = view.currentDrawable { b.present(w) }
-    b.commit()
-  }
 }
 
 // ======================= 材质 =======================
 
-enum Tex {
-  static let dark = Asset.url("assets/tex/dark.webp").flatMap { UIImage(contentsOfFile: $0.path) }
-}
-
-/// 照片里的那块金属：两头按照片原样，中间拉长（和 metal.dart 的 Slab 一样）。steel 亮的拉丝，pill 暗的喷砂
+/// 照片里的那块金属：两头（四角）按照片原样，中间拉长，和 metal.dart 的 Slab 一样。
+/// steel 亮的拉丝，pill 暗的喷砂，plate 喷砂的卡片；宽高一样时前两种用圆的那张照片
 struct Slab: View {
-  enum Stuff { case steel, pill }
+  enum Stuff { case steel, pill, plate }
   let stuff: Stuff
-  private static let steel = Asset.url("assets/lamp/steel.webp").flatMap { UIImage(contentsOfFile: $0.path) }?.cgImage
-  private static let pill = Asset.url("assets/lamp/pill.webp").flatMap { UIImage(contentsOfFile: $0.path) }?.cgImage
-  var body: some View {
-    let bright = stuff == .steel, g = bright ? Self.steel : Self.pill
-    GeometryReader { box in
-      if let g, box.size.height > 1 {
-        let k = CGFloat(g.height) / box.size.height, l: CGFloat = bright ? 101 : 80, r = CGFloat(g.width) - (bright ? 361 : 380), half = max(1, box.size.width / 2 - 0.5)
-        Image(uiImage: UIImage(cgImage: g, scale: k, orientation: .up))
-          .resizable(capInsets: EdgeInsets(top: 0, leading: min(l / k, half), bottom: 0, trailing: min(r / k, half)), resizingMode: .stretch)
-          .colorMultiply(bright ? .white : Color(white: 0.62))
-      } else {
-        Capsule().fill(Color(white: bright ? 0.72 : 0.16)).overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
-      }
-    }.allowsHitTesting(false)
-  }
-}
-
-/// 图铺满给它的那块地方，多出来的裁掉。直接 scaledToFill 会把外面撑大，盖住别的字
-struct Fill: View {
-  let image: UIImage?
-  var body: some View {
-    Color.clear.overlay { if let i = image { Image(uiImage: i).resizable().scaledToFill() } }.clipped().allowsHitTesting(false)
-  }
-}
-
-/// 发黑的金属卡片
-struct DarkMetal: View {
+  /// 圆角，只有 plate 用
   var radius: CGFloat = 26
+
+  private static func photo(_ n: String) -> CGImage? { Asset.url("assets/lamp/\(n).webp").flatMap { UIImage(contentsOfFile: $0.path) }?.cgImage }
+  private static let steel = photo("steel")
+  private static let pill = photo("pill")
+  private static let plate = photo("plate")
+  private static let coin = photo("coin")
+  private static let ring = photo("ring")
+
+  /// 用哪张、缩多少、四边各留多少不拉
+  private func cut(_ s: CGSize) -> (CGImage, CGFloat, EdgeInsets)? {
+    let w = max(1, s.width / 2 - 0.5), h = max(1, s.height / 2 - 0.5)
+    if stuff == .plate {
+      guard let g = Self.plate else { return nil }
+      let k = 78 / radius, a = min(82 / k, min(w, h)) // 照片里的圆角是 78 点
+      return (g, k, EdgeInsets(top: a, leading: a, bottom: a, trailing: a))
+    }
+    let bright = stuff == .steel
+    if abs(s.width - s.height) < 1, let g = bright ? Self.coin : Self.ring {
+      return (g, CGFloat(g.height) / s.height, EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+    }
+    guard let g = bright ? Self.steel : Self.pill else { return nil }
+    let k = CGFloat(g.height) / s.height, end: CGFloat = bright ? 101 : 80, a = min(end / k, w)
+    return (g, k, EdgeInsets(top: 0, leading: a, bottom: 0, trailing: a))
+  }
+
   var body: some View {
-    let s = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    ZStack {
-      Color(red: 0.075, green: 0.082, blue: 0.094).opacity(0.86)
-      Fill(image: Tex.dark).opacity(0.5)
-    }.clipShape(s).overlay(s.strokeBorder(LinearGradient(colors: [.white.opacity(0.25), .white.opacity(0.07)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+    let light: Double = stuff == .steel ? 1 : (stuff == .pill ? 0.62 : 0.66)
+    GeometryReader { box in
+      if box.size.height > 1, let c = cut(box.size) {
+        Image(uiImage: UIImage(cgImage: c.0, scale: c.1, orientation: .up)).resizable(capInsets: c.2, resizingMode: .stretch).colorMultiply(Color(white: light))
+      } else {
+        RoundedRectangle(cornerRadius: stuff == .plate ? radius : box.size.height / 2, style: .continuous).fill(Color(white: stuff == .steel ? 0.72 : 0.16))
+      }
+    }.allowsHitTesting(false).accessibilityHidden(true)
+  }
+}
+
+/// 夜里的湖，光球浮在上面：原生的说明页垫在最上面，跟着内容一起滚
+struct Lake: View {
+  let width: CGFloat
+  /// 状态栏多高：光球放在它下面一点
+  let top: CGFloat
+  private static let far = Asset.url("assets/lamp/far.webp").flatMap { UIImage(contentsOfFile: $0.path) }
+  private static let wide = Asset.url("assets/lamp/wide.webp").flatMap { UIImage(contentsOfFile: $0.path) }
+
+  var body: some View {
+    // 照片多大、光球在照片的哪（像素，和 lamp_in.glsl 里的一样）。平板用横的那张
+    let pad = width > 500, k: CGFloat = pad ? 1 : width / 941
+    let size = pad ? CGSize(width: 1536, height: 1024) : CGSize(width: 941, height: 1672)
+    let ball = pad ? CGPoint(x: 768, y: 331) : CGPoint(x: 470, y: 351)
+    Color.clear.frame(width: width, height: top + 300)
+      .overlay(alignment: .topLeading) {
+        if let i = pad ? Self.wide : Self.far {
+          Image(uiImage: i).resizable().frame(width: size.width * k, height: size.height * k).offset(x: width / 2 - ball.x * k, y: top + 48 - ball.y * k)
+        }
+      }
+      .overlay {
+        LinearGradient(stops: [.init(color: Ink.night, location: 0), .init(color: Ink.night.opacity(0), location: 0.12), .init(color: Ink.night.opacity(0), location: 0.38), .init(color: Ink.night, location: 0.9)], startPoint: .top, endPoint: .bottom)
+      }
+      .clipped().allowsHitTesting(false).accessibilityHidden(true)
   }
 }

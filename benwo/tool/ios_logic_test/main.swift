@@ -150,17 +150,23 @@ do {
 // ---------------- 数划动 ----------------
 do {
   let c = FlipCounter.cols, r = FlipCounter.rows
-  func page(_ k: Int) -> [[UInt8]] { var g = SystemRandomNumberGenerator(); _ = k; return (0..<r).map { _ in let b = UInt8.random(in: 20...220, using: &g); return (0..<c).map { _ in UInt8(max(0, min(255, Int(b) + Int.random(in: -30...30)))) } } }
-  var f = FlipCounter(), t = 0.0, n = 0, cur = page(0)
-  for k in 1...10 {
+  // 每次跑都是同一串随机数：真随机时几十次里会碰巧错一次
+  struct Dice: RandomNumberGenerator {
+    var s: UInt64 = 7
+    mutating func next() -> UInt64 { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return s &* 0x2545_F491_4F6C_DD1D }
+  }
+  var dice = Dice()
+  func page() -> [[UInt8]] { (0..<r).map { _ in let b = UInt8.random(in: 20...220, using: &dice); return (0..<c).map { _ in UInt8(max(0, min(255, Int(b) + Int.random(in: -30...30, using: &dice)))) } } }
+  var f = FlipCounter(), t = 0.0, n = 0, cur = page()
+  for _ in 1...10 {
     for _ in 0..<12 { if f.feed(cur.flatMap { $0 }, at: t) { n += 1 }; t += 0.08 }
-    let nx = page(k), long = cur + nx
+    let nx = page(), long = cur + nx
     for o in [6, 14, 22, 28] { if f.feed(Array(long[o..<(o + r)]).flatMap { $0 }, at: t) { n += 1 }; t += 0.08 }
     cur = nx
   }
   ok((9...10).contains(n), "划 10 下数出来差不多", "\(n)")
   var g = FlipCounter(), m = 0
-  for k in 0..<30 { if g.feed(page(k).flatMap { $0 }, at: Double(k) * 0.4) { m += 1 } }
+  for k in 0..<30 { if g.feed(page().flatMap { $0 }, at: Double(k) * 0.4) { m += 1 } }
   ok(m <= 1, "视频自己切镜头不算划", "\(m)")
 }
 
@@ -249,6 +255,11 @@ do {
   ok(P.next(home, rain) == .ride(shot: "trip_now_tired", from: 0, to: 1, seconds: P.ride), "从小屋推窗过去")
   ok(P.lamp(0, 0.02, ready: false) == 0, "小屋没备好，光球停在湖上等")
   ok(abs(P.lamp(0, 0.028, ready: true) - 0.01) < 1e-9 && P.lamp(0.5, 3, ready: true) < 0.52 && P.lamp(0.999, 0.05, ready: true) == 1, "光球飞进屋：卡一下不跳，到头就停")
+  var w = P.Patience(), t = 0.0
+  while t < 11.9 { ok(!w.wait(t), "没到 12 秒先等着", "\(t)"); t += 0.1 }
+  ok(!w.wait(t + 300) && w.sum < 12, "切走 5 分钟再回来，那 5 分钟不算在等")
+  ok({ var n = 0; while n < 20 { n += 1; if w.wait(t + 300 + Double(n) * 0.1) { return true } }; return false }(), "真的等满 12 秒才放弃")
+  w.reset(); ok(!w.wait(0) && w.sum == 0, "备好了就从头数")
   ok(P.lampNeeds.count == 4 && P.lampNeeds.first == .fx("lamp_in"), "开头那段先备着色器，再备三张湖")
   ok(P.next(book, lamp) == .ride(shot: P.page, from: 0, to: 1, seconds: 2.7), "书和纸之间正着走")
   ok(P.next(lamp, book) == .ride(shot: P.page, from: 1, to: 0, seconds: 2.7), "倒着走")
@@ -271,6 +282,88 @@ do {
   ok(P.scale(pixels: 1_000_000, quality: 1) == 1, "小屏画满")
   ok(abs(P.scale(pixels: 6_400_000, quality: 1) - 0.5) < 1e-9, "大屏约 160 万像素")
   ok(P.scale(pixels: 6_400_000, quality: 0.3) == 0.4, "最小 0.4")
+}
+// ---------------- 镜头真的走一遍：备图快、备图慢、图坏了、切走再回来 ----------------
+MainActor.assumeIsolated {
+  /// 一帧一帧走。have：现在备好了哪些；draws：画面什么时候开始出得来
+  final class Trip {
+    let cam: RoadCamera
+    var have = Set<TripPath.Res>(), all = false
+    var near = [TripPath.Spot](), landed = [TripPath.Spot](), t = 100.0
+    /// 从小屋去一条路；page：在那条路的地方，推到纸上
+    @MainActor init(_ road: String, still: Bool = false, page: Bool = false) {
+      cam = RoadCamera(at: .place(page ? road : "now"), fast: false, still: still, lamp: !page)
+      cam.ready = { [unowned self] l in self.all || l.allSatisfy { self.have.contains($0) } }
+      cam.poke = { [weak self] in DispatchQueue.main.async { if let self { self.cam.step(self.t, 0) } } } // 真的画面也是这样接的（TripCanvas.sync）
+      cam.near = { [unowned self] in self.near.append($0) }
+      cam.landed = { [unowned self] in self.landed.append($0) }
+      cam.head(page ? .paper(road) : .place(road), close: false, then: [])
+    }
+    @MainActor func run(_ seconds: Double, dt: Double = 1.0 / 60) {
+      let end = t + seconds
+      while t < end { t += dt; cam.step(t, min(0.05, dt)) }
+      RunLoop.main.run(until: Date().addingTimeInterval(0.02)) // 「快到了」「到了」是排队说的
+    }
+  }
+  let rain = TripPath.Spot.place("tired"), home = TripPath.Spot.place("now")
+  var a = Trip("tired")
+  a.all = true
+  a.run(1)
+  ok(a.cam.intro == 0 && a.cam.at == home, "光球还没画出来，先不动身")
+  a.cam.lit = a.t
+  a.run(0.3)
+  ok(a.cam.intro == 0, "亮起来以后先看清光球")
+  a.run(1.5)
+  ok(a.cam.intro > 0.3 && a.cam.intro < 1 && a.cam.move == nil, "光球在飞，镜头还没出发", "\(a.cam.intro)")
+  a.run(2)
+  ok(a.cam.intro == 1 && a.cam.move == TripPath.next(home, rain) && a.near.isEmpty, "光球进了窗，镜头接着推过去")
+  a.run(4)
+  ok(a.cam.at == rain && a.near == [rain] && a.landed == [rain], "到了，只说一次", "\(a.near) \(a.landed)")
+
+  a = Trip("bored")
+  a.have = Set(TripPath.lampNeeds); a.cam.lit = a.t
+  a.run(5)
+  ok(a.cam.intro == 0 && !a.cam.failed, "小屋没备好，光球在湖上等")
+  a.run(120, dt: 120)
+  ok(!a.cam.failed, "等的时候切走两分钟再回来，接着等")
+  a.all = true
+  a.run(9)
+  ok(a.cam.at == .place("bored") && !a.cam.failed && a.near == [.place("bored")], "备好了照样走到")
+
+  a = Trip("avoid")
+  a.have = Set(TripPath.lampNeeds); a.cam.lit = a.t
+  a.run(13)
+  ok(a.cam.failed && a.cam.intro == 1 && a.cam.at == .place("avoid") && a.near == [.place("avoid")], "一直备不好：换成静止的照片，字照样出来")
+
+  a = Trip("tired")
+  a.have = Set(TripPath.needs(from: home, to: rain))
+  a.run(1)
+  a.cam.skipLamp()
+  ok(!a.cam.wanted.contains(.fx(TripPath.lampFx)), "湖的图坏了：不再等它")
+  a.run(5)
+  ok(a.cam.at == rain && !a.cam.failed && a.near == [rain], "直接从小屋出发")
+
+  a = Trip("tired", still: true)
+  a.all = true
+  a.run(0.1)
+  ok(a.cam.intro == 1 && a.cam.at == rain && a.landed == [rain], "关了动画：不飞，直接到")
+
+  // 读书页、写字页的字要等「到了」才出来：关了动画、一秒才画一次，也一定要说
+  for road in ["bored", "avoid"] {
+    let page = TripPath.Spot.paper(road)
+    for still in [true, false] {
+      a = Trip(road, still: still, page: true)
+      a.have = Set(TripPath.needs(.place(road)))
+      a.run(3, dt: still ? 1 : 1.0 / 60)
+      ok(a.landed.isEmpty && !a.cam.failed, "纸还没备好，字先不出", "\(road) \(still)")
+      a.have = Set(TripPath.needs(from: .place(road), to: page))
+      a.cam.step(a.t, 0); a.run(still ? 0.01 : 3)
+      ok(a.landed == [page] && a.cam.at == page && !a.cam.failed, "纸备好了，字马上出来", "\(road) \(still) \(a.landed)")
+      a = Trip(road, still: still, page: true)
+      a.run(7, dt: still ? 1 : 1.0 / 60)
+      ok(a.landed == [page] && a.cam.failed, "纸一直备不好：5 秒后换成白纸，字照样出来", "\(road) \(still) \(a.landed)")
+    }
+  }
 }
 
 print(bad == 0 ? "✅ \(total) 项全过" : "\(bad)/\(total) 项没过")

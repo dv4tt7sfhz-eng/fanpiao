@@ -349,6 +349,7 @@ enum Asset {
 enum Book {
   private static var built: [(String, String)]?
   private static var mine = false
+  private static var ver = 0 // 换了一本书就加一
   private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("benwo/book.txt")
 
   static func put(_ text: String, _ title: String) {
@@ -356,6 +357,18 @@ enum Book {
     RoadStore.me.setOpt("book", title)
     RoadStore.me.setOpt("at_book", "0")
     built = nil
+    ver += 1
+  }
+
+  /// 自己放的书可能有几百万字，切成页要好几秒。换路页一出来就在后台先切，读的时候才不会卡住
+  static func warm() {
+    if built != nil { return }
+    let n = RoadStore.me.opt("book"), f = file, v = ver
+    DispatchQueue.global(qos: .userInitiated).async {
+      guard let s = try? String(contentsOf: f, encoding: .utf8), s.count > 50 else { return }
+      let l = split(s).map { (n.isEmpty ? "我的书" : n, $0) }
+      DispatchQueue.main.async { if built == nil && ver == v { mine = true; built = l } }
+    }
   }
 
   static func decode(_ b: Data) -> String {

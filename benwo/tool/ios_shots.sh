@@ -27,7 +27,9 @@ for n in $LIST; do
   perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl launch "$DEV" $ID -bwShot "$n" >/dev/null || echo "没打开：$n"
   # Intel 机器慢，多等一会儿
   W=$([ "$(uname -m)" = arm64 ] && echo 0 || echo 14)
-  sleep $((W + $([ "$n" = warmup ] && echo 40 || ([ "$n" = breathe ] && echo 8 || echo 11))))
+  # self-bored 要等四张大图和最大的那段着色器都备好，纸画出来字才出现，虚拟机慢，多等一会儿
+  case "$n" in warmup) S=40;; breathe) S=8;; self-bored) S=22;; *) S=11;; esac
+  sleep $((W + S))
   xcrun simctl io "$DEV" screenshot "shots/$n.png" >/dev/null 2>&1
 done
 xcrun simctl spawn "$DEV" log show --last 12m --style compact --predicate 'process == "Runner"' 2>/dev/null | grep -iE "fatal|crash|precondition|uncaught" | tail -40 > shots/log.txt || true

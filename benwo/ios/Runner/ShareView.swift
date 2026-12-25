@@ -18,25 +18,14 @@ struct ShareView: View {
   private var today: [Segment] { let d = Roads.dayStart(Roads.nowMs()); return s.segments.filter { $0.end > d }.reversed() }
 
   var body: some View {
-    ZStack(alignment: .top) {
-      Ink.dark.ignoresSafeArea()
-      GeometryReader { g in SceneView(name: "brain", fade: [0.12, 0.96, 1, 1]).frame(height: g.size.height * 0.62) }.ignoresSafeArea().accessibilityHidden(true)
-      ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: 14) {
-          head
-          if !notify { warn } else if s.on || s.startedAt > 0 { tryNote }
-          if !today.isEmpty { sum }
-          list
-          rules
-          check
-        }.padding(.horizontal, 20).padding(.top, 150).padding(.bottom, 40)
-      }
-      HStack {
-        Button(action: close) { Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ink).frame(width: 44, height: 44) }.glassPill().accessibilityLabel("关上")
-        Spacer()
-      }.padding(.horizontal, 20).padding(.top, 8)
+    LakePage(close: close) {
+      head
+      if !notify { warn } else if s.on || s.startedAt > 0 { tryNote }
+      if !today.isEmpty { sum }
+      list
+      rules
+      check
     }
-    .preferredColorScheme(.dark)
     .onAppear { load() }
     .onReceive(tick) { _ in load() }
     .alert(item: $ask) { a in
@@ -60,26 +49,25 @@ struct ShareView: View {
   private var head: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 10) {
-        Circle().fill(s.on ? Color(red: 1, green: 0.27, blue: 0.23) : Ink.line).frame(width: 10, height: 10)
-        Text(s.on ? "正在看" : "没有在看").font(.system(size: 15, weight: .medium)).foregroundStyle(Ink.dim)
+        Circle().fill(s.on ? Ink.silver : .clear).overlay(Circle().strokeBorder(Ink.silver.opacity(0.6), lineWidth: 1)).frame(width: 10, height: 10)
+        Text(s.on ? "正在看" : "没有在看").zi(15, .medium).foregroundStyle(Ink.dim)
       }
-      Text(s.on ? (s.segments.last.map { "\($0.label)" } ?? "刚开始") : "让本我看懂你在刷什么").font(.system(size: 32, weight: .bold)).foregroundStyle(Ink.ink)
+      Text(s.on ? (s.segments.last.map { "\($0.label)" } ?? "刚开始") : "让本我看懂你在刷什么").zi(32, .bold).foregroundStyle(Ink.ink).shadow(color: .black.opacity(0.6), radius: 11).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
       Text(s.on ? "你可以去用别的 App 了。想停：点屏幕左上角的红点，或者回来点下面。" : "点下面的按钮，再点「开始直播」。名字叫直播，其实哪里都不会播：画面只在这台手机里看一眼就丢掉。")
-        .font(.system(size: 15)).foregroundStyle(Ink.dim).lineSpacing(5)
-      if !s.on && !s.endedBy.isEmpty { Text("上次：\(s.endedBy)").font(.system(size: 13)).foregroundStyle(Ink.dim.opacity(0.7)) }
-      ZStack {
-        Text(s.on ? "停止共享" : "开始共享屏幕").font(.system(size: 18, weight: .semibold)).foregroundStyle(s.on ? Ink.ink : Color(red: 0.05, green: 0.06, blue: 0.07))
-          .frame(maxWidth: .infinity, minHeight: 60)
-          .background { if s.on { Capsule().fill(Ink.card).overlay(Capsule().strokeBorder(Ink.line)) } else { Slab(stuff: .steel) } }
-        // 真正能按的是系统的按钮，透明地盖在上面：苹果规定必须由你自己点
-        Picker().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel(s.on ? "停止共享" : "开始共享屏幕")
-      }.padding(.top, 8)
+        .zi(15).foregroundStyle(Ink.dim).lineSpacing(5)
+      if !s.on && !s.endedBy.isEmpty { Text("上次：\(s.endedBy)").zi(13).foregroundStyle(Ink.dim.opacity(0.7)) }
+      // 真正能按的是系统的按钮，透明地盖在上面：苹果规定必须由你自己点
+      Text(s.on ? "停止共享" : "开始共享屏幕").zi(18, .semibold).foregroundStyle(s.on ? Ink.ink : Color(red: 0.05, green: 0.06, blue: 0.07))
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .background(Slab(stuff: s.on ? .pill : .steel)).accessibilityHidden(true)
+        .overlay { Picker(name: s.on ? "停止共享" : "开始共享屏幕") }
+        .padding(.top, 8)
     }.padding(.top, 8)
   }
 
   private var warn: some View {
     card {
-      Text("通知没打开，它看到了也没法提醒你。").font(.system(size: 15)).foregroundStyle(Ink.ink)
+      Text("通知没打开，它看到了也没法提醒你。").zi(15).foregroundStyle(Ink.ink)
       GlassPill(title: "去打开通知", height: 44) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
     }
   }
@@ -89,7 +77,7 @@ struct ShareView: View {
   private var tryNote: some View {
     card {
       Text(tried ? "3 秒后来一条提醒。没看到的话：打开手机的「设置」→「通知」→「屏幕共享」，把「允许通知」打开。" : "共享的时候，iPhone 可能会把通知藏起来。试一条，看看出不出得来。")
-        .font(.system(size: 15)).foregroundStyle(Ink.ink).lineSpacing(5)
+        .zi(15).foregroundStyle(Ink.ink).lineSpacing(5)
       GlassPill(title: tried ? "再试一条" : "试一条提醒", height: 44) { tried = true; Notes.test() }
     }
   }
@@ -100,30 +88,30 @@ struct ShareView: View {
     let g = Dictionary(grouping: today, by: \.cat).map { (k: $0.key, ms: $0.value.reduce(0) { $0 + $1.ms }) }.filter { $0.ms > 0 }.sorted { $0.ms > $1.ms }
     let all = max(1, g.reduce(0) { $0 + $1.ms })
     return card {
-      Text("今天").font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.dim)
+      Text("今天").zi(13, .medium).foregroundStyle(Ink.dim)
       GeometryReader { r in
         HStack(spacing: 2) { ForEach(g, id: \.k) { x in Self.color(x.k).frame(width: max(2, (r.size.width - CGFloat(g.count * 2)) * CGFloat(x.ms) / CGFloat(all))) } }
-      }.frame(height: 12).clipShape(Capsule())
+      }.frame(height: 12).background(Color.black.opacity(0.4)).clipShape(Capsule()).accessibilityHidden(true)
       ForEach(g.prefix(5), id: \.k) { x in
         HStack { Circle().fill(Self.color(x.k)).frame(width: 9, height: 9); Text(Reader.catNames[x.k] ?? x.k); Spacer(); Text(Self.span(x.ms)).monospacedDigit().foregroundStyle(Ink.dim) }
-          .font(.system(size: 15)).foregroundStyle(Ink.ink)
+          .zi(15).foregroundStyle(Ink.ink).accessibilityElement(children: .combine)
       }
       let f = today.reduce(0) { $0 + $1.flips }
-      if f > 0 { Text("一共划了 \(f) 下。").font(.system(size: 14)).foregroundStyle(Ink.dim) }
+      if f > 0 { Text("一共划了 \(f) 下。").zi(14).foregroundStyle(Ink.dim) }
     }
   }
 
-  /// 深浅不一的银蓝：越亮越有用，越暗越像在刷
+  /// 深浅不一的银灰：越亮越有用，越暗越像在刷
   static func color(_ c: String) -> Color {
     switch c {
-    case "study", "reading": Color(red: 0.93, green: 0.97, blue: 1.0)
-    case "chat": Color(red: 0.66, green: 0.78, blue: 0.87)
-    case "video": Color(red: 0.50, green: 0.62, blue: 0.72)
-    case "feed": Color(red: 0.42, green: 0.52, blue: 0.61)
-    case "shortvideo": Color(red: 0.34, green: 0.43, blue: 0.52)
-    case "game": Color(red: 0.28, green: 0.35, blue: 0.43)
-    case "adult": Color(red: 0.55, green: 0.30, blue: 0.30)
-    default: Color(red: 0.45, green: 0.48, blue: 0.52)
+    case "study", "reading": Color(white: 0.95)
+    case "chat": Color(white: 0.80)
+    case "video": Color(white: 0.62)
+    case "feed": Color(white: 0.52)
+    case "shortvideo": Color(white: 0.43)
+    case "game": Color(white: 0.36)
+    case "adult": Color(white: 0.29)
+    default: Color(white: 0.71)
     }
   }
   static func span(_ ms: Int64) -> String { let m = Int((ms + 30_000) / 60_000); return m < 1 ? "不到 1 分钟" : (m < 60 ? "\(m) 分钟" : "\(m / 60) 小时 \(m % 60) 分") }
@@ -131,28 +119,34 @@ struct ShareView: View {
   private var list: some View {
     card {
       HStack {
-        Text("它看到了什么").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ink)
+        Text("它看到了什么").zi(17, .semibold).foregroundStyle(Ink.ink)
         Spacer()
-        if !today.isEmpty { Button("删掉今天的") { ask = .today }.font(.system(size: 14)).foregroundStyle(Ink.ice) }
+        if !today.isEmpty { Button("删掉今天的") { ask = .today }.zi(14).foregroundStyle(Ink.silver) }
       }
-      if today.isEmpty { Text("还没有。开始共享以后，这里会一条条列出来，每条都能删。").font(.system(size: 15)).foregroundStyle(Ink.dim).lineSpacing(5) }
-      ForEach(today.prefix(60)) { x in
-        HStack(alignment: .top, spacing: 12) {
-          Text(Self.clock(x.id)).font(.system(size: 13)).monospacedDigit().foregroundStyle(Ink.dim).padding(.top, 2)
-          VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-              Circle().fill(Self.color(x.cat)).frame(width: 8, height: 8)
-              Text(x.label).font(.system(size: 16, weight: .medium)).foregroundStyle(Ink.ink)
-              Text(Self.span(x.ms)).font(.system(size: 13)).foregroundStyle(Ink.dim)
-            }
-            let t = x.topics.sorted { $0.value > $1.value }.prefix(3).map(\.key)
-            if !t.isEmpty || x.flips > 0 { Text((t + (x.flips > 0 ? ["划了 \(x.flips) 下"] : [])).joined(separator: " · ")).font(.system(size: 13)).foregroundStyle(Ink.dim) }
-            if let l = x.titles.last { Text(l).font(.system(size: 13)).foregroundStyle(Ink.dim.opacity(0.75)).lineLimit(1) }
+      if today.isEmpty { Text("还没有。开始共享以后，这里会一条条列出来，每条都能删。").zi(15).foregroundStyle(Ink.dim).lineSpacing(5) }
+      ForEach(today.prefix(60)) { x in seen(x) }
+    }
+  }
+
+  /// 看到的一条：几点、哪个 App、多久、大概什么内容，右边能删
+  private func seen(_ x: Segment) -> some View {
+    let t = x.topics.sorted { $0.value > $1.value }.prefix(3).map(\.key) + (x.flips > 0 ? ["划了 \(x.flips) 下"] : [])
+    return HStack(alignment: .top, spacing: 12) {
+      HStack(alignment: .top, spacing: 12) {
+        Text(Self.clock(x.id)).zi(13).monospacedDigit().foregroundStyle(Ink.dim).padding(.top, 2)
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(spacing: 6) {
+            Circle().fill(Self.color(x.cat)).frame(width: 8, height: 8)
+            Text(x.label).zi(16, .medium).foregroundStyle(Ink.ink)
+            Text(Self.span(x.ms)).zi(13).foregroundStyle(Ink.dim)
           }
-          Spacer(minLength: 0)
-          Button { ask = .one(x) } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.dim).frame(width: 32, height: 32) }.accessibilityLabel("删掉这一条")
+          if !t.isEmpty { Text(t.joined(separator: " · ")).zi(13).foregroundStyle(Ink.dim) }
+          if let l = x.titles.last { Text(l).zi(13).foregroundStyle(Ink.dim.opacity(0.75)).lineLimit(1) }
         }
-      }
+      }.accessibilityElement(children: .combine)
+      Spacer(minLength: 0)
+      Button { ask = .one(x) } label: { Image(systemName: "xmark").zi(12, .semibold).foregroundStyle(Ink.dim).frame(width: 44, height: 44).contentShape(Rectangle()) }
+        .padding(.top, -10).padding(.trailing, -12).accessibilityLabel("删掉\(x.label)这一条")
     }
   }
 
@@ -163,21 +157,21 @@ struct ShareView: View {
 
   private var rules: some View {
     card {
-      Text("它怎么看").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ink)
+      Text("它怎么看").zi(17, .semibold).foregroundStyle(Ink.ink)
       row("eye", "每 20 秒左右看一眼，认出上面的字，图马上丢掉。不录像，不录音。")
       row("text.alignleft", "留下的只有：哪个 App、哪一类、大概什么内容、一句标题、划了几下。")
       row("bubble.left", "聊天只记「聊天」两个字，聊了什么不留。")
       row("lock", "付款、密码、验证码的页面整页不记。万一认错了，在上面删。")
       row("iphone", "全部在这台手机里，不上传，7 天后自动删。")
       Divider().overlay(Ink.line)
-      Toggle(isOn: $nudge) { VStack(alignment: .leading, spacing: 3) { Text("伸手时提醒我").foregroundStyle(Ink.ink); Text("头 3 天只看不提醒").font(.system(size: 13)).foregroundStyle(Ink.dim) } }
-        .tint(Color(red: 0.62, green: 0.74, blue: 0.82)).onChange(of: nudge) { v in RoadStore.me.editSide { $0.nudge = v } }
-      Button("删掉全部看过的记录") { ask = .all }.font(.system(size: 15)).foregroundStyle(Color(red: 1, green: 0.54, blue: 0.48)).padding(.top, 4)
+      Toggle(isOn: $nudge) { VStack(alignment: .leading, spacing: 3) { Text("伸手时提醒我").foregroundStyle(Ink.ink); Text("头 3 天只看不提醒").zi(13).foregroundStyle(Ink.dim) } }
+        .tint(Color(white: 0.55)).onChange(of: nudge) { v in RoadStore.me.editSide { $0.nudge = v } }
+      Button("删掉全部看过的记录") { ask = .all }.zi(15).foregroundStyle(Color(red: 1, green: 0.54, blue: 0.48)).padding(.top, 4)
     }
   }
 
   private func row(_ i: String, _ t: String) -> some View {
-    HStack(alignment: .top, spacing: 12) { Image(systemName: i).font(.system(size: 15)).foregroundStyle(Ink.ice).frame(width: 22); Text(t).font(.system(size: 15)).foregroundStyle(Ink.ink.opacity(0.9)).lineSpacing(4) }
+    HStack(alignment: .top, spacing: 12) { Image(systemName: i).zi(15).foregroundStyle(Ink.silver).frame(width: 22); Text(t).zi(15).foregroundStyle(Ink.ink.opacity(0.9)).lineSpacing(4) }
   }
 
   // ---------------- 体检 ----------------
@@ -196,22 +190,22 @@ struct ShareView: View {
   private var check: some View {
     card {
       Button { withAnimation { checkup.toggle() } } label: {
-        HStack { Text("体检").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ink); Spacer(); Image(systemName: checkup ? "chevron.up" : "chevron.down").foregroundStyle(Ink.dim) }.contentShape(Rectangle())
-      }
+        HStack { Text("体检").zi(17, .semibold).foregroundStyle(Ink.ink); Spacer(); Image(systemName: checkup ? "chevron.up" : "chevron.down").foregroundStyle(Ink.dim) }.frame(minHeight: 32).contentShape(Rectangle())
+      }.accessibilityLabel(checkup ? "体检，收起" : "体检，展开")
       if checkup {
-        Text(report).font(.system(size: 13)).foregroundStyle(Ink.dim).lineSpacing(5)
+        Text(report).zi(13).foregroundStyle(Ink.dim).lineSpacing(5)
         if s.lite {
-          Text("现在用的是省内存的认法：能认出是哪个 App、划了几下，认不出内容。").font(.system(size: 13)).foregroundStyle(Ink.ink).lineSpacing(4)
-          GlassPill(title: "下次开始时，再试一次识字", height: 44) { RoadStore.me.editSide { $0.retryRead = Roads.nowMs() } }
+          Text("现在用的是省内存的认法：能认出是哪个 App、划了几下，认不出内容。").zi(13).foregroundStyle(Ink.ink).lineSpacing(4)
+          GlassPill(title: "下次再试认字", height: 44) { RoadStore.me.editSide { $0.retryRead = Roads.nowMs() } }
         }
-        GlassPill(title: copied ? "复制好了" : "复制，发给 Claude 看", height: 44) { UIPasteboard.general.string = report; copied = true }
+        GlassPill(title: copied ? "复制好了" : "复制体检结果", height: 44) { UIPasteboard.general.string = report; copied = true }
       }
     }
   }
 
   private func card<V: View>(@ViewBuilder _ v: () -> V) -> some View {
     VStack(alignment: .leading, spacing: 12) { v() }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-      .background(DarkMetal())
+      .background(Slab(stuff: .plate))
   }
 
   /// 系统的「开始直播」按钮。自签工具会改包名，所以扩展的名字现场去找
@@ -220,18 +214,21 @@ struct ShareView: View {
       guard let d = Bundle.main.builtInPlugInsURL, let l = try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil) else { return nil }
       return l.compactMap { Bundle(url: $0) }.first { ($0.object(forInfoDictionaryKey: "NSExtension") as? [String: Any])?["NSExtensionPointIdentifier"] as? String == "com.apple.broadcast-services-upload" }?.bundleIdentifier
     }()
-    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
+    /// 旁白念的名字：要写在里面那个小按钮上，不然念的是系统自己的
+    let name: String
+    func makeUIView(context: Context) -> Wide {
       let v = Wide(frame: .init(x: 0, y: 0, width: 300, height: 60))
       v.preferredExtension = Self.id
       v.showsMicrophoneButton = false
       return v
     }
-    func updateUIView(_ v: RPSystemBroadcastPickerView, context: Context) {}
+    func updateUIView(_ v: Wide, context: Context) { v.name = name; v.setNeedsLayout() }
     /// 里面那个小按钮撑满整块，图标藏起来
     final class Wide: RPSystemBroadcastPickerView {
+      var name = ""
       override func layoutSubviews() {
         super.layoutSubviews()
-        for case let b as UIButton in subviews { b.frame = bounds; b.setImage(nil, for: .normal); b.imageView?.isHidden = true; b.tintColor = .clear }
+        for case let b as UIButton in subviews { b.frame = bounds; b.setImage(nil, for: .normal); b.imageView?.isHidden = true; b.tintColor = .clear; b.accessibilityLabel = name }
       }
     }
   }
@@ -250,27 +247,47 @@ struct ShortcutView: View {
     return l
   }
   var body: some View {
-    ZStack(alignment: .top) {
-      Ink.dark.ignoresSafeArea()
-      GeometryReader { g in SceneView(name: "guard", fade: [0.10, 0.92, 1, 1]).frame(height: g.size.height * 0.60) }.ignoresSafeArea().accessibilityHidden(true)
-      ScrollView(showsIndicators: false) {
-        VStack(alignment: .leading, spacing: 16) {
-          Text("点开抖音时，先到这里").font(.system(size: 30, weight: .bold)).foregroundStyle(Ink.ink)
-          Text("苹果不让 App 自己盖到别的 App 上面，但是允许你自己设一条自动化。只要设一次，每个 App 大约一分钟。").font(.system(size: 15)).foregroundStyle(Ink.dim).lineSpacing(5)
-          ForEach(Array(steps.enumerated()), id: \.0) { i, t in
-            HStack(alignment: .top, spacing: 14) {
-              Text("\(i + 1)").font(.system(size: 15, weight: .bold)).foregroundStyle(Color(red: 0.05, green: 0.06, blue: 0.07)).frame(width: 28, height: 28).background(Ink.ice, in: Circle())
-              Text(t).font(.system(size: 16)).foregroundStyle(Ink.ink).lineSpacing(5)
-            }
-          }
-          SilverButton(title: "打开「快捷指令」") { if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) } }.padding(.top, 8)
-          Text("「还是进去」以后 10 分钟里再点开，它不会再出来。").font(.system(size: 13)).foregroundStyle(Ink.dim)
-        }.padding(.horizontal, 24).padding(.top, 190).padding(.bottom, 40)
+    LakePage(close: close) {
+      Text("点开抖音时，先到这里").zi(30, .bold).foregroundStyle(Ink.ink).shadow(color: .black.opacity(0.6), radius: 11).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+      Text("苹果不让 App 自己盖到别的 App 上面，但是允许你自己设一条自动化。只要设一次，每个 App 大约一分钟。").zi(15).foregroundStyle(Ink.dim).lineSpacing(5).padding(.bottom, 6)
+      VStack(alignment: .leading, spacing: 18) {
+        ForEach(Array(steps.enumerated()), id: \.0) { i, t in
+          HStack(alignment: .top, spacing: 14) {
+            Text("\(i + 1)").zi(15, .bold).minimumScaleFactor(0.5).foregroundStyle(Color(red: 0.05, green: 0.06, blue: 0.07)).frame(width: 28, height: 28).background(Slab(stuff: .steel))
+            Text(t).zi(16).foregroundStyle(Ink.ink).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+          }.accessibilityElement(children: .combine)
+        }
+      }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Slab(stuff: .plate))
+      SilverButton(title: "打开「快捷指令」") { if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) } }.padding(.top, 8)
+      Text("「还是进去」以后 10 分钟里再点开，它不会再出来。").zi(13).foregroundStyle(Ink.dim)
+    }
+  }
+}
+
+/// 说明页的架子：上面是湖和光球，下面一张张金属卡片，跟着一起滚。平板上中间一栏
+struct LakePage<V: View>: View {
+  let close: () -> Void
+  @ViewBuilder let content: () -> V
+  var body: some View {
+    GeometryReader { g in
+      ZStack(alignment: .top) {
+        Ink.night.ignoresSafeArea()
+        ScrollView(showsIndicators: false) {
+          VStack(alignment: .leading, spacing: 14) { content() }
+            .padding(.horizontal, 20).padding(.top, 124).padding(.bottom, 40)
+            .frame(maxWidth: 660)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .top) { Lake(width: g.size.width, top: g.safeAreaInsets.top).offset(y: -g.safeAreaInsets.top) }
+        }
+        HStack {
+          Button(action: close) { Image(systemName: "chevron.down").zi(17, .semibold).foregroundStyle(Ink.ink).minimumScaleFactor(0.5).frame(width: 46, height: 46).glassPill().contentShape(Circle()) }
+            .buttonStyle(PressStyle()).accessibilityLabel("关上")
+          Spacer()
+        }.padding(.horizontal, 20).padding(.top, 8)
       }
-      HStack {
-        Button(action: close) { Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ink).frame(width: 44, height: 44) }.glassPill().accessibilityLabel("关上")
-        Spacer()
-      }.padding(.horizontal, 20).padding(.top, 8)
-    }.preferredColorScheme(.dark)
+    }
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    .preferredColorScheme(.dark)
+    .accessibilityAction(.escape) { close() }
   }
 }
