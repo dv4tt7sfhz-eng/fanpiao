@@ -62,6 +62,10 @@ android {
         release {
             // 有 key.properties 就用正式签名，没有就用调试签名（只能自己测试用）
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // 不压缩代码：压缩会把 WorkManager 数据库的构造方法删掉，正式版一打开就崩（2.0.0 到 3.0.1 都是这样）；
+            // 本地大脑的库从 C++ 按名字找类，改了名字也会出错。大几 MB，换来稳
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

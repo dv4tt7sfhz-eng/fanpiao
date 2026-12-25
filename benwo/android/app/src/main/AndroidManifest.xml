@@ -39,6 +39,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- 大模型库顺带进来的 WorkManager，本我用不到，不让它跟着启动 -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data android:name="androidx.work.WorkManagerInitializer" android:value="androidx.startup" tools:node="remove"/>
+        </provider>
         <!-- 本我守护：无障碍服务 -->
         <service
             android:name=".GuardService"
