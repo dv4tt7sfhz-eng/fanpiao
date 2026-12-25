@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import 'lamp.dart';
+import 'page.dart';
 import 'scene_page.dart';
 import 'tokens.dart';
 
@@ -78,11 +79,13 @@ class _StagePageState extends State<StagePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Roomy(builder: _page);
+
+  Widget _page(BuildContext context) {
     final t = Bw.of(context), size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
     final can = ModalRoute.of(context)?.canPop ?? false;
     // 和 Lamp.aim 里 run 的位置一样
-    final y = size.height * 0.34, r = math.min(size.width * 0.34, size.height * 0.19), side = math.max(R.page + 4, (size.width - 520) / 2);
+    final y = size.height * 0.34, r = math.min(size.width * 0.34, size.height * 0.19), side = math.max(R.page + 4, (size.width - (isTablet(context) ? 600 : 520)) / 2);
     Lamp.me.calm = widget.calm;
     return LampSpot(
       Spot.run,

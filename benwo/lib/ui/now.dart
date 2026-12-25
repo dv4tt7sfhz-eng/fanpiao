@@ -106,7 +106,7 @@ class WatchPageState extends State<WatchPage> with WidgetsBindingObserver {
         if (off)
           gap(Glass(
             child: Row(children: [
-              Expanded(child: Text('守护没有打开，它不会出现。', style: Tx.callout.copyWith(color: t.ink))),
+              Expanded(child: Text('打开守护，换路页才会出现。', style: Tx.callout.copyWith(color: t.ink))),
               const SizedBox(width: 12),
               PrimaryButton('去打开', expand: false, height: 44, onPressed: () => Guard.open('accessibility')),
             ]),
@@ -157,7 +157,7 @@ class WatchPageState extends State<WatchPage> with WidgetsBindingObserver {
               ]),
             ),
             const SizedBox(width: 10),
-            on ? Icon(CupertinoIcons.chevron_right, size: 18, color: t.ink3) : PrimaryButton('打开', expand: false, height: 40, onPressed: () => Guard.open('share')),
+            on ? Icon(CupertinoIcons.chevron_right, size: 18, color: t.ink3) : PrimaryButton('打开', expand: false, height: 44, onPressed: () => Guard.open('share')),
           ]),
         ),
       ),
@@ -281,7 +281,7 @@ class _CalmSheetState extends State<CalmSheet> {
         label('哪天'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < 7; i++)
-            Pick(label: Text(dayWord(DateTime(now.year, now.month, now.day + i), now)), selected: day == i, onSelected: (_) => setState(() => day = i)),
+            Pick(height: 44, label: Text(dayWord(DateTime(now.year, now.month, now.day + i), now)), selected: day == i, onSelected: (_) => setState(() => day = i)),
         ]),
         label('几点开始'),
         GlassButton('${pad2(time.hour)}:${pad2(time.minute)}', expand: false, icon: CupertinoIcons.clock, onPressed: () async {
@@ -291,7 +291,7 @@ class _CalmSheetState extends State<CalmSheet> {
         label('多久'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final m in const [30, 60, 120])
-            Pick(label: Text(m < 60 ? '$m 分钟' : '${m ~/ 60} 小时'), selected: minutes == m, onSelected: (_) => setState(() => minutes = m)),
+            Pick(height: 44, label: Text(m < 60 ? '$m 分钟' : '${m ~/ 60} 小时'), selected: minutes == m, onSelected: (_) => setState(() => minutes = m)),
         ]),
         const SizedBox(height: 16),
         Text('至少提前 1 小时。一天一段。', style: Tx.footnote.copyWith(color: t.ink2)),

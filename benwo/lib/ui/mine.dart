@@ -117,6 +117,11 @@ class MinePageState extends State<MinePage> {
           leading: const Icon(CupertinoIcons.play_rectangle, color: kAccent, size: 22),
           title: '画面会动',
           subtitle: '关掉更省电',
+          onTap: () async {
+            final still = !SceneView.stillness.value;
+            SceneView.stillness.value = still;
+            (await SharedPreferences.getInstance()).setBool('sceneStill', still);
+          },
           trailing: ValueListenableBuilder(
             valueListenable: SceneView.stillness,
             builder: (_, still, _) => Flip(

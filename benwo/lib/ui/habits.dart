@@ -34,7 +34,7 @@ class HabitTile extends StatelessWidget {
               duration: M.fast,
               width: 32,
               height: 32,
-              margin: const EdgeInsets.symmetric(horizontal: 6),
+              margin: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: done ? kAccent : null,
@@ -51,7 +51,7 @@ class HabitTile extends StatelessWidget {
                 style: Tx.headline.copyWith(color: done ? c.ink3 : c.ink, decoration: done ? TextDecoration.lineThrough : null)),
             if (h.cue.isNotEmpty) Text(h.cue, style: Tx.footnote.copyWith(color: c.ink2)),
             if (!done && h.tiny.isNotEmpty) Text('最小版本：${h.tiny}', style: Tx.footnote.copyWith(color: c.ink2)),
-            if (warn) Text('昨天漏了，今天做一下最小版本就好。', style: Tx.footnote.copyWith(color: kAccent)),
+            if (warn) Text('今天做最小版本就好。', style: Tx.footnote.copyWith(color: kAccent)),
           ]),
         ),
       ]),
@@ -76,12 +76,10 @@ class HabitsPage extends StatelessWidget {
           children: [
             const Glass(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('养成习惯的 4 个窍门', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text('怎么养成习惯', style: TextStyle(fontWeight: FontWeight.w700)),
                 SizedBox(height: 6),
-                Text('1. 挂在一件你每天都会做的事后面：「吃完早饭后，我就背 10 个单词」。'),
-                Text('2. 准备一个最小版本：状态很差时，只做 1 个也算。'),
-                Text('3. 漏一天没关系，第二天接着做。'),
-                Text('4. 研究发现，平均要 66 天左右，一件事才会变成自动的。慢慢来。'),
+                Text('接在每天都做的事后面，先做最小的一点。'),
+                More('1. 「吃完早饭后，我就背 10 个单词」。\n2. 准备一个最小版本：状态差时，只做 1 个也算。\n3. 漏一天没关系，第二天接着做。\n4. 研究发现，平均 66 天左右，一件事才会变成自动的。'),
               ]),
             ),
             const SizedBox(height: 12),
@@ -93,7 +91,7 @@ class HabitsPage extends StatelessWidget {
               ),
               const SectionLabel('全部', top: 18),
             ],
-            if (list.isEmpty) const Glass(child: Center(child: Muted('还没有习惯。点下面添加一个。'))),
+            if (list.isEmpty) const Glass(child: Center(child: Muted('还没有习惯。点下面的「新习惯」。'))),
             ...list.map((h) => _card(context, h, t)),
           ],
         );
@@ -198,7 +196,7 @@ class _HabitEditPageState extends State<HabitEditPage> {
       bottom: PrimaryButton('保存', onPressed: _save),
       children: [
         if (widget.habit == null) ...[
-          const Muted('可以直接点一个例子，再改成你自己的：'),
+          const Hint('点一个例子，改成你自己的：'),
           const SizedBox(height: 8),
           Wrap(
               spacing: 8,
@@ -217,16 +215,16 @@ class _HabitEditPageState extends State<HabitEditPage> {
         TextField(controller: name, decoration: const InputDecoration(labelText: '习惯', hintText: '比如：背单词')),
         const SizedBox(height: 12),
         TextField(controller: cue, decoration: const InputDecoration(labelText: '在什么之后做', hintText: '比如：吃完早饭后')),
-        const Padding(padding: EdgeInsets.only(top: 4), child: Muted('挂在一件每天都会做的事后面，大脑就会自动想起来。')),
+        const Padding(padding: EdgeInsets.only(top: 4), child: Hint('选一件每天都做的事。')),
         const SizedBox(height: 12),
         TextField(controller: tiny, decoration: const InputDecoration(labelText: '最小版本', hintText: '比如：背 1 个单词')),
-        const Padding(padding: EdgeInsets.only(top: 4), child: Muted('状态很差的时候，做最小版本也算完成。保住「每天都做」比做多少更重要。')),
+        const Padding(padding: EdgeInsets.only(top: 4), child: Hint('状态差时做它，也算完成。')),
         const SectionLabel('哪几天做'),
         Wrap(
             spacing: 6, runSpacing: 8,
             children: List.generate(
                 7,
-                (i) => Pick(
+                (i) => Pick(height: 44, 
                     label: Text('周${dn[i]}'),
                     selected: days.contains(i + 1),
                     onSelected: (v) => setState(() => v ? days.add(i + 1) : (days.length > 1 ? days.remove(i + 1) : null))))),

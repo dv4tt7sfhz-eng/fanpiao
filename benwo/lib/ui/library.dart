@@ -159,7 +159,7 @@ class _RuleTipsPageState extends State<RuleTipsPage> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Glass(child: Muted('这条规则有 ${r.tips.length} 条依据。证据「强」的先出现，「弱」的标成「你可能不知道」，只当参考。')),
+          child: Glass(child: Muted('${r.tips.length} 条依据，证据强的在前。')),
         ),
       ],
     );
@@ -208,30 +208,29 @@ class _LibraryPageState extends State<LibraryPage> {
       children: [
         const Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Muted('每条都写了原理和做法。证据「强」= 很多研究都证实过；「中」= 有不错的研究支持；「弱」= 研究还不多，或者结论有争议，当作参考。'),
-            SizedBox(height: 4),
-            Muted('每一条都挂在一条锁机规则上：规则拦你的时候，会拿出它的依据给你看。点下面的「用在锁机规则」能看到那条规则。'),
+            Muted('每条有原理和做法，并标了证据强弱。'),
+            More('「强」：很多研究证实过。「中」：有不错的研究支持。「弱」：研究还少或有争议，当参考。\n每条都挂在一条锁机规则上，拦你时拿出来给你看。'),
           ]),
         ),
         const SizedBox(height: R.gap),
         TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: const InputDecoration(hintText: '搜索，比如：睡眠、拖延、背单词', prefixIcon: Icon(Icons.search))),
         const SizedBox(height: 8),
         SizedBox(
-          height: 40,
+          height: MediaQuery.textScalerOf(context).scale(15) * 1.25 + 26,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            Padding(padding: const EdgeInsets.only(right: 6), child: Pick(label: const Text('全部'), selected: cat.isEmpty, onSelected: (_) => setState(() => cat = ''))),
+            Padding(padding: const EdgeInsets.only(right: 6), child: Pick(height: 44, label: const Text('全部'), selected: cat.isEmpty, onSelected: (_) => setState(() => cat = ''))),
             ...cats.map((x) => Padding(
-                padding: const EdgeInsets.only(right: 6), child: Pick(label: Text(x), selected: cat == x, onSelected: (_) => setState(() => cat = cat == x ? '' : x)))),
+                padding: const EdgeInsets.only(right: 6), child: Pick(height: 44, label: Text(x), selected: cat == x, onSelected: (_) => setState(() => cat = cat == x ? '' : x)))),
           ]),
         ),
         const SizedBox(height: 4),
         Wrap(
             spacing: 6, runSpacing: 8,
             children: ['', '强', '中', '弱']
-                .map((e) => Pick(label: Text(e.isEmpty ? '证据都看' : '证据$e'), selected: ev == e, onSelected: (_) => setState(() => ev = e)))
+                .map((e) => Pick(height: 44, label: Text(e.isEmpty ? '证据都看' : '证据$e'), selected: ev == e, onSelected: (_) => setState(() => ev = e)))
                 .toList()),
         const SizedBox(height: 8),
-        Muted('共 ${list.length} 条'),
+        Hint(list.isEmpty && all.isNotEmpty ? '没找到。换个词试试。' : '共 ${list.length} 条'),
         const SizedBox(height: 8),
       ],
     );

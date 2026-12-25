@@ -63,7 +63,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
     });
   }
 
-  Widget _perm(String title, String desc, bool ok, VoidCallback onOpen) {
+  Widget _perm(String title, String desc, bool ok, VoidCallback onOpen, [String more = '']) {
     final c = Bw.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
@@ -78,6 +78,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
             Text(title, style: Tx.headline.copyWith(color: c.ink, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text(desc, style: Tx.footnote.copyWith(color: c.ink2)),
+            if (more.isNotEmpty) More(more),
           ]),
         ),
         if (!ok) TextButton(onPressed: onOpen, child: const Text('去打开')),
@@ -131,6 +132,10 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
         GroupRow(
           title: '开机自动启动',
           subtitle: '收在右下角的小图标里守着',
+          onTap: () async {
+            await Guard.autostart(st['autostart'] != true);
+            await refresh();
+          },
           trailing: Flip(
               value: st['autostart'] == true,
               onChanged: (v) async {
@@ -141,6 +146,11 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
         GroupRow(
           title: '成人内容',
           subtitle: '认出来就先收起来，带你去做 3 分钟冲动冲浪',
+          onTap: () {
+            g.adultBlock = !g.adultBlock;
+            s.save();
+            setState(() {});
+          },
           trailing: Flip(
               value: g.adultBlock,
               onChanged: (v) {
@@ -153,7 +163,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
       const SectionLabel('改松的设置要等多久'),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final h in const [0, 2, 12, 24])
-          Pick(
+          Pick(height: 44, 
             label: Text(h == 0 ? '马上生效' : '$h 小时'),
             selected: g.coolHours == h,
             onSelected: (_) {
@@ -164,9 +174,13 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
           ),
       ]),
       const SizedBox(height: 14),
-      const Muted('冲动的时候最想把门打开。等一等再生效，冷静的你说了算。'),
+      const Hint('改松要等一等才生效，冷静的你说了算。'),
       const SectionLabel('它看什么'),
-      const Glass(child: Muted('最前面的是哪个软件、窗口标题写着什么；浏览器认不出来时，再看一眼网址。标题里有「课程、讲解、四级、高数」这些字，就当你在学习，不出来。判断都在这台电脑里做，标题和网址不保存。')),
+      const Glass(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Muted('只看软件名和窗口标题，都在这台电脑里判断。'),
+        More('浏览器认不出来时，再看一眼网址。标题里有「课程、讲解、四级、高数」这些字，就当你在学习，换路页不出来。标题和网址不保存。'),
+      ])),
     ];
   }
 
@@ -182,16 +196,20 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
       const SectionLabel('防止冲动关掉守护'),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-        child: Text('冲动来了，很多人第一反应就是去关掉拦着自己的 App。下面三道门都是冷静的时候帮冲动的自己设的。', style: Tx.footnote.copyWith(color: c.ink2)),
+        child: Text('冷静的时候设好，冲动时多一道门。', style: Tx.footnote.copyWith(color: c.ink2)),
       ),
       Glass(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _switch('设置保护', '去系统设置里关掉本我的无障碍、强行停止、卸载本我时，先拦下来：要等 60 秒，再输入「我确定要关掉守护」，放行 5 分钟。', g.protectGuard, (v) {
+          _switch('设置保护', '关掉或卸载本我前，先等 60 秒。', g.protectGuard, (v) {
             g.protectGuard = v;
             s.save();
             setState(() {});
           }),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14),
+            child: More('在系统设置里关掉本我的无障碍、强行停止、卸载时会先拦下：等 60 秒，再输入「我确定要关掉守护」，放行 5 分钟。'),
+          ),
           Divider(height: 1, indent: 14, endIndent: 14, color: c.hairline),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
@@ -204,8 +222,8 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
                 setState(() {});
               }),
               const SizedBox(height: 8),
-              Text('关掉色情识别、删掉屏蔽页面、把 App 从「刷的 App」里拿掉……这些改松的操作要等这么久才生效；改严马上生效。把冷静期改短，本身也要等。',
-                  style: Tx.footnote.copyWith(color: c.ink2)),
+              Text('改严马上生效。', style: Tx.footnote.copyWith(color: c.ink2)),
+              const More('改松指关掉色情识别、删掉屏蔽页面、把 App 从「刷的 App」里拿掉这类操作。把冷静期改短，本身也要等。'),
               if (s.pendingGuard.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text('冷静期里还有 ${s.pendingGuard.length} 处改动', style: Tx.callout.copyWith(fontWeight: FontWeight.w700, color: kAccent)),
@@ -229,11 +247,10 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
             child: Row(children: [
               Expanded(
-                  child: Text(
-                      admin
-                          ? '防冲动卸载：已打开。卸载本我之前，要先去系统设置里关掉它（那个页面也会被「设置保护」拦一下）。'
-                          : '防冲动卸载（可选）：打开以后，卸载本我之前要先去系统设置里关掉它，多一道门。本我不会用它锁屏或清除数据。',
-                      style: Tx.footnote.copyWith(color: c.ink2))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(admin ? '防冲动卸载：已打开' : '防冲动卸载（可选）', style: Tx.headline.copyWith(color: c.ink)),
+                More('卸载本我之前，要先去系统设置里关掉它（那个页面「设置保护」也会拦一下）。本我不会用它锁屏或清除数据。'),
+              ])),
               if (!admin)
                 TextButton(
                     onPressed: () async {
@@ -268,7 +285,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
           const SizedBox(height: 10),
           TextField(controller: word, decoration: const InputDecoration(hintText: '比如：视频号')),
           const SizedBox(height: 8),
-          const Muted('页面上出现这个词时，本我会自动按返回键退出。写得太常见（比如「我」）会误伤别的页面。'),
+          const Muted('页面上出现这个词，本我就按返回键退出。词越特别，拦得越准。'),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
@@ -325,7 +342,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
   Widget _chips(Map<Object, String> opts, Object cur, void Function(Object) pick) => Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: opts.entries.map((e) => Pick(label: Text(e.value), selected: cur == e.key, onSelected: (_) => pick(e.key))).toList());
+      children: opts.entries.map((e) => Pick(height: 44, label: Text(e.value), selected: cur == e.key, onSelected: (_) => pick(e.key))).toList());
 
   /// 改完设置推给原生，再问一次下一次几点给
   Future<void> _saveBatch() async {
@@ -363,7 +380,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
             child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (var i = 0; i < g.batchAt.length; i++) GlassButton(g.batchAt[i], expand: false, height: 40, onPressed: () => _batchTime(i)),
+              for (var i = 0; i < g.batchAt.length; i++) GlassButton(g.batchAt[i], expand: false, height: 44, onPressed: () => _batchTime(i)),
             ]),
           ),
           if (ok && next.isNotEmpty)
@@ -387,11 +404,12 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
     }
 
     final perms = [
-      _perm('无障碍服务「本我守护」', '用来知道你正在用哪个 App、锁机、看屏幕判断你在做什么（刷推特、浏览器时每 2 秒一次）。文字和截图只在手机上判断，不会上传。', acc, () => Guard.open('accessibility')),
-      _perm('显示在其他应用上层', '用来在你点开刷的 App 时，让换路页出来。${st['popTip'] ?? ''}', overlay, () => Guard.open('overlay')),
-      _perm('省电不限制', '有些手机会把后台服务杀掉，建议把「本我」设为不限制。', st['battery'] == true, () => Guard.open('battery')),
-      _perm('使用情况访问', '用来统计精确的屏幕使用时间（每个 App 用了多久、拿起手机几次）。', st['usage'] == true, () => Guard.open('usage')),
-      _perm('通知', '用来提醒你晚上复盘、习惯打卡、专注结束。', st['notify'] == true, () async {
+      _perm('无障碍服务「本我守护」', '让本我知道你打开了哪个 App。', acc, () => Guard.open('accessibility'),
+          '无障碍服务是安卓给辅助软件的开关。本我用它锁机、看屏幕判断你在做什么（刷推特、浏览器时每 2 秒一次）。文字和截图只在手机上判断，不会上传。'),
+      _perm('显示在其他应用上层', '点开刷的 App 时，让换路页出来。${st['popTip'] ?? ''}', overlay, () => Guard.open('overlay')),
+      _perm('省电不限制', '把「本我」设为不限制，守护才不会被系统关掉。', st['battery'] == true, () => Guard.open('battery')),
+      _perm('使用情况访问', '统计每个 App 用了多久、拿起手机几次。', st['usage'] == true, () => Guard.open('usage')),
+      _perm('通知', '提醒你复盘、打卡、专注结束。', st['notify'] == true, () async {
         await Guard.open('notify');
         await Future.delayed(const Duration(seconds: 2));
         await refresh();
@@ -408,12 +426,12 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
       Glass(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(children: [
-          _switch('每 30 秒识别一次你在干什么', '只在手机上判断类别（学习、短视频、游戏等），记进信息饮食报告。', g.sample, (v) {
+          _switch('每 30 秒识别一次你在干什么', '只在手机上判断，记进每周报告。', g.sample, (v) {
             g.sample = v;
             save();
           }),
           Divider(height: 1, indent: 14, endIndent: 14, color: c.hairline),
-          _switch('识别到色情内容时直接拦住', '根据屏幕上的文字、网址和画面判断。', g.adultBlock, (v) {
+          _switch('识别到色情内容时直接拦住', '看屏幕上的文字、网址和画面。', g.adultBlock, (v) {
             g.adultBlock = v;
             save();
           }),
@@ -421,9 +439,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
             Divider(height: 1, indent: 14, endIndent: 14, color: c.hairline),
             _switch(
                 '用截图识别色情画面',
-                shot
-                    ? '截图交给手机里的图片小模型判断（约 6MB，准确率约 98%）。截图只在内存里用，算完就丢。多久截一次跟着你在干嘛变，见下面的「重点盯防」。'
-                    : '需要安卓 11 或更新的系统，你的手机暂时用不了。',
+                shot ? '截图只在手机里判断，算完就丢。' : '需要安卓 11 或更新的系统。',
                 g.nsfwImage && shot,
                 shot
                     ? (v) {
@@ -438,13 +454,12 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('灵敏度', style: Tx.headline.copyWith(color: c.ink)),
                 const SizedBox(height: 8),
-                _chips(const {'low': '低（少误判）', 'mid': '中', 'high': '高（多拦一些）'}, g.sensitivity, (k) {
+                _chips(const {'low': '低（少误判）', 'mid': '中（默认）', 'high': '高（多拦一些）'}, g.sensitivity, (k) {
                   g.sensitivity = k as String;
                   save();
                 }),
                 const SizedBox(height: 8),
-                Text('图片小模型觉得有点可疑时，会进入「高度警觉」：每秒查一次；如果打开了本地大脑的「看截图」，还会请大脑再看一眼，免得冤枉你。连续两次都很像才会拦。',
-                    style: Tx.footnote.copyWith(color: c.ink2)),
+                const More('手机里有个认图的小模型（约 6MB，准确率约 98%）。它觉得可疑时，每秒查一次；打开了本地大脑的「看截图」，还会请大脑复查。连续两次都很像才拦。多久截一次，见下面的「重点盯防」。'),
               ]),
             ),
         ]),
@@ -456,14 +471,19 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-              child: Text(
-                  '查画面的快慢跟着你在干嘛变：\n· 重点盯防的 App：每 2 秒查一次，一滑动就马上再查；\n· 画面有点可疑：每 1 秒查一次（高度警觉，持续 2 分钟）；\n· 短视频、信息流、视频：每 6 秒；\n· 聊天、购物、游戏等：每 15 秒；\n· 学习、阅读、工具、电话短信：不截图。\n电量低于 15% 又没充电时，放慢一倍（高度警觉最慢 1.5 秒）；手机发热时也会放慢。',
-                  style: Tx.footnote.copyWith(color: c.ink2)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('容易出问题的 App，画面查得更勤。', style: Tx.footnote.copyWith(color: c.ink2)),
+                const More('重点盯防的 App：每 2 秒查一次，一滑动马上再查。\n画面有点可疑：每 1 秒查一次，持续 2 分钟。\n短视频、信息流、视频：每 6 秒。\n聊天、购物、游戏：每 15 秒。\n学习、阅读、工具、电话短信：不截图。\n电量低于 15% 且没在充电，或手机发热时，放慢。', label: '多久查一次'),
+              ]),
             ),
-            _switch('内置的重点盯防名单', '推特（X）、Reddit、Telegram、Tumblr、Pixiv、Discord、Instagram、Facebook、微博、TikTok、YouTube、Pinterest 和常见的浏览器。', g.watchBuiltIn, (v) {
+            _switch('内置的重点盯防名单', '推特、微博、YouTube、浏览器等。', g.watchBuiltIn, (v) {
               g.watchBuiltIn = v;
               save();
             }),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14),
+              child: More('推特（X）、Reddit、Telegram、Tumblr、Pixiv、Discord、Instagram、Facebook、微博、TikTok、YouTube、Pinterest 和常见的浏览器。', label: '名单里有谁'),
+            ),
             if (g.watch.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -518,7 +538,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
       const SectionLabel('最近的拦截'),
       Glass(
         child: events.isEmpty
-            ? Text('还没有记录。', style: Tx.callout.copyWith(color: c.ink2))
+            ? Text('还没拦过。守护开着时，记录会出现在这里。', style: Tx.callout.copyWith(color: c.ink2))
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: events.map(_event).toList()),
       ),
     ];
@@ -572,7 +592,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
       ]),
       const SectionLabel('真的锁住'),
       if (st['canLock'] == false)
-        Glass(child: Text('这个安装包没有带锁 App 的功能。用苹果开发者账号打的签名版才有。', style: Tx.callout.copyWith(color: c.ink)))
+        Glass(child: Text('这个安装包不能锁 App。用苹果开发者账号签名的版本才行。', style: Tx.callout.copyWith(color: c.ink)))
       else ...[
         GroupList(children: [
           _perm('屏幕使用时间', '苹果的权限，用来锁住你选的 App。', auth, () async {

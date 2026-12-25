@@ -79,9 +79,9 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
   /// 3 分钟里每一段做什么
   String get step {
     final s = total - left;
-    if (s < 30) return '找到它：冲动在身体哪里？胸口、肚子、手、脸上发热？只是注意它，不用赶走它。';
-    if (s < 120) return '跟着光球呼吸：它变大时吸气，变小时慢慢呼气。冲动像海浪，会升高，也会自己退下去，你只要待在浪上。';
-    if (s < 160) return '看着它：现在比刚才强还是弱？冲动最强的时候，通常只有几分钟。';
+    if (s < 30) return '找到它：冲动在身体哪里？胸口、肚子还是手？看着它就好。';
+    if (s < 120) return '跟着光球呼吸：变大时吸气，变小时呼气。冲动像海浪，会自己退下去。';
+    if (s < 160) return '现在比刚才强还是弱？最强的时候通常只有几分钟。';
     return '准备离开：站起来，喝口水，或者出去走两分钟。';
   }
 
@@ -91,16 +91,17 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
     widget.store.notes.insert(0, Note(t: DateTime.now().millisecondsSinceEpoch, kind: 'urge', text: '$b→$a', minutes: used));
     await widget.store.save();
     if (!mounted) return;
-    toast(context, a < b ? '冲动从 $b 降到了 $a。每过一次浪，下次就更容易。' : '记下了。冲动有时要多几轮才会退，可以先去走一走。');
+    toast(context, a < b ? '冲动从 $b 降到了 $a。每过一次浪，下次就更容易。' : '记下了。先去走一走。');
     Navigator.of(context).pop();
   }
 
-  Widget _scale(int? value, void Function(int) pick) => Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: List.generate(10, (i) => i + 1)
-          .map((n) => Pick(label: Text('$n'), selected: value == n, onSelected: (_) => setState(() => pick(n))))
-          .toList());
+  /// 放得下就一排 10 个，放不下两排各 5 个
+  Widget _scale(int? value, void Function(int) pick) => LayoutBuilder(builder: (context, box) {
+        Widget one(int n) => Pick(height: 44, label: Text('$n'), selected: value == n, onSelected: (_) => setState(() => pick(n)));
+        Widget row(int from, int count) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (var n = from; n < from + count; n++) one(n)]);
+        final each = MediaQuery.textScalerOf(context).scale(15) * 1.25 + 26;
+        return box.maxWidth >= each * 10 + 54 ? row(1, 10) : Column(spacing: 8, children: [row(1, 5), row(6, 5)]);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +144,7 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
               _scale(after, (n) => after = n),
               if (after != null && before != null) ...[
                 const SizedBox(height: 12),
-                Text(after! < before! ? '从 $before 降到了 $after，浪退下去了。' : '还没退也没关系，冲动有时要多几轮。可以再来一次，或者先出去走两分钟。',
+                Text(after! < before! ? '从 $before 降到了 $after，浪退下去了。' : '还没退也没关系。再来一轮，或出去走两分钟。',
                     style: Tx.headline.copyWith(color: after! < before! ? kGood : c.ink)),
               ],
               const SizedBox(height: 16),

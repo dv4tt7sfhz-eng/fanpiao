@@ -186,6 +186,52 @@ class Muted extends StatelessWidget {
   Widget build(BuildContext context) => Text(text, style: Tx.callout.copyWith(color: Bw.of(context).ink2, fontSize: 14));
 }
 
+/// 卡片外面单独一段说明：和小标题、页面标题对齐
+class Hint extends StatelessWidget {
+  final String text;
+  const Hint(this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Muted(text));
+}
+
+/// 展开看细节：页面上只留一句话，想知道的人点开
+class More extends StatefulWidget {
+  final String detail, label;
+  const More(this.detail, {super.key, this.label = '了解更多'});
+  @override
+  State<More> createState() => _MoreState();
+}
+
+class _MoreState extends State<More> {
+  bool open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Bw.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Press(
+        onTap: () => setState(() => open = !open),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text(open ? '收起' : widget.label, style: Tx.footnote.copyWith(color: t.ink, fontWeight: FontWeight.w600))),
+            const SizedBox(width: 2),
+            Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: t.ink2),
+          ]),
+        ),
+      ),
+      AnimatedSize(
+        duration: M.normal,
+        curve: M.curve,
+        alignment: Alignment.topLeft,
+        child: open ? Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(widget.detail, style: Tx.footnote.copyWith(color: t.ink2, height: 1.6))) : const SizedBox(width: double.infinity),
+      ),
+    ]);
+  }
+}
+
+double barLabelWidth(BuildContext c) => MediaQuery.textScalerOf(c).scale(80);
+
 /// 一行横条：标签 + 圆头渐变条 + 数字
 class BarRow extends StatelessWidget {
   final String label, value;
@@ -199,7 +245,8 @@ class BarRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(children: [
-        SizedBox(width: 72, child: Text(label, style: TextStyle(fontSize: 14, color: t.ink, fontFamilyFallback: kFontFallback))),
+        // 两头的字各占一行：宽度跟着字号走
+        SizedBox(width: barLabelWidth(context), child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.ink, fontFamilyFallback: kFontFallback))),
         Expanded(
           child: Container(
             height: 12,
@@ -217,7 +264,14 @@ class BarRow extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(width: 64, child: Text(value, textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: t.ink2, fontFeatures: const [FontFeature.tabularFigures()]))),
+        SizedBox(
+          width: barLabelWidth(context),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(value, maxLines: 1, style: TextStyle(fontSize: 14, color: t.ink2, fontFeatures: const [FontFeature.tabularFigures()])),
+          ),
+        ),
       ]),
     );
   }

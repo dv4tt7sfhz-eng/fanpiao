@@ -97,12 +97,11 @@ class _BrainPageState extends State<BrainPage> {
       title: '本地大脑',
       onRefresh: _refresh,
       children: [
-          const Glass(child: Muted('本地大脑是装在你手机里的 AI 模型（谷歌 2026 年出的 Gemma 4）。下载一次以后，不联网也能用：\n'
-              '· 每 30 秒看一眼你在做什么：是在刷，还是在学习、聊作业；\n'
-              '· 你点了「我来做事」以后，它看你是不是真的在做事：在做就一直放行，刷起来了才带你回来；\n'
-              '· 截图里可能有色情内容时，帮图片小模型再看一眼，免得冤枉你；\n'
-              '· 没填 AI 的 API Key 时，帮你排计划、做每小时分析。\n'
-              '屏幕文字和截图只在手机里用，不会上传。')),
+          const Glass(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Muted('装在手机里的 AI 模型，下载一次，不联网也能判断你在做什么。'),
+            More('用的是谷歌的 Gemma 4。\n· 每 30 秒看一眼：是在刷，还是在学习；\n· 你点了「我来做事」，在做就一直放行，刷起来才带你回来；\n· 截图里可能有色情内容时，再看一眼；\n· 没填云端 AI 时，帮你排计划、做分析。\n屏幕文字和截图只在手机里用，不会上传。'),
+          ])),
           if (!Guard.android) const Padding(padding: EdgeInsets.only(top: 12), child: Glass(child: Text('iPhone 留给屏幕识别的内存很小，放不下大模型。现在用苹果自带的识字加规则来判断，也在手机里完成；大模型目前只在安卓手机上可用。'))),
           if (Guard.android) ...[
             const SectionLabel('你的手机'),
@@ -115,25 +114,25 @@ class _BrainPageState extends State<BrainPage> {
             const SectionLabel('选择模型'),
             ...models.map((m) => _model(m, rec)),
             const SizedBox(height: 4),
-            const Muted('下载线路'),
+            const Hint('下载线路'),
             Wrap(
                 spacing: 8, runSpacing: 8,
                 children: (st['sources'] is Map ? (st['sources'] as Map) : const {'ms': '魔搭社区（国内，推荐）'})
                     .entries
-                    .map((e) => Pick(label: Text('${e.value}'), selected: b.src == e.key, onSelected: (_) => _set(() => b.src = '${e.key}')))
+                    .map((e) => Pick(height: 44, label: Text('${e.value}'), selected: b.src == e.key, onSelected: (_) => _set(() => b.src = '${e.key}')))
                     .toList()),
             const SizedBox(height: R.gap),
             GroupList(children: [
               FlipRow(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: const Text('允许用流量下载'),
-                subtitle: const Muted('模型有 2~4GB，默认只在连着 Wi-Fi 时下载。'),
+                subtitle: const Muted('模型 2~4GB，默认只用 Wi-Fi 下载。'),
                 value: b.cellular,
                 onChanged: (v) => _set(() => b.cellular = v),
               ),
             ]),
             const SizedBox(height: R.gap),
-            Muted('也可以在电脑上下载好，用数据线拷到手机的 ${st['dir'] ?? 'Android/data/com.benwo.benwo/files/models'} 文件夹里。'),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: More('在电脑上下载好，用数据线拷到手机的 ${st['dir'] ?? 'Android/data/com.benwo.benwo/files/models'} 文件夹里。', label: '用电脑下载')),
             const SectionLabel('怎么用'),
             GroupList(children: [
               FlipRow(
@@ -150,35 +149,35 @@ class _BrainPageState extends State<BrainPage> {
             const Text('多久判断一次', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              Pick(label: const Text('标准'), selected: b.freq == 'smart', onSelected: (_) => _set(() => b.freq = 'smart')),
-              Pick(label: const Text('最强'), selected: b.freq == 'max', onSelected: (_) => _set(() => b.freq = 'max')),
-              Pick(label: const Text('省电'), selected: b.freq == 'save', onSelected: (_) => _set(() => b.freq = 'save')),
+              Pick(height: 44, label: const Text('标准'), selected: b.freq == 'smart', onSelected: (_) => _set(() => b.freq = 'smart')),
+              Pick(height: 44, label: const Text('最强'), selected: b.freq == 'max', onSelected: (_) => _set(() => b.freq = 'max')),
+              Pick(height: 44, label: const Text('省电'), selected: b.freq == 'save', onSelected: (_) => _set(() => b.freq = 'save')),
             ]),
             const SizedBox(height: 4),
             Muted(b.freq == 'max'
-                ? '不管用什么 App，每 30 秒都判断一次。最准，但更费电、手机会热。'
+                ? '每 30 秒一次。最准，费电、手机会热。'
                 : b.freq == 'save'
-                    ? '换 App 时才判断，最多 10 分钟一次（重点盯防的 App 2 分钟一次）。最省电。'
-                    : '刷推特这类重点盯防的 App、短视频、游戏、视频时每 30 秒判断一次；学习、工具类 App 5 分钟一次；聊天 2 分钟一次。画面检查另外按风险更快地查，不受这里影响。'),
+                    ? '换 App 时才看，最省电。'
+                    : '刷的时候每 30 秒一次，学习时 5 分钟一次。'),
             const SizedBox(height: R.gap),
             GroupList(children: [
               FlipRow(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: const Text('让大脑看截图'),
-                subtitle: const Muted('除了屏幕上的文字，还看画面，判断更准（比如认出你在看什么视频）。会更费电，需要安卓 11 以上。'),
+                subtitle: const Muted('判断更准，更费电。需要安卓 11 以上。'),
                 value: b.vision,
                 onChanged: (v) => _set(() => b.vision = v),
               ),
               FlipRow(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: const Text('用显卡加速'),
-                subtitle: const Muted('大多数手机用显卡（GPU）更快、更省电；如果你的手机加载失败或很卡，可以关掉试试。'),
+                subtitle: const Muted('一般更快更省电。很卡时关掉试试。'),
                 value: b.gpu,
                 onChanged: (v) => _set(() => b.gpu = v),
               ),
             ]),
             const SizedBox(height: R.gap),
-            const Muted('它只看，不决定拦不拦。什么时候出手，由三条路决定；色情内容例外，看到就先带你离开。'),
+            const Hint('它只看。拦不拦由三条路决定，色情内容看到就带你离开。'),
             const SectionLabel('试一试'),
             PrimaryButton(testing ? '正在加载和判断，第一次可能要等 10~60 秒…' : '用一个例子测试', onPressed: testing || st['ready'] != true ? null : _test),
             if (testing) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),

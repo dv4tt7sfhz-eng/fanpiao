@@ -71,13 +71,13 @@ class PeoplePage extends StatelessWidget {
           children: [
             Glass(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Muted('想刷手机的时候，其实常常是想要「连接」。和一个真人说几句话，比刷 30 分钟视频更能让大脑满足。把你想多联系的人放在这里：家人、老朋友、室友。'),
+                const Muted('想刷时，和一个真人说几句。把想联系的人放在这里。'),
                 const SizedBox(height: 6),
                 Muted('这周联系了 $talks 次。'),
               ]),
             ),
             const SizedBox(height: R.gap),
-            if (store.people.isEmpty) const Glass(child: Center(child: Muted('还没有添加。点下面添加一个人。'))),
+            if (store.people.isEmpty) const Glass(child: Center(child: Muted('还没有人。点下面的「添加」。'))),
             ...store.people.map((p) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Glass(
@@ -104,7 +104,7 @@ class PeoplePage extends StatelessWidget {
                             await _log(p.name, '发微信给');
                             if (!await Guard.launch('com.tencent.mm') && context.mounted) toast(context, '没找到微信');
                           }),
-                        GlassButton('约他见面',
+                        GlassButton('约见面',
                             expand: false, height: 44, onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MeetPage(store: store, who: p.name)))),
                       ]),
                     ]),

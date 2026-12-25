@@ -126,7 +126,9 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
     return ScenePage(
       title: roadNames[widget.road] ?? '',
       line: r == null ? '' : ['${r['do'] ?? ''}', if (asInt(r['stage']) == 0 && r['paused'] != true) '现在只看不拦'].join('，'),
-      children: [if (r != null) ..._body(r)],
+      children: [
+        if (r != null) ..._body(r) else if (data.isNotEmpty) Glass(child: Text('还没有数据。去「守护和权限」打开守护。', style: Tx.callout.copyWith(color: Bw.of(context).ink))),
+      ],
     );
   }
 
@@ -149,22 +151,22 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
           if (r['swap'] == true) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('这个好像不合适，换一个？', style: Tx.callout.copyWith(color: kAccent))),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final h in habits)
-              Pick(label: Text('${h['name']}'), selected: h['k'] == r['habit'], onSelected: (_) => _choose(h)),
+              Pick(height: 44, label: Text('${h['name']}'), selected: h['k'] == r['habit'], onSelected: (_) => _choose(h)),
           ]),
           if (current?['kind'] == 'read') ...[
             const SizedBox(height: 12),
             Text('${data['book'] ?? ''}'.isEmpty ? '现在读：自带的 48 篇短文' : '现在读：${data['book']}', style: Tx.footnote.copyWith(color: t.ink2)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              GlassButton('放进自己的书', expand: false, height: 42, onPressed: _pickBook),
-              if ('${data['book'] ?? ''}'.isNotEmpty) GlassButton('读自带短文', expand: false, height: 42, onPressed: () => _do({'op': 'book', 'text': ''})),
+              GlassButton('放进自己的书', expand: false, height: 44, onPressed: _pickBook),
+              if ('${data['book'] ?? ''}'.isNotEmpty) GlassButton('读自带短文', expand: false, height: 44, onPressed: () => _do({'op': 'book', 'text': ''})),
             ]),
           ],
           if (current?['kind'] == 'app') ...[
             const SizedBox(height: 12),
             Text(studyLabel.isEmpty ? '还没有选 App' : '现在打开：$studyLabel', style: Tx.footnote.copyWith(color: t.ink2)),
             const SizedBox(height: 8),
-            GlassButton(studyLabel.isEmpty ? '选一个 App' : '换一个 App', expand: false, height: 42, onPressed: _changeApp),
+            GlassButton(studyLabel.isEmpty ? '选一个 App' : '换一个 App', expand: false, height: 44, onPressed: _changeApp),
           ],
         ]),
       ),
@@ -194,7 +196,7 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
         ]),
       ),
       const SectionLabel('你的账'),
-      Glass(child: Text(worth.isEmpty ? '还没有记录。' : worth, style: Tx.body.copyWith(color: t.ink))),
+      Glass(child: Text(worth.isEmpty ? '还没有记录。进去刷过一次，出来时答一句值不值。' : worth, style: Tx.body.copyWith(color: t.ink))),
       if (widget.road == 'avoid' && _wrote.isNotEmpty) ...[
         const SectionLabel('写过的开头'),
         Glass(
@@ -217,11 +219,11 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
               ),
           ]),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text('点一下复制。只存在这台设备里。', style: Tx.footnote.copyWith(color: t.ink3))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text('点一下复制。只存在这台设备里。', style: Tx.footnote.copyWith(color: t.ink2))),
       ],
       const SectionLabel('记录'),
       if (hits.isEmpty)
-        Glass(child: Text('还没有记录。', style: Tx.callout.copyWith(color: t.ink2)))
+        Glass(child: Text('还没有记录。点上面的「现在就走」试一次。', style: Tx.callout.copyWith(color: t.ink2)))
       else ...[
         Glass(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -239,7 +241,7 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
               ),
           ]),
         ),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text('记错了就点一下改。', style: Tx.footnote.copyWith(color: t.ink3))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text('记错了就点一下改。', style: Tx.footnote.copyWith(color: t.ink2))),
         if (hits.length > shown.length) Padding(padding: const EdgeInsets.only(top: 8), child: GlassButton('看全部 ${hits.length} 条', onPressed: () => setState(() => all = true))),
       ],
     ];
