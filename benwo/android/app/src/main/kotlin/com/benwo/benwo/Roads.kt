@@ -199,7 +199,9 @@ object Roads {
         val pickups30: Int = 0,
     )
 
-    class Guess(val road: String, /** 拿不准：换路页先给三个词让你点 */ val unsure: Boolean, val why: String)
+    class Guess(val road: String, /** 拿不准：换路页先给三个词让你点 */ val unsure: Boolean, val why: String,
+        /** 不看你改过的原因，本来该走哪条。出手的松紧不能比它松 */
+        val natural: String = road)
 
     fun bucket(minute: Int) = (minute / 240).coerceIn(0, 5)
     fun fixKey(s: Sig) = "${bucket(s.minute)}_${if (asleep(s)) 1 else 0}_${if (s.pending) 1 else 0}"
@@ -223,7 +225,13 @@ object Roads {
 
     /** 从上往下看，先符合哪个就算哪个：累 → 躲事 → 无聊 */
     fun recognise(st: State, s: Sig, now: Long): Guess {
-        st.fixes[fixKey(s)]?.takeIf { it in ALL }?.let { return Guess(it, false, "你上次在差不多的时候改成了「${NAMES[it]}」") }
+        val g = sense(st, s, now)
+        // 学到的只换走哪条路
+        st.fixes[fixKey(s)]?.takeIf { it in ALL }?.let { return Guess(it, false, "你上次在差不多的时候改成了「${NAMES[it]}」", g.road) }
+        return g
+    }
+
+    private fun sense(st: State, s: Sig, now: Long): Guess {
         if (asleep(s)) return Guess(TIRED, false, "已经过了你的睡觉时间")
         if (s.study >= 90) return Guess(TIRED, false, "连续学了 ${s.study} 分钟")
         if (s.screen >= 45) return Guess(TIRED, false, "连续用了 ${s.screen} 分钟手机")
@@ -254,13 +262,16 @@ object Roads {
     /** 安心刷刚结束、还没问过值不值 */
     fun calmOver(st: State, now: Long): Calm? = st.calms.lastOrNull { !it.asked && now >= it.end && now - it.end < 30 * MIN }
 
-    fun gate(st: State, road: String, now: Long): Gate? {
+    /**
+     * floor：这次还牵涉到哪几条路（本来认出来的、改之前的）。做的是 road 的新习惯，门按这几条里最紧的算；
+     * road 停着、别的没停，也照样出手。改原因只能换路，换不松门。
+     */
+    fun gate(st: State, road: String, now: Long, floor: Collection<String> = emptyList()): Gate? {
         if (calmNow(st, now) != null) return null
-        val r = st.road(road)
-        if (r.paused || r.stage == OBSERVE) return null
-        val h = r.h()
-        return Gate(road, r.stage, h, h.ladder[amountIdx(st, r, now)], auto = road == TIRED && h.kind != "app",
-            enter = when (r.stage) { BUILD -> 0; FIRM -> 1; else -> 2 })
+        val stage = (floor + road).map { st.road(it) }.filter { !it.paused && it.stage != OBSERVE }.maxOfOrNull { it.stage } ?: return null
+        val h = st.road(road).h()
+        return Gate(road, stage, h, h.ladder[amountIdx(st, st.road(road), now)], auto = road == TIRED && h.kind != "app",
+            enter = when (stage) { BUILD -> 0; FIRM -> 1; else -> 2 })
     }
 
     /** 观察期里「试一次」：按建立阶段的样子出来，只做最小的 */

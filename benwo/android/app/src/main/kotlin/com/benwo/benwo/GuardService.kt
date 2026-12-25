@@ -370,7 +370,7 @@ class GuardService : AccessibilityService() {
         if (Roads.calmOver(s, now) != null && !changed) return false // 等你划走的那一下再问
         RoadStore.advance(this, now)
         val g = Roads.recognise(s, sig, now)
-        val gate = Roads.gate(s, g.road, now)
+        val gate = Roads.gate(s, g.road, now, listOf(g.natural))
         // 观察期里点了「试一次」：这一次照样出来，看看在这台手机上行不行
         val trial = gate == null && changed && s.road(g.road).stage == Roads.OBSERVE && RoadStore.opt(this, "try") == "1"
         if (trial) RoadStore.setOpt(this, "try", "")
@@ -388,7 +388,7 @@ class GuardService : AccessibilityService() {
         Hush.on(this)
         RoadStore.edit(this) { it.guesses++ }
         st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "road").put("road", g.road).put("reason", g.why))
-        RoadActivity.gate(this, g.road, p, g.unsure, line, if (openedAt > 0) openedAt else SystemClock.uptimeMillis(), trial, g.why)
+        RoadActivity.gate(this, g.road, p, g.unsure, line, if (openedAt > 0) openedAt else SystemClock.uptimeMillis(), trial, g.why, g.natural)
         checkPop(p)
         return true
     }

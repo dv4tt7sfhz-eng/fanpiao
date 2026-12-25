@@ -34,7 +34,17 @@ class Native51Test {
         ctx = RuntimeEnvironment.getApplication()
         for (n in listOf("benwo_roads", "benwo_guard")) ctx.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
         RoadStore.forget()
+        // 别的测试留下的「换路页正盖着」
+        for (c in listOf(RoadActivity.cover, InterceptActivity.cover)) { c.on = false; c.since = -10_000L; c.left = -10_000L }
+        RoadActivity.called = -10_000L
         st = GuardStore(ctx)
+        st.setConfig(JSONObject().put("profile", awake()).toString())
+    }
+
+    /** 睡觉时间放在现在以外，免得半夜跑测试时结果不一样 */
+    private fun awake(): JSONObject {
+        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return JSONObject().put("sleep", "%02d:00".format((h + 8) % 24)).put("wake", "%02d:00".format((h + 10) % 24))
     }
 
     /** 某天某时刻（本地时间） */
@@ -165,5 +175,66 @@ class Native51Test {
         server.close()
         assertTrue(sent, sent.contains("学习"))
         assertFalse(sent, sent.contains("成人"))
+    }
+
+    private fun tighten(road: String, stage: Int, paused: Boolean = false) = RoadStore.edit(ctx) { s ->
+        s.road(road).stage = stage
+        s.road(road).paused = paused
+    }
+
+    @Test
+    fun changingTheReasonNeverLoosensTheDoor() {
+        for (paused in listOf(false, true)) {
+            val a = open(Roads.BORED)
+            tighten(Roads.BORED, Roads.HOLD)
+            tighten(Roads.TIRED, Roads.BUILD, paused)
+            tap(a, texts(a).first { it.startsWith("我猜你") })
+            tap(a, "累")
+            val t = texts(a)
+            assertFalse("改到累的路（停着=$paused）：$t", a.isFinishing)
+            assertTrue("$t", t.contains("听 1 分钟雨声"))
+            assertFalse("$t", t.contains("还是进去"))
+            assertTrue("$t", t.any { it.contains("打不开") })
+            tearDown()
+            RoadStore.forget()
+            ctx.getSharedPreferences("benwo_roads", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun learnedReasonCannotMakeATightDoorLoose() {
+        val now = System.currentTimeMillis()
+        val s = Roads.State()
+        s.roads.values.forEach { it.stage = Roads.BUILD }
+        s.road(Roads.BORED).stage = Roads.HOLD
+        val sig = Roads.Sig(12 * 60)
+        Roads.correct(s, sig, Roads.BORED, Roads.TIRED)
+        val g = Roads.recognise(s, sig, now)
+        assertEquals(Roads.TIRED, g.road)
+        assertEquals(Roads.HOLD, Roads.gate(s, g.road, now, listOf(g.natural))!!.stage)
+        s.road(Roads.TIRED).paused = true
+        assertEquals(2, Roads.gate(s, g.road, now, listOf(g.natural))!!.enter)
+        s.road(Roads.BORED).paused = true
+        assertNull("两条都停着才放行", Roads.gate(s, g.road, now, listOf(g.natural)))
+    }
+
+    @Test
+    fun guardHoldsTheDoorWhenTheLearnedRoadIsPaused() {
+        RoadStore.edit(ctx) { s ->
+            s.started = System.currentTimeMillis() - 5 * Roads.DAY; s.buildAt = 1
+            s.roads.values.forEach { it.stage = Roads.BUILD }
+            s.road(Roads.TIRED).paused = true
+            // 各种时段都当成改过
+            for (b in 0..5) for (z in 0..1) for (p in 0..1) s.fixes["${b}_${z}_$p"] = Roads.TIRED
+        }
+        RoadActivity.called = -10_000L
+        val g = Robolectric.setupService(GuardService::class.java)
+        val e = android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        e.packageName = "com.ss.android.ugc.aweme"
+        g.onAccessibilityEvent(e)
+        idle()
+        val i = org.robolectric.Shadows.shadowOf(ctx).nextStartedActivity
+        g.onDestroy()
+        assertNotNull("学到的路停着，本来的路没停：照样出来", i)
     }
 }
