@@ -104,13 +104,18 @@ do {
   ok(j["days"] == nil && (try? JSONDecoder().decode(AppSide.self, from: JSONSerialization.data(withJSONObject: j))) != nil, "旧的 app.json 还读得出")
 
   let r = Today.reminders(days, now: t0, sleep: 23 * 60, wake: 390, focus: (0, 0), sent: [:])
-  ok(r.map(\.key) == ["2026-12-07|b", "2026-12-08|c"] && r[0].title == "该背单词了" && r[0].body == "10 分钟就好。" && r[1].body == "早饭后", "只排以后的、没做的、醒着的", "\(r)")
+  let keys: [String] = r.map(\.key), words: [String] = r.map { $0.title + "/" + $0.body }
+  ok(keys == ["2026-12-07|b", "2026-12-08|c"], "只排以后的、没做的、醒着的", "\(r)")
+  ok(words == ["该背单词了/10 分钟就好。", "该读书了/早饭后"], "提醒只说做什么", "\(words)")
   ok(Today.reminders(days, now: t0, sleep: 23 * 60, wake: 390, focus: (t0 + 7 * H, t0 + 8 * H), sent: [:]).map(\.key) == ["2026-12-08|c"], "专注中的不排")
   ok(Today.reminders(days, now: t0, sleep: 23 * 60, wake: 390, focus: (0, 0), sent: ["2026-12-07|b": t0 - MIN]).count == 1, "响过的不再排")
   let many = [DayList(date: "2026-12-08", tasks: (0..<80).map { DayTask(id: "\($0)", t: "事", at: 600 + $0) })]
   ok(Today.reminders(many, now: t0, sleep: 23 * 60, wake: 390, focus: (0, 0), sent: [:]).count == 50, "总数有上限")
 
-  ok(Today.firstStep("  打开文档\n别的 ") == "打开文档" && Today.firstStep("一") == nil && Today.firstStep(String(repeating: "字", count: 40))?.count == 24, "第一步只留第一行 24 字")
+  let long = String(repeating: "字", count: 40)
+  ok(Today.firstStep("  打开文档\n别的 ") == "打开文档", "第一步只留第一行")
+  ok(Today.firstStep("一") == nil, "一个字不算")
+  ok(Today.firstStep(long)?.count == 24, "最多 24 字")
 
   var s = state()
   s.calms = [.init(s: t0 - 3 * H, e: t0 - 2 * H)]
