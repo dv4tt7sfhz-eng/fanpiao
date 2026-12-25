@@ -9,11 +9,20 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.BitmapShader
+import android.graphics.ColorFilter
+import android.graphics.Matrix
+import android.graphics.Outline
+import android.graphics.PixelFormat
 import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -33,6 +42,7 @@ import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -121,8 +131,9 @@ class RoadActivity : Activity() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
         private val art = HashMap<String, Bitmap?>()
-        private fun picture(ctx: Context, road: String): Bitmap? = art.getOrPut(road) {
-            try { ctx.assets.open("flutter_assets/assets/road/$road.webp").use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
+        /** 不动的图：手机画不了会动的画面时用；材质（tex/）也从这里拿 */
+        private fun picture(ctx: Context, file: String): Bitmap? = art.getOrPut(file) {
+            try { ctx.assets.open("flutter_assets/assets/$file.webp").use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
         }
     }
 
@@ -185,6 +196,7 @@ class RoadActivity : Activity() {
 
     private fun load(i: Intent) {
         h.removeCallbacksAndMessages(null)
+        stage = null
         mode = i.getStringExtra("mode") ?: "gate"
         road = i.getStringExtra("road")?.takeIf { it in Roads.ALL } ?: Roads.BORED
         guessed = road
@@ -222,6 +234,7 @@ class RoadActivity : Activity() {
         if (raining) Noise.stop()
         Hush.off(this, turn)
         super.onDestroy()
+        if (!showing) SceneGL.forget()
     }
 
     @Deprecated("返回键 = 回桌面，也算没走旧路")
@@ -300,12 +313,37 @@ class RoadActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
     }
 
+    /** 真材质的底：图铺满，圆角，边上一圈很细的亮线 */
+    private class Tex(private val bmp: Bitmap, private val r: Float, private val edge: Int, private val lw: Float) : Drawable() {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val e = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = lw; color = edge }
+        private val box = RectF()
+        override fun onBoundsChange(b: Rect) {
+            box.set(b)
+            val k = maxOf(b.width() / bmp.width.toFloat(), b.height() / bmp.height.toFloat())
+            p.shader = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply { setScale(k, k); postTranslate(b.left + (b.width() - bmp.width * k) / 2, b.top + (b.height() - bmp.height * k) / 2) })
+            }
+        }
+        override fun draw(c: Canvas) {
+            c.drawRoundRect(box, r, r, p)
+            c.drawRoundRect(RectF(box).apply { inset(lw / 2, lw / 2) }, r, r, e)
+        }
+        override fun getOutline(o: Outline) = o.setRoundRect(bounds, r)
+        override fun setAlpha(a: Int) { p.alpha = a }
+        override fun setColorFilter(f: ColorFilter?) { p.colorFilter = f }
+        @Deprecated("") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private fun tex(file: String, radius: Int, edge: String, fallback: IntArray): Drawable =
+        picture(this, "tex/$file")?.let { Tex(it, dp(radius).toFloat(), Color.parseColor(edge), resources.displayMetrics.density) } ?: pill(radius, fallback)
+
     private fun pill(radius: Int, fill: IntArray, stroke: Int = 0) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fill).apply {
         cornerRadius = dp(radius).toFloat()
         if (stroke != 0) setStroke(dp(1), stroke)
     }
 
-    /** 银色大按钮 */
+    /** 钛金属大按钮 */
     private fun cta(s: String, onClick: () -> Unit): FrameLayout {
         val label = TextView(this).apply {
             text = s
@@ -315,7 +353,7 @@ class RoadActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
         return FrameLayout(this).apply {
-            background = pill(30, intArrayOf(Color.WHITE, Color.parseColor("#D4D9DE")))
+            background = tex("titanium", 30, "#99FFFFFF", intArrayOf(Color.WHITE, Color.parseColor("#D4D9DE")))
             clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             layoutParams = LinearLayout.LayoutParams(-1, dp(60)).apply { topMargin = dp(20) }
@@ -358,27 +396,59 @@ class RoadActivity : Activity() {
         }
     }
 
+    /** 底下的画面和上面的内容分开：换一屏只换内容，画面一直在动，不会闪 */
+    private class Stage(ctx: Context) : FrameLayout(ctx) {
+        var gl: SceneGL? = null
+        var scene = ""
+    }
+    private var stage: Stage? = null
+
+    /** 铺好画面。water：先是静水，走新路时推开水面露出这条路 */
+    private fun stage(water: Boolean): Stage {
+        val st = stage ?: Stage(this).also { s ->
+            s.setBackgroundColor(dark)
+            val gl = SceneGL(this)
+            gl.failed = { still(s) }
+            s.gl = gl
+            s.addView(gl, FrameLayout.LayoutParams(-1, -1))
+            stage = s
+            setContentView(s)
+        }
+        val want = if (water) "water" else road
+        if (st.scene != want) {
+            // 从静水换过来时两张画已经接上了，不用再从黑里亮起来
+            st.gl?.show(want, if (water) road else "", now = st.scene == "water" && !water)
+            st.scene = want
+            if (st.gl == null) still(st)
+        }
+        return st
+    }
+
+    /** 手机画不了会动的画面：换成一张不动的 */
+    private fun still(st: Stage) {
+        st.gl?.let { st.removeView(it) }
+        st.gl = null
+        st.findViewWithTag<View>("still")?.let { st.removeView(it) }
+        val box = FrameLayout(this).apply { tag = "still" }
+        picture(this, "scene/$road")?.let { bmp ->
+            box.addView(ImageView(this).apply { setImageBitmap(bmp); scaleType = ImageView.ScaleType.CENTER_CROP }, FrameLayout.LayoutParams(-1, -1))
+            box.addView(View(this).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.parseColor("#CC0B0C0E"), dark))
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
+        box.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        st.addView(box, 0, FrameLayout.LayoutParams(-1, -1))
+    }
+
     /**
-     * 一屏：上面是这条路的画面，慢慢暗下去；内容靠下。corner 是左上角的小按钮。
+     * 一屏：底下是会动的画面，内容靠下。corner 是左上角的小按钮。
      * 内容放在能滚动的框里，字调大了也不会被切掉。
      */
-    private fun show(name: String, corner: TextView? = null, center: Boolean = false, build: LinearLayout.() -> Unit) {
+    private fun show(name: String, corner: TextView? = null, center: Boolean = false, water: Boolean = false, build: LinearLayout.() -> Unit) {
         screen = name
-        val root = FrameLayout(this).apply { setBackgroundColor(dark) }
+        val st = stage(water)
+        val root = FrameLayout(this)
         var top: View? = null
-        picture(this, road)?.let { bmp ->
-            val w = resources.displayMetrics.widthPixels
-            val ph = w * bmp.height / bmp.width
-            root.addView(ImageView(this).apply {
-                setImageBitmap(bmp)
-                scaleType = ImageView.ScaleType.FIT_XY
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, FrameLayout.LayoutParams(-1, ph))
-            // 从画面三分之一处开始暗下去，到画面底边刚好全黑，看不出接缝
-            root.addView(View(this).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.TRANSPARENT, Color.parseColor("#B30B0C0E"), dark))
-            }, FrameLayout.LayoutParams(-1, ph - ph / 3 + dp(2)).apply { topMargin = ph / 3 })
-        }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = if (center) Gravity.CENTER else Gravity.BOTTOM
@@ -403,18 +473,43 @@ class RoadActivity : Activity() {
             top?.let { v -> v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { topMargin = maxOf(dp(48), t + dp(12)) } }
             i
         }
-        setContentView(root)
+        val old = st.findViewWithTag<View>("content")
+        root.tag = "content"
+        st.addView(root, FrameLayout.LayoutParams(-1, -1))
+        if (old != null) {
+            st.removeView(old)
+            if (!fast && !(name == "do" && screenBefore == "do")) {
+                root.alpha = 0f
+                root.translationY = dp(14).toFloat()
+                root.animate().alpha(1f).translationY(0f).setDuration(420).setInterpolator(DecelerateInterpolator(1.6f)).start()
+            }
+        }
+        screenBefore = name
         root.requestApplyInsets()
     }
+    private var screenBefore = ""
 
-    /** 呼吸的圆球 */
-    private class Ball(ctx: Context) : View(ctx) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** 呼吸的环：一圈抛光的钛，跟着手机倾斜换高光 */
+    private class Ring(ctx: Context) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private var sweep: SweepGradient? = null
+        private val m = Matrix()
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
         override fun onSizeChanged(w: Int, hh: Int, ow: Int, oh: Int) {
-            val r = w / 2f
-            p.shader = RadialGradient(r * 0.7f, r * 0.55f, r * 1.5f, intArrayOf(Color.WHITE, Color.parseColor("#B4BAC1"), Color.parseColor("#4C5158")), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+            val c = { a: String -> Color.parseColor(a) }
+            sweep = SweepGradient(w / 2f, hh / 2f, intArrayOf(c("#F6F8FA"), c("#7C838B"), c("#D5DAdf"), c("#4C5259"), c("#EDF0F3"), c("#8B929A"), c("#F6F8FA")), null)
+            p.strokeWidth = w * 0.022f
+            glow.strokeWidth = w * 0.07f
+            glow.shader = RadialGradient(w / 2f, hh / 2f, w / 2f, intArrayOf(0, 0, c("#30CFE2EE"), 0), floatArrayOf(0f, 0.8f, 0.92f, 1f), Shader.TileMode.CLAMP)
         }
-        override fun onDraw(c: Canvas) = c.drawCircle(width / 2f, height / 2f, width / 2f, p)
+        override fun onDraw(c: Canvas) {
+            val r = width / 2f
+            m.setRotate(Tilt.x * 80 + Tilt.y * 40 - 50, r, r)
+            p.shader = sweep?.also { it.setLocalMatrix(m) }
+            c.drawCircle(r, r, r * 0.92f, glow)
+            c.drawCircle(r, r, r * 0.92f, p)
+        }
     }
 
     // ======================= 一、呼一口气 =======================
@@ -422,18 +517,31 @@ class RoadActivity : Activity() {
     private fun breathe(unsure: Boolean) {
         val times = if (road == Roads.AVOID) 2 else 1
         val ms = 3000L
-        show("breathe", center = true) {
-            val ball = Ball(this@RoadActivity).apply { scaleX = 0.72f; scaleY = 0.72f }
-            addView(ball, LinearLayout.LayoutParams(dp(150), dp(150)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-            addView(text("呼一口气", 17f, dim, false, 32).apply { gravity = Gravity.CENTER })
-            ObjectAnimator.ofPropertyValuesHolder(ball, PropertyValuesHolder.ofFloat("scaleX", 0.72f, 1.12f), PropertyValuesHolder.ofFloat("scaleY", 0.72f, 1.12f)).apply {
+        show("breathe", center = true, water = true) {
+            val ring = Ring(this@RoadActivity).apply { scaleX = 0.72f; scaleY = 0.72f }
+            addView(ring, LinearLayout.LayoutParams(dp(172), dp(172)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(text("呼一口气", 17f, ink, false, 36).apply { gravity = Gravity.CENTER })
+            ObjectAnimator.ofPropertyValuesHolder(ring, PropertyValuesHolder.ofFloat("scaleX", 0.72f, 1.12f), PropertyValuesHolder.ofFloat("scaleY", 0.72f, 1.12f)).apply {
                 duration = ms / 2
                 repeatMode = ValueAnimator.REVERSE
                 repeatCount = times * 2 - 1
+                addUpdateListener { ring.invalidate() }
                 start()
             }
         }
-        h.postDelayed({ if (unsure) which() else ask() }, if (fast) 0L else ms * times)
+        val gl = stage?.gl
+        // 每呼一口，水面起一圈
+        for (i in 0 until times) h.postDelayed({ gl?.ripple(0.5f, 0.44f, 1f) }, ms * i + ms / 2 - 400)
+        val then = { if (unsure) which() else ask() }
+        h.postDelayed({
+            if (fast || gl == null || stage?.gl == null) then()
+            else {
+                // 水面推开，露出这条路
+                stage?.findViewWithTag<View>("content")?.animate()?.alpha(0f)?.setDuration(500)?.start()
+                gl.ripple(0.5f, 0.44f, 1.6f)
+                gl.wipe { if (screen == "breathe" && !isFinishing) then() }
+            }
+        }, if (fast) 0L else ms * times)
     }
 
     // ======================= 二、一句话，一个大按钮 =======================
@@ -594,7 +702,7 @@ class RoadActivity : Activity() {
             addView(low("听够了") { Noise.stop(); raining = false; if (did) after() else leave() }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(60) })
         }
         // 几秒后把这一页的亮度调暗，累的时候眼睛舒服些
-        h.postDelayed({ dimScreen(0.04f) }, 6000)
+        h.postDelayed({ dimScreen(0.04f); stage?.gl?.slow = true }, 6000)
         h.postDelayed({ home() }, 60 * 60_000L)
         count(minutes * 60, least * 60, big, { sub.text = "记上了。想听多久都行" }, {})
     }
@@ -645,9 +753,9 @@ class RoadActivity : Activity() {
             shown = SystemClock.elapsedRealtime()
             show("do") {
                 addView(text(p.title, 15f, dim))
-                addView(text(p.text, 18f, Color.parseColor("#25221D"), false, 12).apply {
+                addView(text(p.text, 18f, Color.parseColor("#1C1F23"), false, 12).apply {
                     setLineSpacing(0f, 1.55f)
-                    background = pill(22, intArrayOf(Color.parseColor("#F1EEE8"), Color.parseColor("#EBE7DF")))
+                    background = tex("paper", 22, "#66FFFFFF", intArrayOf(Color.parseColor("#F1F3F5"), Color.parseColor("#E4E8EB")))
                     setPadding(dp(22), dp(20), dp(22), dp(20))
                 })
                 if (did) addView(text(if (turned < pages) "读了 $turned 页" else "够了。想读就接着读", 14f, dim, false, 10).apply { gravity = Gravity.CENTER })

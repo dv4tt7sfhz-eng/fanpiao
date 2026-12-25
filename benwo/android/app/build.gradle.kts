@@ -35,7 +35,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         // 本地大脑（Gemma 4）只能在 64 位的手机上跑；只打包 arm64，安装包也小一些
-        ndk { abiFilters += listOf("arm64-v8a") }
+        // 平时只打 arm64；模拟器测试用 BENWO_ABI=x86_64
+        ndk { abiFilters += listOf(System.getenv("BENWO_ABI") ?: "arm64-v8a") }
     }
 
     testOptions { unitTests { isIncludeAndroidResources = true } }

@@ -37,11 +37,23 @@ def table(lang):
         o+=(f"  '{n}': SceneDef('{s['fx']}','{im}','{i2}','{mp}',[{v}]),\n" if lang=='dart' else f'    "{n}": SceneDef(fx:"{s["fx"]}",im:"{im}",im2:"{i2}",map:"{mp}",v:[{v}]),\n')
     if lang=='dart': return "// 由 tool/scene/gen.py 生成，改 tool/scene/scenes.py\n// v：主体位置 2、变暗 4、A 4、B 4、C 4、R0 4、R1 4\nclass SceneDef {\n  final String fx, im, im2, map;\n  final List<double> v;\n  const SceneDef(this.fx, this.im, this.im2, this.map, this.v);\n}\n\nconst sceneTable = <String, SceneDef>{\n"+o+"};\n"
     return "// 由 tool/scene/gen.py 生成，改 tool/scene/scenes.py\nstruct SceneDef { let fx: String, im: String, im2: String, map: String, v: [Float] }\nenum SceneTable {\n  static let all: [String: SceneDef] = [\n"+o+"  ]\n}\n"
+def kotlin():
+    from scenes import SC
+    q=lambda t,n:list(t)+[0]*(n-len(t)); f=lambda l:', '.join(repr(round(float(x),5))+'f' for x in l); o=''
+    for n,s in SC.items():
+        if n.endswith('_w'): continue
+        v=list(s['f'])+list(s['fade'])+q(s.get('A',()),4)+q(s.get('B',()),4)+q(s.get('C',()),4)+q(s.get('R0',(0,0,-1,0)),4)+q(s.get('R1',(0,0,-1,0)),4)
+        o+=f'        "{n}" to SceneDef("{s["fx"]}", "{s["im"]}", "{s.get("im2","")}", "{s.get("map",n)}", floatArrayOf({f(v)})),\n'
+    return 'package com.benwo.benwo\n\n// 由 tool/scene/gen.py 生成，改 tool/scene/scenes.py\n// v：主体位置 2、变暗 4、A 4、B 4、C 4、R0 4、R1 4\nclass SceneDef(val fx: String, val im: String, val im2: String, val map: String, val v: FloatArray)\n\nobject SceneTable {\n    val all = mapOf(\n'+o+'    )\n}\n'
 if __name__=='__main__':
     if len(sys.argv)>1:
         T=sys.argv[1]; os.makedirs(T+'/shaders',exist_ok=True)
         for f in FX: open(f'{T}/shaders/scene_{f}.frag','w',encoding='utf-8').write(flutter(f))
         os.makedirs(T+'/lib/ui/kit',exist_ok=True); open(T+'/lib/ui/kit/scene_table.dart','w',encoding='utf-8').write(table('dart'))
+        K=T+'/android/app/src/main'
+        if os.path.isdir(K):
+            os.makedirs(K+'/assets/scene',exist_ok=True); open(K+'/kotlin/com/benwo/benwo/SceneTable.kt','w',encoding='utf-8').write(kotlin())
+            for f in FX: open(f'{K}/assets/scene/{f}.frag','w',encoding='utf-8').write(webgl(f))
         if os.path.isdir(T+'/ios/Runner'): open(T+'/ios/Runner/Scene.metal','w',encoding='utf-8').write(metal()); open(T+'/ios/Runner/SceneTable.swift','w',encoding='utf-8').write(table('swift'))
     W=os.environ.get('WEB','/tmp/scene_web'); os.makedirs(W,exist_ok=True)
     for f in FX: open(f'{W}/{f}.frag','w',encoding='utf-8').write(webgl(f))

@@ -65,8 +65,8 @@ vec3 render(vec2 p,vec2 fc){
   c=texture(tIMG,clamp(u+o,0.001,0.999)).rgb;
 
   vec2 L=uB.xy; vec2 v=(u-L)*vec2(ia,1.0); float th=t*uB.z; float cx=cos(th),sz=sin(th); float fogn=0.55+0.75*fbm(vec2(v.x*3.2-t*0.05,v.y*5.0+t*0.02)); float beam=0.0;
-  for(int i=0;i<2;i++){ float s=i==0?1.0:-1.0; vec2 d=normalize(vec2(cx*s,0.055*sz*s+0.012)); float al=dot(v,d); float pp=dot(v,vec2(-d.y,d.x)); float wd=0.006+max(al,0.0)*(0.050+0.10*max(sz*s,0.0)); beam+=exp(-pp*pp/(wd*wd))*step(0.0,al)*smoothstep(0.0,0.03,al)/(1.0+al*3.4)*abs(cx)*(0.60+0.55*max(sz*s,0.0)); }
-  float tower=smoothstep(0.10,0.18,m.r)*smoothstep(L.y-0.02,L.y+0.02,u.y); c+=vec3(0.80,0.90,1.0)*beam*fogn*0.42*uGlow*(1.0-tower*0.85);
+  for(int i=0;i<2;i++){ float s=i==0?1.0:-1.0; vec2 d=normalize(vec2(cx*s,0.055*sz*s+0.012)); float al=dot(v,d); float pp=dot(v,vec2(-d.y,d.x)); float wd=0.007+max(al,0.0)*(0.060+0.13*max(sz*s,0.0)); beam+=exp(-pp*pp/(wd*wd))*step(0.0,al)*smoothstep(0.0,0.03,al)/(1.0+al*2.3)*abs(cx)*(0.60+0.55*max(sz*s,0.0)); }
+  float tower=smoothstep(0.10,0.18,m.r)*smoothstep(L.y-0.02,L.y+0.02,u.y); c+=vec3(0.80,0.90,1.0)*beam*fogn*0.74*uGlow*(1.0-tower*0.85);
   float face=pow(max(sz,0.0),10.0); float r2=dot(v,v); c+=vec3(0.86,0.93,1.0)*(exp(-r2*900.0)*(0.35+1.2*face)+exp(-r2*22.0)*(0.05+0.26*face))*uGlow*fogn;
 
   float gl=exp(-pow(v.x-cx*0.35,2.0)*7.0)*g*pow(vnoise(f*vec2(1.5,2.6)+t*0.6),3.0)*pe; c+=vec3(0.66,0.76,0.86)*gl*(0.10+0.42*max(sz,0.0))*uGlow;

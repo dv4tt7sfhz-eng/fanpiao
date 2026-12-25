@@ -37,7 +37,8 @@ class RoadShots {
         // 测试环境里没有打包好的图，直接从项目里读
         val f = RoadActivity::class.java.getDeclaredField("art").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST") val art = f.get(null) as HashMap<String, Bitmap?>
-        for (r in Roads.ALL) art[r] = BitmapFactory.decodeFile("../../assets/road/$r.webp")
+        for (r in Roads.ALL) { art["scene/$r"] = BitmapFactory.decodeFile("../../assets/scene/$r.webp") }
+        for (t in listOf("titanium", "paper")) art["tex/$t"] = BitmapFactory.decodeFile("../../assets/tex/$t.webp")
         RoadActivity.fast = true
         fun set(stage: Int) = RoadStore.edit(ctx) { s ->
             val now = System.currentTimeMillis()

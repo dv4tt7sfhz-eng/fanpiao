@@ -19,19 +19,17 @@ void main(List<String> args) {
   final store = AppStore();
   SharedPreferences.getInstance().then((p) => p.getBool('sceneStill') == true ? SceneView.stillness.value = true : null);
   runApp(BenwoApp(store: store));
-  if (Guard.win) {
-    // --demo：打包机器上截图用，当作设置已经走完
-    Win.me.start(demo: args.contains('--demo')).then((_) async {
-      await store.load();
-      if (args.contains('--demo')) {
-        store.profile ??= Profile();
-        store.roadsReady = true;
-        await store.save();
-      }
-    });
-  } else {
-    store.load();
-  }
+  // --demo：打包机器上截图用，当作设置已经走完
+  final demo = args.contains('--demo');
+  final ready = Guard.win ? Win.me.start(demo: demo) : Future<void>.value();
+  ready.then((_) async {
+    await store.load();
+    if (demo) {
+      store.profile ??= Profile();
+      store.roadsReady = true;
+      await store.save();
+    }
+  });
 }
 
 class BenwoApp extends StatelessWidget {
