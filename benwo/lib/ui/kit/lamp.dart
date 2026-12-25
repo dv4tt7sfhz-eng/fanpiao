@@ -617,8 +617,11 @@ class _LampHere extends InheritedWidget {
 
 class _LampStageState extends State<LampStage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker ticker = createTicker((_) => _tick());
-  Timer? beat;
+  Timer? beat, patience;
   double last = -1, born = -1;
+
+  /// 开场的黑幕还在不在。盖在字的上面：不然字先出来，板还没亮，字就悬在黑里
+  bool dark = true, tired = false;
   Lamp get l => Lamp.me;
 
   // 清晰度：显卡跟不上就少画一点再放大。动的时候和停着的时候分开算
@@ -644,6 +647,10 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
     super.initState();
     Tilt.listen();
     unawaited(LampArt.load());
+    // 图一直读不完：字先出来，能用要紧
+    patience = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted && !LampArt.ready.value) setState(() => tired = true);
+    });
     LampArt.ready.addListener(_wake);
     l.wake.addListener(_wake);
     SceneView.stillness.addListener(_wake);
@@ -659,6 +666,7 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
     WidgetsBinding.instance.removeObserver(this);
     SchedulerBinding.instance.removeTimingsCallback(_timing);
     beat?.cancel();
+    patience?.cancel();
     ticker.dispose();
     super.dispose();
   }
@@ -714,6 +722,7 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
     last = now;
     Tilt.step();
     l.step(dt);
+    if (dark && born >= 0 && now - born > _dawn) setState(() => dark = false);
     final n = now * 30 ~/ 1;
     if (n != Art.pulse.value) Art.pulse.value = n;
     if (l.moving != ticker.isActive) _wake();
@@ -727,9 +736,27 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
       child: Stack(fit: StackFit.expand, children: [
         RepaintBoundary(child: CustomPaint(size: Size.infinite, isComplex: true, willChange: true, painter: _LampPainter(this, m.devicePixelRatio))),
         widget.child,
+        if (dark && !tired && !still && l.spot != Spot.off) IgnorePointer(child: CustomPaint(size: Size.infinite, painter: _Dawn(this))),
       ]),
     );
   }
+}
+
+const _dawn = 0.9;
+
+/// 第一次打开：板、光球和字一起从黑里亮起来
+class _Dawn extends CustomPainter {
+  final _LampStageState s;
+  _Dawn(this.s) : super(repaint: Listenable.merge([s.l.frame, LampArt.ready]));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final a = s.born < 0 ? 0.0 : ((SceneClock.t - s.born) / _dawn).clamp(0.0, 1.0);
+    canvas.drawRect(Offset.zero & size, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - a * a * (3 - 2 * a)));
+  }
+
+  @override
+  bool shouldRepaint(_Dawn old) => false;
 }
 
 class _LampPainter extends CustomPainter {
@@ -760,9 +787,6 @@ class _LampPainter extends CustomPainter {
       l.feed(sh, size.width, size.height, 1, dpr);
       canvas.drawRect(all, Paint()..shader = sh);
     }
-    // 第一次打开：从黑里亮起来
-    final a = SceneView.still ? 1.0 : ((SceneClock.t - s.born) / 0.9).clamp(0.0, 1.0);
-    if (a < 1) canvas.drawRect(all, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - a * a * (3 - 2 * a)));
   }
 
   /// 着色器用不了：静止的湖，灯球对准该在的地方；首页的四块板用卡片那块钛

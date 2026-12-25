@@ -33,4 +33,20 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(Lamp.me.spot, Spot.home, reason: '返回');
   });
+
+  testWidgets('开场的黑幕：图读不完也会让开，字和按钮照样能用', (t) async {
+    SceneView.stillness.value = false;
+    var hit = 0;
+    await t.pumpWidget(MaterialApp(
+      navigatorObservers: [Lamp.routes],
+      builder: (_, c) => LampStage(child: c!),
+      home: LampSpot(Spot.home, child: Center(child: TextButton(onPressed: () => hit++, child: const Text('点我')))),
+    ));
+    Finder veil() => find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_Dawn');
+    expect(veil(), LampArt.ready.value ? anything : findsOneWidget);
+    await t.tap(find.text('点我'));
+    expect(hit, 1, reason: '黑幕不能挡手指');
+    await t.pump(const Duration(milliseconds: 1600));
+    if (!LampArt.ready.value) expect(veil(), findsNothing);
+  });
 }
