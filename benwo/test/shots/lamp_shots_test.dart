@@ -1,5 +1,6 @@
 // 灯球首页和每一页的截图：SHOTS=1 flutter test test/shots/lamp_shots_test.dart。
 // SHOTS_OS=win 画电脑版，pad 画平板横着，padv 竖着；SHOTS_ONLY=home,plan 只拍这几张。
+// SHOTS_SCALE=1.5 放大系统字；SHOTS_REDUCE=1 开「减弱动态效果」。长页往下翻的几屏叫 名字_2、_3。
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -7,6 +8,7 @@ import 'package:benwo/ai/talk.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/guard/guard.dart';
+import 'package:benwo/ui/apps_picker.dart';
 import 'package:benwo/ui/common.dart';
 import 'package:benwo/ui/bigfive_page.dart';
 import 'package:benwo/ui/brain_page.dart';
@@ -95,7 +97,10 @@ void main() {
             navigatorKey: nav,
             theme: withFont(buildTheme(Brightness.dark)),
             navigatorObservers: [Lamp.routes],
-            builder: (_, c) => LampStage(child: c!),
+            builder: (c, child) => MediaQuery(
+                data: MediaQuery.of(c).copyWith(
+                    textScaler: _env['SHOTS_SCALE'] == null ? null : TextScaler.linear(double.parse(_env['SHOTS_SCALE']!)), disableAnimations: _env['SHOTS_REDUCE'] == '1' ? true : null),
+                child: LampStage(child: child!)),
             home: Scaffold(resizeToAvoidBottomInset: false, backgroundColor: Colors.transparent, body: OrbPage(key: orb, store: s)))));
     expect(LampArt.shader, isNotNull);
     SceneClock.fixed = SceneClock.fixed! + 2; // 开场从黑里亮起来那一下已经过了
@@ -107,10 +112,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
 
-    Future<void> shot(String n, [Future<void> Function()? go]) async {
-      if (only.isNotEmpty && !only.contains(n)) return;
-      if (go != null) await go();
-      await settle();
+    Future<void> save(String n) async {
       expect(t.takeException(), isNull, reason: n);
       await t.runAsync(() async {
         final img = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: os == 'win' || os.startsWith('pad') ? 1 : 1.4);
@@ -119,11 +121,32 @@ void main() {
       debugPrint('截好：$n');
     }
 
+    Future<void> shot(String n, [Future<void> Function()? go]) async {
+      if (only.isNotEmpty && !only.contains(n)) return;
+      if (go != null) await go();
+      await settle();
+      await save(n);
+    }
+
     Future<void> push(String n, Widget p) => shot(n, () async {
           nav.currentState!.popUntil((r) => r.isFirst);
           await settle();
           nav.currentState!.push<void>(MaterialPageRoute(builder: (_) => p));
         });
+
+    // 长页：往下翻着拍，最多再拍三屏
+    Future<void> page(String n, Widget p) async {
+      if (only.isNotEmpty && !only.contains(n)) return;
+      await push(n, p);
+      final lists = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable();
+      if (lists.evaluate().isEmpty) return;
+      final pos = t.state<ScrollableState>(lists.first).position;
+      for (var i = 2; i <= 4 && pos.pixels < pos.maxScrollExtent - 8; i++) {
+        pos.jumpTo((pos.pixels + pos.viewportDimension * 0.85).clamp(0.0, pos.maxScrollExtent));
+        await settle();
+        await save('${n}_$i');
+      }
+    }
 
     await shot('home');
     await shot('tab2', () async => orb.currentState!.turnTo(2));
@@ -196,39 +219,65 @@ void main() {
     await shot('record', () async => orb.currentState!.go(2));
     await shot('mine', () async => orb.currentState!.go(3));
     orb.currentState!.home();
-    await push('watch', WatchPage(store: s));
-    await push('road', RoadPage(store: s, road: 'bored'));
-    await push('read', const ReadPage());
-    await push('run', RunPage.of('rain'));
-    await push('ask', const AskPage(road: 'tired'));
-    await push('write', WritePage(store: s));
-    await push('focus', FocusPage(store: s));
-    await push('urge', UrgePage(store: s));
-    await push('guard', GuardPage(store: s));
-    await push('report', ReportPage(store: s));
-    await push('goals', PlanPage(store: s));
-    await push('ai', AiSettingsPage(store: s));
-    await push('minepage', MinePage(store: s));
+    await page('watch', WatchPage(store: s));
+    await page('road', RoadPage(store: s, road: 'bored'));
+    await page('read', const ReadPage());
+    await page('run', RunPage.of('rain'));
+    await page('ask', const AskPage(road: 'tired'));
+    await page('write', WritePage(store: s));
+    await page('focus', FocusPage(store: s));
+    await page('urge', UrgePage(store: s));
+    await page('guard', GuardPage(store: s));
+    await page('report', ReportPage(store: s));
+    await page('goals', PlanPage(store: s));
+    await page('ai', AiSettingsPage(store: s));
+    await page('minepage', MinePage(store: s));
     await push('setup', SetupPage(store: s));
-    await push('schedules', SchedulesPage(store: s));
-    await push('sched', ScheduleEditPage(store: s, item: s.schedules.first));
-    await push('meet', MeetPage(store: s, who: '王同学'));
-    await push('habits', HabitsPage(store: s));
-    await push('habit', HabitEditPage(store: s));
-    await push('growth', GrowthPage(store: s));
-    await push('big5', BigFiveResultPage(store: s));
-    await push('brain', BrainPage(store: s));
-    await push('library', const LibraryPage());
-    await push('people', PeoplePage(store: s));
-    await push('privacy', const PrivacyPage());
-    await push('backup', BackupPage(store: s));
-    await push('selftest', const SelfTestPage());
-    await push('dayreview', DayReviewPage(store: s));
-    await push('goalreview', GoalReviewPage(store: s, goal: s.goals.first));
-    await push('goalform', GoalFormPage(store: s));
-    await push('apps', ScrollAppsPage(store: s));
-    await push('blank', PracticePage(store: s, mode: 'blank'));
-    await push('sroad', RoadPage(store: s, road: 'avoid'));
+    for (var i = 2; i <= 5 && (only.isEmpty || only.contains('setup')); i++) {
+      await t.tap(find.byType(PrimaryButton).hitTestable().last);
+      await settle();
+      await settle(); // 字晚一点才出来
+      await save('setup$i');
+    }
+    await page('schedules', SchedulesPage(store: s));
+    await page('sched', ScheduleEditPage(store: s, item: s.schedules.first));
+    await page('meet', MeetPage(store: s, who: '王同学'));
+    await page('habits', HabitsPage(store: s));
+    await page('habit', HabitEditPage(store: s));
+    await page('growth', GrowthPage(store: s));
+    await page('big5', BigFiveResultPage(store: s));
+    await page('brain', BrainPage(store: s));
+    await page('library', const LibraryPage());
+    await page('people', PeoplePage(store: s));
+    await page('privacy', const PrivacyPage());
+    await page('backup', BackupPage(store: s));
+    await page('selftest', const SelfTestPage());
+    await page('dayreview', DayReviewPage(store: s));
+    await page('goalreview', GoalReviewPage(store: s, goal: s.goals.first));
+    await page('goalform', GoalFormPage(store: s));
+    await page('apps', ScrollAppsPage(store: s));
+    await page('blank', PracticePage(store: s, mode: 'blank'));
+    await page('sroad', RoadPage(store: s, road: 'avoid'));
+    await page('troad', RoadPage(store: s, road: 'tired'));
+    await page('big5test', BigFiveTestPage(store: s));
+    await page('ruletips', RuleTipsPage(rule: RuleBook.byId('adult')!));
+    await page('friction', FrictionPage(store: s));
+    await page('picker', const AppsPickerPage(title: '专注时还能用的 App', selected: ['com.tencent.mm'], hint: '只选学习要用的。电话、短信、闹钟一直能用。'));
+    await page('stretch', RunPage.of('stretch'));
+    await page('step', WritePage(store: s, step: true));
+    await shot('calm', () async {
+      nav.currentState!.popUntil((r) => r.isFirst);
+      await settle();
+      showCalm(nav.currentContext!);
+    });
+    await shot('session', () async {
+      nav.currentState!.popUntil((r) => r.isFirst);
+      await settle();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      s.session = LockSession(title: '写实验报告', start: now - 9 * 60000, end: now + 16 * 60000);
+      nav.currentState!.push<void>(MaterialPageRoute(builder: (_) => SessionPage(store: s)));
+    });
+    s.session = null;
     await t.pumpWidget(const SizedBox());
   }, skip: skip, timeout: const Timeout(Duration(minutes: 12)));
 }
