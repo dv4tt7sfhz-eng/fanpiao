@@ -373,6 +373,23 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
             child: Stack(fit: StackFit.expand, children: [
             // 听雨的时候屏幕自己暗下来
             IgnorePointer(child: AnimatedOpacity(opacity: dim && screen == 'do' ? 0.55 : 0, duration: const Duration(seconds: 4), child: const ColoredBox(color: Colors.black))),
+            // 字后面一层很淡的暗：亮的云上字也看得清
+            IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: screen == 'breathe' || _onPaper ? 0 : 1,
+                duration: const Duration(milliseconds: 600),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: wide ? Alignment.centerLeft : Alignment.topCenter,
+                      end: wide ? Alignment.centerRight : Alignment.bottomCenter,
+                      stops: const [0.30, 0.44, 0.58, 0.72, 1],
+                      colors: [for (final a in const [0.0, 0.16, 0.40, 0.58, 0.68]) const Color(0xFF0B0C0E).withValues(alpha: a)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 520),
               switchInCurve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
@@ -430,8 +447,8 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   }
 
   Widget _title(Bw t, String s, [double size = 44]) => Text(s, style: Tx.largeTitle.copyWith(color: t.ink, fontSize: size, height: 1.22, shadows: kOnScene));
-  Widget _sub(Bw t, String s, [double size = 16]) => Text(s, style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.78), fontSize: size, height: 1.6, shadows: kOnScene));
-  Widget _low(Bw t, String s, VoidCallback f, [double size = 15]) => TextButton(onPressed: f, style: TextButton.styleFrom(foregroundColor: t.ink.withValues(alpha: 0.72), textStyle: Tx.callout.copyWith(fontSize: size)), child: Text(s));
+  Widget _sub(Bw t, String s, [double size = 16]) => Text(s, style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.90), fontSize: size, height: 1.6, shadows: kOnScene));
+  Widget _low(Bw t, String s, VoidCallback f, [double size = 15]) => TextButton(onPressed: f, style: TextButton.styleFrom(foregroundColor: t.ink.withValues(alpha: 0.92), textStyle: Tx.callout.copyWith(fontSize: size, shadows: kOnScene)), child: Text(s));
   Widget _col(List<Widget> l) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: l);
 
   Widget _breathe(Bw t) => Align(

@@ -17,13 +17,13 @@ void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   final store = AppStore();
-  SharedPreferences.getInstance().then((p) => p.getBool('sceneStill') == true ? SceneView.stillness.value = true : null);
   runApp(BenwoApp(store: store));
-  // --demo：打包机器上截图用，当作设置已经走完
-  final demo = args.contains('--demo');
-  if (demo) TripArt.note = Guard.win ? Win.log : debugPrint;
-  final ready = Guard.win ? Win.me.start(demo: demo) : Future<void>.value();
-  ready.then((_) async {
+  SharedPreferences.getInstance().then((p) async {
+    if (p.getBool('sceneStill') == true) SceneView.stillness.value = true;
+    // --demo：打包机器上截图用，当作设置已经走完（安卓上写在设置文件里）
+    final demo = args.contains('--demo') || p.getBool('demo') == true;
+    if (demo) TripArt.note = Guard.win ? Win.log : debugPrint;
+    if (Guard.win) await Win.me.start(demo: demo);
     await store.load();
     if (demo) {
       store.profile ??= Profile();

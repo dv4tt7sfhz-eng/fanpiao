@@ -26,13 +26,9 @@ PY
 }
 adb logcat -c
 # 模拟器没有显卡：App 自己的页面先关掉动画，不然画一帧要几秒
-still() {
-  if [ "$1" = on ]; then
-    U=$(adb shell stat -c %u /data/data/$P)
-    adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><boolean name=\"flutter.sceneStill\" value=\"true\" /></map>' > /data/data/$P/shared_prefs/FlutterSharedPreferences.xml; chown -R $U:$U /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
-  else
-    adb shell am force-stop $P; adb shell rm -f /data/data/$P/shared_prefs/FlutterSharedPreferences.xml
-  fi
+still() { # on / off：画面动不动。都当作设置已经走完
+  adb shell am force-stop $P; U=$(adb shell stat -c %u /data/data/$P); [ "$1" = on ] && V=true || V=false
+  adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><boolean name=\"flutter.sceneStill\" value=\"$V\" /><boolean name=\"flutter.demo\" value=\"true\" /></map>' > /data/data/$P/shared_prefs/FlutterSharedPreferences.xml; chown -R $U:$U /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
 }
 # 提交说明里写 [only:guard] 就只测守护和通知
 case "$MSG" in *'[only:guard]'*) SKIP=1;; esac
@@ -40,14 +36,14 @@ if [ -z "$SKIP" ]; then
 still on
 adb shell settings put global window_animation_scale 1
 # 一、App 自己的页面
-adb shell am start -W -n $P/.MainActivity --esal dart_entrypoint_args --demo 2>&1 | tail -3 || true
+adb shell am start -W -n $P/.MainActivity 2>&1 | tail -3 || true
 sleep 25; pic app_1
 sleep 3; pic app_2
 tap 我; sleep 6; pic app_mine; tap 规律、工具和设置; sleep 6; pic app_mine2; adb shell input keyevent BACK; sleep 3
 tap 无聊; sleep 6; pic app_bored; tap 开始; sleep 8; pic app_read; adb shell input keyevent BACK; sleep 5
 still off
 # 镜头真的动起来（模拟器没有显卡，会很慢，只看有没有出错、画得对不对）
-adb shell am start -W -n $P/.MainActivity --esal dart_entrypoint_args --demo 2>&1 | tail -3 || true
+adb shell am start -W -n $P/.MainActivity 2>&1 | tail -3 || true
 sleep 45; pic trip_0; adb shell input swipe 500 1500 500 500 250; for i in 1 2 3 4 5 6; do sleep 1; pic trip_1_$i; done
 adb logcat -d | grep -E '编译 |第一次画|画一帧|卡了一帧' | tail -60 | tee shots/trip.txt
 adb shell am force-stop $P
@@ -69,7 +65,7 @@ adb shell am start -n $S --es mode worth --es road bored --es pkg com.ss.android
 adb shell input keyevent HOME
 else
   # 主程序先开一次：刚装好、没打开过的 App，系统不给它开无障碍
-  still on; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 15; pic app_1; still off
+  still on; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 15; pic app_1
 fi
 # 三、守护真的拦不拦得住：打开无障碍，点「试一次」，再打开 YouTube（模拟器里有的「刷的 App」）
 adb shell am force-stop com.google.android.apps.nexuslauncher

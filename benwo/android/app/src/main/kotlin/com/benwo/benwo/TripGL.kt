@@ -18,6 +18,8 @@ import android.provider.Settings
 import android.util.Log
 import android.view.TextureView
 import android.view.View
+import java.io.File
+import java.nio.ByteBuffer
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -145,6 +147,52 @@ class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.Surfac
         }
     }
 
+    /** 编好的存一份：换路页一天要开很多次，第二次起不用再编 */
+    private val store by lazy {
+        val v = try { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime } catch (_: Exception) { 0L }
+        val id = Integer.toHexString("$v ${GLES30.glGetString(GLES30.GL_RENDERER)} ${GLES30.glGetString(GLES30.GL_VERSION)}".hashCode())
+        File(context.cacheDir, "trip").apply { mkdirs(); listFiles()?.forEach { if (!it.name.startsWith(id)) it.delete() } } to id
+    }
+
+    private fun load(fx: String): Prog? {
+        val f = File(store.first, "${store.second}_$fx")
+        if (!f.exists()) return null
+        try {
+            val b = f.readBytes()
+            val p = GLES30.glCreateProgram()
+            val body = ByteBuffer.allocateDirect(b.size - 4).put(b, 4, b.size - 4).apply { position(0) }
+            GLES30.glProgramBinary(p, ByteBuffer.wrap(b).int, body, b.size - 4)
+            val ok = IntArray(1)
+            GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
+            while (GLES30.glGetError() != GLES30.GL_NO_ERROR) {}
+            if (ok[0] != 0) return Prog(p)
+            GLES30.glDeleteProgram(p)
+        } catch (_: Exception) {}
+        f.delete()
+        return null
+    }
+
+    private fun save(fx: String, p: Prog) {
+        try {
+            val n = IntArray(1)
+            GLES30.glGetProgramiv(p.id, GLES30.GL_PROGRAM_BINARY_LENGTH, n, 0)
+            if (n[0] <= 0) return
+            val body = ByteBuffer.allocateDirect(n[0])
+            val len = IntArray(1)
+            val kind = IntArray(1)
+            GLES30.glGetProgramBinary(p.id, n[0], len, 0, kind, 0, body)
+            if (GLES30.glGetError() != GLES30.GL_NO_ERROR || len[0] <= 0) return
+            val b = ByteArray(len[0] + 4)
+            ByteBuffer.wrap(b).putInt(kind[0])
+            body.position(0)
+            body.get(b, 4, len[0])
+            // 先写到旁边再改名：写到一半被关掉也不会留下坏的
+            val t = File(store.first, "${store.second}_$fx.new")
+            t.writeBytes(b)
+            t.renameTo(File(store.first, "${store.second}_$fx"))
+        } catch (_: Exception) {}
+    }
+
     private fun compile(fx: String): Prog {
         fun sh(t: Int, src: String): Int {
             val i = GLES30.glCreateShader(t)
@@ -158,6 +206,7 @@ class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.Surfac
         val p = GLES30.glCreateProgram()
         GLES30.glAttachShader(p, sh(GLES30.GL_VERTEX_SHADER, "#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}"))
         GLES30.glAttachShader(p, sh(GLES30.GL_FRAGMENT_SHADER, context.assets.open("trip/$fx.frag").use { it.reader().readText() }))
+        GLES30.glProgramParameteri(p, GLES30.GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GLES30.GL_TRUE)
         GLES30.glLinkProgram(p)
         val ok = IntArray(1)
         GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
@@ -224,14 +273,19 @@ class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.Surfac
                 upload()
                 // 二、编着色器：一圈最多一个，镜头在动时先等等。顺手在一小块上画一次，第一次画会卡
                 var worked = false
-                if (synchronized(cam) { !cam.moving }) art.firstOrNull { (n, wd) -> Trip.shader(n, wd) !in progs && Trip.images(n, sky, wd).all { it in texs } }?.let { (n, wd) ->
+                // 眼前的还没画出来：先只管它
+                val eye = synchronized(cam) { cam.view().name }
+                val todo = if (ready(eye, now)) art else listOf(eye to now)
+                if (synchronized(cam) { !cam.moving }) todo.firstOrNull { (n, wd) -> Trip.shader(n, wd) !in progs && Trip.images(n, sky, wd).all { it in texs } }?.let { (n, wd) ->
                     val fx = Trip.shader(n, wd)
                     val a = SystemClock.elapsedRealtime()
-                    val p = compile(fx)
+                    val old = load(fx)
+                    val p = old ?: compile(fx)
                     draw(p, Trip.images(n, sky, wd), 16, 16, 9f, 0.5f, 0f, 1f, 0f, 0f)
                     GLES30.glFinish()
                     progs[fx] = p
-                    Log.i("benwo", "第一次画 $fx：${SystemClock.elapsedRealtime() - a} 毫秒")
+                    Log.i("benwo", "第一次画 $fx：${SystemClock.elapsedRealtime() - a} 毫秒${if (old != null) "（存过的）" else ""}")
+                    if (old == null) save(fx, p)
                     worked = true
                 }
 

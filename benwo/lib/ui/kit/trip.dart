@@ -69,16 +69,21 @@ class TripArt {
         }
       }();
 
-  /// 等后台编译做完：先让画图线程把活交出去，再在后台线程后面排一张 1×1 的小图，它好了，前面的就都好了
+  /// 等后台编译做完：先让画图线程把活交出去，再在后台线程后面排 1×1 的小图，它好了，前面的也好了。
+  /// 后台一次只编一个、不按先后；刚打开时系统自己的几十个也在排，所以多排几张
+  static int _line = 100;
   static Future<void> _compiled() async {
     final rec = ui.PictureRecorder();
     Canvas(rec).drawRect(const Rect.fromLTWH(0, 0, 1, 1), Paint());
-    final pic = rec.endRecording();
+    final pic = rec.endRecording(), n = _line;
+    _line = 10;
     try {
       (await pic.toImage(1, 1)).dispose();
-      final c = await ui.instantiateImageCodec(_dot);
-      (await c.getNextFrame()).image.dispose();
-      c.dispose();
+      for (var i = 0; i < n; i++) {
+        final c = await ui.instantiateImageCodec(_dot);
+        (await c.getNextFrame()).image.dispose();
+        c.dispose();
+      }
     } finally {
       pic.dispose();
     }
@@ -462,7 +467,7 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
     }
     for (final t in l) {
       final d = _drawn.remove(t.frameNumber);
-      if (d == null) continue;
+      if (d == null || d.$2 > _dots[d.$1] * 1.1) continue;
       final k = d.$1, c = _cost[k]..add(t.rasterDuration.inMicroseconds / 1000);
       if (c.length < 16 && !(c.length >= 5 && c.reduce((a, b) => a + b) > 500)) continue;
       // 取中间的那个数：偶尔卡一下不算
