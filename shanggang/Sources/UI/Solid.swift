@@ -273,7 +273,8 @@ final class SolidBox: UIView, SolidTicks {
         let f = convert(bounds, to: w); guard f.maxY > -20, f.minY < w.bounds.height + 20, f.maxX > -20, f.minX < w.bounds.width + 20 else { return }
         if born == 0 { born = now }
         // 页面往下滑的时候，图也跟着轻轻转一点
-        let sy = Double((f.midY / w.bounds.height - 0.5) * 0.5), t = now - born, sway = live && !calm ? sin(t * 0.42) * 0.22 : 0
+        let sy = Double((f.midY / w.bounds.height - 0.5) * 0.5), t = now - born, sway = live && !calm ? sin(t * 0.42) * 0.22 + exp(-t * 0.6) * sin(t * 1.7) * 0.8 : 0     // 刚打开先自己转一下，一看就知道是立体的
+       
         var x = (spin?.x ?? 0) + tilt.x * 0.8 + sway + Self.push, y = tilt.y * 0.8 + (live ? 0 : max(-0.5, min(0.5, sy)))
         x = x / pow(1 + abs(x * x * x), 1 / 3); y = y / pow(1 + abs(y * y * y), 1 / 3)
         let fresh = film?.step() ?? false, moving = live && p.dust && !calm

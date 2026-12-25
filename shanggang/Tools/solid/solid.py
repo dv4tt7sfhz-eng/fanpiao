@@ -39,11 +39,11 @@ def near(D,a,h,rigid=False):
         t=cv2.morphologyEx((a>.6).astype('u1'),cv2.MORPH_OPEN,el(h/38));A2=(cv2.erode(t,el(h/85))>0)|(A2&(cv2.dilate(t,el(h/60))<1))
     x=np.where(A2,D,0).astype('f4');w=A2.astype('f4')
     if not rigid: # 细的东西腐蚀完就没了，拿原来最近的补
-        thin=A1&(cv2.dilate(w,el(h/55))<.5);mx=cv2.dilate(np.where(A1,D,0).astype('f4'),el(h/300));x=np.where(thin,mx,x);w=np.where(thin,1,w).astype('f4')
+        thin=A1&(cv2.dilate(w,el(h/55))<.5);mx=G(cv2.dilate(np.where(A1,D,0).astype('f4'),el(h/70)),h/400);x=np.where(thin,mx,x);w=np.where(thin,1,w).astype('f4')
     else: x=cv2.dilate(np.where(A1,D,0).astype('f4'),el(h/200));x=np.where(A1,x,0);w=A1.astype('f4')
     cur=x
     for s in (h/500,h/300,h/140,h/60,h/30): g=G(cur*w,s);gw=G(w,s);new=(w<.5)&(gw>.03);cur=np.where(new,g/np.maximum(gw,1e-4),cur);w=np.where(new,1,w).astype('f4')
-    f=np.where(w>.5,cur,D).astype('f4')
+    fb=D if rigid else np.where(cv2.dilate(A1.astype('u1'),el(h/200))>0,G(cv2.dilate(np.where(A1,D,0).astype('f4'),el(h/40)),h/300),D);f=np.where(w>.5,cur,fb).astype('f4')
     if rigid: k=(w>.5).astype('f4');f=np.where(w>.5,G(f*k,h/90)/np.maximum(G(k,h/90),1e-3),f)
     else: f=cv2.bilateralFilter(f,0,.018,h/330)
     return f.astype('f4')
@@ -79,6 +79,12 @@ def make(n,im=None,pad=(.34,.1),tau=.05,r=.16,main=None,mid=True,which='isnet.on
     if mid:
         o=opened(cd,max(h,w)*r);m2=np.clip((cd-np.minimum(o,cd)-tau*.5)/tau,0,1)
         if (m2>.5).mean()>.004: cur,cd,_=peel(cur,cd,m2,rigid=True)
+    # 后面的东西一定要在前面的东西后面，不然会从人身上透出来
+    lim_=np.full((h,w),9,'f4')
+    for j,(c_,d_,a_) in enumerate(L):
+        if j: L[j]=(c_,np.where(a_>.3,np.minimum(d_,lim_),d_).astype('f4'),a_)
+        lim_=np.where(a_>.3,np.minimum(lim_,L[j][1]-.03),lim_)
+    k_=np.minimum(cd,lim_);cd=np.where(lim_<8,np.minimum(G(k_,h/90),lim_),cd).astype('f4')
     px,py=int(w*pad[0]),int(h*pad[1]);big=cv2.copyMakeBorder(cur,py,py,px,px,cv2.BORDER_REFLECT_101);mm=np.ones(big.shape[:2],bool);mm[py:-py,px:-px]=False;big=lama.fill(big,mm)
     bd=cv2.copyMakeBorder(cd.astype('f4'),py,py,px,px,cv2.BORDER_REPLICATE);v=~mm;bd=np.where(v,bd,G(bd,h/50));return dict(n=n,im=im,layers=L,back=big,db=np.clip(bd,-.05,1.05),pad=(px,py),D=D,heads=info['heads'],rigid=rg)
 L_=ctypes.CDLL('/home/claude/sg/solid/libtex.so');fp=ctypes.POINTER(ctypes.c_float);ip=ctypes.POINTER(ctypes.c_int)
