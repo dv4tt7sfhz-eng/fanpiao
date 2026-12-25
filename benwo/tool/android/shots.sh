@@ -34,6 +34,9 @@ still() {
     adb shell am force-stop $P; adb shell rm -f /data/data/$P/shared_prefs/FlutterSharedPreferences.xml
   fi
 }
+# 提交说明里写 [only:guard] 就只测守护和通知
+case "$MSG" in *'[only:guard]'*) SKIP=1;; esac
+if [ -z "$SKIP" ]; then
 still on
 adb shell settings put global window_animation_scale 1
 # 一、App 自己的页面
@@ -60,6 +63,7 @@ tap 下一页; sleep 1; pic self_read2
 adb shell input keyevent HOME; sleep 1
 adb shell am start -n $S --es mode worth --es road bored --es pkg com.ss.android.ugc.aweme; sleep 3; pic worth
 adb shell input keyevent HOME
+fi
 # 三、守护真的拦不拦得住：打开无障碍，点「试一次」，再打开 YouTube（模拟器里有的「刷的 App」）
 adb shell am force-stop com.google.android.apps.nexuslauncher
 adb shell am force-stop $P
@@ -76,25 +80,26 @@ adb shell am start -a android.settings.SETTINGS; sleep 6; echo "打开设置后�
 adb shell monkey -p com.google.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 for i in 1 2 3 4 5 6; do sleep 1.5; echo "打开 YouTube $i：$(top)" | tee -a shots/guard.txt; done
 pic guard_youtube; sleep 5; pic guard_youtube2
-adb shell input keyevent BACK; sleep 3; echo "按返回后：$(top)" | tee -a shots/guard.txt; pic guard_back
+adb shell input keyevent BACK; sleep 12; echo "按返回后：$(top)" | tee -a shots/guard.txt; pic guard_back
 adb shell cat /data/data/$P/shared_prefs/benwo_roads.xml | head -c 1500 >> shots/guard.txt
 # 四、通知攒着给：把「命令行」当成刷的 App，发一条，看它是不是马上被收起来、到点回来
+# 不打开主程序：它会把自己的设置推过来，盖掉这里写的
+adb shell settings put secure enabled_accessibility_services '""'
 adb shell am force-stop $P
-adb shell cmd notification allow_listener $P/$P.BatchService
-NOW=$(adb shell date +%s | tr -d '\r'); AT=$(adb shell "date -d @$((NOW + 200)) +%H:%M" | tr -d '\r')
+NOW=$(adb shell date +%s | tr -d '\r'); AT=$(adb shell "date -d @$((NOW + 150)) +%H:%M" | tr -d '\r')
 C="{&quot;packages&quot;:[&quot;com.android.shell&quot;],&quot;batch&quot;:{&quot;on&quot;:true,&quot;at&quot;:[&quot;$AT&quot;]}}"
 adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><string name=\"config\">$C</string></map>' > /data/data/$P/shared_prefs/benwo_guard.xml; chown -R $U:$U /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
-adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 12
-adb shell input keyevent HOME; sleep 2
-has() { adb shell dumpsys notification --noredact | sed -n '/Notification List/,/Snoozed/p' | grep -c "pkg=com.android.shell"; }
+adb shell cmd notification allow_listener $P/$P.BatchService; sleep 10
+has() { adb shell cmd notification list | grep -c "com.android.shell"; }
 adb logcat -b events -c
-adb shell cmd notification post -t 刷的App 攒一条 有人点赞了你 >/dev/null; sleep 3
-{ echo "说好 $AT 给，现在 $(adb shell date +%H:%M:%S)"; echo "发完 3 秒，通知栏里有 $(has) 条"; echo "收起来的："; adb shell dumpsys notification | grep -iE "snoozed" -A4 | head -12
-  echo "响没响："; adb logcat -b events -d | grep -E "notification_alert|notification_cancel" | tail -4; } | tee shots/batch.txt
+{ echo "说好 $AT 给，现在 $(adb shell date +%H:%M:%S)"
+  adb shell cmd notification post -t 刷的App 攒一条 有人点赞了你 >/dev/null; sleep 4
+  echo "发完 4 秒，通知栏里有 $(has) 条"; adb shell dumpsys notification | sed -n '/Snoozed notifications/,/Ranking Config/p' | head -8
+  echo "系统记的："; adb logcat -b events -d | grep -aE "notification_(alert|cancel|enqueue)" | grep shell | cut -c1-200 | tail -6; } | tee shots/batch.txt
 pic batch_held
-for i in $(seq 1 26); do sleep 10; N=$(has); [ "$N" -gt 0 ] && break; done
-{ echo "到点后：$(adb shell date +%H:%M:%S) 通知栏里有 $N 条"; adb shell cat /data/data/$P/shared_prefs/benwo_guard.xml | grep -oE "batch[^/]{0,120}"; } | tee -a shots/batch.txt
-adb shell cmd statusbar expand-notifications; sleep 3; pic batch_back; adb shell cmd statusbar collapse
+for i in $(seq 1 24); do sleep 8; N=$(has); [ "$N" -gt 0 ] && break; done
+{ echo "到点后：$(adb shell date +%H:%M:%S) 通知栏里有 $N 条"; sleep 5; echo "再过 5 秒还有 $(has) 条"; adb shell cat /data/data/$P/shared_prefs/benwo_guard.xml | grep -aoE "name=\"batch.{0,60}"; } | tee -a shots/batch.txt
+adb shell cmd statusbar expand-notifications; sleep 5; pic batch_back; adb shell cmd statusbar collapse
 # 五、耗多少：换路页开着时的内存和处理器
 adb shell am start -n $S --es mode self --es road tired; sleep 6; pic self_rain
 adb shell dumpsys meminfo $P > shots/mem.txt; adb shell top -b -n 1 -o PID,%CPU,RES,ARGS | head -15 > shots/top.txt
