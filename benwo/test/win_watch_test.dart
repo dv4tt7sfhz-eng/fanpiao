@@ -744,4 +744,140 @@ void main() {
     expect(b.top, greaterThanOrEqualTo(0));
     expect(t.takeException(), isNull);
   });
+  // ---------------- 5.1：当天的事、提醒、安心刷、删记录 ----------------
+
+  String ymdOf(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+  // 把表拨到明天上午 10 点：和几点跑测试无关，过了半夜也不翻日子
+  DateTime tenAm() {
+    final n = DateTime.now(), at = DateTime(n.year, n.month, n.day + 1, 10);
+    skew = at.difference(n);
+    return at;
+  }
+
+  Map<String, Object?> task(String id, String title, String at, {bool done = false, String cue = ''}) => {'id': id, 't': title, 'at': at, 'min': 5, 'cue': cue, 'done': done};
+  Future<void> plan(DateTime day, List<Map<String, Object?>> tasks, {Map<String, Object?> more = const {}}) => config({
+        'goal': {
+          'days': [
+            {'date': ymdOf(day), 'tasks': tasks}
+          ]
+        },
+        ...more,
+      });
+  Future<void> ticks(WidgetTester t, int n) async {
+    for (var i = 0; i < n; i++) {
+      skew += const Duration(seconds: 1);
+      _tickCb!(_NoTimer());
+      await t.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  List<String> notes() => [for (final c in named('notify')) '${(c.arguments as Map)['title']}'];
+
+  scenario('换路页写着下一件和为什么出来；做完的不算下一件', (t) async {
+    final now = tenAm();
+    await plan(now, [task('a', '晨跑', '07:00', done: true), task('b', '背 10 个单词', '19:30')]);
+    await front(t, biliWin);
+    expect(find.text('下一件：19:30 背 10 个单词'), findsOneWidget);
+    expect(find.textContaining('现在出来是因为：'), findsOneWidget);
+  });
+
+  scenario('到点提醒：每件只发一次，做完的和过了半小时的不发，点了去专注', (t) async {
+    final now = tenAm();
+    await plan(now, [task('old', '早读', '08:00'), task('ok', '晨跑', '09:50', done: true), task('a', '背单词', '09:55', cue: '喝完水就做'), task('later', '写作业', '11:00')]);
+    await ticks(t, 40);
+    expect(notes(), ['该背单词了']);
+    expect(named('notify').single.arguments, {'title': '该背单词了', 'text': '喝完水就做', 'route': 'focusNew'});
+    skew += const Duration(minutes: 60);
+    await ticks(t, 40);
+    expect(notes(), ['该背单词了', '该写作业了']);
+  });
+
+  scenario('专注中、睡觉时间不发到点提醒', (t) async {
+    final now = tenAm();
+    await plan(now, [task('a', '背单词', '09:55')], more: {'session': session(start: now.millisecondsSinceEpoch - 1000, end: now.millisecondsSinceEpoch + 3600000)});
+    await ticks(t, 20);
+    expect(notes(), isEmpty);
+    await plan(now, [task('a', '背单词', '09:55')], more: {
+      'session': null,
+      'profile': {'sleep': '09:00', 'wake': '12:00'}
+    });
+    await ticks(t, 20);
+    expect(notes(), isEmpty);
+  });
+
+  scenario('习惯到点提醒：漏掉一些拍子也发得出', (t) async {
+    final now = tenAm();
+    await config({
+      'remind': {
+        'habits': [
+          {'id': 'h', 'name': '喝水', 'time': '10:00', 'cue': ''}
+        ]
+      }
+    });
+    // 一拍要卡 3 秒（读网址慢），整分钟里只走得到 20 拍
+    for (var i = 0; i < 19; i++) {
+      skew += const Duration(seconds: 3);
+      _tickCb!(_NoTimer());
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    expect(Win.clock().minute, now.minute);
+    expect(notes(), ['喝水']);
+  });
+
+  scenario('托盘菜单里写着下一件，做完就换下一件，& 写两个', (t) async {
+    final now = tenAm();
+    await plan(now, [task('a', '读 A&B', '19:30'), task('b', '写作业', '20:00')]);
+    expect((named('next').last.arguments as Map)['text'], '19:30 读 A&&B');
+    await plan(now, [task('a', '读 A&B', '19:30', done: true), task('b', '写作业', '20:00')]);
+    expect((named('next').last.arguments as Map)['text'], '20:00 写作业');
+    final n = named('next').length;
+    await ticks(t, 30);
+    expect(named('next'), hasLength(n), reason: '没变就不用再说');
+    skew += const Duration(days: 1);
+    await ticks(t, 12);
+    expect((named('next').last.arguments as Map)['text'], '', reason: '到了第二天，昨天的事不留着');
+  });
+
+  scenario('安心刷结束后问值不值，答案记进记录里', (t) async {
+    final ms = DateTime.now().millisecondsSinceEpoch;
+    Win.me.roads.edit((s) => s.calms
+      ..clear()
+      ..add(Calm(ms - 3600000, ms - 60000)));
+    await front(t, biliWin);
+    expect(find.text('这段值吗？'), findsOneWidget);
+    await t.tap(find.text('不值'));
+    await settle(t);
+    expect(Win.me.covering, isFalse);
+    final log = (jsonDecode(await Win.me.call('roads', null) as String) as Map)['calmLog'] as List;
+    expect((log.single as Map)['worth'], 0);
+    Win.me.roads.edit((s) => s.calms.clear());
+  });
+
+  scenario('删除全部记录：用时、事件、拿起次数、日志、第一步都清掉，设置不动', (t) async {
+    await config({
+      'skipApps': ['zhihu']
+    });
+    await Win.me.call('roadsDo', jsonEncode({'op': 'first', 'text': '打开文档'}));
+    Win.me.demo = true;
+    addTearDown(() => Win.me.demo = false);
+    await front(t, biliWin);
+    Win.me.demo = false;
+    await leaveTo(t, wordWin);
+    skew += const Duration(minutes: 6);
+    await tick(t); // 电脑睡过一次：算一次「回到电脑」
+    await ticks(t, 5);
+    expect(Win.me.roads.sig(Win.clock()).pickups30, greaterThan(0));
+    File? logFile() => base.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('log.txt')).firstOrNull;
+    expect(logFile(), isNotNull);
+    await Win.me.call('roadsDo', jsonEncode({'op': 'clear'}));
+    final data = jsonDecode(await Win.me.call('data', null) as String) as Map;
+    expect([data['usage'], data['apps'], data['events'], data['analyses']], [{}, {}, [], []]);
+    expect(Win.me.roads.sig(Win.clock()).pickups30, 0);
+    expect(Win.me.roads.sig(Win.clock()).switches5, 0);
+    expect(Win.me.roads.firstStep, isNull);
+    expect(hits(), isEmpty);
+    expect(logFile(), isNull);
+    expect(Win.me.conf['skipApps'], ['zhihu']);
+  });
+
 }

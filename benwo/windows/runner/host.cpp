@@ -427,6 +427,10 @@ void Host::Balloon(const std::wstring& title, const std::wstring& text) {
 
 void Host::Menu() {
   HMENU m = CreatePopupMenu();
+  if (!next_.empty()) {
+    AppendMenuW(m, MF_STRING, 4, (L"\u4e0b\u4e00\u4ef6\uff1a" + next_).c_str());
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+  }
   AppendMenuW(m, MF_STRING, 1, L"\u6253\u5f00\u672c\u6211");
   AppendMenuW(m, MF_STRING, 2, L"\u4e13\u6ce8\u4e00\u4f1a\u513f");
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
@@ -437,7 +441,7 @@ void Host::Menu() {
   const int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, p.x, p.y, 0, window_, nullptr);
   DestroyMenu(m);
   if (c == 1) ShowMain();
-  if (c == 2) {
+  if (c == 2 || c == 4) {
     if (!covering_) ShowMain();
     Tell("route", "focusNew");
   }
@@ -573,6 +577,10 @@ void Host::OnCall(const flutter::MethodCall<Value>& call, Result result) {
   }
   if (m == "minimize") {
     if (HWND w = Win(a, "hwnd")) ShowWindowAsync(w, SW_MINIMIZE);
+    return result->Success();
+  }
+  if (m == "next") {
+    next_ = Wide(Str(a, "text"));
     return result->Success();
   }
   if (m == "canQuit") {

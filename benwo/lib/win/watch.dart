@@ -92,6 +92,7 @@ class Win {
   bool _analyzing = false;
   int _wipes = 0; // 删过几次记录：删之前发出去的分析回来了也不记
   String _reminded = ''; // 今天提醒过的任务
+  String _tray = ''; // 托盘菜单里现在写的「下一件」
   final names = <String, String>{}; // 程序文件名 → 名字
 
   ({String road, String app, DateTime until})? _pass;
@@ -574,11 +575,13 @@ class Win {
         a[seen.app] = (a[seen.app] ?? 0) + dt;
       }
     }
-    if (_ticks % 30 == 0) {
-      roads.tick(now);
-      _remind(now);
+    if (_ticks % 30 == 0) roads.tick(now);
+    // 10 拍看一次：读网址卡住时会漏拍，30 拍一次可能整分钟都对不上。错开半拍，两个气泡不互相盖掉
+    if (_ticks % 10 == 5) _remind(now);
+    if (_ticks % 10 == 0) {
+      _taskRemind(now);
+      unawaited(_trayNext(now));
     }
-    if (_ticks % 10 == 0) _taskRemind(now);
     if (_ticks % 60 == 0) {
       _save();
       unawaited(analyze(now).catchError((Object e) => log('分析出错：$e')));
@@ -617,6 +620,16 @@ class Win {
     for (final h in (r['habits'] as List? ?? const []).whereType<Map>()) {
       if (h['time'] == hm && h['done'] != true) say('h${h['id']}', '${h['name']}', '${h['cue']}'.isEmpty ? '到点了，做最小的那一点。' : '${h['cue']}之后就做。', 'now');
     }
+  }
+
+  /// 托盘菜单里的「下一件」。菜单里单个 & 会被吞掉，要写两个
+  Future<void> _trayNext(DateTime now) async {
+    var t = roads.next(now);
+    if (t.runes.length > 24) t = '${String.fromCharCodes(t.runes.take(24))}…';
+    t = t.replaceAll('&', '&&').replaceAll(RegExp(r'\s+'), ' ');
+    if (t == _tray) return;
+    _tray = t;
+    await WinHost.next(t);
   }
 
   /// 任务到点提醒一次。睡醒以后只补最近 30 分钟的
@@ -726,6 +739,14 @@ class Win {
     names.clear();
     _urls.clear();
     _list = null;
+    _switches.clear();
+    _backs.clear();
+    _screen = _study = 0;
+    // 日志里有什么时候打开了什么
+    try {
+      final f = _log;
+      if (f != null && f.existsSync()) f.deleteSync();
+    } catch (_) {}
     await _save();
   }
 
@@ -814,6 +835,7 @@ class Win {
         conf = jsonDecode('$arg') as Map;
         roads.setConfig(conf);
         await _quitLock(now, force: true);
+        await _trayNext(now);
         return null;
       case 'roads':
         return jsonEncode(roads.snapshot(now));
