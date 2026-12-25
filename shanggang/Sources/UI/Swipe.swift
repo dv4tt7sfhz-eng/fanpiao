@@ -23,14 +23,17 @@ struct SwipeRow<V: View>: View {
     @State private var x: CGFloat = 0
     @State private var ready = false
     static var far: CGFloat { 84 }
+    private var show: Double { min(1, Double(abs(x)) / 60.0) }
     var body: some View {
         row.offset(x: x)
             .background {
-                HStack { if x > 0 { tag("再来一组", "plus.square.on.square") }; Spacer(minLength: 0); if x < 0 { tag("删掉", "trash") } }.opacity(min(1, abs(x) / 60)).accessibilityHidden(true)
+                HStack { if x > 0 { tag("再来一组", "plus.square.on.square") }; Spacer(minLength: 0); if x < 0 { tag("删掉", "trash") } }.opacity(show).accessibilityHidden(true)
             }
             .contentShape(Rectangle())
             .gesture(SidePan(move: { t in
-                let k = t < 0 && cut == nil ? t * 0.15 : abs(t) > Self.far ? (Self.far + (abs(t) - Self.far) * 0.3) * (t < 0 ? -1 : 1) : t
+                let long: CGFloat = abs(t), side: CGFloat = t < 0 ? -1 : 1
+                var k: CGFloat = t
+                if t < 0, cut == nil { k = t * 0.15 } else if long > Self.far { k = side * (Self.far + (long - Self.far) * 0.3) }
                 x = k; let r = abs(k) >= Self.far; if r != ready { ready = r; if r { Feel.tick(store.data.settings) } }
             }, end: { t in
                 let go = ready; ready = false; withAnimation(.spring(duration: 0.3, bounce: 0.15)) { x = 0 }
