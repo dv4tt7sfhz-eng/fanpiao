@@ -934,8 +934,11 @@ void main() {
       final m = RoadStore(MemKV()).snapshot(now);
       expect(m.keys.toSet(), {
         'day', 'line', 'roads', 'habits', 'studyApp', 'book', 'calm', 'softToday', 'softLeft', 'notice', 'trying', 'selfWeek', 'steps', 'stepsBefore',
-        'guesses', 'wrongs', 'rhythm' //
+        'guesses', 'wrongs', 'rhythm', 'firstStep', 'calmLog' //
       });
+      expect(m['firstStep'], isNull);
+      expect(m['calmLog'], isA<List>());
+      expect(m['calmLog'], isEmpty);
       expect(m['day'], 1);
       expect(m['line'], '头 3 天只看不拦，先认识你。');
       expect(m['calm'], isNull);
@@ -951,6 +954,20 @@ void main() {
       expect((habits[bored] as List).map((h) => (h as Map)['name']), ['读书', '出去拍照片', '打开学习软件']);
       expect((habits[avoid] as List).map((h) => (h as Map)['name']), ['只写开头', '写下第一步', '收拾桌面']);
       expect((m['rhythm'] as List).length, 12);
+      expect(jsonDecode(jsonEncode(m)), m);
+    });
+
+    test('snapshot 里的 firstStep 是 {text,t}，calmLog 只列过完的安心刷、新的在前', () {
+      final (s, _) = ready();
+      s.setFirstStep('打开文档\n第二行', now);
+      final ms = now.millisecondsSinceEpoch;
+      s.state.calms.addAll([Calm(ms - 9 * Roads.HOUR, ms - 8 * Roads.HOUR)..worth = 2, Calm(ms - 3 * Roads.HOUR, ms - 2 * Roads.HOUR), Calm(ms + Roads.HOUR, ms + 2 * Roads.HOUR)]);
+      final m = s.snapshot(now);
+      expect(m['firstStep'], {'text': '打开文档', 't': ms});
+      expect(m['calmLog'], [
+        {'start': ms - 3 * Roads.HOUR, 'end': ms - 2 * Roads.HOUR, 'worth': -1},
+        {'start': ms - 9 * Roads.HOUR, 'end': ms - 8 * Roads.HOUR, 'worth': 2},
+      ]);
       expect(jsonDecode(jsonEncode(m)), m);
     });
 

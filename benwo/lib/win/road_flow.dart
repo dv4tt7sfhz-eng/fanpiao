@@ -446,7 +446,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
             ),
             if (screen == 'ask' && gate != null && !r.oftenWorks(now) && r.mode == 'gate')
               Positioned(left: 28, top: 26, child: Reachable(_work, child: GlassButton('我来做事', expand: false, height: 44, color: t.ink, onPressed: _work))),
-            if (screen != 'ask') Positioned(right: 28, top: 26, child: RoundGlass(CupertinoIcons.xmark, tip: '离开（Esc）', onTap: esc)),
+            if (screen != 'ask') Positioned(right: 28, top: 26, child: ExcludeFocus(child: RoundGlass(CupertinoIcons.xmark, tip: '离开（Esc）', onTap: esc))), // 键盘用 Esc：第一下 Tab 留给要做的事
             if (screen == 'do' && _raining)
               Positioned(
                 left: 28,

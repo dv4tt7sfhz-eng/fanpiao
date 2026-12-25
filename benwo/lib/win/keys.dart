@@ -13,6 +13,8 @@ class _ReachableState extends State<Reachable> {
   bool on = false;
   @override
   Widget build(BuildContext context) => FocusableActionDetector(
+        // 里面的按钮不再单独占一个焦点：一个按钮按一下 Tab
+        descendantsAreFocusable: false,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
             widget.onTap();

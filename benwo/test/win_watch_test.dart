@@ -650,6 +650,24 @@ void main() {
     expect(hits().single.feel, greaterThanOrEqualTo(0));
   });
 
+  scenario('只用键盘：第一下 Tab 就是主按钮，一个按钮只占一下', (t) async {
+    await Win.me.call('roadsDo', jsonEncode({'op': 'habit', 'road': 'bored', 'k': 'photo'}));
+    await front(t, biliWin);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(t);
+    bool on(String label) {
+      final c = FocusManager.instance.primaryFocus?.context;
+      return c != null && find.descendant(of: find.byElementPredicate((e) => e == c), matching: find.text(label)).evaluate().isNotEmpty;
+    }
+
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(on('拍好了'), isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(on('先不拍') && !on('拍好了'), isTrue);
+  });
+
   scenario('纸上写了字按 Esc：字要存下来', (t) async {
     await Win.me.call('roadsDo', jsonEncode({'op': 'habit', 'road': 'bored', 'k': 'read'}));
     await front(t, biliWin);
