@@ -541,7 +541,7 @@ struct HowSheet: View {
                 HowList(e: e)
                 if FigStage.has(e.id) { Button { teach = true } label: { Label("看教程，找到用力的感觉", systemImage: "play.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 58).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()) }
             }.padding(24).padding(.top, 8)
-        }.fullScreenCover(isPresented: $teach) { LessonPage(e: e) }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.fullScreenCover(isPresented: $teach) { FilmPage(e: e) }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
     }
 }
 struct HowList: View {

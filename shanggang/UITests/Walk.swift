@@ -173,12 +173,21 @@ final class Walk: XCTestCase {
     func testN_Moves() {
         app.launchArguments = ["-sgDemo", "-sgPage", "library"]; app.launch(); see("动作库"); see("55 个"); sleep(2); snap("n1-动作库")
         tap("胸"); see("7 个"); tap("哑铃"); see("3 个"); snap("n2-胸和哑铃"); tap("都行"); let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '卧推，'")).firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 6)); b.tap()
-        see("练胸、手臂后侧"); sleep(2); snap("n3-卧推"); tap("教程"); tap("停一下"); XCTAssertTrue(app.buttons["接着放"].waitForExistence(timeout: 6)); see("先找到这块肉"); snap("n4-找肉"); tap("下一步"); see("肩膀往后往下"); tap("下一步"); see("手腕在手肘正上方"); snap("n5-手腕"); tap("上一步"); see("肩膀往后往下")
+        see("练胸、手臂后侧"); sleep(2); snap("n3-卧推"); tap("一步一步慢慢看"); tap("停一下"); XCTAssertTrue(app.buttons["接着放"].waitForExistence(timeout: 6)); see("先找到这块肉"); snap("n4-找肉"); tap("下一步"); see("肩膀往后往下"); tap("下一步"); see("手腕在手肘正上方"); snap("n5-手腕"); tap("上一步"); see("肩膀往后往下")
         tap("有哪些步"); see("卧推教程"); snap("n6-步"); app.buttons.matching(NSPredicate(format: "label CONTAINS '感觉不对'")).firstMatch.tap(); see("只有手臂酸"); tap("停一下"); snap("n7-感觉不对"); tap("上一步"); see("跟着做一次"); tap("快慢，现在 正常"); XCTAssertTrue(app.buttons["快慢，现在 快一点"].waitForExistence(timeout: 4))
         tap("关掉"); see("练胸、手臂后侧"); tap("放大看"); see("主练"); tap("看那块肉"); sleep(2); XCTAssertTrue(app.buttons["看那块肉"].isSelected); snap("n8-走近看"); tap("自己转"); sleep(2); tap("回到中间"); sleep(1)
         let m = app.otherElements["3D 动作示范"].firstMatch.exists ? app.otherElements["3D 动作示范"].firstMatch : app.descendants(matching: .any)["3D 动作示范"].firstMatch
         m.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).press(forDuration: 0.05, thenDragTo: m.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4))); sleep(1); snap("n9-拖着转"); tap("关掉")
         tap("最好"); tap("练过"); tap("进步"); tap("怎么做"); app.swipeUp(); see("练到哪些肉"); sleep(1); snap("n10-哪些肉"); tap("返回"); see("动作库")
+    }
+    // 2.0：教程片子：停、换段、拖到后面、快慢、念给我听、一步一步的老教程、按钮自己藏起来
+    func testS_Film() {
+        app.launchArguments = ["-sgDemo", "-sgPage", "move", "-sgMove", "dbbench"]; app.launch(); see("哑铃卧推"); sleep(2); snap("s0-动作页"); tap("教程"); see("教程片子"); sleep(1); snap("s1-开头")
+        func say(_ t: String) { let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 10), t) }
+        app.tap(); tap("停一下"); XCTAssertTrue(app.buttons["接着放"].waitForExistence(timeout: 6)); say("双脚踩实"); tap("有哪些段"); see("哑铃卧推教程"); see("念给我听"); sleep(1); snap("s2-有哪些段")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS '连起来做一次'")).firstMatch.tap(); sleep(2); say("连起来做一次"); snap("s3-完整做一次"); app.tap(); tap("停一下"); tap("快慢，现在 正常"); XCTAssertTrue(app.buttons["快慢，现在 快一点"].waitForExistence(timeout: 4)); tap("放完再来，开着"); XCTAssertTrue(app.buttons["放完再来，关着"].waitForExistence(timeout: 4))
+        tap("有哪些段"); see("念给我听"); app.swipeUp(); let old = app.buttons.matching(NSPredicate(format: "label CONTAINS '一步一步慢慢看'")).firstMatch; XCTAssertTrue(old.waitForExistence(timeout: 6)); old.tap(); see("先找到这块肉"); sleep(1); snap("s4-一步一步"); tap("关掉"); sleep(1); say("教程片子")
+        app.tap(); tap("关掉"); see("练胸、手臂后侧")
     }
     // 1.10：随便练：不按课表，选一个就做，加一个接着做，练完自己起名字；手表认动作的开关和说明；新动作的教程
     func testP_Loose() {
@@ -188,7 +197,7 @@ final class Walk: XCTestCase {
         app.buttons["先回去，训练还留着"].tap(); see("做了 2 组"); press("练到一半"); see("第 3 组"); tap("完成"); snap("p3-要结束吗")
         app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "loosedone"]; app.launch(); see("练完了"); see("手臂和背"); see("练完吃这个"); snap("p4-练完"); tap("好了")
         app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "watch"]; app.launch(); see("自己认动作"); snap("p5-手表"); let m = app.buttons.matching(NSPredicate(format: "label CONTAINS '准吗'")).firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 8)); m.tap(); see("认动作准吗"); app.swipeUp(); app.swipeUp(); snap("p6-认动作准吗")
-        app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "move", "-sgMove", "dips"]; app.launch(); see("双杠臂屈伸"); tap("教程"); see("先找到这块肉"); tap("下一步"); sleep(1); snap("p7-双杠教程")
+        app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "move", "-sgMove", "dips"]; app.launch(); see("双杠臂屈伸"); tap("教程"); see("教程片子"); sleep(3); snap("p7-双杠教程")
     }
     // 1.9：连 AI：一家一家列出来、连一家的四步、谁干什么、整理成一段话
     func testO_AI() {

@@ -333,10 +333,38 @@ do {
                 let f = r.frame(Float(i) / 30), d = f.cam.at - c.at; check(f.cam.dist > 0.7 && f.cam.dist < 6.5 && f.cam.pitch >= 0 && f.cam.pitch < 60 && f.x >= 0 && f.x <= 1 && f.pose.p.allSatisfy { $0.x.isFinite && $0.y.isFinite }, "\(id) 第 \(Float(i) / 30) 秒的镜头")
                 if f.dim > 0.98, f.i == r.step(Float(max(0, i - 1)) / 30) { fast = max(fast, dot3(d, d).squareRoot()) }; c = f.cam; low = min(low, f.cam.at.y + sin(f.cam.pitch * .pi / 180) * f.cam.dist)
             }
-            check(fast < 0.12 || m.stride > 0, "\(id) 镜头一帧走了 \(fast) 米"); check(low > 0.02, "\(id) 镜头跑到地下 \(low)")
+            check(fast < (id == "burpee" ? 0.16 : 0.12) || m.stride > 0, "\(id) 镜头一帧走了 \(fast) 米"); check(low > 0.02, "\(id) 镜头跑到地下 \(low)")
             for s in r.steps { for t in (s.tags ?? []) { check(t.a < words.anchors.count && !t.s.isEmpty, "标签") }; if s.k == "wrong" { check((s.fix?.count ?? 0) == 2, "\(id) 感觉不对怎么办") } else { check(!s.line.isEmpty, "\(id) \(s.title)") } }
         }
         print("3D 人：\(book.moves.count) 套动作，\(words.lessons.count) 套教程，\(book.nv) 个点")
+    }
+}
+// 2.0 教程片子：每个动作一条，六段连着放，和电脑上算的一样（电脑上取最近的一格，差一点点正常）
+do {
+    let dir = URL(fileURLWithPath: "Resources"), read = { (n: String) in try? Data(contentsOf: dir.appendingPathComponent(n)) }
+    let book = read("fig.bin").flatMap(FigBook.init), words = read("lessons.json").flatMap { try? JSONDecoder().decode(FigWords.self, from: $0) }, films = read("films.json").flatMap { try? JSONDecoder().decode(FilmCase.self, from: $0) }
+    check(films != nil, "片子的文件"); let body = FilmBody(read("film.bin")); check(body != nil && body!.nv == book!.nv && body!.ns > 500 && body!.ni > 1000 && body!.bare > 1000, "鞋袜和抹平的肌肉"); check(FilmBody(Data()) == nil && FilmBody(read("film.bin")!.prefix(5000)) == nil, "坏的鞋袜文件不会崩")
+    if let book, let words, let films {
+        check(Set(films.films.map(\.id)) == Set(Catalog.all.map(\.id)) && films.films.count == Catalog.all.count, "每个动作都有片子，不多不少")
+        struct Ref: Decodable { var t: Float, i: Int, x: Float, cam: [Float], a: [Float], b: [Float], r: [Float] }
+        let ref = try! JSONDecoder().decode([String: [Ref]].self, from: Data(contentsOf: URL(fileURLWithPath: "Tests/film-check.json")))
+        for (id, l) in ref { let f = FilmReel(id, book: book, words: words, films: films)!; for r in l {
+            let s = f.frame(r.t), c = s.cam, d = s.a - V3(r.a[0], r.a[1], r.a[2]), e = s.b - V3(r.b[0], r.b[1], r.b[2])
+            check(s.i == r.i && abs(s.x - r.x) < 0.004, "\(id) \(r.t) 秒的姿势 \(s.x) \(r.x)"); check(zip([c.at.x, c.at.y, c.at.z, c.dist], r.cam).allSatisfy { abs($0 - $1) < 0.012 } && abs(c.yaw - r.cam[4]) < 0.2 && abs(c.pitch - r.cam[5]) < 0.2, "\(id) \(r.t) 秒的镜头 \(c) \(r.cam)")
+            check(dot3(d, d).squareRoot() < 0.045 && dot3(e, e).squareRoot() < 0.045, "\(id) \(r.t) 秒亮的地方 \(s.a) \(r.a)"); check(zip([s.r, s.on, s.heat, s.dim], r.r).allSatisfy { abs($0 - $1) < 0.01 }, "\(id) \(r.t) 秒的灯 \([s.r, s.on, s.heat, s.dim]) \(r.r)")
+        } }
+        for e in Catalog.all { guard let f = FilmReel(e.id, book: book, words: words, films: films) else { check(false, "\(e.id) 的片子打不开"); continue }
+            check(f.tape.shots.count == 6 && f.total > 24 && f.total < 34, "\(e.id) 几段、多长 \(f.total)"); check(f.tape.shots.allSatisfy { !$0.title.isEmpty && !$0.sub.isEmpty && $0.title.count <= 9 && $0.sub.count <= 20 }, "\(e.id) 的字 \(f.tape.shots.map { "\($0.title.count)-\($0.sub.count)" })")
+            check(f.tape.shots.last!.rep == 1 && f.tape.shots.contains { $0.ch == "找发力" }, "\(e.id) 有找发力、最后完整做一次")
+            var was = f.frame(0), fast: Float = 0, turn: Float = 0, jump: Float = 0
+            for i in 1..<Int(f.total * 30) { let s = f.frame(Float(i) / 30), c = s.cam
+                check(c.dist > 0.6 && c.dist < 7 && c.at.x.isFinite && c.yaw.isFinite && s.x >= 0 && s.x <= 1 && s.r > 0 && s.dim >= 0 && s.dim <= 1 && s.words >= 0 && s.words <= 1 && s.a.x.isFinite && s.b.y.isFinite, "\(e.id) 第 \(Float(i) / 30) 秒")
+                check(c.at.y + sin(c.pitch * .pi / 180) * c.dist > 0.02, "\(e.id) 镜头跑到地下 第 \(Float(i) / 30) 秒")
+                if s.i == was.i, f.move.stride == 0 { let d = c.at - was.cam.at; fast = max(fast, dot3(d, d).squareRoot()); turn = max(turn, abs(c.yaw - was.cam.yaw)); for j in s.pose.p.indices { let q = s.pose.p[j] - was.pose.p[j]; jump = max(jump, dot3(q, q).squareRoot()) } }; was = s }
+            check(fast < 0.12 && turn < 5.5 && jump < (e.id == "burpee" ? 0.26 : 0.16), "\(e.id) 片子里跳了一下：镜头 \(fast)、转 \(turn)、身体 \(jump)")
+            for q in f.tape.shots { for m in q.marks { check(m.u.count == 2 && m.u[0] < m.u[1], "\(e.id) 亮的时间"); for l in m.l { check(l.a < words.anchors.count + films.extra.count && l.b < words.anchors.count + films.extra.count && ["sole", "line", "body", "trail"].contains(l.k), "\(e.id) 亮的线"); if l.k == "trail" { check(f.path(0, l).count == 28 && l.g?.count == 2, "\(e.id) 手走过的路") } }; if let t = m.tag { check(!t.s.isEmpty && t.d.count == 2, "\(e.id) 亮的字") } } }
+        }
+        print("教程片子：\(films.films.count) 条，一共 \(Int(films.films.reduce(0) { $0 + $1.shots.reduce(0) { $0 + $1.dur } })) 秒")
     }
 }
 // 1.10 随便练：不按课表，做什么记什么

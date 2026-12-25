@@ -76,7 +76,7 @@ struct LibraryPage: View {
 struct ExercisePage: View {
     var id: String
     enum Tab: String, CaseIterable { case how = "怎么做", past = "练过", up = "进步", best = "最好" }
-    enum Big: String, Identifiable { case full, lesson; var id: String { rawValue } }
+    enum Big: String, Identifiable { case full, film, lesson; var id: String { rawValue } }
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var stage: FigStage
@@ -100,7 +100,8 @@ struct ExercisePage: View {
                                 LinearGradient(stops: [stop(0, 0), stop(1, 1)], startPoint: .top, endPoint: .bottom).frame(height: 90).allowsHitTesting(false)
                                 if live, big == nil {
                                     HStack(spacing: 10) {
-                                        Button { big = .lesson } label: { Label("教程", systemImage: "play.fill").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 22).frame(height: 50).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()).accessibilityHint("一步一步教你怎么用上力")
+                                        Button { big = .film } label: { Label("教程", systemImage: "play.fill").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 22).frame(height: 50).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()).accessibilityHint("半分钟的片子，教你怎么用上力")
+                                        if FigWords.map[e.id] != nil { Button { big = .lesson } label: { Text("一步一步").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 18).frame(height: 50).glass(Capsule()).contentShape(Capsule()) }.buttonStyle(Press()).accessibilityLabel("一步一步慢慢看") }
                                         Spacer()
                                         GlassButton(icon: "arrow.up.left.and.arrow.down.right", label: "放大看", size: 50) { big = .full }
                                     }.padding(.horizontal, 20).padding(.bottom, 14)
@@ -133,9 +134,9 @@ struct ExercisePage: View {
                 HStack { BackButton().glass(Circle()); Spacer() }.padding(.horizontal, 14).padding(.top, 2)
             }
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-            .fullScreenCover(item: $big) { b in if let e = store.ex(id) { if b == .full { MoveFull(e: e) } else { LessonPage(e: e) } } }
+            .fullScreenCover(item: $big) { b in if let e = store.ex(id) { switch b { case .full: MoveFull(e: e); case .film: FilmPage(e: e); case .lesson: LessonPage(e: e) } } }
             .onAppear {
-                if arg("movefull") { big = .full }; if arg("lesson") { big = .lesson }
+                if arg("movefull") { big = .full }; if arg("lesson") { big = .lesson }; if arg("film") { big = .film }
                 if arg("movemaps") || arg("movepast") || arg("moveup") || arg("movebest") { tab = arg("movepast") ? .past : arg("moveup") ? .up : arg("movebest") ? .best : .how }
             }
     }
@@ -264,7 +265,7 @@ struct MoveFull: View {
                 }
             }.padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 14)
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).preferredColorScheme(.dark).statusBarHidden()
-            .fullScreenCover(isPresented: $teach) { LessonPage(e: e) }
+            .fullScreenCover(isPresented: $teach) { FilmPage(e: e) }
             .onAppear { if arg("movenear") { stage.near = true } }
     }
     private func dot(_ t: String, _ v: Double) -> some View { HStack(spacing: 7) { Circle().fill(Color(hex: 0xE8372F).opacity(v)).frame(width: 11, height: 11); Text(t).font(.system(size: 15)).foregroundStyle(Color.soft) } }

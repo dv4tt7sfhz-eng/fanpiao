@@ -29,7 +29,7 @@ FW_=430/620
 def scene(k,i):
     pk=PK[k];q,r=pk['Q'][i],pk['R'][i];P=skin(q,r);W,T=world(q,r);return P,renormal(P),W,T,[part(n,R,o) for n,R,o in pk['place'][i]]
 _sc={}
-FORCE={('invrow','从头到脚一条线'):(82,7)}      # 自动挑的角度不好看的，自己定
+FORCE={('invrow','从头到脚一条线'):(82,7),('burpee','先蹲，再撑'):(112,8)}      # 自动挑的角度不好看的，自己定
 def sc(k,i):
     if (k,i) not in _sc:
         if len(_sc)>12: _sc.clear()

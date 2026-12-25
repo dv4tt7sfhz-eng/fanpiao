@@ -60,20 +60,23 @@ def bp(t):
 def T_burpee(c,t):
     fz,ay,hl,hw=bp(t)
     for sd in('_r','_l'):
-        ballfoot(c,sd,lerp(.13,.10,min(1,abs(fz)/.9)),FLOOR-.073+ay+(.012 if abs(fz)>.4 else .0),fz+.06,hl,yaw=8)
+        ballfoot(c,sd,lerp(.13,.10,min(1,abs(fz)/.9)),FLOOR-.073+ay+(.012 if abs(fz)>.4 else .0),fz+.06,hl,yaw=lerp(42,8,min(1,abs(fz)/.5)))
         if hw>.01:
             S=SIDE[sd];lift=(1-hw)*.45;c.flat(sd,(S*.20,.016+lift,HZ-.10*(1-hw)),(-S*.05,0,1),w=2*hw,wd=.15*hw)
     c.eq(c.T[:,J('spine_05')][:,0],0,1)
     hy=K(t,(0,.878),(.09,.60),(.16,.50),(.18,.50),(.27,.43),(.42,.43),(.53,.50),(.57,.50),(.67,.878),(.70,.72),(.735,.93),(.885,.93),(.93,.70),(1,.878))
     hz=K(t,(0,-.035),(.09,-.17),(.16,-.13),(.42,-.13),(.53,-.13),(.57,-.15),(.67,-.035),(.70,-.14),(.735,-.03),(.885,-.03),(.93,-.15),(1,-.035))
     sz=K(t,(0,-.055),(.09,.14),(.16,.26),(.42,.28),(.53,.28),(.57,.22),(.67,-.055),(.70,.05),(.735,-.05),(.885,-.05),(.93,.05),(1,-.055))
+    kw=.45*(1-min(1,abs(fz)/.45))
+    if kw>.02:
+        for sd in('_r','_l'): c.eq(c.jp('shin'+sd)[:,0],SIDE[sd]*(.10+.10*np.clip((.878-hy)/.30,0,1)),kw)      # 蹲下去膝盖往外打开，不会交叉
     if not .735<t<.885: c.eq(hipy(c),hy,1.5)
     c.eq((c.jp('thigh_r')[:,2]+c.jp('thigh_l')[:,2])/2,hz,1.2);c.eq(c.jp('spine_05')[:,2],sz,.8)
 B=lambda *k:(lambda t:K(t,*k))
-BFR=['toes.extension','root.flexion','spine.flexion','thigh.flexion','thigh.abduction','thigh.rotation','shin.flexion','foot.dorsiflexion','foot.inversion']+['upper_arm.flexion','upper_arm.abduction','upper_arm.rotation','forearm.flexion','radius.supination','hand.flexion','hand.deviation']
-add(Move('burpee','波比跳',loop=True,secs=5.4,n=81,low=.62,free=BFR,w={'root.flexion':.02,'spine.flexion':.02,'thigh.flexion':.004,'shin.flexion':.004,'thigh.abduction':.02,'thigh.rotation':.02,'foot.inversion':.02,'foot.dorsiflexion':.004,'hand.deviation':.01,'upper_arm.flexion':.01,'upper_arm.abduction':.02,'upper_arm.rotation':.01,'forearm.flexion':.01,'hand.flexion':.004},
+BFR=['toes.extension','shin.rotation','root.flexion','spine.flexion','thigh.flexion','thigh.abduction','thigh.rotation','shin.flexion','foot.dorsiflexion','foot.inversion']+['upper_arm.flexion','upper_arm.abduction','upper_arm.rotation','forearm.flexion','radius.supination','hand.flexion','hand.deviation']
+add(Move('burpee','波比跳',loop=True,secs=5.4,n=81,low=.62,free=BFR,w={'shin.rotation':.02,'root.flexion':.02,'spine.flexion':.02,'thigh.flexion':.004,'shin.flexion':.004,'thigh.abduction':.02,'thigh.rotation':.02,'foot.inversion':.02,'foot.dorsiflexion':.004,'hand.deviation':.01,'upper_arm.flexion':.01,'upper_arm.abduction':.02,'upper_arm.rotation':.01,'forearm.flexion':.01,'hand.flexion':.004},
  fixed={**FLAT,'neck.flexion':B((0,0),(.15,-24),(.27,-10),(.42,-10),(.53,-24),(.67,0),(1,0)),'scapula.elevation':B((0,0),(.70,0),(.80,12),(.90,0),(1,0))},
- prior={'toes.extension':lambda t:(lambda q:np.degrees(np.arcsin(min(q[2]/.139,1)))*(1 if q[1]<.004 else max(0,1-q[1]*20)))(bp(t)),'root.flexion':B((0,0),(.09,40),(.16,58),(.27,73),(.42,73),(.53,60),(.67,2),(.705,22),(.745,0),(1,0)),'spine.flexion':B((0,0),(.16,26),(.27,0),(.42,0),(.53,26),(.67,0),(1,0)),'thigh.flexion':B((0,3),(.09,95),(.16,128),(.27,2),(.42,2),(.53,128),(.67,4),(.705,45),(.745,-4),(.86,8),(.93,45),(1,3)),'thigh.abduction':8,'thigh.rotation':10,'shin.flexion':B((0,3),(.09,95),(.16,125),(.27,2),(.42,2),(.53,125),(.67,4),(.705,50),(.745,2),(.86,12),(.93,50),(1,3)),'foot.dorsiflexion':B((0,2),(.16,15),(.27,5),(.42,5),(.53,15),(.67,2),(.75,-40),(.86,-35),(.93,12),(1,2)),
+ prior={'toes.extension':lambda t:(lambda q:np.degrees(np.arcsin(min(q[2]/.139,1)))*(1 if q[1]<.004 else max(0,1-q[1]*20)))(bp(t)),'root.flexion':B((0,0),(.09,40),(.16,58),(.27,73),(.42,73),(.53,60),(.67,2),(.705,22),(.745,0),(1,0)),'spine.flexion':B((0,0),(.16,26),(.27,0),(.42,0),(.53,26),(.67,0),(1,0)),'thigh.flexion':B((0,3),(.09,95),(.16,128),(.27,2),(.42,2),(.53,128),(.67,4),(.705,45),(.745,-4),(.86,8),(.93,45),(1,3)),'thigh.abduction':B((0,6),(.09,20),(.16,22),(.27,6),(.42,6),(.53,22),(.67,6),(.705,16),(.745,6),(.93,16),(1,6)),'thigh.rotation':B((0,8),(.09,16),(.16,18),(.27,8),(.42,8),(.53,18),(.67,8),(1,8)),'shin.flexion':B((0,3),(.09,95),(.16,125),(.27,2),(.42,2),(.53,125),(.67,4),(.705,50),(.745,2),(.86,12),(.93,50),(1,3)),'foot.dorsiflexion':B((0,2),(.16,15),(.27,5),(.42,5),(.53,15),(.67,2),(.75,-40),(.86,-35),(.93,12),(1,2)),
  'upper_arm.flexion':B((0,2),(.08,45),(.16,88),(.27,92),(.42,92),(.55,88),(.67,-8),(.70,-22),(.805,166),(.87,150),(.965,14),(1,2)),'upper_arm.abduction':6,'upper_arm.rotation':-5,'forearm.flexion':B((0,12),(.16,8),(.55,8),(.67,18),(.705,20),(.80,8),(1,12)),'radius.supination':B((0,-85),(.15,-145),(.55,-145),(.67,-85),(1,-85)),'hand.flexion':B((0,0),(.13,-60),(.16,-82),(.55,-82),(.62,0),(1,0))},tg=T_burpee,props=[],cam=dict(target=(0,.80,-.22),dist=5.4,yaw=52,pitch=8),show=[.16,.34,.80],main={'abs':.8,'quads':1,'glutes':.6,'chest':.6,'deltoid_anterior':.5,'calves':.5}))
 def T_stand(c,t):
     stand_feet(c,.11,0,10);c.eq(hipy(c),.884,1);c.at(c.jp('spine_05'),(0,None,-.055),1)
