@@ -48,6 +48,14 @@ void main() {
       expect(at(chrome, '搞笑英语课堂名场面_哔哩哔哩_bilibili - Google Chrome'), 'bili/video');
     });
 
+    test('文档和搜索页开头带网站名不算；网课名字里只有「代数」也算看课', () {
+      expect(at(chrome, '快手分析报告 - 腾讯文档 - Google Chrome'), 'web/other');
+      expect(at(chrome, '小红书运营方案.docx - 金山文档 - Google Chrome'), 'web/other');
+      expect(at(chrome, '微博是什么 - 百度搜索 - Google Chrome'), 'web/other');
+      expect(at(chrome, '宋浩 线性代数 行列式_哔哩哔哩_bilibili - Google Chrome'), 'bili/study');
+      expect(at(r'D:\Steam\steamapps\common\wallpaper_engine\ui32.exe', '壁纸'), 'exe:ui32.exe/other');
+    });
+
     test('标题中间提到不算，搜索页不算', () {
       final s = judge(chrome, '怎么卸载抖音 - Google 搜索 - Google Chrome');
       expect((s.app, s.cat, s.ask), ('web', 'other', true));

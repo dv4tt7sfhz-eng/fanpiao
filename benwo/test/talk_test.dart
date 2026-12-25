@@ -53,6 +53,31 @@ void main() {
       expect((c.kind, c.day, c.at, c.min), (CardKind.calm, '2026-12-26', '20:00', 120));
     });
 
+    test('嫌太长：计划里那件事改短，对不上就不给', () {
+      final s = store();
+      final c = card({'kind': 'trim', 'title': '听力', 'min': 10}, s)!;
+      expect((c.kind, c.min), (CardKind.trim, 10));
+      expect(c.title, contains('听力'));
+      expect(sameName(s, c.title).length, 3, reason: '三天里同名的一起改');
+      expect(card({'kind': 'trim', 'title': '听力', 'min': 50}, s)!.min, 10, reason: '说是改短却更长：减半');
+      expect(card({'kind': 'trim', 'title': '游泳', 'min': 10}, s), null);
+      expect(card({'kind': 'trim', 'title': ''}, s), null);
+    });
+
+    test('大目标、换新习惯、回头看今天', () {
+      final s = store(), roads = roadsFixture();
+      TalkCard? c(Map m) => Talk.read({'say': '好', 'card': m}, s, roads)!.card;
+      expect((c({'kind': 'goal', 'title': '考过英语六级'})!.kind, c({'kind': 'goal', 'title': '考过英语六级'})!.title), (CardKind.goal, '考过英语六级'));
+      expect(c({'kind': 'goal'}), null, reason: '没写是什么目标');
+      final h = c({'kind': 'habit', 'road': 'tired', 'key': 'stretch'})!;
+      expect((h.kind, h.road, h.key, h.title), (CardKind.habit, 'tired', 'stretch', '拉伸'));
+      expect(c({'kind': 'habit', 'road': 'tired', 'key': 'rain'}), null, reason: '已经是它了');
+      expect(c({'kind': 'habit', 'road': 'tired', 'key': 'photo'}), null, reason: '这条路上没有');
+      expect(c({'kind': 'habit', 'road': 'x', 'key': 'rain'}), null);
+      expect(c({'kind': 'review'})!.kind, CardKind.review);
+      expect(c({'kind': 'plan', 'title': '背 10 个单词', 'cue': '吃完晚饭以后马上就去做'})!.cue, '吃完晚饭以后马上', reason: '最多 8 个字');
+    });
+
     test('不认识的、缺东西的卡片不要，话照样说；没话就整个不要', () {
       for (final c in <dynamic>[
         null,
@@ -150,6 +175,12 @@ void main() {
       expect(tasksOn(s, day(2), '背单词').single.time, '19:30');
     });
 
+    test('接在哪件事后面，写进「怎么做」', () async {
+      final s = empty();
+      await addSmall(s, title: '背单词', at: '19:30', min: 10, day: '明天', cue: '吃完晚饭', now: morning);
+      expect(tasksOn(s, day(1), '背单词').single.how, '吃完晚饭就做');
+    });
+
     test('只做今天的，点过了就放到马上', () async {
       final s = empty();
       await addSmall(s, title: '背单词', at: '19:30', min: 10, day: '今天', now: night);
@@ -201,6 +232,26 @@ void main() {
       expect(r.say, '这几天还没有拦过你。');
     });
 
+    test('问次数：照记录数，不联网', () async {
+      final now = DateTime.now().millisecondsSinceEpoch, old = now - 3 * 86400000;
+      final roads = {
+        'roads': [
+          {'id': 'tired', 'week': {'self': 2, 'new': 3, 'old': 1, 'left': 0}, 'weekBefore': {'old': 4}, 'hits': [{'t': now, 'r': 'new', 'label': '快手'}, {'t': now, 'r': 'seen'}, {'t': old, 'r': 'old'}]},
+          {'id': 'bored', 'week': {'self': 1, 'new': 1, 'old': 2, 'left': 1}, 'weekBefore': {'old': 2}, 'hits': [{'t': now, 'r': 'old', 'label': '抖音'}, {'t': now, 'r': 'self'}]},
+        ]
+      };
+      var (r, n) = await ask(ready(), '我这周怎么样', roads);
+      expect((r.say, r.card!.kind, n), ('这周你自己走开 3 次，拦下来后走新路 4 次，还是进去 3 次。进去的次数比上周少 3 次。', CardKind.record, 0));
+      (r, n) = await ask(ready(), '今天拦了我几次', roads);
+      expect((r.say, n), ('今天拦下你 2 次，1 次走了新路，1 次还是进去。你自己放下 1 次。', 0));
+      expect((await ask(ready(), '今天拦了几次', {})).$1.say, '今天还没有拦过你。');
+      expect((await ask(ready(), '最近怎么样', {})).$1.say, contains('再过几天'));
+      // 像是在问次数，其实在说计划：照常交给 AI
+      for (final q in ['今天要背多少单词', '每天跑步几次好', '这周想把作业做完']) {
+        expect((await ask(ready(), q, roads)).$2, greaterThan(0), reason: q);
+      }
+    });
+
     test('没填 AI：用固定的话回，不联网', () async {
       final (r, n) = await ask(store(), '好无聊');
       expect((r.card!.kind, r.trouble, n), (CardKind.read, '', 0));
@@ -213,7 +264,7 @@ void main() {
         r['hits'] = [{'t': now.millisecondsSinceEpoch, 'r': 'old', 'p': 'com.ss.android.ugc.aweme', 'label': '抖音'}, {'t': 0, 'r': 'new', 'p': 'com.kuaishou', 'label': '快手'}];
       }
       final text = Talk.rules(s, roads, DateTime(now.year, now.month, now.day, 9, 5));
-      for (final x in ['学英语', '今天 07:30 背 30 个四级单词 25 分钟', '明天 ', '后天 ', '09:05', '07:00 起，23:30 睡', '听 1 分钟雨声']) {
+      for (final x in ['学英语', '今天 07:30 背 30 个四级单词 25 分钟', '明天 ', '后天 ', '09:05', '07:00 起，23:30 睡', '听 1 分钟雨声', '拦下 ', '计划做完 0/2', 'stretch=拉伸']) {
         expect(text, contains(x));
       }
       for (final x in ['抖音', '快手', 'aweme', 'kuaishou']) {

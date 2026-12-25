@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../ui/common.dart';
 import 'host.dart';
+import 'keys.dart';
 import 'road_store.dart';
 import 'watch.dart';
 
@@ -35,6 +36,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   late final cam = TripCamera(r.mode == 'gate' ? 0 : tripPlaces.indexOf(r.road), r.mode == 'gate');
   final text = TextEditingController();
   final paper = FocusNode();
+  final keys = FocusNode(); // 整页的键盘：焦点在这里时回车才当「开始」
   late final auto = AnimationController(vsync: this, duration: const Duration(milliseconds: Reach.autoStartMs));
   late final breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000));
   Timer? timer;
@@ -108,16 +110,27 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     cam.dispose();
     text.dispose();
     paper.dispose();
+    keys.dispose();
     super.dispose();
   }
 
   /// 快到那条路的地方了
   void _arrive() => r.unsure ? _go('which') : _ask();
 
-  void _go(String s) => setState(() {
-        auto.reset();
-        screen = s;
-      });
+  void _go(String s) {
+    setState(() {
+      auto.reset();
+      screen = s;
+    });
+    // 换了一屏，原来选中的按钮没了：焦点收回来。要写字的两屏直接放进纸里
+    if (_typing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted && _typing ? paper.requestFocus() : null);
+    } else {
+      keys.requestFocus();
+    }
+  }
+
+  bool get _typing => screen == 'write' || (screen == 'do' && _habit.k == 'start');
 
   void _ask() {
     gate = r.gate(now);
@@ -179,7 +192,15 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   /// 按 Esc、关窗口
   void esc() {
     if (screen == 'why') return _ask();
-    if (screen == 'do' && r.did) return _after();
+    if (screen == 'do' && r.did) {
+      _finish();
+      return;
+    }
+    // 纸上写了字：先存下来再走
+    if (screen == 'do' && _habit.k == 'start' && text.text.trim().isNotEmpty) {
+      _finish();
+      return;
+    }
     if (screen == 'worth' || screen == 'after') {
       _close(away: r.mode == 'gate');
     } else {
@@ -202,7 +223,8 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     if (k == 'app') {
       final e = await win.openStudy(r);
       if (e.isEmpty) {
-        await _close(stay: true);
+        // 把刚才那个窗口收起来：只收掉自己的话，会把它推到前面，挡住刚打开的软件
+        await _close(away: true);
       } else {
         st.edit((s) => Roads.setHabit(s, r.road, 'read'));
         _say('$e先读一页。');
@@ -228,7 +250,6 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     }
     if (_habit.k == 'start') text.text = '';
     _go('do');
-    if (_habit.k == 'start') WidgetsBinding.instance.addPostFrameCallback((_) => paper.requestFocus());
   }
 
   void _tick() {
@@ -350,16 +371,25 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         }, enter: false),
     };
     return LampSpot(Spot.off, child: Focus(
+      focusNode: keys,
       autofocus: true,
-      onKeyEvent: (_, e) {
+      onKeyEvent: (node, e) {
         if (e is! KeyDownEvent) return KeyEventResult.ignored;
         if (e.logicalKey == LogicalKeyboardKey.escape) {
           esc();
           return KeyEventResult.handled;
         }
-        if (!paper.hasFocus && screen != 'write' && (e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.space)) {
+        final enter = e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter;
+        // 写字时 Ctrl+回车 = 写好了
+        if (enter && _typing && HardwareKeyboard.instance.isControlPressed) {
+          screen == 'write' ? _wrote() : _finish();
+          return KeyEventResult.handled;
+        }
+        // 用 Tab 选中了某个按钮时，回车归那个按钮
+        if (node.hasPrimaryFocus && (enter || e.logicalKey == LogicalKeyboardKey.space)) {
           if (screen == 'ask') start();
           if (screen == 'do' && _habit.kind == 'read') _turn();
+          if (screen == 'why') _ask();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -411,7 +441,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
               ),
             ),
             if (screen == 'ask' && gate != null && !r.oftenWorks(now) && r.mode == 'gate')
-              Positioned(left: 28, top: 26, child: GlassButton('我来做事', expand: false, height: 44, color: t.ink, onPressed: _work)),
+              Positioned(left: 28, top: 26, child: Reachable(_work, child: GlassButton('我来做事', expand: false, height: 44, color: t.ink, onPressed: _work))),
             if (screen != 'ask') Positioned(right: 28, top: 26, child: RoundGlass(CupertinoIcons.xmark, tip: '离开（Esc）', onTap: esc)),
             if (screen == 'do' && _raining)
               Positioned(
@@ -478,8 +508,8 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
       if (worth.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _sub(t, worth)),
       if (g.enter == 2) Padding(padding: const EdgeInsets.only(top: 6), child: _sub(t, '这个时候，刷的软件打不开。', 15)),
       const SizedBox(height: 26),
-      AnimatedBuilder(animation: auto, builder: (_, _) => PrimaryButton(g.habit.kind == 'app' ? st.habitName(g.habit) : '开始', height: 62, fill: auto.value, onPressed: start)),
-      if (works) Padding(padding: const EdgeInsets.only(top: 12), child: GlassButton('我来做事', color: t.ink, onPressed: _work)),
+      Reachable(start, child: AnimatedBuilder(animation: auto, builder: (_, _) => PrimaryButton(g.habit.kind == 'app' ? st.habitName(g.habit) : '开始', height: 62, fill: auto.value, onPressed: start))),
+      if (works) Padding(padding: const EdgeInsets.only(top: 12), child: Reachable(_work, child: GlassButton('我来做事', color: t.ink, onPressed: _work))),
       const SizedBox(height: 10),
       if (g.enter == 0) Center(child: _low(t, '还是进去', _enter)),
       if (g.enter == 1) Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: _sub(t, '做完才能选「还是进去」', 14))),
@@ -500,7 +530,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         const SizedBox(height: 8),
         _sub(t, '点一个，它会记住。'),
         const SizedBox(height: 26),
-        Row(spacing: 12, children: [for (final id in Roads.ALL) Expanded(child: GlassButton(Roads.NAMES[id]!, height: 60, color: t.ink, onPressed: () => _pick(id)))]),
+        Row(spacing: 12, children: [for (final id in Roads.ALL) Expanded(child: Reachable(() => _pick(id), child: GlassButton(Roads.NAMES[id]!, height: 60, color: t.ink, onPressed: () => _pick(id))))]),
       ]);
 
   Widget _why(Bw t) => _col([
@@ -509,8 +539,13 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         _sub(t, why?.why ?? '电脑答应给你，却没有给。换一条路，去真的有的地方。', 18),
         if (why != null) Padding(padding: const EdgeInsets.only(top: 12), child: _sub(t, '可靠程度：${why!.ev}　知识库第 ${why!.index + 1} 条', 13)),
         const SizedBox(height: 26),
-        PrimaryButton('知道了', onPressed: _ask),
+        Reachable(_ask, child: PrimaryButton('知道了', onPressed: _ask)),
       ]);
+
+  void _shot() {
+    r.achieved(now);
+    _after();
+  }
 
   Widget _do(Bw t) {
     final h = _habit;
@@ -521,10 +556,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         const SizedBox(height: 10),
         _sub(t, '拿上手机，看看周围，找一样平时没注意的东西。拍完回来按一下。'),
         const SizedBox(height: 26),
-        PrimaryButton('拍好了', onPressed: () {
-          r.achieved(now);
-          _after();
-        }),
+        Reachable(_shot, child: PrimaryButton('拍好了', onPressed: _shot)),
         const SizedBox(height: 8),
         Center(child: _low(t, '先不拍', leave)),
       ]);
@@ -538,7 +570,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         const SizedBox(height: 14),
         _sub(t, r.did ? '记上了。想听多久都行' : (muted ? '已经静音。闭眼歇一会儿' : '手离开键盘，闭上眼睛听')),
         const SizedBox(height: 22),
-        GlassButton('听够了', expand: false, color: t.ink, onPressed: _finish),
+        Reachable(_finish, child: GlassButton('听够了', expand: false, color: t.ink, onPressed: _finish)),
       ]);
     }
     if (h.k == 'start') return _paper(t);
@@ -549,10 +581,12 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
       const SizedBox(height: 14),
       _sub(t, over && !went ? '到了。继续，还是停？' : (went ? '接着做，时间往上走。' : (r.did ? '记上了。' : const {'eyes': '闭上眼睛，听听周围有几种声音。', 'stretch': '站起来，伸一伸肩膀和腰。', 'desk': '只收眼前这一块。'}[h.k] ?? '写差一点也行，先写第一句。'))),
       const SizedBox(height: 24),
-      if (over && !went) Padding(padding: const EdgeInsets.only(bottom: 10), child: PrimaryButton('继续', onPressed: () => setState(() => went = true))),
-      GlassButton('停在这里', color: t.ink, onPressed: _finish),
+      if (over && !went) Padding(padding: const EdgeInsets.only(bottom: 10), child: Reachable(_more, child: PrimaryButton('继续', onPressed: _more))),
+      Reachable(_finish, child: GlassButton('停在这里', color: t.ink, onPressed: _finish)),
     ]);
   }
+
+  void _more() => setState(() => went = true);
 
   /// 桌上的那张纸：只写 2 分钟
   Widget _paper(Bw t) {
@@ -572,8 +606,8 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
       ),
       const SizedBox(height: 14),
       Row(spacing: 12, children: [
-        Expanded(child: InkButton(over || r.did ? '就写到这里' : '停在这里', _finish, solid: !(over && !went))),
-        if (over && !went) Expanded(child: InkButton('继续写', () => setState(() => went = true))),
+        Expanded(child: Reachable(_finish, child: InkButton(over || r.did ? '就写到这里' : '停在这里', _finish, solid: !(over && !went)))),
+        if (over && !went) Expanded(child: Reachable(_more, child: InkButton('继续写', _more))),
       ]),
     ]);
   }
@@ -592,7 +626,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         ),
       ),
       Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(note, textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: const Color(0xCC1A1C1F)))),
-      Row(spacing: 12, children: [Expanded(child: InkButton('就读到这里', _stopReading, solid: false)), Expanded(child: InkButton('下一页', _turn))]),
+      Row(spacing: 12, children: [Expanded(child: Reachable(_stopReading, child: InkButton('就读到这里', _stopReading, solid: false))), Expanded(child: Reachable(_turn, child: InkButton('下一页', _turn)))]),
     ]);
   }
 
@@ -601,11 +635,18 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         if (st.nextTask.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(st.nextTask, style: Tx.callout.copyWith(color: const Color(0xCC1A1C1F)))),
         const SizedBox(height: 16),
         Expanded(
-          child: TextField(controller: text, autofocus: true, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 21, height: 1.8, color: kPaperInk), decoration: bareField('小到 2 分钟能做完，比如「打开文档」')),
+          child: TextField(controller: text, focusNode: paper, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 21, height: 1.8, color: kPaperInk), decoration: bareField('小到 2 分钟能做完，比如「打开文档」')),
         ),
         const SizedBox(height: 14),
-        Row(spacing: 12, children: [Expanded(child: InkButton('先不写', leave, solid: false)), Expanded(child: InkButton('写好了', _wrote))]),
+        Row(spacing: 12, children: [Expanded(child: Reachable(leave, child: InkButton('先不写', leave, solid: false))), Expanded(child: Reachable(_wrote, child: InkButton('写好了', _wrote)))]),
       ]);
+
+  Future<void> _openSaved() async {
+    // 先收掉自己和刚才那个窗口，写的东西才不会被挡住
+    final f = saved;
+    await _close(away: true);
+    await WinHost.open(f);
+  }
 
   Widget _three(Bw t, String title, String sub, List<(String, int)> l, void Function(int) tap, {required bool enter}) => _col([
         if (r.mode == 'calm') _sub(t, '时间到了。', 17),
@@ -613,13 +654,10 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         const SizedBox(height: 8),
         _sub(t, sub),
         const SizedBox(height: 26),
-        Row(spacing: 12, children: [for (final x in l) Expanded(child: GlassButton(x.$1, height: 60, color: t.ink, onPressed: () => tap(x.$2)))]),
+        Row(spacing: 12, children: [for (final x in l) Expanded(child: Reachable(() => tap(x.$2), child: GlassButton(x.$1, height: 60, color: t.ink, onPressed: () => tap(x.$2))))]),
         const SizedBox(height: 12),
         if (saved.isNotEmpty && screen == 'after')
-          GlassButton('打开刚才写的，接着写', color: t.ink, onPressed: () async {
-            await WinHost.open(saved);
-            await _close(away: true);
-          }),
+          Reachable(_openSaved, child: GlassButton('打开刚才写的，接着写', color: t.ink, onPressed: _openSaved)),
         if (enter) Center(child: _low(t, '还是进去', _enter)),
       ]);
 }

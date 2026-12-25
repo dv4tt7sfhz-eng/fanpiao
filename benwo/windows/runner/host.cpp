@@ -296,6 +296,8 @@ flutter::EncodableValue Host::Snap() {
 }
 
 void Host::Front() {
+  // 盖着的时候被 Win+D 缩下去了：先拿回来
+  if (covering_ && IsIconic(window_)) ShowWindow(window_, SW_RESTORE);
   // Windows 不让后台程序随便跳到前面：借一下前台线程
   HWND fg = GetForegroundWindow();
   const DWORD me = GetCurrentThreadId();
@@ -329,12 +331,19 @@ void Host::Cover(HWND target, bool minimize) {
   BOOL cloak = TRUE;
   DwmSetWindowAttribute(window_, DWMWA_CLOAK, &cloak, sizeof(cloak));
   SetTimer(window_, kUncloak, 700, nullptr);
+  // 本我开在别的虚拟桌面上：先藏一下，再露出来时就在眼前这个桌面，不会把人拽走
+  DWORD away = 0;
+  DwmGetWindowAttribute(window_, DWMWA_CLOAKED, &away, sizeof(away));
+  if (away & 2) ShowWindow(window_, SW_HIDE);
+  // 本我自己缩在任务栏时先还原：换了样式以后就认不出它是缩着的了
+  if (IsIconic(window_)) ShowWindow(window_, SW_RESTORE);
   SetWindowLongPtrW(window_, GWL_STYLE, static_cast<LONG_PTR>(WS_POPUP) | WS_CLIPCHILDREN);
   cover_ = mi.rcMonitor;
   const RECT& m = cover_;
-  if (IsIconic(window_)) ShowWindow(window_, SW_RESTORE);
   SetWindowPos(window_, HWND_TOPMOST, m.left, m.top, m.right - m.left, m.bottom - m.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-  if (minimize && target) ShowWindowAsync(target, SW_MINIMIZE);
+  // 告诉 Flutter 窗口露出来了，它才接着画
+  SendMessageW(window_, WM_SHOWWINDOW, TRUE, 0);
+  if (minimize && target) ShowWindowAsync(target, SW_SHOWMINNOACTIVE);
   Front();
 }
 
@@ -346,7 +355,8 @@ void Host::Uncover(HWND minimize, HWND back, bool stay) {
   if (using_now == window_) using_now = nullptr;
   if (minimize) ShowWindowAsync(minimize, SW_MINIMIZE);
   if (!was_visible_) ShowWindow(window_, SW_HIDE);
-  SetWindowLongPtrW(window_, GWL_STYLE, style_ & ~static_cast<LONG_PTR>(WS_VISIBLE));
+  // 最小化、最大化交给下面的 SetWindowPlacement，不直接写进样式
+  SetWindowLongPtrW(window_, GWL_STYLE, style_ & ~static_cast<LONG_PTR>(WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE));
   SetWindowLongPtrW(window_, GWL_EXSTYLE, ex_);
   SetWindowPos(window_, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
   if (!was_visible_) place_.showCmd = SW_HIDE;
@@ -458,6 +468,14 @@ std::optional<LRESULT> Host::Handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     case WM_QUERYENDSESSION:
       Tell("save");
       return TRUE;
+    case WM_ENDSESSION:
+      // 安装新版时请旧的退出：真的退，不是收进托盘
+      if (w && (l & ENDSESSION_CLOSEAPP) != 0) {
+        quitting_ = true;
+        SetTimer(hwnd, kQuit, 500, nullptr);
+        return 0;
+      }
+      break;
     case kTray:
       if (LOWORD(l) == WM_LBUTTONUP) ShowMain();
       if (LOWORD(l) == WM_RBUTTONUP) Menu();
@@ -541,6 +559,8 @@ void Host::OnCall(const flutter::MethodCall<Value>& call, Result result) {
   }
   if (m == "uncover") {
     Uncover(Win(a, "minimize"), Win(a, "back"), Flag(a, "stay"));
+    // 收回托盘以后告诉 Flutter 没人在看，别再画（还原大小时它会以为窗口露出来了）
+    if (!IsWindowVisible(window_)) SendMessageW(window_, WM_SHOWWINDOW, FALSE, 0);
     return result->Success();
   }
   if (m == "front") {
@@ -620,6 +640,8 @@ void Host::OnCall(const flutter::MethodCall<Value>& call, Result result) {
   }
   if (m == "open") {
     const std::wstring p = Wide(Str(a, "path"));
+    // 打开的软件可以自己跳到前面
+    AllowSetForegroundWindow(ASFW_ANY);
     const auto r = reinterpret_cast<INT_PTR>(ShellExecuteW(window_, L"open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
     return result->Success(Value(r > 32));
   }
