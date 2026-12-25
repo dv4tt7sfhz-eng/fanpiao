@@ -82,7 +82,7 @@ final class RoadFlow: ObservableObject {
   init(_ r: RoadStore.Reach) {
     mode = r.mode; app = r.app; label = r.label; trial = r.trial; unsure = r.unsure
     _road = Published(wrappedValue: r.road); guessed = r.road
-    cam = RoadCamera(at: .place(r.mode == "gate" ? "now" : r.road), fast: Self.fast)
+    cam = RoadCamera(at: .place(r.mode == "gate" ? "now" : r.road), fast: Self.fast, lamp: r.mode == "gate")
     cam.near = { [weak self] s in self?.near(s) }
     cam.landed = { [weak self] s in self?.land(s) }
     timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
@@ -96,7 +96,7 @@ final class RoadFlow: ObservableObject {
       Rain.hush()
       screen = "breathe"
       let breath: Double = Self.fast ? 0 : (road == Roads.avoid ? 6 : 3)
-      // 最后 3 秒那口气，镜头开始走；气呼完 2.4 秒到。不走路时等呼完再换过去
+      // 光球先飞进小屋（镜头会等它）；最后 3 秒那口气，镜头开始走。不走路时等呼完再换过去
       if !cam.instant {
         DispatchQueue.main.asyncAfter(deadline: .now() + (breath - 3)) { [weak self] in
           guard let self, self.screen == "breathe" else { return }
@@ -111,7 +111,7 @@ final class RoadFlow: ObservableObject {
         self.aim()
         if self.cam.instant || self.cam.failed { self.next(); return }
         // 一般是快到的时候（near）换页；图备得太慢也不让人一直干等
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.next() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in self?.next() }
       }
     }
     aim()
@@ -320,7 +320,7 @@ final class RoadFlow: ObservableObject {
   func feel(_ v: Int) {
     st.edit { s in if let i = s[self.road].hits.lastIndex(where: { $0.t == self.hitT }) { s[self.road].hits[i].f = v } }
     let w = Roads.week(st.state[road], Roads.nowMs())
-    say(v == 0 ? "记下了。换一个新习惯试试，在「现在」里点这条路。" : "这周走新路第 \((w[Roads.selfGo] ?? 0) + (w[Roads.new] ?? 0)) 次。")
+    say(v == 0 ? "记下了。主页的「拦截」里能换一个新习惯。" : "这周走新路第 \((w[Roads.selfGo] ?? 0) + (w[Roads.new] ?? 0)) 次。")
     mode == "gate" ? go("bye") : close()
   }
 

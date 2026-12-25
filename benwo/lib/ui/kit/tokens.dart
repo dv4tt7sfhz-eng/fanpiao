@@ -2,12 +2,11 @@
 // 风格：只有深色——石墨底、钛灰卡片、冰白文字，银色做强调。
 import 'package:material_ui/material_ui.dart';
 
-const kAccent = Color(0xFFDFF1FB); // 强调色：冰银（文字、图标、选中）
-const kGood = Color(0xFFC6CBD1); // 完成、营养
-const kNeutral = Color(0xFF6B7178);
+const kAccent = Color(0xFFE9ECEE); // 强调色：银白（文字、图标、选中）
+const kGood = Color(0xFFCBCED1); // 完成、营养
+const kNeutral = Color(0xFF74777A);
 const kDanger = Color(0xFFFF8A7A); // 只给删除这类收不回来的操作和出错提示
-const kOnAccent = Color(0xFF0D0F11); // 银色底上的字
-const kSilver = [Color(0xFFF4F6F8), Color(0xFFBFC5CB)]; // 主按钮的银色渐变（钛金属贴图读出来之前先用它）
+const kOnAccent = Color(0xFF16181A); // 银色底上的字
 
 /// 一套颜色，挂在 Theme 上：Bw.of(context)
 @immutable
@@ -32,15 +31,15 @@ class Bw extends ThemeExtension<Bw> {
   });
 
   static const darkSet = Bw(
-    canvas: Color(0xFF0B0C0E),
-    card: Color(0xFF15171A),
-    border: Color(0xFF2B2E33),
-    ink: Color(0xFFF1F3F5),
-    ink2: Color(0xFFAEB4BC),
-    ink3: Color(0xFF7C828A),
+    canvas: Color(0xFF020303),
+    card: Color(0xFF1C1D1F),
+    border: Color(0xFF3A3C3F),
+    ink: Color(0xFFF0F2F3),
+    ink2: Color(0xFFBBBFC3),
+    ink3: Color(0xFF8E9296),
     hairline: Color(0x1FFFFFFF),
-    fill: Color(0xFF23262B),
-    chip: Color(0xFF1F2226),
+    fill: Color(0xFF141516),
+    chip: Color(0xFF2A2B2D),
   );
 
   static Bw of(BuildContext c) => Theme.of(c).extension<Bw>() ?? darkSet;

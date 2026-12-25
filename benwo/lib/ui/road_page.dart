@@ -1,4 +1,6 @@
 // 一条路的详情：新习惯、门有多紧、你的账、记录。
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import '../core/models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'common.dart';
+import 'doing.dart';
 import 'roads.dart';
 
 const resultNames = {'self': '自己走的', 'new': '拦下后走了新路', 'left': '直接离开', 'old': '走了旧路', 'seen': '只记录'};
@@ -121,10 +124,8 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final r = roadOf(data, widget.road);
     return ScenePage(
-      scene: widget.road,
       title: roadNames[widget.road] ?? '',
-      line: '${r?['do'] ?? ''}',
-      hero: 0.42,
+      line: r == null ? '' : ['${r['do'] ?? ''}', if (asInt(r['stage']) == 0 && r['paused'] != true) '现在只看不拦'].join('，'),
       children: [if (r != null) ..._body(r)],
     );
   }
@@ -141,13 +142,14 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
     final hits = asMaps(r['hits']);
     final shown = all ? hits : hits.take(12).toList();
     return [
+      if (!paused) PrimaryButton('现在就走', onPressed: () => unawaited(startRoad(context, widget.store, data, widget.road).then((_) => _load()))),
       const SectionLabel('新习惯'),
       Glass(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (r['swap'] == true) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('这个好像不合适，换一个？', style: Tx.callout.copyWith(color: kAccent))),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final h in habits)
-              ChoiceChip(label: Text('${h['name']}'), selected: h['k'] == r['habit'], showCheckmark: false, onSelected: (_) => _choose(h)),
+              Pick(label: Text('${h['name']}'), selected: h['k'] == r['habit'], onSelected: (_) => _choose(h)),
           ]),
           if (current?['kind'] == 'read') ...[
             const SizedBox(height: 12),

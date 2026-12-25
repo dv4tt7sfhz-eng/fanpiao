@@ -19,8 +19,6 @@ class PlanPage extends StatefulWidget {
 }
 
 class _PlanPageState extends State<PlanPage> {
-  /// 雪岭上的灯：今天做完几成就亮几成
-  final lanterns = SceneControl();
   final extra = TextEditingController();
   bool busy = false;
 
@@ -29,24 +27,8 @@ class _PlanPageState extends State<PlanPage> {
   final open = <TaskItem>{};
 
   @override
-  void initState() {
-    super.initState();
-    _light();
-  }
-
-  @override
   void dispose() {
-    lanterns.dispose();
     super.dispose();
-  }
-
-  /// light 是画面里的高度：这条线以上的灯不亮（0.75 一盏没亮，0.13 全亮）
-  void _light() {
-    final g = widget.store.active;
-    final tasks = g == null ? const <TaskItem>[] : (widget.store.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[]);
-    final ratio = tasks.isEmpty ? 0.0 : tasks.where((k) => k.done).length / tasks.length;
-    final y = 0.75 - 0.62 * ratio;
-    if (y != lanterns.light) lanterns.set(light: y);
   }
 
   Future<void> _adjust(Goal g) async {
@@ -102,18 +84,7 @@ class _PlanPageState extends State<PlanPage> {
                   onTap: () => _toggleDone(k),
                   child: Semantics(
                     label: k.done ? '已完成' : '完成',
-                    child: AnimatedContainer(
-                      duration: M.fast,
-                      width: 28,
-                      height: 28,
-                      margin: const EdgeInsets.only(right: 12, left: 4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: k.done ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: kSilver) : null,
-                        border: k.done ? null : Border.all(color: c.ink3, width: 1.6),
-                                              ),
-                      child: k.done ? const Icon(Icons.check_rounded, size: 18, color: kOnAccent) : null,
-                    ),
+                    child: Padding(padding: const EdgeInsets.only(right: 12, left: 4), child: Tick(k.done)),
                   ),
                 ),
                 SizedBox(width: MediaQuery.textScalerOf(context).scale(46), child: Text(k.time, style: Tx.number(14, color: c.ink2, weight: FontWeight.w600))),
@@ -224,7 +195,6 @@ class _PlanPageState extends State<PlanPage> {
   Widget build(BuildContext context) {
     final s = widget.store, g = s.active;
     final c = Bw.of(context);
-    _light();
     if (g == null) {
       return _page([
         Glass(
@@ -347,7 +317,7 @@ class _PlanPageState extends State<PlanPage> {
   }
 
   Widget _page(List<Widget> children, {List<Widget> actions = const []}) =>
-      ScenePage(scene: 'plan', title: '目标和计划', control: lanterns, actions: actions, children: children);
+      ScenePage(title: '目标和计划', actions: actions, children: children);
 
   int _phaseIndex(Plan? p, int week) {
     if (p == null || p.phases.isEmpty) return -1;

@@ -6,6 +6,73 @@ constexpr sampler tripSm(filter::linear, address::clamp_to_edge);
 struct TripU { float v[9]; };
 struct TripV { float4 pos [[position]]; };
 vertex TripV trip_v(uint i [[vertex_id]]){ float2 p=float2((i<<1)&2,i&2); TripV o; o.pos=float4(p*2.0-1.0,0.0,1.0); return o; }
+struct T_lamp_in {
+  float2 uSize; float2 uTilt; float uTime; float uP; float uClose; float uGlow; float uExpo;
+  texture2d<float> tIMGA; texture2d<float> tAUXA; texture2d<float> tIMGB;
+
+
+float hash1(float n){ return fract(sin(n*12.9898)*43758.5453); }
+float hash2(float2 p){ float3 q=fract(float3(p.x,p.y,p.x)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float2 hash22(float2 p){ float3 q=fract(float3(p.x,p.y,p.x)*float3(0.1031,0.1030,0.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
+float vnoise(float2 p){ float2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(hash2(i),hash2(i+float2(1.0,0.0)),f.x),mix(hash2(i+float2(0.0,1.0)),hash2(i+float2(1.0,1.0)),f.x),f.y); }
+float fbm(float2 p){ float a=0.5,s=0.0; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+float2(17.1,9.2); a*=0.5; } return s; }
+float lum(float3 c){ return dot(c,float3(0.2126,0.7152,0.0722)); }
+
+const float ZN=0.045; const float K=0.93; const float IA=0.75;
+float2 mir(float2 u){ u=abs(u); return 1.0-abs(1.0-u); }
+float2 tile(float2 u,float2 o){ return clamp(mir(u),float2(0.0012,0.0009),float2(0.9988,0.9991))*0.5+o; }
+float QD(float d){ return ZN+(1.0-ZN)*d; }
+float3 at3(float2 u,float z){ return float3((u-0.5)*float2(IA*K,K)*z,z); }
+float2 see(float3 C,float3 X){ return (X.xy-C.xy)/((X.z-C.z)*float2(IA*K,K))+0.5; }
+float2 frame(float2 f,float zoom){ float sa=uSize.x/uSize.y; return (sa>IA?float2(1.0,IA/sa):float2(sa/IA,1.0))/zoom; }
+float2 center(float2 f,float2 s){ float2 h=s*0.5; return clamp(f,h,float2(1.0)-h); }
+float3 ray(float2 u){ return float3((u-0.5)*float2(IA*K,K),1.0); }
+float2 onPlane(float3 C,float3 D,float z){ return (C.xy+D.xy*(z-C.z))/(z*float2(IA*K,K))+0.5; }
+float ease(float x){ x=clamp(x,0.0,1.0); return x*x*x*(x*(x*6.0-15.0)+10.0); }
+
+float3 idle(){ return float3(0.075*sin(uTime*0.19)+0.03*sin(uTime*0.11+2.0)+uTilt.x*0.11,0.026*sin(uTime*0.15+1.0)+uTilt.y*0.055,0.045*sin(uTime*0.12)); }
+const float CX=0.734; const float CD=0.424; const float CS=-0.4541; const float CE=0.919; const float LX=0.6774; const float LD=0.378; const float LS=0.8099; const float TL=0.4545; const float TC=0.4542; const float TS=0.1492; const float CF=0.5575; 
+
+float4 wall(float3 C,float3 D,float a,float b){ float al=0.5+D.x/(IA*K), be=(C.x-D.x*C.z)/(IA*K); float q=(a+b*al)/(1.0-b*be); if(q<=0.0||q*C.z>0.996) return float4(9.0); return float4(onPlane(C,D,1.0/q),1.0,q); }
+const float WRA=0.045+0.955*(CD-CX*CS); const float WRB=0.955*CS; const float WLA=0.045+0.955*(LD-LX*LS); const float WLB=0.955*LS;
+const float2 FA=float2(0.72,0.45); const float2 SA=float2(0.77,0.5); const float SDA=0.41; const float3 LAMPAT=float3(0.789,0.503,0.399024); const float4 WINR=float4(0.7422,0.8046,0.4832,0.5298); const float4 WINL=float4(0.6872,0.731,0.4836,0.5284);
+
+
+
+float lampLi(float x){ return pow(max(x,0.0),2.2); }
+float3 lampShow(float c){ c=c<0.55?c:0.55+0.45*(1.0-exp(-(c-0.55)/0.45)); float g=pow(max(c,0.0),0.4545); return g*mix(float3(0.945,0.985,1.05),float3(1.0),smoothstep(0.0,0.6,g)); }
+float2 lampNz(float2 p){ return float2(vnoise(p),vnoise(p+float2(61.0,37.0)))-0.5; }
+float4 render4(float2 p,float2 fc){
+  float2 s=frame(FA,1.12), c0=center(FA,s); float3 S=at3(SA,1.0/QD(SDA)), C=idle(); float2 cc=c0+see(float3(C.xy,0.0),S)-SA; float2 win=(see(C,at3(LAMPAT.xy,1.0/QD(LAMPAT.z)))-cc)/s+0.5;
+  float W=uSize.x, H=uSize.y, in0=smoothstep(0.0,0.35,uP), f=ease((uP-0.33)/0.57), r0=min(W*0.30,H*0.17)*(1.0+0.075*in0), r1=H*0.0048/s.y*0.86; float2 a=float2(W*0.5,H*0.40), b=win*uSize;
+  float2 P=mix(a,b,f)-float2(0.0,H*0.075*sin(3.14159*f)); float r=r0*pow(r1/r0,f), br=0.86+0.12*in0;
+  float2 q=(fc-P)/r; float d=length(q), px=1.5/r, L=1.0-smoothstep(0.36,0.56,uP), cov=1.0-smoothstep(0.47,0.74,uP); float3 c=float3(0.0);
+  if(L>0.001){
+    float2 u=q; float y=u.y-0.775, wet=smoothstep(0.0,0.10,y);
+    if(y>0.0){ float2 v=float2(u.x/(y+0.30)*2.6,log(y+0.10)*9.0); float2 n=lampNz(v+float2(uTime*0.10,-uTime*0.62))+0.6*lampNz(v*2.1+float2(-uTime*0.16,-uTime*0.95)); u+=wet*float2(0.085,0.055)*n*min(y,2.4)*1.2; u.y=max(u.y,0.79); }
+    float k=r/min(W,H*0.55), fe=mix(0.24,0.05,smoothstep(0.7,1.0,r*3.22/W)), n1=smoothstep(0.13,0.23,k), n2=smoothstep(0.022,0.045,k);
+    float2 t1=(float2(467.6,558.6)+u*290.8)/float2(941.0,1672.0), t2=(float2(469.9,350.6)+u*77.5)/float2(941.0,1672.0), t3=(float2(767.8,331.2)+u*24.5)/float2(1536.0,1024.0);
+    float m1=n1*smoothstep(0.0,fe,t1.x)*smoothstep(1.0,1.0-fe,t1.x)*smoothstep(0.0,0.06,t1.y)*smoothstep(1.0,0.88,t1.y), m2=n2*smoothstep(0.0,0.10,t2.x)*smoothstep(1.0,0.90,t2.x)*smoothstep(0.0,0.05,t2.y)*smoothstep(1.0,0.86,t2.y);
+    float g=lampLi(tIMGB.sample(tripSm,clamp(t3,float2(0.002),float2(0.998))).r)*(1.0-0.5*n1);
+    g=mix(g,lampLi(tAUXA.sample(tripSm,clamp(t2,float2(0.002),float2(0.998))).r)*(1.0-n1*0.55),m2); g=mix(g,lampLi(tIMGA.sample(tripSm,clamp(t1,float2(0.002),float2(0.998))).r),m1);
+    float ball=smoothstep(1.0,1.0-px*2.0,d)*step(y,0.0), z=sqrt(1.0-min(d*d,1.0)); g=mix(g,pow(g,1.5)*1.12*(0.84+0.22*z),ball); g+=(1.0-ball)*0.045*exp(-max(d-1.0,0.0)*4.0)*(1.0-wet*0.5);
+    c=lampShow(g*br)*L; }
+
+  float z=sqrt(1.0-min(d*d,1.0)), up=smoothstep(0.32,0.46,uP), gone=1.0-smoothstep(0.90,1.0,uP), m=smoothstep(1.0,1.0-px*2.0,d)*up*gone; float3 o=lampShow((0.60+0.42*z)*br);
+  c=mix(c,o,m); float al=mix(cov,1.0,m); float hal=(0.20*exp(-max(d-1.0,0.0)*1.5)+0.07*exp(-max(d-1.0,0.0)*0.33))*up*gone*(1.0-m)*(1.0-L);
+
+  float off=(1.0-smoothstep(0.87,0.97,uP))*(1.0-m); if(cov<0.999&&off>0.001){ float3 D=ray((p-0.5)*s+cc); float2 e=float2(1.2/W,1.2/H)*s;
+    float2 u=wall(C,D,WRA,WRB).xy; float w1=smoothstep(WINR.x-e.x,WINR.x+e.x,u.x)*smoothstep(WINR.y+e.x,WINR.y-e.x,u.x)*smoothstep(WINR.z-e.y,WINR.z+e.y,u.y)*smoothstep(WINR.w+e.y,WINR.w-e.y,u.y);
+    u=wall(C,D,WLA,WLB).xy; float w2=smoothstep(WINL.x-e.x,WINL.x+e.x,u.x)*smoothstep(WINL.y+e.x,WINL.y-e.x,u.x)*smoothstep(WINL.z-e.y,WINL.z+e.y,u.y)*smoothstep(WINL.w+e.y,WINL.w-e.y,u.y);
+    float w=max(w1*0.88,w2*0.42)*off; c+=float3(0.030,0.040,0.052)*(1.0-al)*w; al=1.0-(1.0-al)*(1.0-w); }
+  float on=smoothstep(0.87,0.94,uP)*(1.0-smoothstep(0.93,1.0,uP)); hal+=on*0.34*exp(-length(fc-b)/(H*0.030/s.y));
+  c+=float3(0.95,0.985,1.04)*hal; float seen=smoothstep(0.0,1.0,uExpo); return float4(c*seen,mix(1.0,al,seen)); }
+
+};
+fragment float4 f_lamp_in(TripV in [[stage_in]],constant TripU& u [[buffer(0)]],texture2d<float> a0 [[texture(0)]],texture2d<float> a1 [[texture(1)]],texture2d<float> a2 [[texture(2)]]){
+  T_lamp_in s; s.uSize=float2(u.v[0],u.v[1]); s.uTilt=float2(u.v[2],u.v[3]); s.uTime=u.v[4]; s.uP=u.v[5]; s.uClose=u.v[6]; s.uGlow=u.v[7]; s.uExpo=u.v[8];
+  s.tIMGA=a0; s.tAUXA=a1; s.tIMGB=a2; float2 fc=in.pos.xy; return s.render4(fc/s.uSize,fc); }
 struct T_place_now {
   float2 uSize; float2 uTilt; float uTime; float uP; float uClose; float uGlow; float uExpo;
   texture2d<float> tIMGA; texture2d<float> tAUXA;

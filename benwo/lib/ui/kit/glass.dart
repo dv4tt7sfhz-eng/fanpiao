@@ -1,4 +1,4 @@
-// 卡片和按钮：发黑金属的卡片、按下回弹、喷砂钛的主按钮、次要按钮、小胶囊。材质在 metal.dart。
+// 卡片和按钮：喷砂钛的卡片、按下回弹、拉丝银的主按钮、次要按钮、小胶囊。材质在 metal.dart。
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,21 +21,15 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Bw.of(context);
-    final tint = this.tint;
-    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius));
     Widget body = SizedBox(
       width: width,
       child: Metal(
         stuff: Stuff.dark,
-        shape: shape,
-        opacity: 0.86,
-        lively: false,
-        child: ClipPath(
-          clipper: ShapeBorderClipper(shape: shape),
-          child: ColoredBox(
-            color: tint == null ? const Color(0x00000000) : tint.withValues(alpha: 0.06),
-            child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: DefaultTextStyle.merge(style: TextStyle(color: t.ink), child: child))),
-          ),
+        radius: radius,
+        light: tint == null ? 1 : 1.22,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: DefaultTextStyle.merge(style: TextStyle(color: t.ink), child: child))),
         ),
       ),
     );
@@ -100,7 +94,7 @@ class _PressState extends State<Press> with SingleTickerProviderStateMixin {
   }
 }
 
-/// 主按钮：银色胶囊，深色字
+/// 主按钮：拉丝银，深色字
 class PrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -138,7 +132,7 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// 次要按钮：钛灰描边胶囊
+/// 次要按钮：暗的钛
 class GlassButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -150,11 +144,10 @@ class GlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = color ?? kAccent;
-    Widget b = Container(
+    final fg = color ?? Bw.of(context).ink;
+    Widget b = Metal(stuff: Stuff.dark, child: Container(
       constraints: BoxConstraints(minHeight: height),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-      decoration: const ShapeDecoration(color: Color(0x14FFFFFF), shape: StadiumBorder(side: BorderSide(color: Color(0x2EFFFFFF)))),
       child: Row(
         mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -169,7 +162,7 @@ class GlassButton extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
     if (onPressed == null) b = Opacity(opacity: 0.4, child: b);
     return Press(onTap: onPressed, child: b);
   }

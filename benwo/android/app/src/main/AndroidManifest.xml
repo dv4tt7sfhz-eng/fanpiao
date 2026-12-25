@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
     <!-- 晚上复盘、习惯打卡、专注结束的提醒 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 点光球说话时听你说；声音不保存 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="本我"
         android:name="${applicationName}"
@@ -129,6 +131,10 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- 找系统的语音识别 -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
         <!-- 列出手机上的 App，让你选要守护哪些 -->
         <intent>
             <action android:name="android.intent.action.MAIN"/>

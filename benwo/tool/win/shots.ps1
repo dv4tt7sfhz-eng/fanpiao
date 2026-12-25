@@ -41,8 +41,10 @@ Start-Sleep 1
 # 3. 演示状态：设置已走完、三条路都在「建立」
 Start-Process $exe -ArgumentList '--demo'
 Start-Sleep 25; Shot '02-now'
-# 往前走三个地方，路上一直拍
-for ($k = 1; $k -le 3; $k++) { Key '{DOWN}'; for ($i = 0; $i -lt 6; $i++) { Start-Sleep -Milliseconds 400; Shot ("02-go$k-{0:d2}" -f $i) }; Start-Sleep 4; Shot "02-place$k" }
+# 换一个分页，再点光球打一句话
+Key '{RIGHT}'; for ($i = 0; $i -lt 4; $i++) { Start-Sleep -Milliseconds 300; Shot ("02-tab-{0:d2}" -f $i) }; Key '{RIGHT}'; Start-Sleep 3; Shot '02-tab2'
+Key '{ENTER}'; Start-Sleep 3; Shot '02-talk'; Key 'hello'; Start-Sleep 1; Shot '02-type'; Key '{ENTER}'; for ($i = 0; $i -lt 4; $i++) { Start-Sleep -Milliseconds 700; Shot ("02-answer-{0:d2}" -f $i) }
+Key '{ESC}'; Start-Sleep 2; Shot '02-back'
 Start-Process $exe; Start-Sleep 3; "再点一次图标，还是 $((Get-Process benwo).Count) 个"
 # 4. 打开一个标题像 B 站的网页
 '<!doctype html><meta charset=utf8><title>猫咪合集笑死我了_哔哩哔哩_bilibili</title><body style="background:#fff;font:40px sans-serif">假的 B 站页面</body>' | Set-Content -Encoding utf8 "$env:TEMP\b.html"
@@ -51,7 +53,7 @@ $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 Start-Process $edge -ArgumentList '--no-first-run --disable-features=msEdgeFirstRun --new-window', "file:///$env:TEMP/s.html".Replace('\', '/')
 Start-Sleep 9; Shot '03-study-page'
 Start-Process $edge -ArgumentList '--no-first-run --new-window', "file:///$env:TEMP/b.html".Replace('\', '/')
-for ($i = 0; $i -lt 14; $i++) { Start-Sleep -Milliseconds 700; Shot ("04-gate-{0:d2}" -f $i) }
+for ($i = 0; $i -lt 18; $i++) { Start-Sleep -Milliseconds 700; Shot ("04-gate-{0:d2}" -f $i) }
 Start-Sleep 5; Shot '05-after-auto'
 Start-Sleep 9; Shot '06-later'
 Key '{ESC}'; Start-Sleep 3; Shot '07-esc'

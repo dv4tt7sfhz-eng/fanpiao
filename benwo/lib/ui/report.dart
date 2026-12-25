@@ -104,7 +104,7 @@ class _ReportPageState extends State<ReportPage> {
           Text(title, style: Tx.headline.copyWith(color: c.ink)),
           bar('营养', st.good, kGood),
           bar('中性', st.neutral, kNeutral),
-          bar('垃圾', st.junk, const Color(0xFF5A6068)),
+          bar('垃圾', st.junk, const Color(0xFF5C6064)),
         ],
       ),
     );
@@ -172,7 +172,7 @@ class _ReportPageState extends State<ReportPage> {
                     final m = days[i]['total'] is int ? days[i]['total'] as int : 0;
                     final isToday = i == days.length - 1;
                     final h = 120.0 * (m / maxDay).clamp(0.04, 1.0);
-                    final col = isToday ? kAccent : const Color(0xFF3C4147);
+                    final col = isToday ? kAccent : const Color(0xFF47494C);
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
@@ -208,7 +208,6 @@ class _ReportPageState extends State<ReportPage> {
     final ev = Reporter.events(data, DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch);
     final r = widget.store.reports.isEmpty ? null : widget.store.reports.first;
     return ScenePage(
-      scene: 'report',
       title: '每周报告',
       onRefresh: refresh,
       children: [

@@ -4,7 +4,7 @@ export 'page.dart';
 export 'paper.dart';
 export 'tokens.dart';
 export 'ring.dart';
-export 'liquid.dart';
+export 'lamp.dart';
 export 'metal.dart';
 export 'scene.dart';
 export 'scene_page.dart';

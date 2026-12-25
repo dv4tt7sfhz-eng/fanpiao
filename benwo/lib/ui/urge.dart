@@ -25,7 +25,6 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
   bool done = false;
   late final AnimationController breath = AnimationController(vsync: this, duration: const Duration(seconds: 10));
   Tip? tip;
-  final sea = SceneControl()..phase = 0.35;
 
   @override
   void initState() {
@@ -41,18 +40,17 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
   void dispose() {
     timer?.cancel();
     breath.dispose();
-    sea.dispose();
     super.dispose();
   }
 
   /// 吸气放大，呼气收小
   double get _k => breath.value < 0.4 ? Curves.easeInOut.transform(breath.value / 0.4) : 1 - Curves.easeInOut.transform((breath.value - 0.4) / 0.6);
 
-  /// 浪跟着这 3 分钟走：先涨起来，中间最高，后面自己退下去；每口气再起伏一点
+  /// 灯球就是那股劲：先涨起来，中间最亮，后面自己退下去；每口气再起伏一点
   void _swell() {
     final s = (total - left) / total;
     final big = s < 0.45 ? Curves.easeInOut.transform(s / 0.45) : 1 - Curves.easeInOut.transform((s - 0.45) / 0.55);
-    sea.set(phase: 0.15 + 0.72 * big + 0.16 * _k);
+    Lamp.me.breathe = (big - 0.5) * 0.7 + (_k - 0.5) * 1.5;
   }
 
   bool get running => timer?.isActive == true;
@@ -82,7 +80,7 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
   String get step {
     final s = total - left;
     if (s < 30) return '找到它：冲动在身体哪里？胸口、肚子、手、脸上发热？只是注意它，不用赶走它。';
-    if (s < 120) return '跟着圆圈呼吸：圆圈变大时吸气，变小时慢慢呼气。冲动像海浪，会升高，也会自己退下去，你只要待在浪上。';
+    if (s < 120) return '跟着光球呼吸：它变大时吸气，变小时慢慢呼气。冲动像海浪，会升高，也会自己退下去，你只要待在浪上。';
     if (s < 160) return '看着它：现在比刚才强还是弱？冲动最强的时候，通常只有几分钟。';
     return '准备离开：站起来，喝口水，或者出去走两分钟。';
   }
@@ -101,7 +99,7 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
       spacing: 6,
       runSpacing: 6,
       children: List.generate(10, (i) => i + 1)
-          .map((n) => ChoiceChip(label: Text('$n'), selected: value == n, showCheckmark: false, onSelected: (_) => setState(() => pick(n))))
+          .map((n) => Pick(label: Text('$n'), selected: value == n, onSelected: (_) => setState(() => pick(n))))
           .toList());
 
   @override
@@ -110,24 +108,21 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
     final past = widget.store.notes.where((n) => n.kind == 'urge').toList();
     final mm = (left ~/ 60).toString(), ss = (left % 60).toString().padLeft(2, '0');
     if (running) {
-      return StagePage(
-        scene: 'urge',
-        title: '$mm:$ss',
-        control: sea,
-        anchor: 0.62,
-        center: AnimatedBuilder(animation: breath, builder: (_, _) => BreathRing(_k, text: breath.value < 0.4 ? '吸气' : '呼气')),
+      return AnimatedBuilder(
+        animation: breath,
+        builder: (_, _) => StagePage(
+          title: '$mm:$ss',
+          ball: breath.value < 0.4 ? '吸气' : '呼气',
         children: [
           Text(step, textAlign: TextAlign.center, style: Tx.body.copyWith(color: c.ink, height: 1.7, shadows: kOnScene)),
           const SizedBox(height: 24),
-          Center(child: GlassButton('冲动已经退了，提前结束', expand: false, onPressed: _stopEarly)),
+          Center(child: GlassButton('退下去了，结束', expand: false, onPressed: _stopEarly)),
         ],
-      );
+      ));
     }
     return ScenePage(
-      scene: 'urge',
       title: '冲动冲浪 3 分钟',
       line: '它会升起来，也会自己退下去',
-      control: sea,
       children: [
         if (!done)
           Glass(

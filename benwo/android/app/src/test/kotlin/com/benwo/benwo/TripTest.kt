@@ -24,11 +24,11 @@ class TripTest {
         assertEquals(1.0, Trip.smooth(2.0), 0.0)
         assertEquals(0.5, Trip.rideP(0.0, 1.0, 2.7, 5.4), 1e-9)
         assertEquals("倒着走", 1 - 0.15625, Trip.rideP(1.0, 0.0, 1.35, 5.4), 1e-9)
-        // 呼一口（3 秒）马上走，两口（6 秒）第二口才走；呼完约 2.4 秒到，提前 0.4 秒出下一屏
+        // 一口（3 秒）：光球进了屋（2.8 秒）就走；两口（6 秒）：第二口才走。提前 0.4 秒出下一屏
         assertEquals(0L, Trip.rideStart(3000))
         assertEquals(3000L, Trip.rideStart(6000))
-        assertEquals(5000L, Trip.nextAt(3000))
-        assertEquals(8000L, Trip.nextAt(6000))
+        assertEquals(6800L, Trip.nextAt(3000))
+        assertEquals(7000L, Trip.nextAt(6000))
         assertEquals(1 - Math.exp(-1.9), Trip.ease(0.0, 1.0, 1.0), 1e-9)
         assertEquals(1.0, Trip.ease(0.9999, 1.0, 0.016), 0.0)
     }
@@ -50,7 +50,7 @@ class TripTest {
         var t = 0.0
         var p = 0.0
         cam.go(Spot("bored"), Trip.RIDE, Trip.EARLY) { at = t }
-        run(cam, 2.7) { t = it }
+        run(cam, Trip.RIDE / 2) { t = it }
         assertEquals("now_bored", cam.view().name)
         assertEquals(0.5, cam.view().p, 0.01)
         var last = 0.0
@@ -63,6 +63,32 @@ class TripTest {
         assertEquals(Trip.RIDE - Trip.EARLY, at, 0.05)
         assertEquals(Spot("bored"), cam.pos)
         assertEquals("bored", cam.view().name)
+    }
+
+    @Test
+    fun lampFliesInFirst() {
+        val cam = Trip.Cam("now", lamp = true)
+        cam.go(Spot("tired"), Trip.RIDE)
+        // 小屋还没备好：光球停在湖上等
+        repeat(100) { cam.step(0.02, false, here = false) { true } }
+        assertEquals(0.0, cam.intro, 0.0)
+        assertFalse(cam.moving)
+        // 备好了：先飞进屋，镜头不抢着走
+        repeat(100) { cam.step(0.02, false) { true } }
+        assertEquals(2.0 / Trip.LAMP, cam.intro, 0.01)
+        assertTrue(cam.moving)
+        assertEquals("now", cam.view().name)
+        repeat(60) { cam.step(0.02, false) { true } }
+        assertEquals(1.0, cam.intro, 0.0)
+        assertEquals("now_tired", cam.view().name)
+        // 画面不动的手机：直接在屋里
+        val calm = Trip.Cam("now", lamp = true)
+        calm.step(0.02, true) { true }
+        assertEquals(1.0, calm.intro, 0.0)
+        // 卡了一下不会跳过去
+        val slow = Trip.Cam("now", lamp = true)
+        slow.step(2.0, false) { true }
+        assertTrue(slow.intro < 0.05)
     }
 
     @Test
@@ -122,7 +148,7 @@ class TripTest {
     fun newGoalMidRideContinuesAfterArrival() {
         val cam = Trip.Cam("now")
         cam.go(Spot("bored"), Trip.RIDE)
-        run(cam, 5.0)
+        run(cam, Trip.RIDE - 0.4)
         var there = false
         cam.go(Spot("bored_avoid", Trip.READ_P), Trip.PAPER) { there = true }
         run(cam, 0.3)

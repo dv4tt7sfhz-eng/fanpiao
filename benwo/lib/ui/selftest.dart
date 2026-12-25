@@ -61,7 +61,6 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
     final bad = items.where((x) => x['ok'] == false).length;
     final c = Bw.of(context);
     return ScenePage(
-      scene: 'guard',
       title: '守护体检',
       line: busy || items.isEmpty ? null : (bad == 0 ? '都正常' : '有 $bad 项要处理'),
       actions: [RoundGlass(Icons.refresh, tip: '再查一次', onTap: busy ? null : _run)],

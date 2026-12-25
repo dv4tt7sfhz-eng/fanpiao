@@ -44,7 +44,7 @@ class TripArt {
 
   static Future<void> load(String n, {int? width}) => _img0[n] ??= () async {
         try {
-          final b = await rootBundle.load('assets/trip/$n.webp');
+          final b = await rootBundle.load(n.contains('/') ? 'assets/$n.webp' : 'assets/trip/$n.webp');
           final c = await ui.instantiateImageCodec(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes), targetWidth: width);
           _img[n] = (await c.getNextFrame()).image;
           c.dispose();
@@ -59,7 +59,7 @@ class TripArt {
   static Future<void> fx(String n) => _fx0[n] ??= () async {
         try {
           final t = Stopwatch()..start(), sh = (await ui.FragmentProgram.fromAsset('shaders/$n.frag')).fragmentShader();
-          if (Platform.isWindows || Platform.isAndroid) await _compiled();
+          if (Platform.isWindows || Platform.isAndroid) await compiled();
           note?.call('编译 $n：${t.elapsedMilliseconds} 毫秒');
           _fx[n] = sh;
           loaded.value++;
@@ -72,7 +72,7 @@ class TripArt {
   /// 等后台编译做完：先让画图线程把活交出去，再在后台线程后面排 1×1 的小图，它好了，前面的也好了。
   /// 后台一次只编一个、不按先后；刚打开时系统自己的几十个也在排，所以多排几张
   static int _line = 100;
-  static Future<void> _compiled() async {
+  static Future<void> compiled() async {
     final rec = ui.PictureRecorder();
     Canvas(rec).drawRect(const Rect.fromLTWH(0, 0, 1, 1), Paint());
     final pic = rec.endRecording(), n = _line;
@@ -134,10 +134,19 @@ class TripCamera extends ChangeNotifier {
   /// 正在做事（听雨、读、写、专注）：手指不带镜头
   bool busy = false;
   void Function(int place)? onArrive;
-  TripCamera([int at = 0]) : s = at * 1.0;
+
+  /// 开头：光球从湖上飞进小屋的窗，走了多少。1 是已经在窗里（没有开头也是 1）
+  double intro;
+  static const lampSeconds = 2.8;
+
+  /// 前面这一截是吸气，光球胀大；后面呼气，它飞走
+  static const inhale = 0.35;
+  TripCamera([int at = 0, bool lamp = false])
+      : s = at * 1.0,
+        intro = lamp && !SceneView.still ? 0 : 1;
 
   int get place => _jump != null ? (_jump!.p < 0.5 ? _jump!.a : _jump!.b) : _mod(s.round());
-  bool get travelling => _jump != null || _ride != null || _aim != null || _drag != null;
+  bool get travelling => intro < 1 || _jump != null || _ride != null || _aim != null || _drag != null;
   bool get moving => travelling || (closeTo - close).abs() > 0.002 || pan.distance > 0.004;
   TripWhere get where {
     final j = _jump;
@@ -159,6 +168,7 @@ class TripCamera extends ChangeNotifier {
   /// 直接站到一个地方（截图、第一次打开）
   void put(double at, {double close = 0}) {
     s = at;
+    intro = 1;
     _v = 0;
     _aim = null;
     _ride = null;
@@ -247,6 +257,10 @@ class TripCamera extends ChangeNotifier {
   /// 走一步。返回这一步有没有动
   bool step(double dt) {
     final was = moving;
+    if (intro < 1) {
+      intro = math.min(1, intro + math.min(dt, 0.05) / lampSeconds);
+      if (intro < 1) return true;
+    }
     final j = _jump, r = _ride, d = _drag, m = _aim;
     if (j != null) {
       j.t += dt;
@@ -431,7 +445,16 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
       _held = now;
       unawaited(_hurry(q.$1, q.$2));
     }
-    cam.step(_held >= 0 && now - _held < 2.5 ? 0 : dt);
+    if (cam.intro < 1) {
+      _since ??= now;
+      final w = wide ? '_w' : '', gone = still || TripArt.bad('lamp_in$w') || now - _since! > 8;
+      // 小屋备好了、也看清光球了，它才动身
+      final ok = _lakeReady && TripArt.shader('place_now$w') != null && TripArt.image(file('now')) != null && TripArt.image('${file('now')}_aux') != null && born >= 0 && now - born > 0.5;
+      if (gone) cam.intro = 1;
+      cam.step(ok ? dt : 0);
+    } else {
+      cam.step(_held >= 0 && now - _held < 2.5 ? 0 : dt);
+    }
     frame.value++;
     final n = now * 30 ~/ 1;
     if (n != Art.pulse.value) Art.pulse.value = n;
@@ -439,6 +462,23 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
   }
 
   double _held = -1, _most = 0.05;
+  double? _since;
+  static const _lake = ['lamp/near', 'lamp/far', 'lamp/wide'];
+  bool get _lakeReady => TripArt.shader('lamp_in${wide ? '_w' : ''}') != null && _lake.every((n) => TripArt.image(n) != null);
+
+  /// 开头那一层：湖和光球
+  ui.FragmentShader? lamp(double w, double h, double expo) {
+    if (!_lakeReady) return null;
+    final sh = TripArt.shader('lamp_in${wide ? '_w' : ''}')!, tilt = Tilt.now * 0.8 + cam.pan;
+    final v = [w, h, tilt.dx.clamp(-1.0, 1.0), tilt.dy.clamp(-1.0, 1.0), SceneClock.t, cam.intro, 0.0, 1.0, expo];
+    for (var i = 0; i < v.length; i++) {
+      sh.setFloat(i, v[i]);
+    }
+    for (var i = 0; i < 3; i++) {
+      sh.setImageSampler(i, TripArt.image(_lake[i])!, filterQuality: FilterQuality.low);
+    }
+    return sh;
+  }
   static String _shot(int a, int b) {
     final x = '${tripPlaces[a]}_${tripPlaces[b]}';
     return tripShots.contains(x) ? x : '${tripPlaces[b]}_${tripPlaces[a]}';
@@ -571,6 +611,10 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
       await warm('trip_$x$w', q[0], q[1]);
     }
 
+    if (cam.intro < 1) {
+      await Future.wait([for (final n in _lake) TripArt.load(n), TripArt.fx('lamp_in$w')]);
+      _poke();
+    }
     await place(here);
     _poke();
     for (final d in const [1, 2, 3, -1, -2]) {
@@ -637,6 +681,7 @@ class _TripPainter extends CustomPainter {
     final dots = size.width * size.height * dpr * dpr, k = SceneView.still ? 1.0 : s.scaleOf(dots), small = k < 0.98;
     s.drew(dots * (small ? k * k : 1));
     final w = small ? (size.width * dpr * k).floorToDouble() : size.width, h = small ? (size.height * dpr * k).floorToDouble() : size.height;
+    if (s.cam.intro < 1) return _lampIn(canvas, all, w, h, small);
     if (s.born < 0 && TripArt.image(s.file(a)) != null) s.born = SceneClock.t;
     final intro = SceneView.still || s.born < 0 ? 1.0 : _smooth(0, 1.4, SceneClock.t - s.born);
     ui.FragmentShader? sh;
@@ -665,6 +710,24 @@ class _TripPainter extends CustomPainter {
     pic.dispose();
     im.dispose();
     _melt(canvas, size, a, q.p);
+  }
+
+  /// 开头：下面是小屋，上面盖着湖和光球
+  void _lampIn(Canvas canvas, Rect all, double w, double h, bool small) {
+    if (s.lamp(w, h, 1) == null) return;
+    if (s.born < 0) s.born = SceneClock.t;
+    final lit = _smooth(0, 0.9, SceneClock.t - s.born), rec = small ? ui.PictureRecorder() : null, c = rec == null ? canvas : Canvas(rec), r = Rect.fromLTWH(0, 0, w, h);
+    c.drawRect(r, Paint()..color = const Color(0xFF000000));
+    // 小屋还全被盖住的时候不用画
+    final sh = TripArt.shader('place_now${s.wide ? '_w' : ''}');
+    if (s.cam.intro > 0.44 && sh != null && s.feed(sh, 'now', null, w, h)) c.drawRect(r, Paint()..shader = sh);
+    c.drawRect(r, Paint()..shader = s.lamp(w, h, lit));
+    s.live = SceneClock.t - 1;
+    if (rec == null) return;
+    final pic = rec.endRecording(), im = pic.toImageSync(w.toInt(), h.toInt());
+    canvas.drawImageRect(im, r, all, Paint()..filterQuality = FilterQuality.low);
+    pic.dispose();
+    im.dispose();
   }
 
   /// 照片化开，变成能走进去的

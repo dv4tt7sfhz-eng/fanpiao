@@ -65,7 +65,6 @@ class _ScrollAppsPageState extends State<ScrollAppsPage> {
     final s = widget.store, g = s.guard;
     final list = apps.where((a) => scrollCats.contains(a.category) || g.packages.contains(a.pkg) || g.skipApps.contains(a.pkg)).toList();
     return ScenePage(
-      scene: 'guard',
       title: Guard.win ? '刷的软件和网站' : '刷的 App',
       line: Guard.ios ? null : (Guard.win ? '点开这些时，换路页会出现' : '打开这些 App 时，换路页会出现。'),
       bottom: PrimaryButton(Guard.win ? '加一个软件' : '加一个 App', onPressed: loading ? null : _add),
@@ -84,7 +83,7 @@ class _ScrollAppsPageState extends State<ScrollAppsPage> {
                   final d = DateTime.fromMillisecondsSinceEpoch(wait);
                   sub = '冷静期：${d.month}月${d.day}日 ${pad2(d.hour)}:${pad2(d.minute)} 起不算';
                 }
-                return SwitchListTile(
+                return FlipRow(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   title: Text(a.label),
                   subtitle: Text(sub),

@@ -49,8 +49,12 @@ class BenwoApp extends StatelessWidget {
         locale: const Locale('zh'),
         supportedLocales: const [Locale('zh')],
         localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
-        // 电脑上：画面跟着鼠标轻轻偏一点
-        builder: (c, child) => Guard.win ? Listener(behavior: HitTestBehavior.translucent, onPointerHover: (e) => Tilt.pointer(e.position, MediaQuery.sizeOf(c)), child: child) : child!,
+        navigatorObservers: [Lamp.routes],
+        // 灯球垫在所有页面后面，换页面它一直在；电脑上跟着鼠标轻轻偏一点
+        builder: (c, child) {
+          final all = LampStage(child: child!);
+          return Guard.win ? Listener(behavior: HitTestBehavior.translucent, onPointerHover: (e) => Tilt.pointer(e.position, MediaQuery.sizeOf(c)), child: all) : all;
+        },
         home: ListenableBuilder(listenable: store, builder: (_, _) => HomeShell(store: store)),
       );
 }

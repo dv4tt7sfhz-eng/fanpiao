@@ -1,4 +1,4 @@
-// 电脑上的换路页：整屏盖住。先是雪山上的小屋，呼一口气，镜头推进窗户，到了那条路的地方。
+// 电脑上的换路页：整屏盖住。先是湖上的光球，呼一口气，它飞进雪山小屋的窗，镜头跟着推进去，到了那条路的地方。
 // 流程和手机上一样（RoadActivity.kt / RoadView.swift）：呼气 → 一句话一个按钮 → 走新路 → 好点了吗。
 import 'dart:async';
 import 'dart:io';
@@ -32,7 +32,7 @@ class RoadFlowPage extends StatefulWidget {
 
 class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   Reach get r => widget.reach;
-  late final cam = TripCamera(r.mode == 'gate' ? 0 : tripPlaces.indexOf(r.road));
+  late final cam = TripCamera(r.mode == 'gate' ? 0 : tripPlaces.indexOf(r.road), r.mode == 'gate');
   final text = TextEditingController();
   final paper = FocusNode();
   late final auto = AnimationController(vsync: this, duration: const Duration(milliseconds: Reach.autoStartMs));
@@ -75,14 +75,14 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
           if (mounted && screen == 'breathe') _arrive();
         }
 
-        // 最后一口气的时候，镜头已经开始往前走；气呼完了，刚好在路上
+        // 光球先飞进小屋（镜头会等它）；最后一口气的时候，镜头开始往前走
         final last = (r.breatheSeconds - 3) * 1000;
-        Timer(Duration(milliseconds: last), () => mounted ? cam.goTo(tripPlaces.indexOf(r.road), seconds: 5.0, near: here) : null);
+        Timer(Duration(milliseconds: last), () => mounted ? cam.goTo(tripPlaces.indexOf(r.road), seconds: 4.4, near: here) : null);
         Timer(Duration(milliseconds: last + 3000), () {
           if (mounted && screen == 'breathe') setState(() => quiet = true);
         });
         // 电脑太慢，镜头一直没到：不让人干等
-        Timer(Duration(milliseconds: last + 8500), here);
+        Timer(Duration(milliseconds: last + 9500), here);
     }
     auto.addStatusListener((s) {
       if (s == AnimationStatus.completed && screen == 'ask') start();
@@ -349,7 +349,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
           _close(away: true);
         }, enter: false),
     };
-    return Focus(
+    return LampSpot(Spot.off, child: Focus(
       autofocus: true,
       onKeyEvent: (_, e) {
         if (e is! KeyDownEvent) return KeyEventResult.ignored;
@@ -443,7 +443,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _title(Bw t, String s, [double size = 44]) => Text(s, style: Tx.largeTitle.copyWith(color: t.ink, fontSize: size, height: 1.22, shadows: kOnScene));
@@ -568,7 +568,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
       ),
       const SizedBox(height: 16),
       Expanded(
-        child: TextField(controller: text, focusNode: paper, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 19, height: 1.9, color: kPaperInk), decoration: paperField('写差一点也行')),
+        child: TextField(controller: text, focusNode: paper, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 19, height: 1.9, color: kPaperInk), decoration: bareField('写差一点也行')),
       ),
       const SizedBox(height: 14),
       Row(spacing: 12, children: [
@@ -601,7 +601,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         if (st.nextTask.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(st.nextTask, style: Tx.callout.copyWith(color: const Color(0xCC1A1C1F)))),
         const SizedBox(height: 16),
         Expanded(
-          child: TextField(controller: text, autofocus: true, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 21, height: 1.8, color: kPaperInk), decoration: paperField('小到 2 分钟能做完，比如「打开文档」')),
+          child: TextField(controller: text, autofocus: true, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 21, height: 1.8, color: kPaperInk), decoration: bareField('小到 2 分钟能做完，比如「打开文档」')),
         ),
         const SizedBox(height: 14),
         Row(spacing: 12, children: [Expanded(child: InkButton('先不写', leave, solid: false)), Expanded(child: InkButton('写好了', _wrote))]),

@@ -46,7 +46,6 @@ class _AppsPickerPageState extends State<AppsPickerPage> {
         return sx != sy ? sx - sy : x.label.compareTo(y.label);
       });
     return ScenePage(
-      scene: 'guard',
       title: widget.title,
       line: widget.hint.length <= 24 ? widget.hint : null,
       bottom: PrimaryButton('好了（${sel.length}）', onPressed: () => Navigator.of(context).pop(sel.toList())),

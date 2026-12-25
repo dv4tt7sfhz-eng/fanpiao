@@ -22,6 +22,7 @@ def flat(tr,A):   # 推到很近的时候把主体压平：(A 从哪到哪, A �
     cut=('*smoothstep(0.60,0.48,u.y)' if A is AIM else '*smoothstep(0.70,0.60,u.y)') if tr=='LIGHT' else ''
     return f'#define FLATA smoothstep({v[0][0]},{v[0][1]},uP){cut}\n#define FQA {v[1]}\n#define FLATB (1.0-smoothstep({v[2][0]},{v[2][1]},uP))\n#define FQB {v[3]}\n'
 def body(name,steps=28):
+    if name.startswith('lamp'): return lampin(name)
     w=name.endswith('_w'); k=(name[:-2] if w else name).split('_'); Q=PW if w else P; A=AIMW if w else AIM; c=CABW if w else CAB; need={Q[x]['kind'] for x in k[1:]}
     o=f'const vec3 INK=vec3(0.043,0.047,0.055);\n#define STEPS {steps}\n'+common+rd('core.glsl')+(rain if 'RAIN' in need else '')
     if k[0]=='place': o+=(f"#define FLATA smoothstep(0.25,0.85,uClose)\n#define FQA {dq(A['lamp'][2])}\n" if k[1]=='focus' else '#define FLATA 0.0\n#define FQA 0.0\n')+slot('A',k[1],w)+rd('shot_place.glsl')
@@ -34,21 +35,32 @@ def body(name,steps=28):
        'CAB':''.join(f'const float {a}={g(b)}; ' for a,b in zip(('CX','CD','CS','CE','LX','LD','LS','TL','TC','TS','CF'),(*c['r'],*c['l'],*c['top'],c['foot'])))}
     for a in('page','paper','bulb','lamp'): m[a.upper()]=f(A[a][:2],2); m[a.upper()+'Z']=g(A[a][2])
     return re.sub(r'%([A-Z]+)%',lambda x:m[x[1]],o)
+LAMP={'':(.789,.503,.424+(.789-.734)*-.4541),'_w':(.2612,.551,.566+(.2612-.2338)*-.671)}
+# 窗：右墙那扇、左墙那扇（左,右,上,下）
+WINS={'':((.7422,.8046,.4832,.5298),(.6872,.7310,.4836,.5284)),'_w':((.2380,.2683,.5270,.5752),(.2114,.2326,.5266,.5736))}
+def lampin(name):   # 换路页的开头：光球从湖上飞进小屋，盖在 place_now 上面
+    w='_w' if name.endswith('_w') else ''; p=(PW if w else P)['now']; q=(SW if w else S)['now']
+    c=CABW if w else CAB; m=''.join(f'const float {a}={g(b)}; ' for a,b in zip(('CX','CD','CS','CE','LX','LD','LS','TL','TC','TS','CF'),(*c['r'],*c['l'],*c['top'],c['foot'])))
+    core=rd('core.glsl'); core=core.split('vec3 finish(')[0]+'%CAB%\n'+core.split('%CAB%')[1].split('float cabTop')[0]+core[core.index('vec4 wall('):core.index('vec4 cabin(')]
+    core=core.replace('%CAB%',m).replace('%K%','0.62' if w else '0.93').replace('%IA%','1.777778' if w else '0.75')
+    return common+core+f"const vec2 FA=vec2({f(p['f'],2)}); const vec2 SA=vec2({f(p['s'],2)}); const float SDA={q[2]}; const vec3 LAMPAT=vec3({f(LAMP[w],3)}); const vec4 WINR=vec4({f(WINS[w][0])}); const vec4 WINL=vec4({f(WINS[w][1])});\n"+rd('lamp_in.glsl')
 NAMES=[n+w for w in('','_w') for n in ['place_'+n for n in P]+['trip_'+a+'_'+b for a,b in T]]
 def parts(name): k=name.replace('_w','').split('_'); return k[1:]
-def used(name): two=name.startswith('trip'); return ['IMGA','AUXA']+(['IMGB','AUXB'] if two else [])+(['CLOUD'] if two and T[tuple(parts(name))]=='FOG' else [])
+def used(name):
+    if name.startswith('lamp'): return ['IMGA','AUXA','IMGB']
+    two=name.startswith('trip'); return ['IMGA','AUXA']+(['IMGB','AUXB'] if two else [])+(['CLOUD'] if two and T[tuple(parts(name))]=='FOG' else [])
 tex=lambda b,r:re.sub(r'TEX\(\s*(IMGA|AUXA|IMGB|AUXB|CLOUD)\s*,',r,b)
 strip=lambda b:re.sub(r'[ \t]*//.*','',b)
 def webgl(name,steps=28):
     u='uniform vec2 uSize,uTilt;uniform float uTime,uP,uClose,uGlow,uExpo;\nuniform sampler2D '+','.join(used(name))+';\n'
-    return '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'+u+'#define TEX(t,u) textureLod(t,u,0.0)\n'+body(name,steps)+'\nuniform float uH;out vec4 o;void main(){vec2 fc=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);o=vec4(render(fc/uSize,fc),1.0);}\n'
+    return '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'+u+'#define TEX(t,u) textureLod(t,u,0.0)\n'+body(name,steps)+'\nuniform float uH;out vec4 o;void main(){vec2 fc=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);o='+('render4(fc/uSize,fc)' if name.startswith('lamp') else 'vec4(render(fc/uSize,fc),1.0)')+';}\n'
 # TX：图没有缩小版，直接取原图。Windows 的编译器看到循环里的 texture() 会把循环整个摊开，编译慢一倍
 def flutter(name,steps=28):   # 九个数：uSize2 uTilt2 uTime uP uClose uGlow uExpo
     s='#version 460 core\n#include <flutter/runtime_effect.glsl>\nprecision highp float;\n// 由 tool/trip/build.py 生成\nuniform vec2 uSize;\nuniform vec2 uTilt;\nuniform float uTime;\nuniform float uP;\nuniform float uClose;\nuniform float uGlow;\nuniform float uExpo;\n'
     s+=''.join(f'uniform sampler2D t{x};\n' for x in used(name))+'out vec4 fragColor;\n#ifdef SKIA_GRAPHICS_BACKEND\n#define TX(t,u) texture(t,u)\n#else\n#define TX(t,u) textureLod(t,u,0.0)\n#endif\n'+tex(strip(body(name,steps)),r'TX(t\1,')
-    return s+'\nvoid main(){ vec2 fc=FlutterFragCoord().xy; vec3 c=render(fc/uSize,fc); fragColor=vec4(c+(uTilt.x+uTilt.y+uTime+uP+uClose+uGlow+uExpo)*1.0e-9,1.0); }\n'
+    return s+'\nvoid main(){ vec2 fc=FlutterFragCoord().xy; '+('vec4 c=render4(fc/uSize,fc); fragColor=c+vec4((uTilt.x+uTilt.y+uTime+uP+uClose+uGlow+uExpo)*1.0e-9); }' if name.startswith('lamp') else 'vec3 c=render(fc/uSize,fc); fragColor=vec4(c+(uTilt.x+uTilt.y+uTime+uP+uClose+uGlow+uExpo)*1.0e-9,1.0); }')+'\n'
 # 原生换路页只用这几段：小屋 → 推窗/穿云 → 三个地方，书页 → 纸
-ROAD=['place_now','place_tired','place_bored','place_avoid','trip_now_tired','trip_now_bored','trip_now_avoid','trip_bored_avoid']
+ROAD=['lamp_in','place_now','place_tired','place_bored','place_avoid','trip_now_tired','trip_now_bored','trip_now_avoid','trip_bored_avoid']
 def metal(names,steps=28):   # 苹果原生换路页：每段一个结构体，数和图当成员
     o='// 由 tool/trip/build.py 生成，改 tool/trip/*.glsl\n#include <metal_stdlib>\nusing namespace metal;\nconstexpr sampler tripSm(filter::linear, address::clamp_to_edge);\n// uSize2 uTilt2 uTime uP uClose uGlow uExpo\nstruct TripU { float v[9]; };\nstruct TripV { float4 pos [[position]]; };\nvertex TripV trip_v(uint i [[vertex_id]]){ float2 p=float2((i<<1)&2,i&2); TripV o; o.pos=float4(p*2.0-1.0,0.0,1.0); return o; }\n'
     for n in names:
@@ -56,11 +68,11 @@ def metal(names,steps=28):   # 苹果原生换路页：每段一个结构体，�
         b=re.sub(r'\bvec([234])\b',r'float\1',b); b=re.sub(r'\bmat2\b','float2x2',b); b=re.sub(r'\bmod\(','fmod(',b); b=re.sub(r'\batan\(','atan2(',b); b=re.sub(r'^\s*precision .*$','',b,flags=re.M)
         b=b.replace('max(abs(q)-1.0,0.0)','max(abs(q)-1.0,float2(0.0))')   # Metal 里向量和数放一起容易认不出是哪个 max
         o+=f'struct T_{n} {{\n  float2 uSize; float2 uTilt; float uTime; float uP; float uClose; float uGlow; float uExpo;\n  '+' '.join(f'texture2d<float> t{x};' for x in t)+f'\n{b}\n}};\n'+''.join(f'#undef {x}\n' for x in d)
-        o+=f'fragment float4 f_{n}(TripV in [[stage_in]],constant TripU& u [[buffer(0)]],'+','.join(f'texture2d<float> a{i} [[texture({i})]]' for i in range(len(t)))+f'){{\n  T_{n} s; s.uSize=float2(u.v[0],u.v[1]); s.uTilt=float2(u.v[2],u.v[3]); s.uTime=u.v[4]; s.uP=u.v[5]; s.uClose=u.v[6]; s.uGlow=u.v[7]; s.uExpo=u.v[8];\n  '+' '.join(f's.t{x}=a{i};' for i,x in enumerate(t))+' float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }\n'
+        o+=f'fragment float4 f_{n}(TripV in [[stage_in]],constant TripU& u [[buffer(0)]],'+','.join(f'texture2d<float> a{i} [[texture({i})]]' for i in range(len(t)))+f'){{\n  T_{n} s; s.uSize=float2(u.v[0],u.v[1]); s.uTilt=float2(u.v[2],u.v[3]); s.uTime=u.v[4]; s.uP=u.v[5]; s.uClose=u.v[6]; s.uGlow=u.v[7]; s.uExpo=u.v[8];\n  '+' '.join(f's.t{x}=a{i};' for i,x in enumerate(t))+' float2 fc=in.pos.xy; return '+('s.render4(fc/s.uSize,fc)' if n.startswith('lamp') else 'float4(s.render(fc/s.uSize,fc),1.0)')+'; }\n'
     return o
 if __name__=='__main__':
     A=H+'../../'; W=os.environ.get('WEB','')
-    for n in NAMES: open(A+f'shaders/{n}.frag','w',encoding='utf-8').write(flutter(n))
+    for n in NAMES+['lamp_in','lamp_in_w']: open(A+f'shaders/{n}.frag','w',encoding='utf-8').write(flutter(n))
     open(A+'lib/ui/kit/trip_table.dart','w',encoding='utf-8').write('// 由 tool/trip/build.py 生成\n/// 有哪几段镜头（从哪_到哪）。反过来走就是倒着放\nconst tripShots = {\n'+''.join(f"  '{a}_{b}',\n" for a,b in T)+'};\n\n/// 穿云的那几段，要多一张云\nconst tripClouds = {\n'+''.join(f"  '{a}_{b}',\n" for (a,b),k in T.items() if k=='FOG')+'};\n\n/// 每个地方的取景：中心，下面从哪暗到哪\nconst tripAim = {\n'+''.join(f"  '{n}{w}': ({','.join(g(v) for v in (*Q[n]['f'],*Q[n]['fade'])).replace(',',', ')}),\n" for w,Q in (('',P),('_w',PW)) for n in P)+'};\n')
     K=A+'android/app/src/main/assets/trip'
     os.makedirs(K,exist_ok=True)
@@ -69,5 +81,5 @@ if __name__=='__main__':
     open(A+'ios/Runner/Trip.metal','w',encoding='utf-8').write(metal(ROAD))
     if W:
         os.makedirs(W,exist_ok=True)
-        for n in NAMES: open(f'{W}/{n}.frag','w',encoding='utf-8').write(webgl(n))
+        for n in NAMES+['lamp_in','lamp_in_w']: open(f'{W}/{n}.frag','w',encoding='utf-8').write(webgl(n))
     print(len(NAMES),'段')

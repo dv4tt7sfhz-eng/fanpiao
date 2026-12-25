@@ -139,7 +139,7 @@ class GrowthPage extends StatelessWidget {
         );
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => ScenePage(scene: 'goal', title: '大五人格和小挑战', children: [
+      builder: (context, _) => ScenePage(title: '大五人格和小挑战', children: [
         const SectionLabel('我的大五人格', top: 0),
         if (r == null)
           Glass(

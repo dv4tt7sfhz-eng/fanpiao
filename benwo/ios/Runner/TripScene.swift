@@ -11,6 +11,10 @@ final class RoadCamera {
   private(set) var move: TripPath.Move?
   private(set) var close = 0.0
   private(set) var failed = false
+  /// 开头走了多少：0 光球在湖上，1 已经在窗里（没有开头也是 1）
+  private(set) var intro: Double
+  /// 画面第一次出来是什么时候
+  var lit: Double?
   /// 「画面会动」关了、系统开了「减弱动态效果」
   let still: Bool
   /// 不走路，直接到位（still，或者测试时的 RoadFlow.fast）
@@ -29,11 +33,12 @@ final class RoadCamera {
   /// 到了，画面也备好了
   var landed: ((TripPath.Spot) -> Void)?
 
-  init(at: TripPath.Spot, fast: Bool) {
+  init(at: TripPath.Spot, fast: Bool, lamp: Bool = false) {
     self.at = at
     goal = at
     still = UIAccessibility.isReduceMotionEnabled || UserDefaults.standard.bool(forKey: "flutter.sceneStill")
     instant = still || fast
+    intro = lamp && !instant ? 0 : 1
   }
 
   /// 要去哪；close：到了以后走近；then：之后可能还要去哪（先备好）
@@ -49,11 +54,12 @@ final class RoadCamera {
     poke?()
   }
 
-  var moving: Bool { move != nil || abs((at == goal ? closeTo : 0) - close) > 0.002 }
+  var moving: Bool { (intro > 0 && intro < 1) || move != nil || abs((at == goal ? closeTo : 0) - close) > 0.002 }
 
   /// 现在要备着的，按先后排好：眼前的、路上的、目的地的、做事要用的。不在里面的图可以放掉
   var wanted: [TripPath.Res] {
-    var l = TripPath.needs(at)
+    var l = intro < 1 ? TripPath.lampNeeds : []
+    l += TripPath.needs(at)
     if let m = move { l += TripPath.needs(m) }
     l += TripPath.needs(from: at, to: goal)
     var s = goal
@@ -69,11 +75,26 @@ final class RoadCamera {
   func fail() {
     if failed { return }
     failed = true
+    intro = 1
     move = nil
     poke?()
   }
 
+  /// 开头那段用不了：直接从小屋开始
+  func skipLamp() {
+    intro = 1
+    poke?()
+  }
+
   func step(_ t: Double, _ dt: Double) {
+    if intro < 1 && !failed {
+      // 先看清光球（亮起来以后），小屋也备好了，再动身
+      let ok = (lit.map { t - $0 > 0.35 } ?? false) && has(TripPath.needs(at))
+      if ok { waiting = nil } else { wait(t) }
+      intro = TripPath.lamp(intro, dt, ready: ok)
+      if intro < 1 { return }
+      poke?()
+    }
     if instant || failed {
       at = goal
       move = nil
@@ -263,7 +284,7 @@ final class TripCanvas: UIView, MTKViewDelegate {
   }
 
   /// now → 这个钟点的照片
-  private func file(_ a: String) -> URL? { Asset.url("assets/trip/\(a.hasPrefix("now") ? sky + String(a.dropFirst(3)) : a).webp") }
+  private func file(_ a: String) -> URL? { a.contains("/") ? Asset.url("assets/\(a).webp") : Asset.url("assets/trip/\(a.hasPrefix("now") ? sky + String(a.dropFirst(3)) : a).webp") }
 
   private func sync() {
     if stopped { return }
@@ -306,13 +327,13 @@ final class TripCanvas: UIView, MTKViewDelegate {
 
   private func got(_ f: String, _ p: MTLRenderPipelineState?) {
     if stopped { return }
-    if let p { pipes[f] = p } else { cam.fail() }
+    if let p { pipes[f] = p } else if f == TripPath.lampFx { cam.skipLamp() } else { cam.fail() }
     sync()
   }
 
   private func got(_ a: String, _ x: MTLTexture?) {
     if stopped { return }
-    if let x { tex[a] = x } else { cam.fail() }
+    if let x { tex[a] = x } else if a.contains("/") { cam.skipLamp() } else { cam.fail() }
     sync()
   }
 
@@ -351,20 +372,27 @@ final class TripCanvas: UIView, MTKViewDelegate {
     if cam.failed { fallback(); return }
     pace()
     let f = cam.view(t), names = TripPath.art(f.fx), l = names.compactMap { tex[$0] }
-    guard flying < 2, l.count == names.count, let p = pipes[f.fx], let r = view.currentRenderPassDescriptor, let d = view.currentDrawable,
+    // 光球还在湖上、把小屋全盖住的时候，小屋不用画
+    let base = l.count == names.count && (cam.intro >= 1 || cam.intro > 0.44) ? pipes[f.fx] : nil
+    let lake = cam.intro < 1 ? TripPath.lake.compactMap { tex[$0] } : [], over = lake.count == 3 ? pipes[TripPath.lampFx] : nil
+    guard flying < 2, cam.intro < 1 ? over != nil : base != nil, let r = view.currentRenderPassDescriptor, let d = view.currentDrawable,
           let b = Gpu.queue?.makeCommandBuffer(), let e = b.makeRenderCommandEncoder(descriptor: r) else { return }
     let goal = Tilt.me.now, k = CGFloat(1 - exp(-dt * 3.6))
     tilt.x += (goal.x - tilt.x) * k
     tilt.y += (goal.y - tilt.y) * k
-    if born == nil { born = t }
+    if born == nil { born = t; cam.lit = t }
     let open = cam.still ? 1 : min(1, (t - (born ?? t)) / 0.8) // 从黑里亮起来
     let expo = f.expo * (1 - (1 - open) * (1 - open))
     // uSize2 uTilt2 uTime uP uClose uGlow uExpo
-    let u: [Float] = [Float(d.texture.width), Float(d.texture.height), Float(tilt.x * 0.8), Float(tilt.y * 0.8), Float(t), Float(f.p), Float(f.close), 1, Float(expo)]
-    e.setRenderPipelineState(p)
-    e.setFragmentBytes(u, length: u.count * 4, index: 0)
-    for (i, x) in l.enumerated() { e.setFragmentTexture(x, index: i) }
-    e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    func pass(_ p: MTLRenderPipelineState, _ art: [MTLTexture], _ at: Double) {
+      let u: [Float] = [Float(d.texture.width), Float(d.texture.height), Float(tilt.x * 0.8), Float(tilt.y * 0.8), Float(t), Float(at), Float(f.close), 1, Float(expo)]
+      e.setRenderPipelineState(p)
+      e.setFragmentBytes(u, length: u.count * 4, index: 0)
+      for (i, x) in art.enumerated() { e.setFragmentTexture(x, index: i) }
+      e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+    if let base { pass(base, l, f.p) }
+    if let over, cam.intro < 1 { pass(over, lake, cam.intro) }
     e.endEncoding()
     b.present(d)
     flying += 1

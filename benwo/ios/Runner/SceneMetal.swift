@@ -118,6 +118,13 @@ enum Gpu {
     d.vertexFunction = l.makeFunction(name: vertex)
     d.fragmentFunction = l.makeFunction(name: fragment)
     d.colorAttachments[0].pixelFormat = .bgra8Unorm
+    if fragment == "f_lamp_in" { // 盖在小屋上面的那一层，透的地方露出小屋
+      d.colorAttachments[0].isBlendingEnabled = true
+      d.colorAttachments[0].sourceRGBBlendFactor = .one
+      d.colorAttachments[0].sourceAlphaBlendFactor = .one
+      d.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+      d.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+    }
     guard d.vertexFunction != nil, d.fragmentFunction != nil, let p = try? g.makeRenderPipelineState(descriptor: d) else { return nil }
     lock.lock()
     pipes[fragment] = p

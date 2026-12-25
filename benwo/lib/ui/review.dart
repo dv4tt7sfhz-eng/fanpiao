@@ -50,7 +50,6 @@ class _DayReviewPageState extends State<DayReviewPage> {
     final ch = s.challengeLogOf(t);
     final past = s.reviews.where((x) => x.date != t).take(7).toList();
     return ScenePage(
-      scene: 'blank',
       title: '今天的复盘',
       bottom: PrimaryButton('保存', onPressed: _save),
       children: [
@@ -72,8 +71,8 @@ class _DayReviewPageState extends State<DayReviewPage> {
         TextField(controller: next, decoration: const InputDecoration(hintText: '写具体：几点，做什么')),
         const SectionLabel('今天的心情'),
         Wrap(
-            spacing: 8,
-            children: [1, 2, 3, 4, 5].map((v) => ChoiceChip(label: Text(moodNames[v]), selected: mood == v, onSelected: (_) => setState(() => mood = v))).toList()),
+            spacing: 8, runSpacing: 8,
+            children: [1, 2, 3, 4, 5].map((v) => Pick(label: Text(moodNames[v]), selected: mood == v, onSelected: (_) => setState(() => mood = v))).toList()),
         if (past.isNotEmpty) ...[
           const SectionLabel('最近的复盘'),
           GroupList(children: [
@@ -152,7 +151,6 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
     }
     final past = s.notes.where((n) => n.kind == 'goalReview').take(5).toList();
     return ScenePage(
-      scene: 'blank',
       title: '目标复盘',
       line: g.title,
       children: [

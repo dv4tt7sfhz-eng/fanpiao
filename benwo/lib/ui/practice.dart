@@ -84,10 +84,8 @@ class _PracticePageState extends State<PracticePage> {
     final title = blank ? '留白时间' : '阅读';
     if (running) {
       return StagePage(
-        scene: blank ? 'blank' : 'bored',
         title: title,
-        // 石头和书都露出来，数字放在暗的、空的地方
-        anchor: blank ? 0.84 : 0.40,
+        calm: blank,
         center: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('$mm:$ss', style: Tx.number(88, color: c.ink, weight: FontWeight.w200).copyWith(shadows: kOnScene)),
           const SizedBox(height: 18),
@@ -108,7 +106,6 @@ class _PracticePageState extends State<PracticePage> {
       );
     }
     return ScenePage(
-      scene: blank ? 'blank' : 'bored',
       title: finished ? '时间到' : title,
       line: finished ? null : (blank ? '什么都不做，让大脑自己转一转' : ladder),
       children: [
@@ -119,7 +116,7 @@ class _PracticePageState extends State<PracticePage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: (blank ? [1, 3, 5, 10, 15] : [5, 10, 20, 30])
-                      .map((m) => ChoiceChip(label: Text('$m 分钟'), selected: m == minutes, showCheckmark: false, onSelected: (_) => setState(() => minutes = m)))
+                      .map((m) => Pick(label: Text('$m 分钟'), selected: m == minutes, onSelected: (_) => setState(() => minutes = m)))
                       .toList()),
               const SizedBox(height: 18),
               PrimaryButton('开始', onPressed: _start),

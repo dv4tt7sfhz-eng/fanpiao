@@ -246,7 +246,10 @@ do {
 do {
   typealias P = TripPath
   let home = P.Spot.place("now"), book = P.Spot.place("bored"), lamp = P.Spot.place("avoid"), rain = P.Spot.place("tired")
-  ok(P.next(home, rain) == .ride(shot: "trip_now_tired", from: 0, to: 1, seconds: 5.4), "从小屋推窗过去")
+  ok(P.next(home, rain) == .ride(shot: "trip_now_tired", from: 0, to: 1, seconds: P.ride), "从小屋推窗过去")
+  ok(P.lamp(0, 0.02, ready: false) == 0, "小屋没备好，光球停在湖上等")
+  ok(abs(P.lamp(0, 0.028, ready: true) - 0.01) < 1e-9 && P.lamp(0.5, 3, ready: true) < 0.52 && P.lamp(0.999, 0.05, ready: true) == 1, "光球飞进屋：卡一下不跳，到头就停")
+  ok(P.lampNeeds.count == 4 && P.lampNeeds.first == .fx("lamp_in"), "开头那段先备着色器，再备三张湖")
   ok(P.next(book, lamp) == .ride(shot: P.page, from: 0, to: 1, seconds: 2.7), "书和纸之间正着走")
   ok(P.next(lamp, book) == .ride(shot: P.page, from: 1, to: 0, seconds: 2.7), "倒着走")
   ok(P.next(rain, lamp) == .dip(to: "avoid", seconds: 0.7), "没有直接的镜头就暗一下")

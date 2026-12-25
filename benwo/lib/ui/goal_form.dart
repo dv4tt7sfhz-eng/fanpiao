@@ -100,14 +100,14 @@ class _GoalFormPageState extends State<GoalFormPage> {
               spacing: 8,
               runSpacing: 8,
               children: values
-                  .map((v) => ChoiceChip(label: Text(text(v)), selected: v == current, onSelected: (_) => setState(() => onSel(v))))
+                  .map((v) => Pick(label: Text(text(v)), selected: v == current, onSelected: (_) => setState(() => onSel(v))))
                   .toList()),
         ]),
       );
 
   @override
   Widget build(BuildContext context) {
-    return ScenePage(scene: widget.profileOnly ? 'mine' : 'goal', title: widget.profileOnly ? '我的作息' : '新目标', hero: 0.26, children: [
+    return ScenePage(title: widget.profileOnly ? '我的作息' : '新目标', children: [
       const SectionLabel('你的作息', top: 0),
       const Muted('AI 只会把任务排在你的空闲时间里。'),
       Row(children: [

@@ -13,6 +13,19 @@ enum TripPath {
     case dip(to: String, seconds: Double)
   }
 
+  static let ride = 4.4
+
+  // ---------------- 开头：光球从湖上飞进小屋的窗 ----------------
+
+  static let lampFx = "lamp_in"
+  static let lake = ["lamp/near", "lamp/far", "lamp/wide"]
+  static let lampSeconds = 2.8
+  /// 前面这一截是吸气，光球胀大；后面呼气，它飞走
+  static let inhale = 0.35
+  static var lampNeeds: [Res] { [Res.fx(lampFx)] + lake.map(Res.art) }
+  /// 走了 dt 秒以后到哪：小屋备好了才动身，卡一下也不跳过去
+  static func lamp(_ at: Double, _ dt: Double, ready: Bool) -> Double { ready ? min(1, at + min(dt, 0.05) / lampSeconds) : at }
+
   /// 书页占满整屏的位置；纸那一边是 1 减它
   static let pageP = 0.47
   static let page = "trip_bored_avoid"
@@ -24,8 +37,8 @@ enum TripPath {
     if at == goal { return nil }
     switch (at, goal) {
     case let (.place(x), .place(y)):
-      // 从小屋出发：推窗、穿云，一口气 5.4 秒
-      if x == "now" && ["tired", "bored", "avoid"].contains(y) { return .ride(shot: "trip_now_\(y)", from: 0, to: 1, seconds: 5.4) }
+      // 从小屋出发：推窗、穿云，一口气 4.4 秒
+      if x == "now" && ["tired", "bored", "avoid"].contains(y) { return .ride(shot: "trip_now_\(y)", from: 0, to: 1, seconds: ride) }
       if x == "bored" && y == "avoid" { return .ride(shot: page, from: 0, to: 1, seconds: 2.7) }
       if x == "avoid" && y == "bored" { return .ride(shot: page, from: 1, to: 0, seconds: 2.7) }
       return .dip(to: y, seconds: 0.7)

@@ -39,18 +39,21 @@ adb shell settings put global window_animation_scale 1
 adb shell am start -W -n $P/.MainActivity 2>&1 | tail -3 || true
 sleep 25; pic app_1
 sleep 3; pic app_2
-tap 我; sleep 6; pic app_mine; tap 规律、工具和设置; sleep 6; pic app_mine2; adb shell input keyevent BACK; sleep 3
-tap 无聊; sleep 6; pic app_bored; tap 开始; sleep 8; pic app_read; adb shell input keyevent BACK; sleep 5
+for x in 计划 记录 自己 主页 拦截; do tap $x; sleep 6; pic app_$x; done
+tap 无聊; sleep 8; pic app_read; adb shell input keyevent BACK; sleep 5
+# 点中间的光球，打一句话
+adb shell input tap $(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | awk -Fx '{print int($1/2), int($2*0.47)}'); sleep 8; pic app_talk
+adb shell input text 'ok'; sleep 2; adb shell input keyevent ENTER; sleep 10; pic app_answer; adb shell input keyevent BACK; sleep 3
 still off
 # 镜头真的动起来（模拟器没有显卡，会很慢，只看有没有出错、画得对不对）
 adb shell am start -W -n $P/.MainActivity 2>&1 | tail -3 || true
-sleep 45; pic trip_0; adb shell input swipe 500 1500 500 500 250; for i in 1 2 3 4 5 6; do sleep 1; pic trip_1_$i; done
+sleep 45; pic orb_0; adb shell input swipe 900 1200 200 1200 250; for i in 1 2 3 4; do sleep 1; pic orb_1_$i; done
 adb logcat -d | grep -E '编译 |第一次画|画一帧|卡了一帧' | tail -60 | tee shots/trip.txt
 adb shell am force-stop $P
-# 二、换路页：小屋里呼一口气 → 镜头飞过去 → 这条路
+# 二、换路页：光球从湖上飞进小屋 → 镜头推进去 → 这条路
 for r in tired bored avoid; do
   adb shell am start -n $S --es mode gate --es road $r --es pkg com.ss.android.ugc.aweme --ez trial true
-  for i in 1 2 3 4 5 6 7; do sleep 1.6; pic road_${r}_$i; done
+  for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1.2; pic road_${r}_$i; done
   adb shell input keyevent HOME; sleep 1
 done
 adb shell screenrecord --time-limit 14 --bit-rate 8000000 /sdcard/r.mp4 & sleep 1

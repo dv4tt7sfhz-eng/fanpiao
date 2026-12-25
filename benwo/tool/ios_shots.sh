@@ -21,7 +21,7 @@ xcrun simctl privacy "$DEV" grant all $ID || true
 # 虚拟机没有显卡：画面每半秒才动一下，不然它会卡到打不开
 xcrun simctl spawn "$DEV" defaults write $ID flutter.sceneStill -bool true || true
 LIST=$(git log -1 --pretty=%B | sed -n 's/.*\[shots:\([^]]*\)\].*/\1/p')
-[ -n "$LIST" ] || LIST="warmup at-0 at-0.42 at-1 at-2 at-2.46 at-3 at-4 at-5 setup road-tired breathe gate-tired gate-bored gate-avoid which self-tired self-bored self-avoid worth share shareoff shortcut mine-guard"
+[ -n "$LIST" ] || LIST="warmup tab-0 tab-2 tab-5 nav-1 nav-2 nav-3 talk setup road-tired breathe gate-tired gate-bored gate-avoid which self-tired self-bored self-avoid worth share shareoff shortcut mine-guard"
 for n in $LIST; do
   xcrun simctl terminate "$DEV" $ID >/dev/null 2>&1 || true
   perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl launch "$DEV" $ID -bwShot "$n" >/dev/null || echo "没打开：$n"

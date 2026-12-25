@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:benwo/ai/talk.dart' show todoToday;
 import 'package:benwo/core/dates.dart';
 import 'package:benwo/core/models.dart';
 import 'package:benwo/core/rulebook.dart';
@@ -13,12 +14,13 @@ import 'package:benwo/ui/apps_picker.dart';
 import 'package:benwo/ui/bigfive_page.dart';
 import 'package:benwo/ui/brain_page.dart';
 import 'package:benwo/ui/common.dart';
+import 'package:benwo/ui/doing.dart';
 import 'package:benwo/ui/goal_form.dart';
 import 'package:benwo/ui/growth.dart';
 import 'package:benwo/ui/guard_page.dart';
 import 'package:benwo/ui/habits.dart';
 import 'package:benwo/ui/home.dart';
-import 'package:benwo/ui/journey.dart';
+import 'package:benwo/ui/orb.dart';
 import 'package:benwo/ui/library.dart';
 import 'package:benwo/ui/mine.dart';
 import 'package:benwo/ui/now.dart';
@@ -33,6 +35,7 @@ import 'package:benwo/ui/practice.dart';
 import 'package:benwo/ui/report.dart';
 import 'package:benwo/ui/review.dart';
 import 'package:benwo/ui/selftest.dart';
+import 'package:benwo/ui/tabs.dart';
 import 'package:benwo/ui/urge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +57,7 @@ String roadsReply = '';
 String? fakeRoute;
 
 /// 通知使用权给了没有；界面让原生打开过哪些系统页、推过哪些设置
-bool fakeListener = false;
+bool fakeListener = false, fakeAccess = true;
 final opened = <String>[];
 final configs = <Map>[];
 
@@ -146,7 +149,7 @@ Object? fakeNative(MethodCall c) {
     case 'status':
       return {
         'listener': fakeListener,
-        'platform': 'android', 'sdk': 34, 'accessibility': true, 'running': true, 'overlay': true, 'battery': false,
+        'platform': 'android', 'sdk': 34, 'accessibility': fakeAccess, 'running': true, 'overlay': true, 'battery': false,
         'usage': true, 'notify': false, 'screenshot': true, 'brand': 'Xiaomi', 'model': 'Redmi K80', 'shielded': false,
         'scan': {'risk': 3, 'ms': 2000, 'n1h': 42, 'alert': false, 'pkg': 'com.ss.android.ugc.aweme', 'low': false},
       };
@@ -288,15 +291,14 @@ void phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// 三条路的地方都到一遍，每个地方都说了这句话
+/// 假数据里今天拦下几次（两条记录各往前一两个小时，半夜跑可能算到昨天）
+int _caughtToday() => [for (final r in fakeRoadData['roads'] as List) ...(r['hits'] as List)].where((h) => const {'new', 'left', 'old'}.contains(h['r']) && ymd(DateTime.fromMillisecondsSinceEpoch(h['t'] as int)) == todayStr()).length;
+
+/// 换到「拦截」那一页，三条路都写着这句话
 Future<void> eachRoad(WidgetTester tester, String text) async {
-  final cam = tester.state<JourneyPageState>(find.byType(JourneyPage)).cam;
-  for (var i = 1; i <= 3; i++) {
-    cam.goTo(i);
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(cam.place, i);
-    expect(find.text(text).hitTestable(), findsOneWidget);
-  }
+  tester.state<OrbPageState>(find.byType(OrbPage)).turnTo(2);
+  await settle(tester);
+  expect(find.textContaining(text), findsNWidgets(3));
 }
 
 /// 滚到能看见，再点
@@ -335,6 +337,7 @@ void main() {
     roadsReply = '';
     fakeRoute = null;
     fakeListener = false;
+    fakeAccess = true;
     opened.clear();
     configs.clear();
     TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async => fakeNative(c));
@@ -347,9 +350,17 @@ void main() {
     final s = makeStore();
     final pages = <String, Widget>{
       '主框架': HomeShell(store: s),
-      '一镜到底': Scaffold(body: JourneyPage(store: s)),
-      '今天': TodayPage(store: s),
-      '我': Scaffold(body: MinePage(store: s)),
+      '首页': Scaffold(body: OrbPage(store: s)),
+      '守护': WatchPage(store: s),
+      '自己': Scaffold(body: MinePage(store: s)),
+      '计划': PlanTab(store: s, onTalk: () {}),
+      '记录': RecordPage(store: s),
+      '读一页': const ReadPage(),
+      '做一件小事': RunPage.of('eyes'),
+      '听雨': RunPage.of('rain'),
+      '只写两分钟': WritePage(store: s),
+      '写下第一步': WritePage(store: s, step: true),
+      '好点了吗': const AskPage(road: 'tired'),
       '第一次设置': SetupPage(store: s),
       '累这条路': RoadPage(store: s, road: 'tired'),
       '无聊这条路': RoadPage(store: s, road: 'bored'),
@@ -390,7 +401,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('第一次打开（什么数据都没有）：五步设置完进「现在」页，不用写目标', (tester) async {
+  testWidgets('第一次打开（什么数据都没有）：五步设置完进首页，不用写目标', (tester) async {
     phone(tester);
     final s = AppStore();
     await s.load();
@@ -412,17 +423,17 @@ void main() {
     expect(find.text('22 点左右，平均 41 分钟'), findsOneWidget);
     await tap(tester, find.text('下一步'));
     expect(find.text('你要的是休息。'), findsOneWidget);
-    await tap(tester, find.widgetWithText(ChoiceChip, '闭眼休息'));
+    await tap(tester, find.widgetWithText(Pick, '闭眼休息'));
     // 打开学习 App：选一个
-    await tap(tester, find.widgetWithText(ChoiceChip, '打开学习 App'));
+    await tap(tester, find.widgetWithText(Pick, '打开学习 App'));
     await tap(tester, find.text('有道词典'));
     await tap(tester, find.textContaining('好了（'));
     expect(ops.where((o) => o['op'] == 'app').single['pkg'], 'com.youdao.dict');
-    expect(find.widgetWithText(ChoiceChip, '打开有道词典'), findsOneWidget);
+    expect(find.widgetWithText(Pick, '打开有道词典'), findsOneWidget);
     await tap(tester, find.text('就这样'));
     expect(s.roadsReady, true);
     expect({for (final o in ops.where((o) => o['op'] == 'habit')) o['road']: o['k']}, {'tired': 'eyes', 'bored': 'app', 'avoid': 'start'});
-    expect(find.byType(JourneyPage), findsOneWidget);
+    expect(find.byType(OrbPage), findsOneWidget);
     expect(s.goals, isEmpty);
     await eachRoad(tester, '只看不拦');
     await tester.pumpWidget(const SizedBox());
@@ -449,7 +460,7 @@ void main() {
       await tap(tester, find.text('下一步'));
     }
     await tap(tester, find.text('就这样'));
-    expect(find.byType(JourneyPage), findsOneWidget);
+    expect(find.byType(OrbPage), findsOneWidget);
     final back = AppStore();
     await back.load();
     expect(back.roadsReady, true);
@@ -462,7 +473,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('360 宽、字放大 1.3 倍：各种状态的「现在」「路」「我」「设置」都放得下', (tester) async {
+  testWidgets('360 宽、字放大 1.3 倍：各种状态的首页、守护、路、计划、记录、自己、设置都放得下', (tester) async {
     phone(tester);
     final s = makeStore();
     final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
@@ -479,12 +490,30 @@ void main() {
     for (final e in states.entries) {
       debugPrint('状态：${e.key}');
       fakeRoadData = e.value;
-      for (final w in <Widget>[Scaffold(body: JourneyPage(store: s)), TodayPage(store: s), RoadPage(store: s, road: 'bored'), Scaffold(body: MinePage(store: s))]) {
+      for (final w in <Widget>[
+        Scaffold(body: OrbPage(store: s)),
+        WatchPage(store: s),
+        RoadPage(store: s, road: 'bored'),
+        Scaffold(body: MinePage(store: s)),
+        PlanTab(store: s, onTalk: () {}),
+        RecordPage(store: s),
+      ]) {
         await show(tester, w, scale: 1.3);
         await scrollAll(tester);
       }
+      // 首页的每个分页也翻一遍
+      await show(tester, Scaffold(body: OrbPage(store: s)), scale: 1.3);
+      for (var i = 1; i < orbTabs.length; i++) {
+        tester.state<OrbPageState>(find.byType(OrbPage)).turnTo(i);
+        await settle(tester, 2);
+        expect(tester.takeException(), isNull, reason: orbTabs[i]);
+      }
     }
     fakeRoadData = roadsFixture();
+    for (final w in <Widget>[const ReadPage(), RunPage.of('rain'), RunPage.of('stretch'), WritePage(store: s), WritePage(store: s, step: true), const AskPage(road: 'bored')]) {
+      await show(tester, w, scale: 1.3);
+      await scrollAll(tester);
+    }
     await show(tester, SetupPage(store: s), scale: 1.3);
     for (var i = 0; i < 4; i++) {
       await scrollAll(tester);
@@ -496,30 +525,40 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('首页和「今天」：换一个、知道了、取消安心刷、放轻、守护没开', (tester) async {
+  testWidgets('首页和「守护」：换一个、知道了、取消安心刷、放轻、守护没开', (tester) async {
     phone(tester);
     final s = makeStore()..session = null;
     final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
     fakeRoadData = roadsFixture('swap', {'start': at, 'end': at + 3600000, 'on': false})..['notice'] = '门紧了一点。';
-    await show(tester, Scaffold(body: JourneyPage(store: s)));
+    await show(tester, Scaffold(body: OrbPage(store: s)));
     await tap(tester, find.text('知道了'));
-    expect(ops.last['op'], 'seen');
-    expect(find.textContaining('下一件事：'), findsOneWidget);
-    await eachRoad(tester, '这个好像不合适，换一个？');
-    await show(tester, TodayPage(store: s));
+    expect(ops.where((o) => o['op'] == 'seen').length, 1);
+    // 「今天」那块板上是最近一件没做的事
+    final next = todoToday(s).first;
+    expect(find.text('${next.time}\n${next.title}'), findsOneWidget);
+    expect(find.text('开着\n今天拦下 ${_caughtToday()} 次'), findsOneWidget);
+    await eachRoad(tester, '可以换一个');
+    await show(tester, WatchPage(store: s));
     await tap(tester, find.text('取消'));
     expect(ops.last, {'op': 'calmCancel', 'start': at});
     await tap(tester, find.text('今天放轻'));
     await tap(tester, find.text('放轻'));
     expect(ops.last['op'], 'soft');
-    expect(find.textContaining('背 30 个四级单词').evaluate().length + find.textContaining('听力 20 分钟').evaluate().length, 1, reason: '下一件事只有一件');
+    expect(find.textContaining('下一件事'), findsNothing, reason: '下一件事在首页和计划里，守护页不放');
     expect(find.text('这周你自己走了 3 次。它出手 9 次，上周 14 次。', skipOffstage: false), findsOneWidget);
     // 第一周、上周没有数据时不说「上周」
     fakeRoadData = roadsFixture()
       ..['day'] = 3
       ..['stepsBefore'] = 0;
-    await show(tester, TodayPage(store: s));
+    await show(tester, WatchPage(store: s));
     expect(find.text('这周你自己走了 3 次。它出手 9 次。', skipOffstage: false), findsOneWidget);
+    // 守护没开：守护页顶上说一声，首页那块板也说
+    fakeAccess = false;
+    await show(tester, WatchPage(store: s));
+    await tap(tester, find.text('去打开'));
+    expect(opened.last, 'accessibility');
+    await show(tester, Scaffold(body: OrbPage(store: s)));
+    expect(find.text('没打开\n点这里去开'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -530,7 +569,7 @@ void main() {
     await show(tester, HomeShell(store: s));
     expect(find.text('至少提前 1 小时。一天一段。'), findsOneWidget);
     roadsReply = '至少提前 1 小时。';
-    await tap(tester, find.widgetWithText(ChoiceChip, '2 小时'));
+    await tap(tester, find.widgetWithText(Pick, '2 小时'));
     await tap(tester, find.text('定下来'));
     expect(find.text('至少提前 1 小时。'), findsOneWidget);
     expect(ops.last['op'], 'calm');
@@ -546,10 +585,10 @@ void main() {
     final s = makeStore();
     await show(tester, RoadPage(store: s, road: 'bored'));
     expect(find.text('上 5 次进去，4 次你说不值。', skipOffstage: false), findsOneWidget);
-    await tap(tester, find.widgetWithText(ChoiceChip, '出去拍照片'));
+    await tap(tester, find.widgetWithText(Pick, '出去拍照片'));
     expect(ops.last, {'op': 'habit', 'road': 'bored', 'k': 'photo'});
     ops.clear();
-    await tap(tester, find.widgetWithText(ChoiceChip, '打开学习 App'));
+    await tap(tester, find.widgetWithText(Pick, '打开学习 App'));
     await tap(tester, find.text('有道词典'));
     await tap(tester, find.textContaining('好了（'));
     expect(ops.map((o) => o['op']), ['app', 'habit']);
@@ -564,16 +603,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('「我」页：规律、工具箱每一项都能打开、换环境、删除记录', (tester) async {
+  testWidgets('「自己」页：工具箱每一项都能打开、换环境、删除记录；「记录」里说规律', (tester) async {
     phone(tester);
     final s = makeStore();
     await show(tester, Scaffold(body: MinePage(store: s)));
-    expect(find.text('你最常在 22 点到 24 点伸手，多半因为累。'), findsOneWidget);
-    for (final name in ['专注锁机', '见面模式', '定时锁机', '目标和计划', '复盘', '冲动冲浪', '留白', '阅读', '我的习惯', '每周报告', '大五人格和小挑战', '脑科学 1000 条', '作息', '刷的 App', '守护和权限', '本地大脑', '云端 AI', '备份和恢复', '隐私']) {
+    expect(find.text('自己'), findsOneWidget);
+    for (final name in ['专注锁机', '见面模式', '定时锁机', '冲动冲浪', '留白', '阅读', '我的习惯', '大五人格和小挑战', '脑科学 1000 条', '作息', '刷的 App', '守护和权限', '本地大脑', '云端 AI', '备份和恢复', '隐私']) {
       debugPrint('点：$name');
       await show(tester, Scaffold(body: MinePage(store: s)));
       await tap(tester, find.text(name));
       expect(find.byType(MinePage), findsNothing, reason: name);
+    }
+    // 目标、复盘、周报挪到了「计划」和「记录」
+    for (final (name, type, from) in [
+      ('目标和长期安排', PlanPage, PlanTab(store: s, onTalk: () {})),
+      ('今天的复盘', DayReviewPage, PlanTab(store: s, onTalk: () {})),
+      ('每周报告', ReportPage, RecordPage(store: s)),
+      ('复盘', DayReviewPage, RecordPage(store: s)),
+    ]) {
+      debugPrint('点：$name');
+      await show(tester, from);
+      await tap(tester, find.text(name));
+      expect(find.byType(type), findsOneWidget, reason: name);
     }
     await show(tester, Scaffold(body: MinePage(store: s)));
     await tap(tester, find.text('换环境了'));
@@ -583,8 +634,12 @@ void main() {
     await tap(tester, find.text('删除全部记录'));
     await tap(tester, find.text('删除'));
     expect(ops.last['op'], 'clear');
+    fakeRoadData = roadsFixture();
+    await show(tester, RecordPage(store: s));
+    expect(find.text('你最常在 22 点到 24 点伸手，多半因为累。'), findsOneWidget);
+    expect(find.text('没等拦，自己就走了'), findsOneWidget);
     fakeRoadData = roadsFixture('observe');
-    await show(tester, Scaffold(body: MinePage(store: s)));
+    await show(tester, RecordPage(store: s));
     expect(find.text('再过几天，这里会告诉你什么时候最容易伸手。'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
@@ -595,7 +650,7 @@ void main() {
       ..goals = []
       ..habits = []
       ..bigFive = [];
-    for (final w in <Widget>[PlanPage(store: s), DayReviewPage(store: s), ReportPage(store: s), FocusPage(store: s), GrowthPage(store: s), HabitsPage(store: s), TodayPage(store: s), Scaffold(body: JourneyPage(store: s))]) {
+    for (final w in <Widget>[PlanPage(store: s), DayReviewPage(store: s), ReportPage(store: s), FocusPage(store: s), GrowthPage(store: s), HabitsPage(store: s), WatchPage(store: s), Scaffold(body: OrbPage(store: s))]) {
       await show(tester, w);
       await scrollAll(tester);
     }
@@ -626,10 +681,10 @@ void main() {
     final s = makeStore();
     await s.save();
     await show(tester, ScrollAppsPage(store: s));
-    final tile = find.widgetWithText(SwitchListTile, '抖音');
-    bool on() => tester.widget<SwitchListTile>(tile).value;
+    final tile = find.widgetWithText(FlipRow, '抖音');
+    bool on() => tester.widget<FlipRow>(tile).value;
     expect(on(), true);
-    expect(find.widgetWithText(SwitchListTile, '微信'), findsNothing);
+    expect(find.widgetWithText(FlipRow, '微信'), findsNothing);
     await tap(tester, tile);
     expect(on(), false);
     expect(s.guard.skipApps, ['com.ss.android.ugc.aweme']);
@@ -650,7 +705,7 @@ void main() {
     await tap(tester, find.text('微信'));
     await tap(tester, find.textContaining('好了（'));
     expect(s.guard.packages, contains('com.tencent.mm'));
-    expect(find.widgetWithText(SwitchListTile, '微信'), findsOneWidget);
+    expect(find.widgetWithText(FlipRow, '微信'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -660,9 +715,9 @@ void main() {
     addTearDown(tester.view.reset);
     final s = makeStore();
     await show(tester, FocusPage(store: s));
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '4 轮（115 分钟）'));
+    await tester.ensureVisible(find.widgetWithText(Pick, '4 轮（115 分钟）'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.widgetWithText(ChoiceChip, '4 轮（115 分钟）'));
+    await tester.tap(find.widgetWithText(Pick, '4 轮（115 分钟）'));
     await tester.pump();
     await tester.scrollUntilVisible(find.textContaining('开始专注'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pump(const Duration(milliseconds: 300));
@@ -697,9 +752,9 @@ void main() {
     await show(tester, GuardPage(store: s));
     await tester.scrollUntilVisible(find.text('设置保护'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.ensureVisible(find.widgetWithText(SwitchListTile, '设置保护'));
+    await tester.ensureVisible(find.widgetWithText(FlipRow, '设置保护'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.widgetWithText(SwitchListTile, '设置保护'));
+    await tester.tap(find.widgetWithText(FlipRow, '设置保护'));
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -762,16 +817,16 @@ void main() {
     addTearDown(tester.view.reset);
     final s = makeStore();
     await show(tester, UrgePage(store: s));
-    await tester.tap(find.widgetWithText(ChoiceChip, '8'));
+    await tester.tap(find.widgetWithText(Pick, '8'));
     await tester.pump();
     await tester.tap(find.text('开始 3 分钟'));
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('吸气').evaluate().isNotEmpty || find.text('呼气').evaluate().isNotEmpty, true);
     await tester.pump(const Duration(seconds: 40));
-    expect(find.textContaining('跟着圆圈呼吸'), findsOneWidget);
-    await tester.tap(find.text('冲动已经退了，提前结束'));
+    expect(find.textContaining('跟着光球呼吸'), findsOneWidget);
+    await tester.tap(find.text('退下去了，结束'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.widgetWithText(ChoiceChip, '4'));
+    await tester.tap(find.widgetWithText(Pick, '4'));
     await tester.pump();
     expect(find.textContaining('从 8 降到了 4'), findsOneWidget);
     await tester.tap(find.text('记下来'));
@@ -873,8 +928,8 @@ void main() {
     fakeRoadData = roadsFixture('empty');
     for (final w in <Widget>[
       HomeShell(store: s),
-      Scaffold(body: JourneyPage(store: s)),
-      TodayPage(store: s),
+      Scaffold(body: OrbPage(store: s)),
+      WatchPage(store: s),
       Scaffold(body: MinePage(store: s)),
       SetupPage(store: s),
       GuardPage(store: s),

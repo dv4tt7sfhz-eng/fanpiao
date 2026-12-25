@@ -1,7 +1,5 @@
 package com.benwo.benwo
 
-import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
@@ -14,11 +12,9 @@ import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.PixelFormat
-import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -451,7 +447,7 @@ class RoadActivity : Activity() {
     private fun stage(): Stage = stage ?: Stage(this).also { s ->
         s.setBackgroundColor(dark)
         s.addView(s.shade, FrameLayout.LayoutParams(-1, -1))
-        val gl = TripGL(this, if (mode == "gate") "now" else road)
+        val gl = TripGL(this, if (mode == "gate") "now" else road, mode == "gate")
         gl.failed = { still(s) }
         s.gl = gl
         s.addView(gl, 0, FrameLayout.LayoutParams(-1, -1))
@@ -541,7 +537,7 @@ class RoadActivity : Activity() {
             top?.let { v -> v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { topMargin = maxOf(dp(48), t + dp(12)) } }
             i
         }
-        val shade = if (paper || root.col.childCount == 0) 0f else if (middle) 0.3f else 1f
+        val shade = if (paper || name == "breathe" || root.col.childCount == 0) 0f else if (middle) 0.3f else 1f
         if (fast) st.shade.alpha = shade else st.shade.animate().alpha(shade).setDuration(500).start()
         val old = st.findViewWithTag<View>("content")
         root.tag = "content"
@@ -583,43 +579,26 @@ class RoadActivity : Activity() {
         else -> null
     }
 
-    /** 呼吸的环：一圈抛光的钛，跟着手机倾斜换高光 */
-    private class Ring(ctx: Context) : View(ctx) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-        private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-        private var sweep: SweepGradient? = null
-        private val m = Matrix()
-        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-        override fun onSizeChanged(w: Int, hh: Int, ow: Int, oh: Int) {
-            val c = { a: String -> Color.parseColor(a) }
-            sweep = SweepGradient(w / 2f, hh / 2f, intArrayOf(c("#F6F8FA"), c("#7C838B"), c("#D5DAdf"), c("#4C5259"), c("#EDF0F3"), c("#8B929A"), c("#F6F8FA")), null)
-            p.strokeWidth = w * 0.022f
-            glow.strokeWidth = w * 0.07f
-            glow.shader = RadialGradient(w / 2f, hh / 2f, w / 2f, intArrayOf(0, 0, c("#30CFE2EE"), 0), floatArrayOf(0f, 0.8f, 0.92f, 1f), Shader.TileMode.CLAMP)
-        }
-        override fun onDraw(c: Canvas) {
-            val r = width / 2f
-            m.setRotate(Tilt.x * 80 + Tilt.y * 40 - 50, r, r)
-            p.shader = sweep?.also { it.setLocalMatrix(m) }
-            c.drawCircle(r, r, r * 0.92f, glow)
-            c.drawCircle(r, r, r * 0.92f, p)
-        }
-    }
-
     // ======================= 一、呼一口气 =======================
 
     private fun breathe(unsure: Boolean) {
         val times = if (road == Roads.AVOID) 2 else 1
         val ms = 3000L
+        // 吸气的时候光球胀大，呼气的时候它飞进小屋；字跟着这口气亮起来、淡下去
         show("breathe", center = true, middle = true) {
-            val ring = Ring(this@RoadActivity).apply { scaleX = 0.72f; scaleY = 0.72f }
-            addView(ring, LinearLayout.LayoutParams(dp(172), dp(172)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-            addView(text("呼一口气", 17f, ink, false, 36).apply { gravity = Gravity.CENTER })
-            ObjectAnimator.ofPropertyValuesHolder(ring, PropertyValuesHolder.ofFloat("scaleX", 0.72f, 1.12f), PropertyValuesHolder.ofFloat("scaleY", 0.72f, 1.12f)).apply {
-                duration = ms / 2
-                repeatMode = ValueAnimator.REVERSE
-                repeatCount = times * 2 - 1
-                addUpdateListener { ring.invalidate() }
+            addView(View(context), LinearLayout.LayoutParams(1, (resources.displayMetrics.heightPixels * 0.5f).toInt()))
+            val word = text("呼一口气", 21f, ink, false).apply { gravity = Gravity.CENTER; alpha = 0.3f; setShadowLayer(dp(10).toFloat(), 0f, 0f, Color.parseColor("#CC000000")) }
+            addView(word)
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = ms
+                interpolator = null
+                repeatCount = times - 1
+                addUpdateListener {
+                    val x = it.animatedFraction / Trip.INHALE.toFloat()
+                    val b = Trip.smooth(if (x < 1) x.toDouble() else 1 - (it.animatedFraction - Trip.INHALE) / (1 - Trip.INHALE)).toFloat()
+                    word.alpha = 0.3f + 0.7f * b
+                    word.letterSpacing = 0.22f + 0.20f * b
+                }
                 start()
             }
         }
@@ -968,7 +947,7 @@ class RoadActivity : Activity() {
             val w = Roads.week(s.road(road), System.currentTimeMillis())
             w.optInt(Roads.SELF) + w.optInt(Roads.NEW)
         }
-        toast(if (v == 0) "记下了。换一个新习惯试试，在「现在」里点这条路。" else "这周走新路第 $n 次。")
+        toast(if (v == 0) "记下了。主页的「拦截」里能换一个新习惯。" else "这周走新路第 $n 次。")
         home()
     }
 

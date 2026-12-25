@@ -1,5 +1,6 @@
-// 第一次打开：五步，一屏一件事。不需要先写目标。一步走一个地方：灯塔 → 抬头看星 → 小屋 → 推窗看雨 → 穿过云到书页。
+// 第一次打开：五步，一屏一件事。不需要先写目标。灯球先浮在湖上打个招呼，然后升到上面陪着。
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
@@ -28,10 +29,6 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   String studyApp = '', studyLabel = '';
   bool saving = false;
 
-  /// 从灯塔出发，一步走到下一个地方
-  static const _from = 4;
-  final cam = TripCamera(_from);
-
   @override
   void initState() {
     super.initState();
@@ -42,7 +39,6 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    cam.dispose();
     super.dispose();
   }
 
@@ -95,13 +91,11 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   }
 
   void _to(int n) {
-    if (cam.travelling) return;
+    Lamp.me.turn(n > step ? 1 : -1);
     setState(() => step = n);
-    cam.goTo((_from + n) % 6, seconds: 2.4);
   }
 
   Future<void> _next() async {
-    if (cam.travelling) return;
     if (step == 1) {
       final s = widget.store;
       final p = s.profile ??= Profile();
@@ -150,49 +144,38 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       PrimaryButton(step == 0 ? '开始' : (step == steps - 1 ? '就这样' : '下一步'), onPressed: _next),
       if (step == steps - 1) Padding(padding: const EdgeInsets.only(top: 10), child: Text('头 3 天只看不拦。', style: Tx.footnote.copyWith(color: t.ink2))),
     ]);
-    // 字从远处过来：镜头快到了才出现
+    // 字晚一点出来：先等灯球走到
     final page = AnimatedSwitcher(
-      duration: Duration(milliseconds: SceneView.still ? 0 : 2300),
-      reverseDuration: Duration(milliseconds: SceneView.still ? 0 : 380),
+      duration: Duration(milliseconds: SceneView.still ? 0 : 900),
+      reverseDuration: Duration(milliseconds: SceneView.still ? 0 : 220),
       layoutBuilder: (c, prev) => Stack(alignment: Alignment.center, children: [...prev, ?c]),
       transitionBuilder: (c, a) => FadeTransition(
-        opacity: a.drive(CurveTween(curve: const Interval(0.62, 1, curve: Curves.easeOut))),
-        child: ScaleTransition(scale: a.drive(Tween(begin: 0.72, end: 1.0).chain(CurveTween(curve: const Interval(0.45, 1, curve: Curves.easeOutCubic)))), child: c),
+        opacity: a.drive(CurveTween(curve: const Interval(0.45, 1, curve: Curves.easeOut))),
+        child: SlideTransition(position: a.drive(Tween(begin: const Offset(0, 0.03), end: Offset.zero).chain(CurveTween(curve: const Interval(0.40, 1, curve: Curves.easeOutCubic)))), child: c),
       ),
       child: ListView(
         key: ValueKey(step),
-        padding: EdgeInsets.fromLTRB(24, wide ? 0 : pad.top + 72, 24, 24),
+        padding: EdgeInsets.fromLTRB(24, wide ? 0 : pad.top + (step == 0 ? 0 : 116), 24, 24),
         shrinkWrap: wide,
         children: body,
       ),
     );
-    // 有卡片的几步，后面的画面压暗一点
-    final shade = IgnorePointer(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 1600),
-        decoration: BoxDecoration(
-            gradient: LinearGradient(begin: wide ? Alignment.centerLeft : Alignment.topCenter, end: wide ? Alignment.centerRight : Alignment.bottomCenter, stops: wide ? const [0.30, 0.62] : const [0.0, 0.5], colors: [
-          t.canvas.withValues(alpha: wide || step == 0 ? 0 : 0.42),
-          t.canvas.withValues(alpha: step == 0 ? (wide ? 0.45 : 0.10) : 0.62),
-        ])),
-      ),
-    );
-    final back = step > 0 ? RoundGlass(CupertinoIcons.back, tip: '返回', onTap: () => _to(step - 1)) : const SizedBox(width: 44, height: 44);
+    final back = step > 0 ? RoundGlass(CupertinoIcons.back, tip: '返回', onTap: () => _to(step - 1)) : const SizedBox(width: 46, height: 46);
     return PopScope(
       canPop: step == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && step > 0) _to(step - 1);
       },
-      child: Scaffold(
-        backgroundColor: t.canvas,
-        body: TripStage(
-          camera: cam,
-          child: Stack(fit: StackFit.expand, children: [
-            shade,
+      child: LampSpot(
+        step == 0 && !wide ? Spot.run : Spot.page,
+        child: Scaffold(
+          backgroundColor: LampStage.of(context) ? Colors.transparent : t.canvas,
+          body: Stack(fit: StackFit.expand, children: [
             if (wide)
               Row(children: [
-                const Spacer(),
+                const Spacer(flex: 2),
                 Expanded(
+                  flex: 3,
                   child: Stack(children: [
                     Center(
                       child: ConstrainedBox(
@@ -218,7 +201,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                 ),
                 Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 18 + pad.bottom), child: foot),
               ]),
-              Positioned(top: pad.top + 6, left: 14, right: 14, child: Row(children: [back, Expanded(child: Center(child: dots)), const SizedBox(width: 44)])),
+              Positioned(top: pad.top + 12, left: 14, child: back),
+              Positioned(left: 0, right: 0, bottom: 5 + pad.bottom, child: Center(child: dots)),
             ],
             if (wide) Positioned(left: 24, top: 24, child: back),
           ]),
@@ -230,8 +214,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   Widget _title(Bw t, String s) => Padding(padding: const EdgeInsets.only(bottom: 20), child: Text(s, style: Tx.largeTitle.copyWith(color: t.ink, shadows: kOnScene)));
 
   List<Widget> _hello(Bw t) => [
-        // 手机上文字放在灯塔下面
-        if (!isWide(context)) SizedBox(height: MediaQuery.sizeOf(context).height * 0.46),
+        // 手机上文字放在灯球下面
+        if (!isWide(context)) SizedBox(height: MediaQuery.sizeOf(context).height * 0.34 + math.min(MediaQuery.sizeOf(context).width * 0.34, MediaQuery.sizeOf(context).height * 0.19) * 1.5),
         _title(t, '手伸过去的那一秒'),
         Text('你${Guard.win ? '点开视频网站' : '刷手机'}，常常是因为身体在要一样东西：休息、投入，或者好受一点。本我会在那一秒，带你去真的有的地方。',
             style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.82), fontSize: 17, height: 1.8)),
@@ -274,7 +258,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           GroupRow(
             title: '开机自动启动',
             subtitle: '收在右下角的小图标里',
-            trailing: Switch(
+            trailing: Flip(
                 value: status['autostart'] == true,
                 onChanged: (v) async {
                   await Guard.autostart(v);
@@ -308,7 +292,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
         const SizedBox(height: 16),
         Text('共享屏幕：它每隔一会儿看一眼，认出你在刷什么。只在这台手机里看，不录像、不上传，屏幕上方会一直有红点，随时能停。', style: Tx.callout.copyWith(color: t.ink2)),
         const SizedBox(height: 10),
-        Text('都可以稍后在「我」里打开。', style: Tx.footnote.copyWith(color: t.ink2)),
+        Text('都可以稍后在「自己」里打开。', style: Tx.footnote.copyWith(color: t.ink2)),
       ];
     }
     return [
@@ -322,7 +306,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       ]),
       if (status['accessibility'] != true) ...[
         const SizedBox(height: 16),
-        Text('无障碍没开，它就不会出现。可以稍后在「我」里打开。', style: Tx.callout.copyWith(color: t.ink2)),
+        Text('无障碍没开，它就不会出现。可以稍后在「自己」里打开。', style: Tx.callout.copyWith(color: t.ink2)),
       ],
       if ('${status['popTip'] ?? ''}'.isNotEmpty) ...[
         const SizedBox(height: 16),
@@ -362,10 +346,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                   SizedBox(height: low ? 5 : 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final h in habitsOf(data, road))
-                      ChoiceChip(
+                      Pick(
                         label: Text(h['kind'] == 'app' && studyLabel.isNotEmpty ? '打开$studyLabel' : '${h['name']}'),
                         selected: _chosen(road) == h['k'],
-                        showCheckmark: false,
                         onSelected: (_) => _choose(road, h),
                       ),
                   ]),

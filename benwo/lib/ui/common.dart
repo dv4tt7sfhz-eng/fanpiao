@@ -89,7 +89,7 @@ ThemeData buildTheme(Brightness ignored) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 50), shape: pill, foregroundColor: kAccent, backgroundColor: t.chip, side: BorderSide(color: t.border), textStyle: label, padding: const EdgeInsets.symmetric(horizontal: 20)),
+          minimumSize: const Size(64, 50), shape: const SlabBorder(40), side: BorderSide.none, foregroundColor: t.ink, backgroundColor: t.chip, textStyle: label, padding: const EdgeInsets.symmetric(horizontal: 20)),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: kAccent, textStyle: label.copyWith(fontSize: 15), shape: pill)),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: Color(0xFFE9ECEF), foregroundColor: kOnAccent),
@@ -129,7 +129,7 @@ ThemeData buildTheme(Brightness ignored) {
       subtitleTextStyle: Tx.footnote.copyWith(color: t.ink2),
     ),
     dividerTheme: DividerThemeData(color: t.hairline, thickness: 0.6, space: 1),
-    dialogTheme: DialogThemeData(backgroundColor: t.card, surfaceTintColor: Colors.transparent, shape: squircle(28)),
+    dialogTheme: DialogThemeData(backgroundColor: t.card, surfaceTintColor: Colors.transparent, shape: const SlabBorder(28)),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: t.card,
       surfaceTintColor: Colors.transparent,
@@ -140,7 +140,7 @@ ThemeData buildTheme(Brightness ignored) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: t.fill,
       contentTextStyle: TextStyle(color: t.ink, fontSize: 15, height: 1.4, fontFamilyFallback: kFontFallback),
-      shape: squircle(18),
+      shape: const SlabBorder(18),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: kAccent, linearTrackColor: t.fill, circularTrackColor: t.fill),
@@ -148,7 +148,7 @@ ThemeData buildTheme(Brightness ignored) {
     checkboxTheme: CheckboxThemeData(shape: const CircleBorder(), side: BorderSide(color: t.ink3, width: 1.5)),
     radioTheme: const RadioThemeData(fillColor: WidgetStatePropertyAll(kAccent)),
     tooltipTheme: TooltipThemeData(
-      decoration: ShapeDecoration(color: t.fill, shape: squircle(12)),
+      decoration: ShapeDecoration(color: t.fill, shape: const SlabBorder(12)),
       textStyle: TextStyle(color: t.ink, fontSize: 13, fontFamilyFallback: kFontFallback),
     ),
   );

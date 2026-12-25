@@ -40,14 +40,15 @@ class InkButton extends StatelessWidget {
       );
 }
 
-/// 印在纸上的输入框：没有框
-InputDecoration paperField(String hint) => InputDecoration(
+/// 没有框的输入框：直接写在金属或者纸上
+InputDecoration bareField(String hint, {Color? color}) => InputDecoration(
       filled: false,
       isCollapsed: true,
       contentPadding: EdgeInsets.zero,
       border: InputBorder.none,
       enabledBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
       focusedBorder: InputBorder.none,
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0x991A1C1F), fontFamilyFallback: kFontFallback),
+      hintStyle: TextStyle(color: color ?? const Color(0x991A1C1F), fontFamilyFallback: kFontFallback),
     );

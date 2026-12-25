@@ -71,7 +71,7 @@ class BackupPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(listenable: store, builder: (context, _) {
           final c = Bw.of(context);
           final days = store.lastBackup == 0 ? -1 : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays;
-          return ScenePage(scene: 'library', title: '备份和恢复', children: [
+          return ScenePage(title: '备份和恢复', children: [
             Glass(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(
@@ -100,15 +100,19 @@ const privacyIos = '目标、计划、习惯、复盘、人格测试和三条路
     '只有你填了云端 AI 的 API Key，下面这些才会发给它：\n'
     '· 作息和目标（排计划时，包括任务完成情况，和你为调整计划写的话）；\n'
     '· 三条路的次数、时段、阶段和新习惯的名字。\n'
+    '· 你跟光球说的话，连同目标、作息、这三天的计划和三条路上换的新习惯（问「为什么拦我」时，只在手机里回答，不发）。\n'
     '· 你点「让 AI 看看今天」或「生成本周体检报告」时：各类别看了几分钟、内容大概是哪几种、划了几下。\n'
-    '标题、聊天和画面永远不发。';
+    '标题、聊天和画面永远不发。\n'
+    '说话的声音不保存。手机自己认不了中文时，会先问你，你点了「可以」才交给系统的识别服务。';
 
 const privacyText = '目标、计划、习惯、复盘、人格测试、三条路的记录和用量都存在你的手机里。\n'
     '只有你填了云端 AI 的 API Key，下面这些才会发给它：\n'
     '· 作息和目标（排计划时，包括任务完成情况，和你为调整计划写的话）；\n'
     '· 每小时的用量分类和分钟数，连同目标、今天的任务做完几个；\n'
     '· 三条路的次数、时段、阶段和新习惯的名字，原因猜错了几次。\n'
+    '· 你跟光球说的话，连同目标、作息、这三天的计划和三条路上换的新习惯（问「为什么拦我」时，只在手机里回答，不发）。\n'
     'App 的名字、屏幕上的文字、截图、色情内容的记录、你放进来的书，都只留在手机上。\n'
+    '说话的声音不保存。手机自己认不了中文时，会先问你，你点了「可以」才交给系统的识别服务。\n'
     '本地大脑下载好以后，判断都在手机里完成，不需要联网。';
 
 const privacyWin = '目标、计划、习惯、复盘、人格测试、三条路的记录和用量都存在这台电脑里。\n'
@@ -117,12 +121,13 @@ const privacyWin = '目标、计划、习惯、复盘、人格测试、三条路
     '只有你填了云端 AI 的 API Key，下面这些才会发给它：\n'
     '· 作息和目标（排计划时，包括任务完成情况，和你为调整计划写的话）；\n'
     '· 生成每周报告时：各类别用了几分钟、三条路的次数和时段、新习惯的名字。\n'
+    '· 你跟光球说的话，连同目标、作息、这三天的计划和三条路上换的新习惯（问「为什么拦我」时，只在电脑里回答，不发）。\n'
     '软件的名字、标题、成人内容的记录、你放进来的书，都只留在这台电脑上。';
 
 class PrivacyPage extends StatelessWidget {
   const PrivacyPage({super.key});
   @override
-  Widget build(BuildContext context) => ScenePage(scene: 'guard', title: '隐私', children: [
+  Widget build(BuildContext context) => ScenePage(title: '隐私', children: [
         Glass(child: Text(Guard.win ? privacyWin : (Guard.ios ? privacyIos : privacyText), style: Tx.callout.copyWith(color: Bw.of(context).ink, height: 1.8))),
       ]);
 }
@@ -166,14 +171,15 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ScenePage(scene: 'brain', title: '云端 AI', hero: 0.26, children: [
-          const Glass(child: Muted('选一家国内大模型，填上你自己申请的 API Key。DeepSeek 在 platform.deepseek.com 申请；通义千问在阿里云百炼申请。\n'
-              '也可以选「本地大脑（离线）」：用手机里的 Gemma 4 排计划、写报告，不花钱、不联网，但比较慢（排一次计划要 1~3 分钟）。没填 API Key 时，也会自动用本地大脑。')),
+  Widget build(BuildContext context) => ScenePage(title: '云端 AI', children: [
+          Glass(child: Muted('选一家国内大模型，填上你自己申请的 API Key。DeepSeek 在 platform.deepseek.com 申请；通义千问在阿里云百炼申请。'
+              '${Guard.android ? '\n也可以选「本地大脑（离线）」：用手机里的 Gemma 4 排计划、写报告，不花钱、不联网，但比较慢（排一次计划要 1~3 分钟）。没填 API Key 时，也会自动用本地大脑。' : ''}')),
           const SizedBox(height: 12),
           Wrap(
-            spacing: 8,
+            spacing: 8, runSpacing: 8,
             children: LlmConfig.presets.entries
-                .map((e) => ChoiceChip(
+                .where((e) => e.key != 'local' || Guard.android)
+                .map((e) => Pick(
                       label: Text(e.value[0]),
                       selected: provider == e.key,
                       onSelected: (_) => setState(() {

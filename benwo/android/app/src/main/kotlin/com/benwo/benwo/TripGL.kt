@@ -28,10 +28,10 @@ import java.util.concurrent.Executors
  * 一镜到底的画面（换路页用）。自己开一条线程画，图在另外两条线程上解开；
  * 手机画不了时 [failed] 会叫一声，外面换成静止的图。镜头怎么走见 [Trip]。
  */
-class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.SurfaceTextureListener {
+class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(ctx), TextureView.SurfaceTextureListener {
     var failed: (() -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
-    private val cam = Trip.Cam(start)
+    private val cam = Trip.Cam(start, lamp)
     /** 眼下不画、但马上要用的：先备好 */
     @Volatile private var soon = emptyList<Trip.Spot>()
     @Volatile private var alive = false
@@ -118,7 +118,7 @@ class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.Surfac
             if (!alive) return@execute
             bitmaps[n] = try {
                 val o = BitmapFactory.Options().apply { inScaled = false; inPreferredConfig = Bitmap.Config.ARGB_8888 }
-                context.assets.open("flutter_assets/assets/trip/$n.webp").use { BitmapFactory.decodeStream(it, null, o) } ?: IllegalStateException("没有图 $n")
+                context.assets.open("flutter_assets/assets/${if ('/' in n) n else "trip/$n"}.webp").use { BitmapFactory.decodeStream(it, null, o) } ?: IllegalStateException("没有图 $n")
             } catch (e: Throwable) { e }
         }
     }
@@ -234,6 +234,7 @@ class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.Surfac
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
 
+    private fun lampReady(wide: Boolean) = Trip.lamp(wide) in progs && Trip.LAKE.all { it in texs }
     private fun ready(name: String, wide: Boolean) = Trip.shader(name, wide) in progs && Trip.images(name, sky, wide).all { it in texs }
     private fun ready(l: Trip.Leg, wide: Boolean) = (l.shot == null || ready(l.shot, wide)) && ready(l.end.name, wide)
 
@@ -267,15 +268,24 @@ class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.Surfac
                     listOfNotNull(v.name, cam.pos.name, l?.shot, l?.end?.name, cam.goal.name)
                 } + soon.map { it.name }
                 val art = spots.distinct().flatMap { n -> listOf(n to now, n to want) }.distinct()
-                val keep = art.flatMapTo(LinkedHashSet()) { (n, wd) -> Trip.images(n, sky, wd) }
+                val lake = synchronized(cam) { cam.intro < 1 } && !still
+                val keep = LinkedHashSet<String>()
+                if (lake) keep += Trip.LAKE
+                art.flatMapTo(keep) { (n, wd) -> Trip.images(n, sky, wd) }
                 trim(keep)
                 keep.forEach { decode(it) }
                 upload()
                 // 二、编着色器：一圈最多一个，镜头在动时先等等。顺手在一小块上画一次，第一次画会卡
                 var worked = false
+                // 开头的光球最先：它简单，编得快，人先看到它
+                if (lake) for (wd in setOf(now, want)) if (Trip.lamp(wd) !in progs && Trip.LAKE.all { it in texs }) {
+                    val fx = Trip.lamp(wd)
+                    val old = load(fx)
+                    progs[fx] = old ?: compile(fx).also { save(fx, it) }
+                }
                 // 眼前的还没画出来：先只管它
                 val eye = synchronized(cam) { cam.view().name }
-                val todo = if (ready(eye, now)) art else listOf(eye to now)
+                val todo = if (lake && !lampReady(now)) emptyList() else if (ready(eye, now)) art else listOf(eye to now)
                 if (synchronized(cam) { !cam.moving }) todo.firstOrNull { (n, wd) -> Trip.shader(n, wd) !in progs && Trip.images(n, sky, wd).all { it in texs } }?.let { (n, wd) ->
                     val fx = Trip.shader(n, wd)
                     val a = SystemClock.elapsedRealtime()
@@ -294,14 +304,18 @@ class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.Surfac
                 val dt = (t - last).coerceIn(0.0, 0.25)
                 last = t
                 var wd = now
+                var intro = 1.0
                 val (v, close, moving) = synchronized(cam) {
                     // 转了屏：新的那套图齐了再换
-                    if (want != wd && ready(cam.view().name, want) && (cam.leg?.let { ready(it, want) } != false)) wd = want
-                    cam.step(dt, still) { ready(it, wd) }?.let { f -> main.post { if (alive) f() } }
+                    if (want != wd && ready(cam.view().name, want) && (!lake || lampReady(want)) && (cam.leg?.let { ready(it, want) } != false)) wd = want
+                    // 要先看清光球：亮起来以后再动身
+                    cam.step(dt, still, ready(cam.view().name, wd) && (!lake || shown > 0 && t - shown > 0.35)) { ready(it, wd) }?.let { f -> main.post { if (alive) f() } }
+                    intro = cam.intro
                     Triple(cam.view(), cam.close, cam.moving)
                 }
                 wide = wd
-                if (!ready(v.name, wd)) { prev = 0L; Thread.sleep(10); continue }
+                val here = ready(v.name, wd)
+                if (if (intro < 1) !lampReady(wd) else !here) { prev = 0L; Thread.sleep(10); continue }
 
                 // 四、画
                 val k = Trip.scale(w, h, slower)
@@ -319,8 +333,23 @@ class TripGL(ctx: Context, start: String) : TextureView(ctx), TextureView.Surfac
                 if (first) shown = t
                 // 从黑里亮起来 0.8 秒
                 val o = if (still) 1.0 else ((t - shown) / 0.8).coerceAtMost(1.0)
-                draw(progs.getValue(Trip.shader(v.name, wd)), Trip.images(v.name, sky, wd), if (q[0] > 0) q[0] else rw, if (q[1] > 0) q[1] else rh,
-                    if (still) 9f else t.toFloat(), v.p.toFloat(), close.toFloat(), ((1 - (1 - o) * (1 - o)) * v.light).toFloat(), tx, ty)
+                val pw = if (q[0] > 0) q[0] else rw
+                val ph = if (q[1] > 0) q[1] else rh
+                val time = if (still) 9f else t.toFloat()
+                val lit = (1 - (1 - o) * (1 - o)).toFloat()
+                // 光球还在湖上、把小屋全盖住的时候，小屋不用画
+                if (here && (intro >= 1 || intro > 0.44)) {
+                    draw(progs.getValue(Trip.shader(v.name, wd)), Trip.images(v.name, sky, wd), pw, ph, time, v.p.toFloat(), close.toFloat(), lit * v.light.toFloat(), tx, ty)
+                } else {
+                    GLES30.glClearColor(0f, 0f, 0f, 1f)
+                    GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                }
+                if (intro < 1) {
+                    GLES30.glEnable(GLES30.GL_BLEND)
+                    GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+                    draw(progs.getValue(Trip.lamp(wd)), Trip.LAKE, pw, ph, time, intro.toFloat(), 0f, lit, tx, ty)
+                    GLES30.glDisable(GLES30.GL_BLEND)
+                }
                 if (!EGL14.eglSwapBuffers(dpy, sur)) error("换不了帧 ${EGL14.eglGetError()}")
                 if (first) Log.i("benwo", "换路页第一帧：${SystemClock.uptimeMillis() - born} 毫秒")
 

@@ -41,7 +41,6 @@ class _BigFiveTestPageState extends State<BigFiveTestPage> {
     if (!started) {
       return ScenePage(
         key: const ValueKey('intro'),
-        scene: 'mine',
         title: '大五人格测试',
         line: '先认识自己，再发展自己',
         bottom: PrimaryButton('开始', onPressed: () => setState(() => started = true)),
@@ -63,7 +62,6 @@ class _BigFiveTestPageState extends State<BigFiveTestPage> {
     final it = bfItems[i];
     return ScenePage(
       key: const ValueKey('question'),
-      scene: 'mine',
       title: '第 ${i + 1} / ${bfItems.length} 题',
       children: [
         ClipRRect(
@@ -97,13 +95,12 @@ class BigFiveResultPage extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final r = store.lastBigFive;
-        if (r == null) return const ScenePage(scene: 'mine', title: '我的大五人格', line: '还没有测过', children: []);
+        if (r == null) return const ScenePage(title: '我的大五人格', line: '还没有测过', children: []);
         final prev = store.bigFive.length > 1 ? store.bigFive[1] : null;
         final weak = bfWeakest(r.scores);
         final d = DateTime.fromMillisecondsSinceEpoch(r.t);
         final c = Bw.of(context);
         return ScenePage(
-          scene: 'mine',
           title: '我的大五人格',
           line: '${d.year}年${d.month}月${d.day}日测的。',
           children: [
@@ -152,7 +149,7 @@ class BigFiveResultPage extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: bfOrder
-                    .map((k) => ChoiceChip(
+                    .map((k) => Pick(
                         label: Text(bfTraits[k]!.short),
                         selected: store.trait == k,
                         onSelected: (_) async {
@@ -164,9 +161,9 @@ class BigFiveResultPage extends StatelessWidget {
             Muted('人格不是固定的，坚持练习几个月会慢慢变化。建议 ${store.retestDays ~/ 30} 个月后重测，也就是 ${mdCn(store.retestDue)} 左右，到时候会提醒你。'),
             const SizedBox(height: 8),
             Wrap(
-                spacing: 8,
+                spacing: 8, runSpacing: 8,
                 children: [60, 90]
-                    .map((n) => ChoiceChip(
+                    .map((n) => Pick(
                         label: Text('${n ~/ 30} 个月后'),
                         selected: store.retestDays == n,
                         onSelected: (_) async {

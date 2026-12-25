@@ -1,0 +1,181 @@
+// 跟灯球说话：你说一句，它回一两句，再给一张卡片。按了卡片才去做，它自己什么都不动。
+// 用你填的云端模型（或者手机上的本地大脑）；都没有时只认几句固定的话。
+import '../core/dates.dart';
+import '../core/models.dart';
+import '../core/store.dart';
+import 'llm.dart';
+
+/// 卡片能做的事
+enum CardKind { plan, log, start, focus, rain, read, write, calm, why, call }
+
+class TalkCard {
+  final CardKind kind;
+  final String title, at, day, road;
+  final int min;
+  const TalkCard(this.kind, {this.title = '', this.at = '', this.day = '', this.road = '', this.min = 0});
+}
+
+class TalkTurn {
+  final String say;
+  final TalkCard? card;
+
+  /// AI 没连上的原因（已经先用固定的话回了）
+  final String trouble;
+  const TalkTurn(this.say, {this.card, this.trouble = ''});
+}
+
+const planDays = ['今天', '明天', '后天'];
+final _hm = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$');
+
+String _cut(dynamic v, int n) {
+  final s = '${v ?? ''}'.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return s.length > n ? s.substring(0, n) : s;
+}
+
+int _near(dynamic v, List<int> all, int d) {
+  final n = v is num ? v.toInt() : int.tryParse('$v') ?? d;
+  return all.reduce((a, b) => (a - n).abs() <= (b - n).abs() ? a : b);
+}
+
+/// 把一件小事放进这三天。没有目标时先建一个「我的小事」
+Future<void> addSmall(AppStore s, {required String title, required String at, required int min, required String day, DateTime? now}) async {
+  final n = now ?? DateTime.now(), t = ymd(n);
+  var g = s.active;
+  if (g == null) {
+    g = Goal(title: '我的小事', days: 7, minutes: min);
+    s.goals.add(g);
+    s.activeId = g.id;
+  }
+  final p = g.plan ??= Plan(by: 'me', start: t);
+  final i = planDays.indexOf(day), days = i < 0 ? const [0, 1, 2] : [i];
+  for (final k in days) {
+    final date = addDays(t, k);
+    var hm = at;
+    // 今天那个点已经过了：每天做的从明天开始，只做今天的就放到马上
+    if (k == 0 && hm.compareTo('${pad2(n.hour)}:${pad2(n.minute)}') < 0) {
+      if (days.length > 1) continue;
+      hm = addMin('${pad2(n.hour)}:${pad2(n.minute ~/ 10 * 10)}', 10);
+      if (hm.compareTo('${pad2(n.hour)}:${pad2(n.minute)}') < 0) hm = '23:59'; // 快半夜了，别绕到零点
+    }
+    var d = p.days.where((x) => x.date == date).firstOrNull;
+    if (d == null) p.days.add(d = DayPlan(date, []));
+    d.tasks.add(TaskItem(title: title, time: hm, min: min));
+  }
+  await s.save();
+}
+
+/// 今天还没做的，按时间排
+List<TaskItem> todoToday(AppStore s) {
+  final g = s.active;
+  if (g == null) return const [];
+  return (s.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[]).where((k) => !k.done && !k.skip).toList()..sort((a, b) => a.time.compareTo(b.time));
+}
+
+class Talk {
+  static final _hurt = RegExp('不想活|自杀|想死|去死|伤害自己|割腕|活着没意思|活不下去|结束生命');
+  static final _why = RegExp('为什么.{0,4}拦|干嘛拦|拦错');
+
+  static Future<TalkTurn> ask(AppStore s, Map roads, List<({bool me, String text})> before, String q) async {
+    // 这两种不交给云端：一种要马上接住，一种说的是你开了什么软件
+    if (_hurt.hasMatch(q)) return const TalkTurn('听到你这么说，我很在意你。现在就找一个信得过的人陪着你，或者打 12356，那里有人听你说。人有危险就打 120。', card: TalkCard(CardKind.call));
+    if (_why.hasMatch(q)) return _because(roads);
+    if (!s.llm.local && !s.llm.ready && !await Llm.localReady()) return guess(s, q);
+    try {
+      final said = before.length > 8 ? before.sublist(before.length - 8) : before;
+      final j = await Llm.chatJson(s.llm, rules(s, roads, DateTime.now()), [if (said.isNotEmpty) '前面聊过：\n${said.map((x) => '${x.me ? '他' : '你'}：${x.text}').join('\n')}\n', '他现在说：$q', '只回一个 JSON。'].join('\n'),
+          timeout: const Duration(seconds: 45));
+      return read(j, s) ?? guess(s, q);
+    } catch (e) {
+      final g = guess(s, q);
+      return TalkTurn(g.say, card: g.card, trouble: '$e');
+    }
+  }
+
+  static String rules(AppStore s, Map roads, DateTime now) {
+    final g = s.active, t = ymd(now);
+    final plan = [
+      for (var i = 0; i < 3; i++)
+        for (final k in g == null ? const <TaskItem>[] : (s.dayOf(g, addDays(t, i))?.tasks ?? const <TaskItem>[])) '${planDays[i]} ${k.time} ${k.title} ${k.min} 分钟${k.done ? '（做完了）' : ''}'
+    ];
+    final went = [
+      for (final r in (roads['roads'] is List ? roads['roads'] as List : const []).whereType<Map>()) '${const {'tired': '累', 'bored': '无聊', 'avoid': '躲事'}[r['id']] ?? ''}：${r['do'] ?? ''}'
+    ];
+    return '''你是手机软件「本我」里的光球，帮一个大学生放下手机，去做他真正想做的事。现在是 ${mdCn(t)} ${weekdayCn(t)} ${pad2(now.hour)}:${pad2(now.minute)}。
+他的目标：${g == null ? '还没写' : g.title}。作息：${s.profile == null ? '没填' : '${s.profile!.wake} 起，${s.profile!.sleep} 睡'}。
+这三天的计划：${plan.isEmpty ? '还空着' : plan.join('；')}。
+他的三条路：${went.isEmpty ? '累了听雨声，无聊读 1 页，躲事只写 2 分钟' : went.join('，')}。
+只回一个 JSON：{"say":"……","card":{"kind":"……","title":"……","at":"19:30","day":"每天","min":10}}。没有合适的事就写 "card":null。
+say：最多两句，一共 45 个字以内，简体中文，大白话，先接住他说的，再给一件马上能做的小事。只说做什么，不用「别」「不要」「又」，不夸张，不说教。
+kind 只能是这几个：
+plan：把一件事放进计划。title 最多 12 个字，at 写几点，day 写 今天、明天、后天 或 每天，min 从最小的量开始，5 到 60。
+log：他说做完了。title 照着计划里那件事的名字写。
+start：现在就开始计划里今天的第一件。
+focus：开专注，min 用 15、25、45 或 60，title 写在做什么。
+rain：听雨声，min 用 1 或 5。
+read：读 1 页。
+write：躲着一件事的时候，只写 2 分钟。
+calm：提前定一段可以刷的时间。day 写日期，像 ${addDays(t, 1)}，at 写几点，min 用 30、60 或 120，至少提前 1 小时。
+你改不了拦截的松紧，也关不掉守护；他要这个，就告诉他去「自己」里改，要等一段冷静期，card 写 null。
+他要是说到很难受、想伤害自己，认真接住，请他现在就找信得过的人，或者打 12356，card 写 null。''';
+  }
+
+  /// 看 AI 回的对不对，不对的卡片就不要
+  static TalkTurn? read(Map j, AppStore s) {
+    final say = _cut(j['say'], 90), c = j['card'];
+    if (say.isEmpty) return null;
+    if (c is! Map) return TalkTurn(say);
+    final title = _cut(c['title'], 14), at = _hm.hasMatch('${c['at']}') ? '${c['at']}'.padLeft(5, '0') : '', day = '${c['day'] ?? ''}'.trim();
+    final card = switch ('${c['kind']}') {
+      'plan' when title.isNotEmpty => TalkCard(CardKind.plan, title: title, at: at.isEmpty ? '19:30' : at, day: planDays.contains(day) ? day : '每天', min: (c['min'] is num ? (c['min'] as num).toInt() : 10).clamp(5, 60)),
+      'log' => _log(s, title),
+      'start' when todoToday(s).isNotEmpty => TalkCard(CardKind.start, title: todoToday(s).first.title, min: todoToday(s).first.min),
+      'focus' => TalkCard(CardKind.focus, title: title, min: _near(c['min'], const [15, 25, 45, 60], 25)),
+      'rain' => TalkCard(CardKind.rain, min: _near(c['min'], const [1, 5], 1)),
+      'read' => const TalkCard(CardKind.read),
+      'write' => const TalkCard(CardKind.write),
+      'calm' when at.isNotEmpty && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day) => TalkCard(CardKind.calm, at: at, day: day, min: _near(c['min'], const [30, 60, 120], 60)),
+      _ => null,
+    };
+    return TalkTurn(say, card: card);
+  }
+
+  /// 找到计划里说的那件事；对不上就是今天的第一件
+  static TalkCard? _log(AppStore s, String title) {
+    final l = todoToday(s);
+    if (l.isEmpty) return null;
+    final k = l.where((x) => title.isNotEmpty && (x.title.contains(title) || title.contains(x.title))).firstOrNull ?? l.first;
+    return TalkCard(CardKind.log, title: k.title);
+  }
+
+  static TalkTurn _because(Map roads) {
+    Map? last;
+    var road = '';
+    for (final r in (roads['roads'] is List ? roads['roads'] as List : const []).whereType<Map>()) {
+      for (final h in (r['hits'] is List ? r['hits'] as List : const []).whereType<Map>()) {
+        if (h['r'] == 'self' || h['r'] == 'seen' || (last != null && (h['t'] as num) <= (last['t'] as num))) continue;
+        last = h;
+        road = '${r['id']}';
+      }
+    }
+    if (last == null) return const TalkTurn('这几天还没有拦过你。');
+    final d = DateTime.fromMillisecondsSinceEpoch((last['t'] as num).toInt());
+    const say = {'tired': '看起来是累了', 'bored': '看起来是无聊', 'avoid': '看起来有件事想躲一躲'};
+    return TalkTurn('${pad2(d.hour)}:${pad2(d.minute)} 你点开${'${last['label'] ?? ''}'.isEmpty ? '了刷的软件' : last['label']}，那时候${say[road]}。拦错了可以改，它会记住。', card: TalkCard(CardKind.why, road: road));
+  }
+
+  /// 没有 AI 的时候：认几种固定的话
+  static TalkTurn guess(AppStore s, String q) {
+    final l = todoToday(s), n = l.firstOrNull;
+    if (RegExp('背完|做完|写完|跑完|读完|完成了|搞定').hasMatch(q) && n != null) {
+      final k = l.where((x) => q.contains(x.title.substring(0, x.title.length.clamp(0, 2)))).firstOrNull ?? n;
+      return TalkTurn('记上，今天往前走了一步。', card: TalkCard(CardKind.log, title: k.title));
+    }
+    if (RegExp('累|困|烦|难受|头疼').hasMatch(q)) return const TalkTurn('身体要的是休息。先听 1 分钟雨声。', card: TalkCard(CardKind.rain, min: 1));
+    if (RegExp('无聊|没意思|没事干').hasMatch(q)) return const TalkTurn('找一件能投入的事，先读 1 页。', card: TalkCard(CardKind.read));
+    if (RegExp('拖|不想写|不想做|躲').hasMatch(q)) return const TalkTurn('先开个头，只写 2 分钟，写差一点也行。', card: TalkCard(CardKind.write));
+    if (RegExp('专注|写作业|学习|复习|自习').hasMatch(q)) return const TalkTurn('好，先来 25 分钟，只做这一件。', card: TalkCard(CardKind.focus, min: 25));
+    if (RegExp('今天|干嘛|做什么|干什么').hasMatch(q) && n != null) return TalkTurn('先做最近的一件：${n.title}。', card: TalkCard(CardKind.start, title: n.title, min: n.min));
+    final t = _cut(q.replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)'), '').replaceAll(RegExp('[。！，,.!?？]'), ''), 12);
+    return TalkTurn('先从小的开始，一天 10 分钟，放在晚上 7 点半。', card: TalkCard(CardKind.plan, title: t.isEmpty ? '最想做的那件事' : t, at: '19:30', day: '每天', min: 10));
+  }
+}

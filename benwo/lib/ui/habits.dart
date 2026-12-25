@@ -71,7 +71,6 @@ class HabitsPage extends StatelessWidget {
         final t = todayStr();
         final list = store.habits.where((h) => !h.archived).toList();
         return ScenePage(
-          scene: 'habit',
           title: '习惯',
           bottom: PrimaryButton('新习惯', icon: Icons.add, onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HabitEditPage(store: store)))),
           children: [
@@ -187,9 +186,7 @@ class _HabitEditPageState extends State<HabitEditPage> {
   Widget build(BuildContext context) {
     const dn = ['一', '二', '三', '四', '五', '六', '日'];
     return ScenePage(
-      scene: 'habit',
       title: widget.habit == null ? '新习惯' : '修改习惯',
-      hero: 0.26,
       actions: [
         if (widget.habit != null)
           RoundGlass(Icons.delete_outline, tip: '删除', onTap: () async {
@@ -226,10 +223,10 @@ class _HabitEditPageState extends State<HabitEditPage> {
         const Padding(padding: EdgeInsets.only(top: 4), child: Muted('状态很差的时候，做最小版本也算完成。保住「每天都做」比做多少更重要。')),
         const SectionLabel('哪几天做'),
         Wrap(
-            spacing: 6,
+            spacing: 6, runSpacing: 8,
             children: List.generate(
                 7,
-                (i) => FilterChip(
+                (i) => Pick(
                     label: Text('周${dn[i]}'),
                     selected: days.contains(i + 1),
                     onSelected: (v) => setState(() => v ? days.add(i + 1) : (days.length > 1 ? days.remove(i + 1) : null))))),

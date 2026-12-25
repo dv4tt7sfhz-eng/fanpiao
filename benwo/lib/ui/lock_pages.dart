@@ -102,7 +102,6 @@ class _FocusPageState extends State<FocusPage> {
     final c = Bw.of(context);
     final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
     return ScenePage(
-      scene: 'focus',
       title: '专注 $total 分钟',
       line: rounds > 1 ? '$rounds 轮，每轮 25 分钟，中间休息 5 分钟' : '一次只做一件事',
       bottom: PrimaryButton(rounds > 1 ? '开始专注（番茄钟 $rounds 轮）' : '开始专注 $minutes 分钟', onPressed: _start),
@@ -116,10 +115,9 @@ class _FocusPageState extends State<FocusPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [15, 25, 45, 60, 90]
-                    .map((m) => ChoiceChip(
+                    .map((m) => Pick(
                         label: Text('$m 分钟'),
                         selected: rounds == 0 && minutes == m,
-                        showCheckmark: false,
                         onSelected: (_) => setState(() {
                               minutes = m;
                               rounds = 0;
@@ -134,8 +132,8 @@ class _FocusPageState extends State<FocusPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [2, 3, 4]
-                    .map((n) => ChoiceChip(
-                        label: Text('$n 轮（${n * 25 + (n - 1) * 5} 分钟）'), selected: rounds == n, showCheckmark: false, onSelected: (v) => setState(() => rounds = v ? n : 0)))
+                    .map((n) => Pick(
+                        label: Text('$n 轮（${n * 25 + (n - 1) * 5} 分钟）'), selected: rounds == n, onSelected: (v) => setState(() => rounds = v ? n : 0)))
                     .toList()),
             const SizedBox(height: 8),
             Text('休息的 5 分钟里不锁，到点会提醒你回来。大脑专注一段时间后，短暂休息能恢复注意力。', style: Tx.footnote.copyWith(color: c.ink2)),
@@ -159,7 +157,7 @@ class _FocusPageState extends State<FocusPage> {
         const SizedBox(height: R.gap),
         Glass(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: SwitchListTile(
+          child: FlipRow(
             contentPadding: const EdgeInsets.symmetric(horizontal: 14),
             title: const Text('严格模式'),
             subtitle: const Text('中途不能随便结束，设置里也关不掉守护。真有急事，要等 60 秒并输入确认的话。'),
@@ -229,7 +227,6 @@ class _MeetPageState extends State<MeetPage> {
     final week = s.weekStats();
     final c = Bw.of(context);
     return ScenePage(
-      scene: 'meet',
       title: '见面模式',
       line: '这周见面 ${week['meetCount']} 次，一共 ${week['meetMin']} 分钟',
       bottom: PrimaryButton('开始见面', onPressed: _start),
@@ -245,8 +242,8 @@ class _MeetPageState extends State<MeetPage> {
             spacing: 8,
             runSpacing: 8,
             children: [30, 60, 90, 120, 180]
-                .map((m) => ChoiceChip(
-                    label: Text(m < 60 ? '$m 分钟' : '${m / 60 == (m ~/ 60) ? m ~/ 60 : m / 60} 小时'), selected: minutes == m, showCheckmark: false, onSelected: (_) => setState(() => minutes = m)))
+                .map((m) => Pick(
+                    label: Text(m < 60 ? '$m 分钟' : '${m / 60 == (m ~/ 60) ? m ~/ 60 : m / 60} 小时'), selected: minutes == m, onSelected: (_) => setState(() => minutes = m)))
                 .toList()),
         if (Guard.android) ...[
           const SectionLabel('见面时还能用的 App'),
@@ -280,7 +277,6 @@ class _SessionPageState extends State<SessionPage> {
   int feel = 4;
   bool taskDone = true;
   final note = TextEditingController();
-  final light = SceneControl();
 
   @override
   void initState() {
@@ -306,7 +302,6 @@ class _SessionPageState extends State<SessionPage> {
   @override
   void dispose() {
     timer?.cancel();
-    light.dispose();
     super.dispose();
   }
 
@@ -390,7 +385,7 @@ class _SessionPageState extends State<SessionPage> {
   Widget build(BuildContext context) {
     final s = widget.store.session;
     if (s == null) {
-      return const ScenePage(scene: 'focus', title: '已经结束了', children: []);
+      return const ScenePage(title: '已经结束了', children: []);
     }
     final meet = s.kind == 'meet';
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -402,10 +397,8 @@ class _SessionPageState extends State<SessionPage> {
     final clock = hh > 0 ? '$hh:${pad2(mm)}:${pad2(ss)}' : '${pad2(mm)}:${pad2(ss)}';
     final resting = ph?.resting == true && !over;
     final c = Bw.of(context);
-    final scene = meet ? 'meet' : 'focus';
     if (over) {
       return ScenePage(
-        scene: scene,
         title: '时间到',
         line: s.title.isEmpty ? null : s.title,
         bottom: PrimaryButton('记下来', onPressed: () => _finish(s)),
@@ -421,7 +414,7 @@ class _SessionPageState extends State<SessionPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [1, 2, 3, 4, 5]
-                    .map((v) => ChoiceChip(label: Text(const ['', '不太好', '一般', '还行', '挺好', '特别好'][v]), selected: feel == v, showCheckmark: false, onSelected: (_) => setState(() => feel = v)))
+                    .map((v) => Pick(label: Text(const ['', '不太好', '一般', '还行', '挺好', '特别好'][v]), selected: feel == v, onSelected: (_) => setState(() => feel = v)))
                     .toList()),
           ],
           const SizedBox(height: 16),
@@ -430,13 +423,10 @@ class _SessionPageState extends State<SessionPage> {
       );
     }
     final title = meet ? '见面中' : (resting ? '休息中' : '专注中');
-    // 休息时灯塔暗下来，专注时亮着
-    light.set(glow: resting ? 0.35 : 1);
+    // 休息时灯暗下来，专注时亮着
+    Lamp.me.breathe = resting ? -1.6 : 0;
     return StagePage(
-      scene: scene,
       title: title,
-      control: light,
-      anchor: 0.72,
       center: Column(mainAxisSize: MainAxisSize.min, children: [
         if (meet || s.title.isNotEmpty)
           Padding(
@@ -467,7 +457,7 @@ class _SessionPageState extends State<SessionPage> {
               runSpacing: 8,
               children: const {'off': '安静', 'white': '白噪音', 'pink': '雨声', 'brown': '海浪'}
                   .entries
-                  .map((e) => ChoiceChip(label: Text(e.value), selected: noise == e.key, showCheckmark: false, onSelected: (_) => _noise(e.key)))
+                  .map((e) => Pick(label: Text(e.value), selected: noise == e.key, onSelected: (_) => _noise(e.key)))
                   .toList()),
         ],
         if (!resting && apps.isNotEmpty) ...[
@@ -501,7 +491,6 @@ class _SchedulesPageState extends State<SchedulesPage> {
   Widget build(BuildContext context) {
     final s = widget.store;
     return ScenePage(
-      scene: 'guard',
       title: '定时锁机',
       line: Guard.win ? '到时间，刷的软件和网站自动锁住' : '到时间自动锁住，只留下你允许的 App',
       children: [
@@ -512,7 +501,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
               GroupRow(
                 title: x.name,
                 subtitle: '${x.daysText()} ${x.start}~${x.end}${x.strict ? ' · 严格' : ''}',
-                trailing: Switch(
+                trailing: Flip(
                     value: x.on,
                     onChanged: (v) async {
                       x.on = v;
@@ -591,8 +580,6 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
   Widget build(BuildContext context) {
     const dn = ['一', '二', '三', '四', '五', '六', '日'];
     return ScenePage(
-      scene: 'guard',
-      hero: 0.26,
       title: widget.isNew ? '添加定时锁机' : '修改定时锁机',
       bottom: PrimaryButton('保存', onPressed: _save),
       actions: [
@@ -618,7 +605,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
             runSpacing: 6,
             children: List.generate(
                 7,
-                (i) => FilterChip(
+                (i) => Pick(
                     label: Text('周${dn[i]}'),
                     selected: days.contains(i + 1),
                     onSelected: (v) => setState(() => v ? days.add(i + 1) : (days.length > 1 ? days.remove(i + 1) : null))))),
@@ -635,7 +622,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
               if (mounted) setState(() {});
             },
             child: const Text('选择 App')),
-        SwitchListTile(
+        FlipRow(
           contentPadding: EdgeInsets.zero,
           title: const Text('严格模式'),
           subtitle: const Muted('锁机时只能跳过这一次，而且要等 60 秒、输入确认的话；设置里也关不掉守护。'),

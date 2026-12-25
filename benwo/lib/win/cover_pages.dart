@@ -118,7 +118,7 @@ class _Cover extends StatelessWidget {
         child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: children)),
       ),
     );
-    return Focus(
+    return LampSpot(Spot.off, child: Focus(
       autofocus: true,
       onKeyEvent: (_, e) {
         if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
@@ -131,6 +131,6 @@ class _Cover extends StatelessWidget {
         onHover: (e) => Tilt.pointer(e.position, size),
         child: Scaffold(backgroundColor: Bw.of(context).canvas, body: Stack(fit: StackFit.expand, children: [SceneView(scene), col])),
       ),
-    );
+    ));
   }
 }

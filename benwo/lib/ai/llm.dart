@@ -51,7 +51,7 @@ class Llm {
     if (c.local) return _local(system, user);
     if (!c.ready) {
       if (await localReady()) return _local(system, user);
-      throw LlmException('还没有在「我的 → AI 设置」里填好 API Key，也还没有下载本地大脑');
+      throw LlmException('在「自己」的「云端 AI」里填好 API Key 就能用');
     }
     final base = c.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final body = {

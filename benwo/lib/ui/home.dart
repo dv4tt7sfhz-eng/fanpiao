@@ -1,4 +1,4 @@
-// 主框架：首页是一镜到底（journey.dart）。第一次打开（或从旧版本升级上来）先走一遍设置。
+// 主框架：首页是灯球（orb.dart）。第一次打开（或从旧版本升级上来）先走一遍设置。
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
@@ -10,8 +10,8 @@ import '../win/watch.dart';
 import 'common.dart';
 import 'growth.dart';
 import 'guard_page.dart';
-import 'journey.dart';
 import 'lock_pages.dart';
+import 'orb.dart';
 import 'people.dart';
 import 'practice.dart';
 import 'report.dart';
@@ -30,9 +30,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool started = false;
 
-  /// 刚走完第一次设置：从书页那里飞回小屋
-  int from = 0;
-  final page = GlobalKey<JourneyPageState>();
+  final page = GlobalKey<OrbPageState>();
 
   @override
   void initState() {
@@ -71,9 +69,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     widget.store.profile ??= Profile();
     widget.store.roadsReady = true;
     setState(() {});
-    // at-0.42：镜头停在第几个地方、走了多少
-    if (d.startsWith('at-')) WidgetsBinding.instance.addPostFrameCallback((_) => page.currentState?.cam.put(double.tryParse(d.substring(3)) ?? 0));
-    if (d.startsWith('mine')) WidgetsBinding.instance.addPostFrameCallback((_) => page.currentState?.cam.put(5));
+    // tab-2：上面第几个分页；nav-1：下面第几个；talk：正在听
+    int n() => int.tryParse(d.split('-').last) ?? 0;
+    if (d.startsWith('tab-')) WidgetsBinding.instance.addPostFrameCallback((_) => page.currentState?.turnTo(n()));
+    if (d.startsWith('nav-')) WidgetsBinding.instance.addPostFrameCallback((_) => page.currentState?.go(n()));
+    if (d == 'talk') WidgetsBinding.instance.addPostFrameCallback((_) => page.currentState?.open());
+    if (d == 'demo') WidgetsBinding.instance.addPostFrameCallback((_) => page.currentState?.play());
     if (d.startsWith('road-')) _push(RoadPage(store: widget.store, road: d.substring(5)));
     if (d == 'report') _push(ReportPage(store: widget.store));
     if (d == 'mine-guard') _push(GuardPage(store: widget.store));
@@ -89,7 +90,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       widget.store.justDelayed = 0;
       final h = widget.store.guard.coolHours;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('有 $n 处改松的设置进了冷静期，${h > 0 ? '$h 小时后' : '稍后'}才生效。在「我」的「守护和权限」里可以看到、可以撤回。'),
+        content: Text('有 $n 处改松的设置进了冷静期，${h > 0 ? '$h 小时后' : '稍后'}才生效。在「自己」的「守护和权限」里可以看到、可以撤回。'),
         duration: const Duration(seconds: 5),
       ));
     }
@@ -163,11 +164,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
-    if (!s.loaded) return ColoredBox(color: Bw.of(context).canvas);
-    if (!s.roadsReady) {
-      from = 2;
-      return SetupPage(store: s);
-    }
-    return Scaffold(resizeToAvoidBottomInset: false, backgroundColor: Bw.of(context).canvas, body: JourneyPage(key: page, store: s, from: from));
+    if (!s.loaded) return const SizedBox.expand();
+    if (!s.roadsReady) return SetupPage(store: s);
+    return Scaffold(resizeToAvoidBottomInset: false, backgroundColor: LampStage.of(context) ? Colors.transparent : Bw.of(context).canvas, body: OrbPage(key: page, store: s));
   }
 }

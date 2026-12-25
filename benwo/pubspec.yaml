@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 4.0.0+15
+version: 5.0.0+16
 
 environment:
   sdk: ^3.14.3
@@ -66,7 +66,8 @@ flutter:
 
   # 脑科学 1000 条和锁机规则（安卓原生也从安装包里直接读这两个文件）
   shaders:
-    - shaders/liquid_glass.frag
+    # 灯球：首页和所有页面的底
+    - shaders/lamp.frag
     # 会动的画面（tool/scene/gen.py 生成）
     - shaders/scene_air.frag
     - shaders/scene_rain.frag
@@ -74,6 +75,8 @@ flutter:
     - shaders/scene_sea.frag
     - shaders/scene_lamp.frag
     # 一镜到底（tool/trip/build.py 生成）：停在一处的、从一处到另一处的；_w 是宽屏
+    - shaders/lamp_in.frag
+    - shaders/lamp_in_w.frag
     - shaders/place_now.frag
     - shaders/place_tired.frag
     - shaders/place_bored.frag
@@ -124,6 +127,7 @@ flutter:
     - assets/scene/m/
     - assets/trip/
     - assets/tex/
+    - assets/lamp/
     # 三条路：安卓换路页的大图、为什么、读一页
     - assets/road/
     - assets/road_tips.json

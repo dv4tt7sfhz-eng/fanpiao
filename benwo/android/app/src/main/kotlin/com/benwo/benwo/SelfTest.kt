@@ -108,7 +108,7 @@ object SelfTest {
         }
         val gs = GuardStore(ctx)
         out.put(item("protect", "设置保护", if (gs.protectGuard()) true else null,
-            if (gs.protectGuard()) "打开了：去设置里关掉或卸载本我时，要等 60 秒" else "没打开（可选，在「我」里打开）"))
+            if (gs.protectGuard()) "打开了：去设置里关掉或卸载本我时，要等 60 秒" else "没打开（可选，在「自己」里打开）"))
         out.put(item("admin", "防冲动卸载", if (BenwoAdmin.active(ctx)) true else null,
             if (BenwoAdmin.active(ctx)) "打开了：卸载前要先在系统里关掉它" else "没打开（可选）"))
         val conf = gs.config()

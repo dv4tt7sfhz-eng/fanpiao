@@ -112,7 +112,6 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final on = _on;
     return ScenePage(
-      scene: 'guard',
       title: '守护和权限',
       line: on ? '守护开着' : '守护还没打开',
       onRefresh: refresh,
@@ -132,7 +131,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
         GroupRow(
           title: '开机自动启动',
           subtitle: '收在右下角的小图标里守着',
-          trailing: Switch(
+          trailing: Flip(
               value: st['autostart'] == true,
               onChanged: (v) async {
                 await Guard.autostart(v);
@@ -142,7 +141,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
         GroupRow(
           title: '成人内容',
           subtitle: '认出来就先收起来，带你去做 3 分钟冲动冲浪',
-          trailing: Switch(
+          trailing: Flip(
               value: g.adultBlock,
               onChanged: (v) {
                 g.adultBlock = v;
@@ -154,10 +153,9 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
       const SectionLabel('改松的设置要等多久'),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final h in const [0, 2, 12, 24])
-          ChoiceChip(
+          Pick(
             label: Text(h == 0 ? '马上生效' : '$h 小时'),
             selected: g.coolHours == h,
-            showCheckmark: false,
             onSelected: (_) {
               g.coolHours = h;
               s.save();
@@ -316,7 +314,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
         child: Muted('最近一小时查了 $n 次画面$now${sc['low'] == true ? '；电量低，已经放慢' : ''}${sc['hot'] == true ? '；手机有点热，已经放慢' : ''}。'));
   }
 
-  Widget _switch(String title, String sub, bool v, ValueChanged<bool>? onChanged) => SwitchListTile(
+  Widget _switch(String title, String sub, bool v, ValueChanged<bool>? onChanged) => FlipRow(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         title: Text(title),
         subtitle: Text(sub),
@@ -327,7 +325,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
   Widget _chips(Map<Object, String> opts, Object cur, void Function(Object) pick) => Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: opts.entries.map((e) => ChoiceChip(label: Text(e.value), selected: cur == e.key, onSelected: (_) => pick(e.key))).toList());
+      children: opts.entries.map((e) => Pick(label: Text(e.value), selected: cur == e.key, onSelected: (_) => pick(e.key))).toList());
 
   /// 改完设置推给原生，再问一次下一次几点给
   Future<void> _saveBatch() async {
@@ -597,7 +595,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
             CupertinoIcons.lock,
             '锁住刷的 App',
             st['lockWatching'] == true ? '头 3 天先不锁，第 4 天起生效' : '点开时先看到「走新路」',
-            end: Switch(
+            end: Flip(
               value: on,
               onChanged: auth && sel > 0
                   ? (v) async {
@@ -611,7 +609,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
             CupertinoIcons.globe,
             '过滤成人网站',
             '用苹果自带的过滤，在 Safari 里生效',
-            end: Switch(
+            end: Flip(
               value: widget.store.guard.adultBlock,
               onChanged: auth
                   ? (v) async {
@@ -688,7 +686,6 @@ class _FrictionPageState extends State<FrictionPage> {
   Widget build(BuildContext context) {
     final sum = widget.store.goalSummary();
     return ScenePage(
-      scene: 'guard',
       title: '等一下 · 第$level级',
       line: level >= 4 ? '这一阵先锁住了' : '真的要现在打开吗？',
       children: [

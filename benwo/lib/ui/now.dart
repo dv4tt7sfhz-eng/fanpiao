@@ -1,4 +1,4 @@
-// 「今天」：下一件事、安心刷、今天放轻。首页（一镜到底）在 journey.dart。
+// 「守护」：现在开没开、三条路各走了几次、安心刷、今天放轻。还有几个别处也用的小函数。
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +9,8 @@ import '../core/more_models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'common.dart';
-import 'lock_pages.dart';
+import 'guard_page.dart';
+import 'road_page.dart';
 import 'roads.dart';
 
 /// 现在算不算夜里（睡觉时间前两小时到起床）
@@ -44,17 +45,17 @@ String dayWord(DateTime d, DateTime now) {
 String clockText(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
 String _clock(DateTime d) => clockText(d);
 
-/// 「今天」：下一件事、安心刷、放轻、试一次、这周怎么样。停在小屋前面的一页
-class TodayPage extends StatefulWidget {
+/// 「守护」这一页
+class WatchPage extends StatefulWidget {
   final AppStore store;
-  const TodayPage({super.key, required this.store});
+  const WatchPage({super.key, required this.store});
   @override
-  State<TodayPage> createState() => TodayPageState();
+  State<WatchPage> createState() => WatchPageState();
 }
 
-class TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
+class WatchPageState extends State<WatchPage> with WidgetsBindingObserver {
   Map<String, dynamic> data = {};
-  bool sheetOpen = false;
+  bool sheetOpen = false, off = false;
 
   @override
   void initState() {
@@ -75,8 +76,12 @@ class TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   Future<void> refresh() async {
-    final d = await Guard.roads();
-    if (mounted) setState(() => data = d);
+    final d = await Guard.roads(), st = Guard.android ? await Guard.status() : const <String, dynamic>{};
+    if (!mounted) return;
+    setState(() {
+      data = d;
+      off = Guard.android && st.isNotEmpty && st['accessibility'] != true;
+    });
   }
 
   Future<String> _do(Map<String, dynamic> op) async {
@@ -94,16 +99,34 @@ class TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     final roads = asMaps(data['roads']);
     Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: R.gap), child: w);
     return ScenePage(
-      scene: 'now',
-      title: '今天',
+      title: '守护',
       line: '${data['line'] ?? ''}',
       onRefresh: refresh,
       children: [
-        ?_nextCard(gap),
+        if (off)
+          gap(Glass(
+            child: Row(children: [
+              Expanded(child: Text('守护没有打开，它不会出现。', style: Tx.callout.copyWith(color: t.ink))),
+              const SizedBox(width: 12),
+              PrimaryButton('去打开', expand: false, height: 44, onPressed: () => Guard.open('accessibility')),
+            ]),
+          )),
         if (Guard.ios && data['share'] is Map) gap(_share(data['share'] as Map)),
         if (roads.isNotEmpty && roads.every((r) => asInt(r['stage']) == 0)) gap(_card([_try()])),
-        if (roads.isNotEmpty) gap(_card([_calm(now), _soft()])),
-        if (roads.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(_week(), style: Tx.callout.copyWith(color: t.ink2))),
+        if (roads.isNotEmpty) ...[
+          gap(_card([
+            for (final r in roads)
+              GroupRow(
+                title: '${r['name'] ?? ''}',
+                subtitle: r['swap'] == true ? '这个好像不合适，换一个' : '${r['do'] ?? ''}',
+                value: '${asInt(asMap(r['week'])['self']) + asInt(asMap(r['week'])['new'])} 次',
+                onTap: () => _push(RoadPage(store: widget.store, road: '${r['id']}')),
+              ),
+          ])),
+          gap(_card([_calm(now), _soft()])),
+          Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 14), child: Text(_week(), style: Tx.callout.copyWith(color: t.ink2, shadows: kOnScene))),
+        ],
+        GroupList(children: [GroupRow(leading: const Icon(CupertinoIcons.shield, color: kAccent, size: 22), title: '守护和权限', onTap: () => _push(GuardPage(store: widget.store)))]),
       ],
     );
   }
@@ -202,25 +225,6 @@ class TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     if (ok == true) await _do({'op': 'soft'});
   }
 
-  /// 下一件事（只显示一件）；正在专注时显示它
-  Widget? _nextCard(Widget Function(Widget) inset) {
-    final s = widget.store;
-    final sess = s.session;
-    final g = s.active;
-    final next = g == null ? null : (s.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[]).where((k) => !k.done && !k.skip).firstOrNull;
-    if (sess == null && next == null) return null;
-    final title = sess != null ? (sess.kind == 'meet' ? '见面中' : (sess.title.isEmpty ? '专注中' : sess.title)) : next!.title;
-    final sub = sess != null ? (sess.over ? '时间到了，点这里记一下' : '点这里看剩余时间') : '下一件事 · ${next!.time} · ${next.min} 分钟';
-    return inset(_card([
-      GroupRow(
-        leading: Icon(sess != null ? CupertinoIcons.timer : CupertinoIcons.play_circle, color: kAccent),
-        title: title,
-        subtitle: sub,
-        onTap: () => _push(sess != null ? SessionPage(store: s) : FocusPage(store: s, task: next)),
-      ),
-    ]));
-  }
-
   String _week() {
     final before = asInt(data['stepsBefore']);
     final tail = before == 0 && asInt(data['day']) <= 7 ? '' : '，上周 $before 次';
@@ -277,7 +281,7 @@ class _CalmSheetState extends State<CalmSheet> {
         label('哪天'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < 7; i++)
-            ChoiceChip(label: Text(dayWord(DateTime(now.year, now.month, now.day + i), now)), selected: day == i, showCheckmark: false, onSelected: (_) => setState(() => day = i)),
+            Pick(label: Text(dayWord(DateTime(now.year, now.month, now.day + i), now)), selected: day == i, onSelected: (_) => setState(() => day = i)),
         ]),
         label('几点开始'),
         GlassButton('${pad2(time.hour)}:${pad2(time.minute)}', expand: false, icon: CupertinoIcons.clock, onPressed: () async {
@@ -287,7 +291,7 @@ class _CalmSheetState extends State<CalmSheet> {
         label('多久'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final m in const [30, 60, 120])
-            ChoiceChip(label: Text(m < 60 ? '$m 分钟' : '${m ~/ 60} 小时'), selected: minutes == m, showCheckmark: false, onSelected: (_) => setState(() => minutes = m)),
+            Pick(label: Text(m < 60 ? '$m 分钟' : '${m ~/ 60} 小时'), selected: minutes == m, onSelected: (_) => setState(() => minutes = m)),
         ]),
         const SizedBox(height: 16),
         Text('至少提前 1 小时。一天一段。', style: Tx.footnote.copyWith(color: t.ink2)),

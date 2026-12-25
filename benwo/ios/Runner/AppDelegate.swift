@@ -32,6 +32,9 @@ import UserNotifications
     if let r = engineBridge.pluginRegistry.registrar(forPlugin: "BenwoGuard") {
       GuardPlugin.register(with: r)
     }
+    if let r = engineBridge.pluginRegistry.registrar(forPlugin: "BenwoVoice") {
+      Voice.register(with: r)
+    }
   }
 
   // ---------------- 通知 ----------------

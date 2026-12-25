@@ -149,7 +149,6 @@ class _RuleTipsPageState extends State<RuleTipsPage> {
   Widget build(BuildContext context) {
     final r = widget.rule;
     return ScenePage(
-      scene: 'library',
       title: r.name,
       itemCount: r.tips.length,
       itemBuilder: (c, i) {
@@ -200,7 +199,6 @@ class _LibraryPageState extends State<LibraryPage> {
           i
     ];
     return ScenePage(
-      scene: 'library',
       title: '脑科学 1000 条',
       itemCount: list.length,
       itemBuilder: (c, i) {
@@ -221,16 +219,16 @@ class _LibraryPageState extends State<LibraryPage> {
         SizedBox(
           height: 40,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: const Text('全部'), selected: cat.isEmpty, onSelected: (_) => setState(() => cat = ''))),
+            Padding(padding: const EdgeInsets.only(right: 6), child: Pick(label: const Text('全部'), selected: cat.isEmpty, onSelected: (_) => setState(() => cat = ''))),
             ...cats.map((x) => Padding(
-                padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(x), selected: cat == x, onSelected: (_) => setState(() => cat = cat == x ? '' : x)))),
+                padding: const EdgeInsets.only(right: 6), child: Pick(label: Text(x), selected: cat == x, onSelected: (_) => setState(() => cat = cat == x ? '' : x)))),
           ]),
         ),
         const SizedBox(height: 4),
         Wrap(
-            spacing: 6,
+            spacing: 6, runSpacing: 8,
             children: ['', '强', '中', '弱']
-                .map((e) => ChoiceChip(label: Text(e.isEmpty ? '证据都看' : '证据$e'), selected: ev == e, onSelected: (_) => setState(() => ev = e)))
+                .map((e) => Pick(label: Text(e.isEmpty ? '证据都看' : '证据$e'), selected: ev == e, onSelected: (_) => setState(() => ev = e)))
                 .toList()),
         const SizedBox(height: 8),
         Muted('共 ${list.length} 条'),

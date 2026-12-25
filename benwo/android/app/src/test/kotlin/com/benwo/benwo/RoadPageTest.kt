@@ -321,7 +321,7 @@ class RoadPageTest {
             assertTrue(texts(a).contains("呼一口气"))
             ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(ms))
             assertTrue("镜头还在走", texts(a).contains("呼一口气"))
-            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(5000))
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(6500))
             assertTrue("${texts(a)}", texts(a).contains("开始"))
             c!!.pause().stop().destroy()
             org.robolectric.shadows.ShadowChoreographer.setPaused(false)

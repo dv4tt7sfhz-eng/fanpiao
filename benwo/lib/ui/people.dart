@@ -66,7 +66,6 @@ class PeoplePage extends StatelessWidget {
       builder: (context, _) {
         final talks = store.weekStats()['talkCount'] ?? 0;
         return ScenePage(
-          scene: 'meet',
           title: '找人聊天',
           bottom: PrimaryButton('添加', icon: Icons.person_add, onPressed: () => _edit(context)),
           children: [

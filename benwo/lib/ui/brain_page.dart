@@ -94,7 +94,6 @@ class _BrainPageState extends State<BrainPage> {
     final rec = '${st['recommended'] ?? ''}';
     final err = '${st['lastError'] ?? ''}';
     return ScenePage(
-      scene: 'brain',
       title: '本地大脑',
       onRefresh: _refresh,
       children: [
@@ -118,14 +117,14 @@ class _BrainPageState extends State<BrainPage> {
             const SizedBox(height: 4),
             const Muted('下载线路'),
             Wrap(
-                spacing: 8,
+                spacing: 8, runSpacing: 8,
                 children: (st['sources'] is Map ? (st['sources'] as Map) : const {'ms': '魔搭社区（国内，推荐）'})
                     .entries
-                    .map((e) => ChoiceChip(label: Text('${e.value}'), selected: b.src == e.key, onSelected: (_) => _set(() => b.src = '${e.key}')))
+                    .map((e) => Pick(label: Text('${e.value}'), selected: b.src == e.key, onSelected: (_) => _set(() => b.src = '${e.key}')))
                     .toList()),
             const SizedBox(height: R.gap),
             GroupList(children: [
-              SwitchListTile(
+              FlipRow(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: const Text('允许用流量下载'),
                 subtitle: const Muted('模型有 2~4GB，默认只在连着 Wi-Fi 时下载。'),
@@ -137,7 +136,7 @@ class _BrainPageState extends State<BrainPage> {
             Muted('也可以在电脑上下载好，用数据线拷到手机的 ${st['dir'] ?? 'Android/data/com.benwo.benwo/files/models'} 文件夹里。'),
             const SectionLabel('怎么用'),
             GroupList(children: [
-              SwitchListTile(
+              FlipRow(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: const Text('打开本地大脑'),
                 subtitle: Muted(st['ready'] == true
@@ -150,10 +149,10 @@ class _BrainPageState extends State<BrainPage> {
             const SizedBox(height: 16),
             const Text('多久判断一次', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Wrap(spacing: 8, children: [
-              ChoiceChip(label: const Text('标准'), selected: b.freq == 'smart', onSelected: (_) => _set(() => b.freq = 'smart')),
-              ChoiceChip(label: const Text('最强'), selected: b.freq == 'max', onSelected: (_) => _set(() => b.freq = 'max')),
-              ChoiceChip(label: const Text('省电'), selected: b.freq == 'save', onSelected: (_) => _set(() => b.freq = 'save')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              Pick(label: const Text('标准'), selected: b.freq == 'smart', onSelected: (_) => _set(() => b.freq = 'smart')),
+              Pick(label: const Text('最强'), selected: b.freq == 'max', onSelected: (_) => _set(() => b.freq = 'max')),
+              Pick(label: const Text('省电'), selected: b.freq == 'save', onSelected: (_) => _set(() => b.freq = 'save')),
             ]),
             const SizedBox(height: 4),
             Muted(b.freq == 'max'
@@ -163,14 +162,14 @@ class _BrainPageState extends State<BrainPage> {
                     : '刷推特这类重点盯防的 App、短视频、游戏、视频时每 30 秒判断一次；学习、工具类 App 5 分钟一次；聊天 2 分钟一次。画面检查另外按风险更快地查，不受这里影响。'),
             const SizedBox(height: R.gap),
             GroupList(children: [
-              SwitchListTile(
+              FlipRow(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: const Text('让大脑看截图'),
                 subtitle: const Muted('除了屏幕上的文字，还看画面，判断更准（比如认出你在看什么视频）。会更费电，需要安卓 11 以上。'),
                 value: b.vision,
                 onChanged: (v) => _set(() => b.vision = v),
               ),
-              SwitchListTile(
+              FlipRow(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: const Text('用显卡加速'),
                 subtitle: const Muted('大多数手机用显卡（GPU）更快、更省电；如果你的手机加载失败或很卡，可以关掉试试。'),

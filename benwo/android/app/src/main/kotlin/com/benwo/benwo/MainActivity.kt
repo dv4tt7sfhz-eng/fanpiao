@@ -24,6 +24,7 @@ class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var pickResult: MethodChannel.Result? = null
     private var bookResult: MethodChannel.Result? = null
+    private var voice: Voice? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +50,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        voice = Voice(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "benwo/guard").setMethodCallHandler { call, result ->
             val st = GuardStore(this)
             when (call.method) {
@@ -204,6 +206,17 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        voice?.onPermission(requestCode, grantResults)
+    }
+
+    override fun onDestroy() {
+        voice?.destroy()
+        voice = null
+        super.onDestroy()
     }
 
     /** 备份文件存到手机的「下载/本我」文件夹（安卓 10 以上不用存储权限），返回给人看的位置 */
