@@ -28,7 +28,7 @@ class _ReportPageState extends State<ReportPage> {
 
   Future<void> refresh() async {
     final d = await Guard.data();
-    final u = Guard.android ? await Guard.usageDaily(7) : <String, dynamic>{};
+    final u = Guard.android || Guard.win ? await Guard.usageDaily(7) : <String, dynamic>{};
     await widget.store.syncSession(d);
     if (mounted) {
       setState(() {
@@ -66,36 +66,47 @@ class _ReportPageState extends State<ReportPage> {
     final c = Bw.of(context);
     final max = [st.good, st.neutral, st.junk, 1].reduce((a, b) => a > b ? a : b).toDouble();
     Widget bar(String l, int v, Color col) => Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
               Text(l, style: Tx.caption.copyWith(color: c.ink2)),
               const Spacer(),
-              Text('$v分', style: Tx.caption.copyWith(color: c.ink, fontFeatures: const [FontFeature.tabularFigures()])),
-            ]),
-            const SizedBox(height: 4),
-            Container(
-              height: 8,
-              decoration: ShapeDecoration(shape: const StadiumBorder(), color: c.fill),
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                heightFactor: 1,
-                widthFactor: v == 0 ? 0 : (v / max).clamp(0.06, 1.0),
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(shape: const StadiumBorder(), color: col),
-                ),
+              Text(
+                '$v分',
+                style: Tx.caption.copyWith(color: c.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Container(
+            height: 8,
+            decoration: ShapeDecoration(shape: const StadiumBorder(), color: c.fill),
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              heightFactor: 1,
+              widthFactor: v == 0 ? 0 : (v / max).clamp(0.06, 1.0),
+              child: DecoratedBox(
+                decoration: ShapeDecoration(shape: const StadiumBorder(), color: col),
               ),
             ),
-          ]),
-        );
+          ),
+        ],
+      ),
+    );
     return Glass(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: Tx.headline.copyWith(color: c.ink)),
-        bar('营养', st.good, kGood),
-        bar('中性', st.neutral, kNeutral),
-        bar('垃圾', st.junk, const Color(0xFF5A6068)),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Tx.headline.copyWith(color: c.ink)),
+          bar('营养', st.good, kGood),
+          bar('中性', st.neutral, kNeutral),
+          bar('垃圾', st.junk, const Color(0xFF5A6068)),
+        ],
+      ),
     );
   }
 
@@ -105,26 +116,43 @@ class _ReportPageState extends State<ReportPage> {
     final days = (screen['days'] is List ? screen['days'] as List : []).whereType<Map>().toList();
     final total = days.isEmpty ? null : (days.last['total'] is int ? days.last['total'] as int : 0);
     final pickups = days.isEmpty ? null : days.last['pickups'];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(total == null ? '今天' : '今天用了手机', style: Tx.footnote.copyWith(color: c.ink2, fontWeight: FontWeight.w600)),
-      if (total != null) ...[
-        Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 4, children: [
-          Text('${total ~/ 60}', style: Tx.number(44, color: c.ink)),
-          Text('小时', style: Tx.callout.copyWith(color: c.ink2)),
-          Text('${total % 60}', style: Tx.number(44, color: c.ink)),
-          Text('分', style: Tx.callout.copyWith(color: c.ink2)),
-        ]),
-        Text('拿起手机 ${pickups ?? 0} 次', style: Tx.footnote.copyWith(color: c.ink2)),
-      ] else
-        Text(Guard.android ? '打开「使用情况访问」后能看到用了多久' : '共享屏幕时看到的', style: Tx.callout.copyWith(color: c.ink)),
-      if (Guard.android || today.total > 0) ...[
-        const SizedBox(height: 10),
-        Wrap(spacing: 6, runSpacing: 6, children: [Pill('营养 ${today.good}分', color: kAccent), Pill('垃圾 ${today.junk}分')]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          total == null ? '今天' : '今天用了${Guard.dev}',
+          style: Tx.footnote.copyWith(color: c.ink2, fontWeight: FontWeight.w600),
+        ),
+        if (total != null) ...[
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 4,
+            children: [
+              Text('${total ~/ 60}', style: Tx.number(44, color: c.ink)),
+              Text('小时', style: Tx.callout.copyWith(color: c.ink2)),
+              Text('${total % 60}', style: Tx.number(44, color: c.ink)),
+              Text('分', style: Tx.callout.copyWith(color: c.ink2)),
+            ],
+          ),
+          if (!Guard.win) Text('拿起手机 ${pickups ?? 0} 次', style: Tx.footnote.copyWith(color: c.ink2)),
+        ] else
+          Text(Guard.android ? '打开「使用情况访问」后能看到用了多久' : '共享屏幕时看到的', style: Tx.callout.copyWith(color: c.ink)),
+        if (!Guard.ios || today.total > 0) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Pill('营养 ${today.good}分', color: kAccent),
+              Pill('垃圾 ${today.junk}分'),
+            ],
+          ),
+        ],
       ],
-    ]);
+    );
   }
 
-  /// 近 7 天的立体柱子：今天是橙色，其余是淡色
+  /// 近 7 天的立体柱子：今天是亮色，其余是淡色
   Widget _columns() {
     final c = Bw.of(context);
     final days = (screen['days'] is List ? screen['days'] as List : []).whereType<Map>().toList();
@@ -134,25 +162,39 @@ class _ReportPageState extends State<ReportPage> {
       padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
       child: SizedBox(
         height: 190,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          for (var i = 0; i < days.length; i++)
-            Expanded(
-              child: Builder(builder: (_) {
-                final m = days[i]['total'] is int ? days[i]['total'] as int : 0;
-                final isToday = i == days.length - 1;
-                final h = 120.0 * (m / maxDay).clamp(0.04, 1.0);
-                final col = isToday ? kAccent : const Color(0xFF3C4147);
-                return Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  Text(m >= 60 ? '${(m / 60).toStringAsFixed(1)}h' : '${m}m', style: Tx.caption.copyWith(color: isToday ? kAccent : c.ink3, fontSize: 10.5)),
-                  const SizedBox(height: 4),
-                  Container(width: 22, height: h, decoration: ShapeDecoration(shape: const StadiumBorder(), color: col)),
-                  const SizedBox(height: 8),
-                  Text(weekdayCn('${days[i]['date']}').replaceAll('周', ''),
-                      style: Tx.caption.copyWith(color: isToday ? c.ink : c.ink3, fontWeight: isToday ? FontWeight.w700 : FontWeight.w500)),
-                ]);
-              }),
-            ),
-        ]),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < days.length; i++)
+              Expanded(
+                child: Builder(
+                  builder: (_) {
+                    final m = days[i]['total'] is int ? days[i]['total'] as int : 0;
+                    final isToday = i == days.length - 1;
+                    final h = 120.0 * (m / maxDay).clamp(0.04, 1.0);
+                    final col = isToday ? kAccent : const Color(0xFF3C4147);
+                    return Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Text(m >= 60 ? '${(m / 60).toStringAsFixed(1)}h' : '${m}m', style: Tx.caption.copyWith(color: isToday ? kAccent : c.ink2, fontSize: 10.5)),
+                        const SizedBox(height: 4),
+                        Container(
+                          width: 22,
+                          height: h,
+                          decoration: ShapeDecoration(shape: const StadiumBorder(), color: col),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          weekdayCn('${days[i]['date']}').replaceAll('周', ''),
+                          style: Tx.caption.copyWith(color: isToday ? c.ink : c.ink2, fontWeight: isToday ? FontWeight.w700 : FontWeight.w500),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -165,63 +207,75 @@ class _ReportPageState extends State<ReportPage> {
     final analyses = (data['analyses'] is List ? data['analyses'] as List : []).whereType<Map>().toList().reversed.take(8).toList();
     final ev = Reporter.events(data, DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch);
     final r = widget.store.reports.isEmpty ? null : widget.store.reports.first;
-    return Scaffold(
-      appBar: AppBar(title: const Text('每周报告')),
-      body: RefreshIndicator(
-        onRefresh: refresh,
-        color: kAccent,
-        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        _hero(today),
+    return ScenePage(
+      scene: 'report',
+      title: '每周报告',
+      onRefresh: refresh,
+      children: [
+        Glass(child: _hero(today)),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
-          child: Text('把手机上看的内容当成吃的东西：学习、阅读是营养；短视频、刷信息流、游戏是垃圾食品。', style: Tx.footnote.copyWith(color: c.ink2)),
+          child: Text('把${Guard.dev}上看的内容当成吃的东西：学习、阅读是营养；短视频、刷信息流、游戏是垃圾食品。', style: Tx.footnote.copyWith(color: c.ink2)),
         ),
         if (Guard.ios) ..._ios(today, week, analyses),
-        if (Guard.android) ...[
-          if (screen['granted'] == true) ...[
-            const SectionLabel('近 7 天', top: 22),
-            _columns(),
-          ],
+        if (Guard.android || Guard.win) ...[
+          if (screen['granted'] == true) ...[const SectionLabel('近 7 天', top: 22), _columns()],
           const SectionLabel('吃进去的信息'),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _diet('今天', today)),
-            const SizedBox(width: R.gap),
-            Expanded(child: _diet('近7天', week)),
-          ]),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _diet('今天', today)),
+              const SizedBox(width: R.gap),
+              Expanded(child: _diet('近7天', week)),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-            child: Text('近7天被拦下 ${ev.where((e) => e['kind'] == 'open').length} 次，识别到成人内容 ${ev.where((e) => e['kind'] == 'adult').length} 次。',
-                style: Tx.footnote.copyWith(color: c.ink2)),
+            child: Text(
+              '近7天${Guard.win ? '换路页出来 ${ev.where((e) => e['kind'] == 'road').length}' : '被拦下 ${ev.where((e) => e['kind'] == 'open').length}'} 次，识别到成人内容 ${ev.where((e) => e['kind'] == 'adult').length} 次。',
+              style: Tx.footnote.copyWith(color: c.ink2),
+            ),
           ),
           ..._screen(),
-          ..._brain(),
-          const H2('每小时分析'),
-          const Muted('守护服务开着时，每小时会把这一小时的汇总（只有类别和分钟数，没有屏幕内容）发给 AI，AI 给一句建议。'),
-          const SizedBox(height: 10),
-          GlassButton(analyzing ? '正在分析…' : '现在分析一次', onPressed: analyzing ? null : _analyze),
-          ...analyses.map((a) {
-            final d = DateTime.fromMillisecondsSinceEpoch(a['t'] is int ? a['t'] as int : 0);
-            const tight = {'loose': '放松一点', 'normal': '保持', 'strict': '收紧'};
-            return Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Glass(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${pad2(d.hour)}:${pad2(d.minute)} · ${tight[a['tighten']] ?? '保持'}', style: Tx.callout.copyWith(color: kAccent, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text('${a['summary'] ?? ''}', style: Tx.callout.copyWith(color: c.ink)),
-                  if ('${a['advice'] ?? ''}'.isNotEmpty) Text('建议：${a['advice']}', style: Tx.footnote.copyWith(color: c.ink2)),
-                ]),
-              ),
-            );
-          }),
+          if (Guard.android) ..._brain(),
+          if (Guard.android) ...[
+            const SectionLabel('每小时分析'),
+            const Muted('守护服务开着时，每小时会把这一小时的汇总（只有类别和分钟数，没有屏幕内容）发给 AI，AI 给一句建议。'),
+            const SizedBox(height: 10),
+            GlassButton(analyzing ? '正在分析…' : '现在分析一次', onPressed: analyzing ? null : _analyze),
+            ...analyses.map((a) {
+              final d = DateTime.fromMillisecondsSinceEpoch(a['t'] is int ? a['t'] as int : 0);
+              const tight = {'loose': '放松一点', 'normal': '保持', 'strict': '收紧'};
+              return Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Glass(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${pad2(d.hour)}:${pad2(d.minute)} · ${tight[a['tighten']] ?? '保持'}',
+                        style: Tx.callout.copyWith(color: kAccent, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text('${a['summary'] ?? ''}', style: Tx.callout.copyWith(color: c.ink)),
+                      if ('${a['advice'] ?? ''}'.isNotEmpty) Text('建议：${a['advice']}', style: Tx.footnote.copyWith(color: c.ink2)),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
         ],
         ..._practice(),
-        const H2('每周体检报告'),
+        const SectionLabel('每周体检报告'),
         PrimaryButton(busy ? 'AI 正在写报告…' : '生成本周体检报告', onPressed: busy ? null : _weekly),
-        if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),
+        if (busy)
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: LinearProgressIndicator(color: kAccent),
+          ),
         if (r != null) _reportCard(r),
-        ]),
-      ),
+      ],
     );
   }
 
@@ -234,46 +288,64 @@ class _ReportPageState extends State<ReportPage> {
         Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Glass(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('还没有记录。打开共享屏幕以后，这里会告诉你看了什么。', style: Tx.callout.copyWith(color: c.ink)),
-              const SizedBox(height: 12),
-              PrimaryButton('去打开', height: 44, onPressed: () => Guard.open('share')),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('还没有记录。打开共享屏幕以后，这里会告诉你看了什么。', style: Tx.callout.copyWith(color: c.ink)),
+                const SizedBox(height: 12),
+                PrimaryButton('去打开', height: 44, onPressed: () => Guard.open('share')),
+              ],
+            ),
           ),
         )
       else ...[
         const SectionLabel('吃进去的信息'),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _diet('今天', today)),
-          const SizedBox(width: R.gap),
-          Expanded(child: _diet('近7天', week)),
-        ]),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _diet('今天', today)),
+            const SizedBox(width: R.gap),
+            Expanded(child: _diet('近7天', week)),
+          ],
+        ),
       ],
       if (text.isNotEmpty) ...[
         const SectionLabel('今天，写成一段话'),
         Glass(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(text, style: Tx.callout.copyWith(color: c.ink, height: 1.7)),
-            const SizedBox(height: 12),
-            GlassButton(analyzing ? '正在看…' : (widget.store.llm.ready ? '让 AI 看看今天' : '看看今天'), onPressed: analyzing ? null : _analyze),
-            const SizedBox(height: 8),
-            Text(widget.store.llm.ready ? '点了才会把上面这段话和今天的目标发给你填的 AI，别的都不发。' : '还没填云端 AI，先按规则说一句。', style: Tx.footnote.copyWith(color: c.ink2)),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text, style: Tx.callout.copyWith(color: c.ink, height: 1.7)),
+              const SizedBox(height: 12),
+              GlassButton(analyzing ? '正在看…' : (widget.store.llm.ready ? '让 AI 看看今天' : '看看今天'), onPressed: analyzing ? null : _analyze),
+              const SizedBox(height: 8),
+              Text(widget.store.llm.ready ? '点了才会把上面这段话和今天的目标发给你填的 AI，别的都不发。' : '还没填云端 AI，先按规则说一句。', style: Tx.footnote.copyWith(color: c.ink2)),
+            ],
+          ),
         ),
       ],
       for (final a in analyses)
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Glass(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Builder(builder: (_) {
-                final d = DateTime.fromMillisecondsSinceEpoch(a['t'] is int ? a['t'] as int : 0);
-                return Text('${d.month}月${d.day}日 ${pad2(d.hour)}:${pad2(d.minute)}', style: Tx.footnote.copyWith(color: c.ink2));
-              }),
-              const SizedBox(height: 4),
-              Text('${a['summary'] ?? ''}', style: Tx.callout.copyWith(color: c.ink)),
-              if ('${a['advice'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${a['advice']}', style: Tx.callout.copyWith(color: kAccent))),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Builder(
+                  builder: (_) {
+                    final d = DateTime.fromMillisecondsSinceEpoch(a['t'] is int ? a['t'] as int : 0);
+                    return Text('${d.month}月${d.day}日 ${pad2(d.hour)}:${pad2(d.minute)}', style: Tx.footnote.copyWith(color: c.ink2));
+                  },
+                ),
+                const SizedBox(height: 4),
+                Text('${a['summary'] ?? ''}', style: Tx.callout.copyWith(color: c.ink)),
+                if ('${a['advice'] ?? ''}'.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('${a['advice']}', style: Tx.callout.copyWith(color: kAccent)),
+                  ),
+              ],
+            ),
           ),
         ),
     ];
@@ -282,12 +354,7 @@ class _ReportPageState extends State<ReportPage> {
   /// 系统记录的屏幕使用时间
   List<Widget> _screen() {
     if (screen['granted'] != true) {
-      return [
-        const H2('屏幕使用时间'),
-        const Muted('打开「使用情况访问」权限后，这里能看到每天用了多久手机、拿起几次、哪些 App 用得最多。'),
-        const SizedBox(height: 8),
-        OutlinedButton(onPressed: () => Guard.open('usage'), child: const Text('去打开权限')),
-      ];
+      return [const SectionLabel('屏幕使用时间'), const Muted('打开「使用情况访问」权限后，这里能看到每天用了多久手机、拿起几次、哪些 App 用得最多。'), const SizedBox(height: 10), GlassButton('去打开权限', onPressed: () => Guard.open('usage'))];
     }
     final days = (screen['days'] is List ? screen['days'] as List : []).whereType<Map>().toList();
     if (days.isEmpty) return [];
@@ -297,24 +364,29 @@ class _ReportPageState extends State<ReportPage> {
     final maxApp = top.isEmpty ? 1 : (top.first['min'] is int ? top.first['min'] as int : 1).clamp(1, 100000);
     String hm(int m) => m >= 60 ? '${m ~/ 60}小时${m % 60}分' : '$m分钟';
     return [
-      const H2('屏幕使用时间'),
-      Box(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('今天 ${hm(today['total'] is int ? today['total'] as int : 0)}，拿起手机 ${today['pickups'] ?? 0} 次',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          ...top.map((a) => BarRow(
-              label: '${a['label']}'.length > 5 ? '${'${a['label']}'.substring(0, 5)}…' : '${a['label']}',
-              ratio: (a['min'] is int ? a['min'] as int : 0) / maxApp,
-              value: '${a['min']}分',
-              color: dietOf('${a['cat']}') == 'junk' ? kAccent : kNeutral)),
-          const SizedBox(height: 10),
-          const Text('近7天', style: TextStyle(fontWeight: FontWeight.w700)),
-          ...days.map((d) => BarRow(
-              label: mdCn('${d['date']}'),
-              ratio: (d['total'] is int ? d['total'] as int : 0) / maxDay,
-              value: hm(d['total'] is int ? d['total'] as int : 0))),
-        ]),
+      const SectionLabel('屏幕使用时间'),
+      Glass(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '今天 ${hm(today['total'] is int ? today['total'] as int : 0)}${Guard.win ? '' : '，拿起手机 ${today['pickups'] ?? 0} 次'}',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            ...top.map(
+              (a) => BarRow(
+                label: '${a['label']}'.length > 5 ? '${'${a['label']}'.substring(0, 5)}…' : '${a['label']}',
+                ratio: (a['min'] is int ? a['min'] as int : 0) / maxApp,
+                value: '${a['min']}分',
+                color: dietOf('${a['cat']}') == 'junk' ? kAccent : kNeutral,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text('近7天', style: TextStyle(fontWeight: FontWeight.w700)),
+            ...days.map((d) => BarRow(label: mdCn('${d['date']}'), ratio: (d['total'] is int ? d['total'] as int : 0) / maxDay, value: hm(d['total'] is int ? d['total'] as int : 0))),
+          ],
+        ),
       ),
     ];
   }
@@ -332,16 +404,19 @@ class _ReportPageState extends State<ReportPage> {
     }
     final topDoing = doing.entries.toList()..sort((a, b) => b.value - a.value);
     return [
-      const H2('本地大脑这周'),
-      Box(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('看了 ${log.length} 次${n('lock') > 0 ? '，看到色情内容 ${n('lock')} 次' : ''}'),
-          if (topDoing.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            const Text('它最常看到你在：', style: TextStyle(fontWeight: FontWeight.w700)),
-            ...topDoing.take(5).map((e) => Muted('· ${e.key}（${e.value} 次）')),
+      const SectionLabel('本地大脑这周'),
+      Glass(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('看了 ${log.length} 次${n('lock') > 0 ? '，看到色情内容 ${n('lock')} 次' : ''}'),
+            if (topDoing.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              const Text('它最常看到你在：', style: TextStyle(fontWeight: FontWeight.w700)),
+              ...topDoing.take(5).map((e) => Muted('· ${e.key}（${e.value} 次）')),
+            ],
           ],
-        ]),
+        ),
       ),
     ];
   }
@@ -350,14 +425,17 @@ class _ReportPageState extends State<ReportPage> {
   List<Widget> _practice() {
     final w = widget.store.weekStats();
     return [
-      const H2('这周的练习'),
-      Box(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('专注 ${w['focusCount']} 次，一共 ${w['focusMin']} 分钟（完整做完 ${w['focusDone']} 次）'),
-          Text('见面 ${w['meetCount']} 次，一共 ${w['meetMin']} 分钟；主动联系别人 ${w['talkCount']} 次'),
-          Text('留白 ${w['blankMin']} 分钟，阅读 ${w['readMin']} 分钟'),
-          Text('习惯完成率 ${w['habitRate']}%，小挑战做到 ${w['challengeDone']} 次，复盘 ${w['reviewDays']} 天'),
-        ]),
+      const SectionLabel('这周的练习'),
+      Glass(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('专注 ${w['focusCount']} 次，一共 ${w['focusMin']} 分钟（完整做完 ${w['focusDone']} 次）'),
+            Text('见面 ${w['meetCount']} 次，一共 ${w['meetMin']} 分钟；主动联系别人 ${w['talkCount']} 次'),
+            Text('留白 ${w['blankMin']} 分钟，阅读 ${w['readMin']} 分钟'),
+            Text('习惯完成率 ${w['habitRate']}%，小挑战做到 ${w['challengeDone']} 次，复盘 ${w['reviewDays']} 天'),
+          ],
+        ),
       ),
     ];
   }
@@ -368,26 +446,38 @@ class _ReportPageState extends State<ReportPage> {
         ? const SizedBox()
         : Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              ...xs.map((x) => Text('· $x')),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ...xs.map((x) => Text('· $x')),
+              ],
+            ),
           );
     return Padding(
       padding: const EdgeInsets.only(top: 14),
-      child: Box(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${r.score}', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, color: kAccent, height: 1)),
-            const SizedBox(width: 8),
-            Expanded(child: Muted('${d.month}月${d.day}日生成')),
-          ]),
-          const SizedBox(height: 6),
-          Text(r.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          list('做得好的', r.good),
-          list('可以改的', r.bad),
-          list('下周试试', r.advice),
-        ]),
+      child: Glass(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${r.score}',
+                  style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, color: kAccent, height: 1),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Muted('${d.month}月${d.day}日生成')),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(r.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            list('做得好的', r.good),
+            list('可以改的', r.bad),
+            list('下周试试', r.advice),
+          ],
+        ),
       ),
     );
   }

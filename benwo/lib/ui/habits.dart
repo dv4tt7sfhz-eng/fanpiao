@@ -70,15 +70,12 @@ class HabitsPage extends StatelessWidget {
       builder: (context, _) {
         final t = todayStr();
         final list = store.habits.where((h) => !h.archived).toList();
-        return Scaffold(
-          appBar: AppBar(title: const Text('习惯')),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HabitEditPage(store: store))),
-            icon: const Icon(Icons.add),
-            label: const Text('新习惯'),
-          ),
-          body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 100), children: [
-            const Box(
+        return ScenePage(
+          scene: 'habit',
+          title: '习惯',
+          bottom: PrimaryButton('新习惯', icon: Icons.add, onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HabitEditPage(store: store)))),
+          children: [
+            const Glass(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('养成习惯的 4 个窍门', style: TextStyle(fontWeight: FontWeight.w700)),
                 SizedBox(height: 6),
@@ -97,9 +94,9 @@ class HabitsPage extends StatelessWidget {
               ),
               const SectionLabel('全部', top: 18),
             ],
-            if (list.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('还没有习惯。点右下角添加一个。'))),
+            if (list.isEmpty) const Glass(child: Center(child: Muted('还没有习惯。点下面添加一个。'))),
             ...list.map((h) => _card(context, h, t)),
-          ]),
+          ],
         );
       },
     );
@@ -109,7 +106,7 @@ class HabitsPage extends StatelessWidget {
     final total = h.done.length;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Box(
+      child: Glass(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(h.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
@@ -189,19 +186,20 @@ class _HabitEditPageState extends State<HabitEditPage> {
   @override
   Widget build(BuildContext context) {
     const dn = ['一', '二', '三', '四', '五', '六', '日'];
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.habit == null ? '新习惯' : '修改习惯'), actions: [
+    return ScenePage(
+      scene: 'habit',
+      title: widget.habit == null ? '新习惯' : '修改习惯',
+      hero: 0.26,
+      actions: [
         if (widget.habit != null)
-          IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: '删除',
-              onPressed: () async {
-                widget.store.habits.removeWhere((x) => x.id == widget.habit!.id);
-                await widget.store.save();
-                if (context.mounted) Navigator.of(context).pop();
-              }),
-      ]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+          RoundGlass(Icons.delete_outline, tip: '删除', onTap: () async {
+            widget.store.habits.removeWhere((x) => x.id == widget.habit!.id);
+            await widget.store.save();
+            if (context.mounted) Navigator.of(context).pop();
+          }),
+      ],
+      bottom: PrimaryButton('保存', onPressed: _save),
+      children: [
         if (widget.habit == null) ...[
           const Muted('可以直接点一个例子，再改成你自己的：'),
           const SizedBox(height: 8),
@@ -226,7 +224,7 @@ class _HabitEditPageState extends State<HabitEditPage> {
         const SizedBox(height: 12),
         TextField(controller: tiny, decoration: const InputDecoration(labelText: '最小版本', hintText: '比如：背 1 个单词')),
         const Padding(padding: EdgeInsets.only(top: 4), child: Muted('状态很差的时候，做最小版本也算完成。保住「每天都做」比做多少更重要。')),
-        const H2('哪几天做'),
+        const SectionLabel('哪几天做'),
         Wrap(
             spacing: 6,
             children: List.generate(
@@ -235,19 +233,15 @@ class _HabitEditPageState extends State<HabitEditPage> {
                     label: Text('周${dn[i]}'),
                     selected: days.contains(i + 1),
                     onSelected: (v) => setState(() => v ? days.add(i + 1) : (days.length > 1 ? days.remove(i + 1) : null))))),
-        const H2('提醒时间（可以不设）'),
+        const SectionLabel('提醒时间（可以不设）'),
         Row(children: [
-          OutlinedButton(
-              onPressed: () async {
-                final r = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 8, minute: 0));
-                if (r != null) setState(() => time = '${pad2(r.hour)}:${pad2(r.minute)}');
-              },
-              child: Text(time.isEmpty ? '设置提醒' : '每天 $time 提醒')),
+          GlassButton(time.isEmpty ? '设置提醒' : '每天 $time 提醒', expand: false, height: 44, onPressed: () async {
+            final r = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 8, minute: 0));
+            if (r != null) setState(() => time = '${pad2(r.hour)}:${pad2(r.minute)}');
+          }),
           if (time.isNotEmpty) TextButton(onPressed: () => setState(() => time = ''), child: const Text('不提醒')),
         ]),
-        const SizedBox(height: 20),
-        FilledButton(onPressed: _save, child: const Text('保存')),
-      ]),
+      ],
     );
   }
 }

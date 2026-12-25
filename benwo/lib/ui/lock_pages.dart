@@ -97,25 +97,13 @@ class _FocusPageState extends State<FocusPage> {
     if (widget.store.session != null) return SessionPage(store: widget.store);
     final c = Bw.of(context);
     final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
-    return Scaffold(
-      appBar: AppBar(title: const Text('专注')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
-        Center(
-          child: FocusRing(
-            progress: 0,
-            size: 250,
-            center: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('$total', style: Tx.number(60, color: c.ink)),
-              Text(rounds > 1 ? '分钟 · $rounds 轮' : '分钟', style: Tx.footnote.copyWith(color: c.ink2)),
-            ]),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text('一次只做一件事。大脑在任务之间切换时，每切一次都要花时间重新进入状态；关掉干扰，专注一段时间，效率最高。',
-              textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink2)),
-        ),
-        const SectionLabel('这次要做什么', top: 22),
+    return ScenePage(
+      scene: 'focus',
+      title: '专注 $total 分钟',
+      line: rounds > 1 ? '$rounds 轮，每轮 25 分钟，中间休息 5 分钟' : '一次只做一件事',
+      bottom: PrimaryButton(rounds > 1 ? '开始专注（番茄钟 $rounds 轮）' : '开始专注 $minutes 分钟', onPressed: _start),
+      children: [
+        const SectionLabel('这次要做什么', top: 4),
         TextField(controller: title, decoration: const InputDecoration(hintText: '比如：背 30 个单词')),
         const SectionLabel('专注多久'),
         Glass(
@@ -127,6 +115,7 @@ class _FocusPageState extends State<FocusPage> {
                     .map((m) => ChoiceChip(
                         label: Text('$m 分钟'),
                         selected: rounds == 0 && minutes == m,
+                        showCheckmark: false,
                         onSelected: (_) => setState(() {
                               minutes = m;
                               rounds = 0;
@@ -142,10 +131,10 @@ class _FocusPageState extends State<FocusPage> {
                 runSpacing: 8,
                 children: [2, 3, 4]
                     .map((n) => ChoiceChip(
-                        label: Text('$n 轮（${n * 25 + (n - 1) * 5} 分钟）'), selected: rounds == n, onSelected: (v) => setState(() => rounds = v ? n : 0)))
+                        label: Text('$n 轮（${n * 25 + (n - 1) * 5} 分钟）'), selected: rounds == n, showCheckmark: false, onSelected: (v) => setState(() => rounds = v ? n : 0)))
                     .toList()),
             const SizedBox(height: 8),
-            Text('休息的 5 分钟里不锁手机，到点会提醒你回来。大脑专注一段时间后，短暂休息能恢复注意力。', style: Tx.footnote.copyWith(color: c.ink2)),
+            Text('休息的 5 分钟里不锁，到点会提醒你回来。大脑专注一段时间后，短暂休息能恢复注意力。', style: Tx.footnote.copyWith(color: c.ink2)),
           ]),
         ),
         if (Guard.android) ...[
@@ -174,9 +163,7 @@ class _FocusPageState extends State<FocusPage> {
             onChanged: (v) => setState(() => strict = v),
           ),
         ),
-        const SizedBox(height: 18),
-        PrimaryButton(rounds > 1 ? '开始专注（番茄钟 $rounds 轮）' : '开始专注 $minutes 分钟', icon: Icons.play_arrow_rounded, onPressed: _start),
-      ]),
+      ],
     );
   }
 }
@@ -237,17 +224,12 @@ class _MeetPageState extends State<MeetPage> {
     final s = widget.store;
     final week = s.weekStats();
     final c = Bw.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('见面模式')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
-        const Padding(padding: EdgeInsets.symmetric(vertical: 22), child: Icon(CupertinoIcons.person_2, size: 64, color: kAccent)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Text('和朋友、家人见面时打开它：手机会先锁住，只留下付款、地图、相机。面对面能看到表情、听到语气，这是文字和视频给不了的；常和人见面，也是保护大脑、对抗孤独和焦虑最有效的方法之一。',
-              textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink2)),
-        ),
-        const SizedBox(height: 10),
-        Center(child: Pill('这周见面 ${week['meetCount']} 次 · 一共 ${week['meetMin']} 分钟', color: kAccent, filled: true)),
+    return ScenePage(
+      scene: 'meet',
+      title: '见面模式',
+      line: '这周见面 ${week['meetCount']} 次，一共 ${week['meetMin']} 分钟',
+      bottom: PrimaryButton('开始见面', onPressed: _start),
+      children: [
         const SectionLabel('和谁见面'),
         TextField(controller: who, decoration: const InputDecoration(hintText: '名字（可以不写）')),
         if (s.people.isNotEmpty) ...[
@@ -260,7 +242,7 @@ class _MeetPageState extends State<MeetPage> {
             runSpacing: 8,
             children: [30, 60, 90, 120, 180]
                 .map((m) => ChoiceChip(
-                    label: Text(m < 60 ? '$m 分钟' : '${m / 60 == (m ~/ 60) ? m ~/ 60 : m / 60} 小时'), selected: minutes == m, onSelected: (_) => setState(() => minutes = m)))
+                    label: Text(m < 60 ? '$m 分钟' : '${m / 60 == (m ~/ 60) ? m ~/ 60 : m / 60} 小时'), selected: minutes == m, showCheckmark: false, onSelected: (_) => setState(() => minutes = m)))
                 .toList()),
         if (Guard.android) ...[
           const SectionLabel('见面时还能用的 App'),
@@ -272,11 +254,9 @@ class _MeetPageState extends State<MeetPage> {
             ),
           ]),
         ],
-        const SizedBox(height: 20),
-        PrimaryButton('开始见面', icon: Icons.play_arrow_rounded, onPressed: _start),
-        const SizedBox(height: 10),
-        Text('小技巧：把手机扣在桌上或放进包里；多问对方的事，认真听完再说。', textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink3)),
-      ]),
+        const SizedBox(height: 22),
+        Text(Guard.win ? '刷的软件和网站先锁住。合上电脑，多问对方的事，认真听完再说。' : '手机会先锁住，只留下付款、地图、相机。把它扣在桌上或放进包里，多问对方的事，认真听完再说。', style: Tx.footnote.copyWith(color: c.ink2)),
+      ],
     );
   }
 }
@@ -296,6 +276,7 @@ class _SessionPageState extends State<SessionPage> {
   int feel = 4;
   bool taskDone = true;
   final note = TextEditingController();
+  final light = SceneControl();
 
   @override
   void initState() {
@@ -321,6 +302,7 @@ class _SessionPageState extends State<SessionPage> {
   @override
   void dispose() {
     timer?.cancel();
+    light.dispose();
     super.dispose();
   }
 
@@ -404,7 +386,7 @@ class _SessionPageState extends State<SessionPage> {
   Widget build(BuildContext context) {
     final s = widget.store.session;
     if (s == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: Text('已经结束了')));
+      return const ScenePage(scene: 'focus', title: '已经结束了', children: []);
     }
     final meet = s.kind == 'meet';
     final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -415,77 +397,84 @@ class _SessionPageState extends State<SessionPage> {
     final hh = left ~/ 3600, mm = (left % 3600) ~/ 60, ss = left % 60;
     final clock = hh > 0 ? '$hh:${pad2(mm)}:${pad2(ss)}' : '${pad2(mm)}:${pad2(ss)}';
     final resting = ph?.resting == true && !over;
-    return Scaffold(
-      appBar: AppBar(title: Text(meet ? '见面中' : (resting ? '休息中' : '专注中'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        if (meet) Text(s.title.isEmpty ? '把手机放一边，看着对方说话。' : '正在和 ${s.title} 见面', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-        if (!meet && s.title.isNotEmpty) Text(s.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-        if (ph != null && !over)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text('番茄钟 第 ${ph.round}/${s.rounds} 轮 · ${resting ? '休息 ${s.rest} 分钟' : '专注 ${s.work} 分钟'}',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          ),
-        Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: FocusRing(
-              size: 280,
-              color: resting ? kGood : kAccent,
-              progress: over ? 1 : _progress(s, nowMs, ph),
-              center: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(over ? '时间到' : clock, style: Tx.number(over ? 40 : 52, color: resting ? kGood : Bw.of(context).ink)),
-                if (!over) Text(resting ? '休息' : (meet ? '见面' : '专注'), style: Tx.footnote.copyWith(color: Bw.of(context).ink2)),
-              ]),
-            ),
-          ),
-        ),
-        if (resting) ...[
-          const Muted('休息时间，手机没有锁。起来走一走、喝口水、看看远处。短视频不算休息。到点会提醒你回来。'),
-          const SizedBox(height: 12),
-          const LockTipCard(rule: 'studyBreak'),
-          const SizedBox(height: 24),
-          TextButton(onPressed: () => _endEarly(s), child: const Text('不做了，结束这次专注')),
-        ],
-        if (!over && !resting) ...[
-          Muted(meet ? '手机已经锁住了，只留下你允许的 App。' : '别的 App 已经锁住了。想看手机的时候，先深呼吸一次，回到这件事上。'),
-          const SizedBox(height: 12),
-          LockTipCard(rule: meet ? 'meet' : 'session'),
-          if (!meet && Guard.android) ...[
-            const H2('背景声'),
-            Wrap(
-                spacing: 8,
-                children: const {'off': '安静', 'white': '白噪音', 'pink': '雨声', 'brown': '海浪'}
-                    .entries
-                    .map((e) => ChoiceChip(label: Text(e.value), selected: noise == e.key, onSelected: (_) => _noise(e.key)))
-                    .toList()),
-            const SizedBox(height: 4),
-            const Muted('有的人听着更专心，有的人反而分心，研究结论不一。试一次，觉得有用再用。音量用手机的音量键调。'),
-          ],
-          if (apps.isNotEmpty) ...[
-            const H2('现在可以用'),
-            Wrap(spacing: 8, runSpacing: 8, children: apps.map((a) => OutlinedButton(onPressed: () => Guard.launch(a.pkg), child: Text(a.label))).toList()),
-          ],
-          const SizedBox(height: 24),
-          TextButton(onPressed: () => _endEarly(s), child: Text(s.strict ? '紧急情况，提前结束' : '提前结束')),
-        ],
-        if (over) ...[
+    final c = Bw.of(context);
+    final scene = meet ? 'meet' : 'focus';
+    if (over) {
+      return ScenePage(
+        scene: scene,
+        title: '时间到',
+        line: s.title.isEmpty ? null : s.title,
+        bottom: PrimaryButton('记下来', onPressed: () => _finish(s)),
+        children: [
           if (!meet && s.taskId.isNotEmpty)
-            CheckboxListTile(contentPadding: EdgeInsets.zero, value: taskDone, onChanged: (v) => setState(() => taskDone = v == true), title: const Text('这个任务做完了')),
+            Glass(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: CheckboxListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14), value: taskDone, onChanged: (v) => setState(() => taskDone = v == true), title: const Text('这个任务做完了')),
+            ),
           if (meet) ...[
-            const H2('聊得怎么样'),
+            const SectionLabel('聊得怎么样', top: 4),
             Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [1, 2, 3, 4, 5]
-                    .map((v) => ChoiceChip(label: Text(const ['', '不太好', '一般', '还行', '挺好', '特别好'][v]), selected: feel == v, onSelected: (_) => setState(() => feel = v)))
+                    .map((v) => ChoiceChip(label: Text(const ['', '不太好', '一般', '还行', '挺好', '特别好'][v]), selected: feel == v, showCheckmark: false, onSelected: (_) => setState(() => feel = v)))
                     .toList()),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(controller: note, maxLines: 2, decoration: InputDecoration(labelText: meet ? '记一句今天聊了什么（可以不写）' : '记一句收获（可以不写）')),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: () => _finish(s), child: const Text('记下来')),
         ],
+      );
+    }
+    final title = meet ? '见面中' : (resting ? '休息中' : '专注中');
+    // 休息时灯塔暗下来，专注时亮着
+    light.set(glow: resting ? 0.35 : 1);
+    return StagePage(
+      scene: scene,
+      title: title,
+      control: light,
+      anchor: 0.72,
+      center: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (meet || s.title.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(meet ? (s.title.isEmpty ? '把手机放一边，看着对方说话。' : '正在和 ${s.title} 见面') : s.title, textAlign: TextAlign.center, style: Tx.headline.copyWith(color: c.ink, shadows: kOnScene)),
+          ),
+        FittedBox(child: Text(clock, style: Tx.number(92, color: c.ink, weight: FontWeight.w200).copyWith(shadows: kOnScene))),
+        const SizedBox(height: 16),
+        SizedBox(width: 280, child: ThinLine(_progress(s, nowMs, ph))),
+        if (ph != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('番茄钟 第 ${ph.round}/${s.rounds} 轮 · ${resting ? '休息 ${s.rest} 分钟' : '专注 ${s.work} 分钟'}', style: Tx.callout.copyWith(color: c.ink2)),
+          ),
       ]),
+      children: [
+        Text(
+            resting
+                ? (Guard.win ? '休息时间，没有锁。起来走一走、喝口水、看看远处。' : '休息时间，手机没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。')
+                : (meet ? '${Guard.dev}已经锁住了，只留下你允许的 App。' : (Guard.win ? '刷的软件和网站已经锁住了。想点开的时候，先深呼吸一次，回到这件事上。' : '别的 App 已经锁住了。想看手机的时候，先深呼吸一次，回到这件事上。')),
+            textAlign: TextAlign.center,
+            style: Tx.callout.copyWith(color: c.ink2)),
+        if (!resting && !meet && Guard.sound) ...[
+          const SizedBox(height: 22),
+          Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: const {'off': '安静', 'white': '白噪音', 'pink': '雨声', 'brown': '海浪'}
+                  .entries
+                  .map((e) => ChoiceChip(label: Text(e.value), selected: noise == e.key, showCheckmark: false, onSelected: (_) => _noise(e.key)))
+                  .toList()),
+        ],
+        if (!resting && apps.isNotEmpty) ...[
+          const SectionLabel('现在可以用'),
+          Wrap(spacing: 8, runSpacing: 8, children: apps.map((a) => GlassButton(a.label, expand: false, height: 42, onPressed: () => Guard.launch(a.pkg))).toList()),
+        ],
+        const SizedBox(height: 22),
+        LockTipCard(rule: resting ? 'studyBreak' : (meet ? 'meet' : 'session')),
+        const SizedBox(height: 14),
+        Center(child: TextButton(onPressed: () => _endEarly(s), child: Text(resting ? '不做了，结束这次专注' : (s.strict ? '紧急情况，提前结束' : '提前结束')))),
+      ],
     );
   }
 }
@@ -507,18 +496,18 @@ class _SchedulesPageState extends State<SchedulesPage> {
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
-    return Scaffold(
-      appBar: AppBar(title: const Text('定时锁机')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        const Muted('到了设定的时间，手机自动锁住，只留下你允许的 App 和电话、短信、闹钟。最常用的是「睡觉」：睡前 1 小时不碰手机，睡得更好，第二天注意力也更好。'),
-        if (!Guard.android) const Padding(padding: EdgeInsets.only(top: 10), child: Muted('iPhone 暂时不支持定时锁机。')),
-        const SizedBox(height: 12),
-        ...s.schedules.map((x) => Card(
-              elevation: 0,
-              color: cardColor(context),
-              child: ListTile(
-                title: Text(x.name),
-                subtitle: Muted('${x.daysText()} ${x.start}~${x.end}${x.strict ? ' · 严格' : ''}'),
+    return ScenePage(
+      scene: 'guard',
+      title: '定时锁机',
+      line: Guard.win ? '到时间，刷的软件和网站自动锁住' : '到时间自动锁住，只留下你允许的 App',
+      children: [
+        if (!Guard.android && !Guard.win) const Padding(padding: EdgeInsets.only(bottom: 12), child: Muted('iPhone 暂时不支持定时锁机。')),
+        if (s.schedules.isNotEmpty)
+          GroupList(children: [
+            for (final x in s.schedules)
+              GroupRow(
+                title: x.name,
+                subtitle: '${x.daysText()} ${x.start}~${x.end}${x.strict ? ' · 严格' : ''}',
                 trailing: Switch(
                     value: x.on,
                     onChanged: (v) async {
@@ -528,7 +517,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
                     }),
                 onTap: () => _edit(x),
               ),
-            )),
+          ]),
         const H2('添加'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton(onPressed: () => _edit(LockSchedule(name: '睡觉', start: '23:00', end: '07:00'), isNew: true), child: const Text('睡觉 23:00~07:00')),
@@ -537,7 +526,9 @@ class _SchedulesPageState extends State<SchedulesPage> {
           OutlinedButton(onPressed: () => _edit(LockSchedule(name: '晚自习', start: '19:00', end: '21:00', days: [1, 2, 3, 4, 5]), isNew: true), child: const Text('晚自习')),
           OutlinedButton(onPressed: () => _edit(LockSchedule(name: '我的锁机时间', start: '14:00', end: '16:00'), isNew: true), child: const Text('自定义')),
         ]),
-      ]),
+        const SizedBox(height: 20),
+        const Muted('最常用的是「睡觉」：睡前 1 小时不碰手机，睡得更好，第二天注意力也更好。'),
+      ],
     );
   }
 }
@@ -595,19 +586,20 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
   @override
   Widget build(BuildContext context) {
     const dn = ['一', '二', '三', '四', '五', '六', '日'];
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.isNew ? '添加定时锁机' : '修改定时锁机'), actions: [
+    return ScenePage(
+      scene: 'guard',
+      hero: 0.26,
+      title: widget.isNew ? '添加定时锁机' : '修改定时锁机',
+      bottom: PrimaryButton('保存', onPressed: _save),
+      actions: [
         if (!widget.isNew)
-          IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: '删除',
-              onPressed: () async {
-                widget.store.schedules.removeWhere((x) => x.id == widget.item.id);
-                await widget.store.save();
-                if (context.mounted) Navigator.of(context).pop();
-              }),
-      ]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+          RoundGlass(CupertinoIcons.trash, tip: '删除', onTap: () async {
+            widget.store.schedules.removeWhere((x) => x.id == widget.item.id);
+            await widget.store.save();
+            if (context.mounted) Navigator.of(context).pop();
+          }),
+      ],
+      children: [
         TextField(controller: name, decoration: const InputDecoration(labelText: '名字')),
         const H2('时间'),
         Row(children: [
@@ -619,6 +611,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
         const H2('哪几天'),
         Wrap(
             spacing: 6,
+            runSpacing: 6,
             children: List.generate(
                 7,
                 (i) => FilterChip(
@@ -645,9 +638,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
           value: strict,
           onChanged: (v) => setState(() => strict = v),
         ),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: _save, child: const Text('保存')),
-      ]),
+      ],
     );
   }
 }

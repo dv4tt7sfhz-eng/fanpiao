@@ -21,17 +21,17 @@ void main() {
   vec2 halfSize = u_glass * 0.5;
   vec2 p = frag - u_origin - halfSize;
   float d = sdRoundRect(p, halfSize, u_radius);
-  if (d > 0.0) { fragColor = texture(u_texture, frag / u_size); return; }
+  float inside = step(d, 0.0);   // 玻璃外面原样
   float band = max(u_radius, 1.0);
   float edge = 1.0 - smoothstep(0.0, band, -d);   // 0 = 中间，1 = 边缘
   // 圆角矩形的「法线」方向：沿着最近的边往外
   vec2 q = abs(p) - halfSize + u_radius;
   vec2 n = q.x > 0.0 && q.y > 0.0 ? normalize(q) * sign(p) : (q.x > q.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y)));
-  vec2 off = -n * edge * edge * u_bend;
+  vec2 off = -n * edge * edge * u_bend * inside;
   float r = texture(u_texture, (frag + off * 1.08) / u_size).r;
   vec4 g = texture(u_texture, (frag + off) / u_size);
   float b = texture(u_texture, (frag + off * 0.92) / u_size).b;
   vec3 c = vec3(r, g.g, b);
-  c += vec3(0.22) * pow(edge, 4.0);                // 边缘一圈亮
+  c += vec3(0.22) * pow(edge, 4.0) * inside;                // 边缘一圈亮
   fragColor = vec4(c, 1.0);
 }

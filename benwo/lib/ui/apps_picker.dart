@@ -45,24 +45,28 @@ class _AppsPickerPageState extends State<AppsPickerPage> {
         final sx = sel.contains(x.pkg) ? 0 : 1, sy = sel.contains(y.pkg) ? 0 : 1;
         return sx != sy ? sx - sy : x.label.compareTo(y.label);
       });
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title), actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(sel.toList()), child: Text('好了（${sel.length}）')),
-      ]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 40), children: [
-        if (widget.hint.isNotEmpty) Muted(widget.hint),
-        const SizedBox(height: 10),
+    return ScenePage(
+      scene: 'guard',
+      title: widget.title,
+      line: widget.hint.length <= 24 ? widget.hint : null,
+      bottom: PrimaryButton('好了（${sel.length}）', onPressed: () => Navigator.of(context).pop(sel.toList())),
+      children: [
+        if (widget.hint.length > 24) ...[Muted(widget.hint), const SizedBox(height: 10)],
         TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: const InputDecoration(hintText: '搜索 App', prefixIcon: Icon(Icons.search))),
-        const SizedBox(height: 8),
+        const SizedBox(height: R.gap),
         if (loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
-        ...list.map((a) => CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: sel.contains(a.pkg),
-              onChanged: (v) => setState(() => v == true ? sel.add(a.pkg) : sel.remove(a.pkg)),
-              title: Text(a.label),
-              subtitle: Muted(categoryNames[a.category] ?? '其他'),
-            )),
-      ]),
+        if (list.isNotEmpty)
+          GroupList(children: [
+            for (final a in list)
+              CheckboxListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                value: sel.contains(a.pkg),
+                onChanged: (v) => setState(() => v == true ? sel.add(a.pkg) : sel.remove(a.pkg)),
+                title: Text(a.label),
+                subtitle: Muted(categoryNames[a.category] ?? '其他'),
+              ),
+          ]),
+      ],
     );
   }
 }

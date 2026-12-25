@@ -7,6 +7,7 @@ import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
+import '../win/watch.dart';
 import 'common.dart';
 import 'growth.dart';
 import 'guard_page.dart';
@@ -39,13 +40,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.store.addListener(_changed);
-    if (Guard.ios) {
-      Guard.onRefresh(() {
-        nowKey.currentState?.refresh();
-        mineKey.currentState?.refresh();
-      });
+    if (Guard.ios) Guard.onRefresh(_refresh);
+    if (Guard.win) {
+      Win.me.onChange = _refresh;
+      Win.me.onRoute = (_) => _onResume();
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  void _refresh() {
+    nowKey.currentState?.refresh();
+    mineKey.currentState?.refresh();
   }
 
   @override

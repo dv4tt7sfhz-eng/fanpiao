@@ -1,0 +1,74 @@
+# 本我 Windows 版：测试 → 编译 → 做安装包 → 在真的 Windows 桌面上打开、触发换路页、截图
+name: 本我 Windows 版
+on:
+  push:
+    branches: [benwo-ui]
+    paths: ['benwo/**', '.github/workflows/benwo-win.yml']
+  workflow_dispatch:
+concurrency:
+  group: benwo-win-${{ github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  win:
+    if: ${{ !contains(github.event.head_commit.message, '[ios only]') }}
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - name: 编译
+        working-directory: benwo
+        run: |
+          flutter pub get
+          flutter build windows --release 2>&1 | Tee-Object ../win-build.log | Select-Object -Last 60
+          if ($LASTEXITCODE -ne 0) { Select-String -Path ../win-build.log -Pattern "error|warning C" | Select-Object -First 60; exit 1 }
+      - name: 带上运行库，做安装包
+        working-directory: benwo
+        run: |
+          $rel = "build/windows/x64/runner/Release"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" -Directory | Where-Object { $_.Name -notmatch 'debug' } | Sort-Object FullName | Select-Object -Last 1
+          foreach ($d in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') { Copy-Item "$($crt.FullName)\$d" $rel }
+          Get-ChildItem $rel | Format-Table Name, Length
+          $v = (Select-String -Path pubspec.yaml -Pattern '^version: ([\d.]+)').Matches[0].Groups[1].Value
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $p = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe","$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $p) { choco install innosetup -y --no-progress | Select-Object -Last 3; $p = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe","$env:ProgramFiles\Inno Setup*\ISCC.exe" | Select-Object -First 1 }
+            $iscc = $p.FullName
+          } else { $iscc = 'iscc' }
+          & $iscc "/DVer=$v" tool/win/benwo.iss | Select-Object -Last 8
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Compress-Archive -Path "$rel/*" -DestinationPath "../benwo-win-$v.zip"
+          Get-ChildItem .., ../out-win -Filter benwo-win* | Format-Table FullName, Length
+      - name: 在桌面上真的跑一遍，截图
+        working-directory: benwo
+        timeout-minutes: 12
+        run: pwsh tool/win/shots.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benwo-win-shots
+          path: benwo/shots-win
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benwo-win
+          path: |
+            benwo-win-*.zip
+            out-win/*.exe
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: win-build-log
+          path: win-build.log

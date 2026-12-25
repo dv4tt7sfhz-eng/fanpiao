@@ -265,7 +265,7 @@ class _ScenePainter extends CustomPainter {
   final Color ink;
   _ScenePainter(this.s, this.ink) : super(repaint: s.frame);
 
-  static const _heroFade = {SceneFit.hero: [0.42, 0.97, 1.0, 1.0], SceneFit.card: [0.30, 1.08, 1.0, 1.0], SceneFit.side: [0.60, 1.05, 1.0, 1.0]};
+  static const _heroFade = {SceneFit.hero: [0.42, 0.97, 1.0, 1.0], SceneFit.card: [0.30, 1.08, 1.0, 1.0], SceneFit.side: [0.60, 1.05, 1.0, 0.74]};
 
   @override
   void paint(Canvas canvas, Size size) {

@@ -20,6 +20,17 @@ import 'package:benwo/ui/guard_page.dart';
 import 'package:benwo/ui/lock_pages.dart';
 import 'package:benwo/ui/plan.dart';
 import 'package:benwo/ui/report.dart';
+import 'package:benwo/ui/apps_picker.dart';
+import 'package:benwo/ui/bigfive_page.dart';
+import 'package:benwo/ui/brain_page.dart';
+import 'package:benwo/ui/goal_form.dart';
+import 'package:benwo/ui/growth.dart';
+import 'package:benwo/ui/habits.dart';
+import 'package:benwo/ui/library.dart';
+import 'package:benwo/ui/people.dart';
+import 'package:benwo/ui/review.dart';
+import 'package:benwo/ui/selftest.dart';
+import 'package:benwo/ui/settings.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader, MethodCall;
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +99,7 @@ void main() {
   setUpAll(() async {
     if (skip) return;
     RuleBook.use(File('assets/rulebook.json').readAsStringSync());
+    Tips.use(File('assets/tips.json').readAsStringSync());
     final sc = ['$_fonts/NotoSansSC-Regular.otf', '$_fonts/NotoSansSC-Bold.otf'];
     for (final fam in ['Roboto', 'NotoSansSC', '.SF Pro Text', '.SF UI Text', '.SF Pro Display', 'FlutterTest']) {
       await _loadFont(fam, sc);
@@ -136,6 +148,27 @@ void main() {
       '14_plan': (() => PlanPage(store: s), roadsFixture(), const []),
       if (_ios) '15_report': (() => ReportPage(store: s), roadsFixture(), const []),
       if (_ios) '16_now_shareoff': (() => HomeShell(store: day()), roadsFixture()..['share'] = {'on': false, 'last': '', 'minutes': 0, 'flips': 0, 'text': '', 'endedBy': '', 'ever': false}, const []),
+      '20_wait': (() => FrictionPage(store: s), roadsFixture(), const []),
+      '21_selftest': (() => const SelfTestPage(), roadsFixture(), const []),
+      '22_picker': (() => const AppsPickerPage(title: '专注时还能用的 App', selected: ['com.tencent.mm'], hint: '只选学习真正要用的。'), roadsFixture(), const []),
+      '23_brain': (() => BrainPage(store: s), roadsFixture(), const []),
+      '24_ai': (() => AiSettingsPage(store: s), roadsFixture(), const []),
+      '25_backup': (() => BackupPage(store: s), roadsFixture(), const []),
+      '26_privacy': (() => const PrivacyPage(), roadsFixture(), const []),
+      '27_library': (() => const LibraryPage(), roadsFixture(), const []),
+      '28_ruletips': (() => RuleTipsPage(rule: RuleBook.byId('open')!), roadsFixture(), const []),
+      '29_habits': (() => HabitsPage(store: s), roadsFixture(), const []),
+      '30_habit_edit': (() => HabitEditPage(store: s), roadsFixture(), const []),
+      '31_growth': (() => GrowthPage(store: s), roadsFixture(), const []),
+      '32_bf_intro': (() => BigFiveTestPage(store: s), roadsFixture(), const []),
+      '33_bf_q': (() => BigFiveTestPage(store: s), roadsFixture(), const ['开始']),
+      '34_bf_result': (() => BigFiveResultPage(store: s), roadsFixture(), const []),
+      '35_people': (() => PeoplePage(store: s), roadsFixture(), const []),
+      '36_goal_new': (() => GoalFormPage(store: s), roadsFixture(), const []),
+      '37_routine': (() => GoalFormPage(store: s, profileOnly: true), roadsFixture(), const []),
+      '38_report': (() => ReportPage(store: s), roadsFixture(), const []),
+      '39_review': (() => DayReviewPage(store: s), roadsFixture(), const []),
+      '40_goal_review': (() => GoalReviewPage(store: s, goal: s.goals.first), roadsFixture(), const []),
     };
     SceneClock.fixed = double.parse(_env['SHOTS_T'] ?? '14');
     final only = _env['SHOTS_ONLY']?.split(',');

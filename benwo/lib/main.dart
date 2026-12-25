@@ -4,16 +4,31 @@ import 'package:flutter/services.dart' show SystemChrome, SystemUiOverlayStyle;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 
+import 'core/models.dart';
 import 'core/store.dart';
+import 'guard/guard.dart';
 import 'ui/common.dart';
 import 'ui/home.dart';
+import 'win/watch.dart';
 
-void main() {
+void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   final store = AppStore();
   runApp(BenwoApp(store: store));
-  store.load();
+  if (Guard.win) {
+    // --demo：打包机器上截图用，当作设置已经走完
+    Win.me.start(demo: args.contains('--demo')).then((_) async {
+      await store.load();
+      if (args.contains('--demo')) {
+        store.profile ??= Profile();
+        store.roadsReady = true;
+        await store.save();
+      }
+    });
+  } else {
+    store.load();
+  }
 }
 
 class BenwoApp extends StatelessWidget {
@@ -23,6 +38,7 @@ class BenwoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: '本我',
+        navigatorKey: Win.nav,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
@@ -31,6 +47,8 @@ class BenwoApp extends StatelessWidget {
         locale: const Locale('zh'),
         supportedLocales: const [Locale('zh')],
         localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+        // 电脑上：画面跟着鼠标轻轻偏一点
+        builder: (c, child) => Guard.win ? Listener(behavior: HitTestBehavior.translucent, onPointerHover: (e) => Tilt.pointer(e.position, MediaQuery.sizeOf(c)), child: child) : child!,
         home: ListenableBuilder(listenable: store, builder: (_, _) => HomeShell(store: store)),
       );
 }

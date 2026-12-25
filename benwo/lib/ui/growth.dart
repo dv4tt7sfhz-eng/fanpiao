@@ -137,12 +137,10 @@ class GrowthPage extends StatelessWidget {
             ]),
           ),
         );
-    return Scaffold(
-      appBar: AppBar(title: const Text('大五人格和小挑战')),
-      body: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
-        const SectionLabel('我的大五人格', top: 10),
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => ScenePage(scene: 'goal', title: '大五人格和小挑战', children: [
+        const SectionLabel('我的大五人格', top: 0),
         if (r == null)
           Glass(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -204,8 +202,7 @@ class GrowthPage extends StatelessWidget {
             onTap: () => _go(context, const LibraryPage()),
           ),
         ]),
-        ]),
-      ),
+      ]),
     );
   }
 }

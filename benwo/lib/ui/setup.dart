@@ -1,4 +1,7 @@
-// 第一次打开：五步，一屏一件事。不需要先写目标。
+// 第一次打开：五步，一屏一件事。不需要先写目标。每一步换一个地方看。
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
@@ -25,17 +28,25 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   final chosen = <String, String>{};
   String studyApp = '', studyLabel = '';
   bool saving = false;
+  final pool = SceneControl();
+  Timer? drop;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 头一屏的水面：隔几秒落一滴
+    if (!SceneView.still) {
+      drop = Timer.periodic(const Duration(milliseconds: 4200), (_) => step == 0 ? pool.ripple(const Offset(0.5, 0.468), 0.9) : null);
+    }
     _load();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    drop?.cancel();
+    pool.dispose();
     super.dispose();
   }
 
@@ -119,6 +130,39 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       3 => _peaks(t),
       _ => _three(t),
     };
+    const scenes = ['water', 'now', 'guard', 'mine', 'bored'];
+    final wide = isWide(context);
+    final pad = MediaQuery.paddingOf(context), size = MediaQuery.sizeOf(context);
+    final dots = Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < steps; i++)
+        AnimatedContainer(
+          duration: M.normal,
+          curve: M.curve,
+          width: i == step ? 22 : 6,
+          height: 6,
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          decoration: ShapeDecoration(shape: const StadiumBorder(), color: i == step ? Colors.white : const Color(0x59FFFFFF)),
+        ),
+    ]);
+    final foot = Column(mainAxisSize: MainAxisSize.min, children: [
+      PrimaryButton(step == 0 ? '开始' : (step == steps - 1 ? '就这样' : '下一步'), onPressed: _next),
+      if (step == steps - 1) Padding(padding: const EdgeInsets.only(top: 10), child: Text('头 3 天只看不拦。', style: Tx.footnote.copyWith(color: t.ink2))),
+    ]);
+    final scene = Listener(
+      onPointerDown: (e) => pool.ripple(Offset(e.localPosition.dx / math.max(1, wide ? size.width * 0.5 : size.width), e.localPosition.dy / size.height), 0.7),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 900),
+        layoutBuilder: (c, prev) => Stack(fit: StackFit.expand, children: [...prev, ?c]),
+        child: SceneView(scenes[step], key: ValueKey(step), control: step == 0 ? pool : null, fit: wide ? SceneFit.side : SceneFit.full, fade: wide ? null : const [[0.50, 0.94, 1.0, 1.0], [0.66, 1.0, 1.0, 1.0], [0.10, 0.66, 0.94, 1.0], [0.70, 1.0, 1.0, 1.0], [0.10, 0.66, 0.94, 1.0]][step]),
+      ),
+    );
+    final page = ListView(
+      key: ValueKey(step),
+      padding: EdgeInsets.fromLTRB(24, wide ? 0 : pad.top + 72, 24, 24),
+      shrinkWrap: wide,
+      children: body,
+    );
+    final back = step > 0 ? RoundGlass(CupertinoIcons.back, tip: '返回', onTap: () => setState(() => step--)) : const SizedBox(width: 44, height: 44);
     return PopScope(
       canPop: step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -126,47 +170,45 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       },
       child: Scaffold(
         backgroundColor: t.canvas,
-        body: SafeArea(
-          child: Column(children: [
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: Stack(alignment: Alignment.center, children: [
-                if (step > 0)
-                  Positioned(
-                    left: 8,
-                    child: IconButton(tooltip: '返回', icon: const Icon(CupertinoIcons.back), onPressed: () => setState(() => step--)),
-                  ),
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  for (var i = 0; i < steps; i++)
-                    Container(width: 6, height: 6, margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(shape: BoxShape.circle, color: i == step ? kAccent : t.fill)),
+        body: wide
+            ? Row(children: [
+                Expanded(child: scene),
+                Expanded(
+                  child: Stack(children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 76),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Flexible(child: page), Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: foot)]),
+                        ),
+                      ),
+                    ),
+                    Positioned(left: 24, top: 24, child: back),
+                    Positioned(left: 0, right: 0, bottom: 36, child: Center(child: dots)),
+                  ]),
+                ),
+              ])
+            : Stack(fit: StackFit.expand, children: [
+                scene,
+                Column(children: [
+                  Expanded(child: page),
+                  Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 18 + pad.bottom), child: foot),
                 ]),
+                Positioned(top: pad.top + 6, left: 14, right: 14, child: Row(children: [back, Expanded(child: Center(child: dots)), const SizedBox(width: 44)])),
               ]),
-            ),
-            Expanded(
-              child: ListView(key: ValueKey(step), padding: const EdgeInsets.fromLTRB(24, 20, 24, 24), children: body),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: Column(children: [
-                PrimaryButton(step == 0 ? '开始' : (step == steps - 1 ? '就这样' : '下一步'), onPressed: _next),
-                if (step == steps - 1)
-                  Padding(padding: const EdgeInsets.only(top: 8), child: Text('头 3 天只看不拦。', style: Tx.footnote.copyWith(color: t.ink2))),
-              ]),
-            ),
-          ]),
-        ),
       ),
     );
   }
 
-  Widget _title(Bw t, String s) => Padding(padding: const EdgeInsets.only(bottom: 20), child: Text(s, style: Tx.title1.copyWith(color: t.ink)));
+  Widget _title(Bw t, String s) => Padding(padding: const EdgeInsets.only(bottom: 20), child: Text(s, style: Tx.largeTitle.copyWith(color: t.ink, shadows: kOnScene)));
 
   List<Widget> _hello(Bw t) => [
-        const SizedBox(height: 60),
+        // 手机上文字放在月亮下面
+        if (!isWide(context)) SizedBox(height: MediaQuery.sizeOf(context).height * 0.44),
         _title(t, '手伸过去的那一秒'),
-        Text('你刷手机，常常是因为身体在要一样东西：休息、投入，或者好受一点。本我会在那一秒，带你去真的有的地方。',
-            style: Tx.body.copyWith(color: t.ink2, fontSize: 17, height: 1.8)),
+        Text('你${Guard.win ? '点开视频网站' : '刷手机'}，常常是因为身体在要一样东西：休息、投入，或者好受一点。本我会在那一秒，带你去真的有的地方。',
+            style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.82), fontSize: 17, height: 1.8)),
       ];
 
   List<Widget> _times(Bw t) {
@@ -199,6 +241,27 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
           await Future.delayed(const Duration(seconds: 1));
           if (mounted) await _load();
         });
+    if (Guard.win) {
+      return [
+        _title(t, '它在旁边守着'),
+        GroupList(children: [
+          GroupRow(
+            title: '开机自动启动',
+            subtitle: '收在右下角的小图标里',
+            trailing: Switch(
+                value: status['autostart'] == true,
+                onChanged: (v) async {
+                  await Guard.autostart(v);
+                  await _load();
+                }),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        Text('它只看两样：最前面的是哪个软件、标题写着什么。点开 B 站、抖音网页、游戏的那一秒，它会整屏出来。看网课不拦。', style: Tx.callout.copyWith(color: t.ink2)),
+        const SizedBox(height: 10),
+        Text('都只在这台电脑里判断，标题不保存、不上传。', style: Tx.footnote.copyWith(color: t.ink2)),
+      ];
+    }
     if (Guard.ios) {
       return [
         _title(t, '让它看得见'),

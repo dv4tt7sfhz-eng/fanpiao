@@ -108,9 +108,9 @@ class _LockTipCardState extends State<LockTipCard> {
     final t = all[idx];
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-      decoration: BoxDecoration(color: kAccent.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+      decoration: const ShapeDecoration(color: Color(0x17FFFFFF), shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(22)), side: BorderSide(color: Color(0x1FFFFFFF)))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('脑科学规则：${r.name}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        Text(r.name, style: Tx.headline.copyWith(color: Bw.of(context).ink)),
         const SizedBox(height: 2),
         Text('${t.ev == '弱' ? '你可能不知道' : '依据'} · #${idx + 1} · ${t.cat} · 证据${t.ev}',
             style: const TextStyle(color: kAccent, fontSize: 13, fontWeight: FontWeight.w700)),
@@ -148,23 +148,21 @@ class _RuleTipsPageState extends State<RuleTipsPage> {
   @override
   Widget build(BuildContext context) {
     final r = widget.rule;
-    return Scaffold(
-      appBar: AppBar(title: Text(r.name)),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        itemCount: r.tips.length + 1,
-        itemBuilder: (c, i) {
-          if (i == 0) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Muted('这条规则有 ${r.tips.length} 条依据。证据「强」的先出现，「弱」的标成「你可能不知道」，只当参考。'),
-            );
-          }
-          final n = r.tips[i - 1];
-          if (n >= all.length) return const SizedBox();
-          return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1)));
-        },
-      ),
+    return ScenePage(
+      scene: 'library',
+      title: r.name,
+      itemCount: r.tips.length,
+      itemBuilder: (c, i) {
+        final n = r.tips[i];
+        if (n >= all.length) return const SizedBox();
+        return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1)));
+      },
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Glass(child: Muted('这条规则有 ${r.tips.length} 条依据。证据「强」的先出现，「弱」的标成「你可能不知道」，只当参考。')),
+        ),
+      ],
     );
   }
 }
@@ -201,43 +199,43 @@ class _LibraryPageState extends State<LibraryPage> {
             (q.isEmpty || all[i].title.contains(q) || all[i].why.contains(q) || all[i].how.contains(q) || '${i + 1}' == q))
           i
     ];
-    return Scaffold(
-      appBar: AppBar(title: const Text('脑科学 1000 条')),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        itemCount: list.length + 1,
-        itemBuilder: (c, i) {
-          if (i == 0) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Muted('每条都写了原理和做法。证据「强」= 很多研究都证实过；「中」= 有不错的研究支持；「弱」= 研究还不多，或者结论有争议，当作参考。'),
-              const SizedBox(height: 4),
-              const Muted('每一条都挂在一条锁机规则上：规则拦你的时候，会拿出它的依据给你看。点下面的「用在锁机规则」能看到那条规则。'),
-              const SizedBox(height: 10),
-              TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: const InputDecoration(hintText: '搜索，比如：睡眠、拖延、背单词', prefixIcon: Icon(Icons.search))),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 40,
-                child: ListView(scrollDirection: Axis.horizontal, children: [
-                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: const Text('全部'), selected: cat.isEmpty, onSelected: (_) => setState(() => cat = ''))),
-                  ...cats.map((x) => Padding(
-                      padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(x), selected: cat == x, onSelected: (_) => setState(() => cat = cat == x ? '' : x)))),
-                ]),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                  spacing: 6,
-                  children: ['', '强', '中', '弱']
-                      .map((e) => ChoiceChip(label: Text(e.isEmpty ? '证据都看' : '证据$e'), selected: ev == e, onSelected: (_) => setState(() => ev = e)))
-                      .toList()),
-              const SizedBox(height: 8),
-              Muted('共 ${list.length} 条'),
-              const SizedBox(height: 8),
-            ]);
-          }
-          final n = list[i - 1];
-          return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1, rule: RuleBook.ofTip(n))));
-        },
-      ),
+    return ScenePage(
+      scene: 'library',
+      title: '脑科学 1000 条',
+      itemCount: list.length,
+      itemBuilder: (c, i) {
+        final n = list[i];
+        return Padding(padding: const EdgeInsets.only(bottom: 10), child: Box(child: TipView(t: all[n], no: n + 1, rule: RuleBook.ofTip(n))));
+      },
+      children: [
+        const Glass(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Muted('每条都写了原理和做法。证据「强」= 很多研究都证实过；「中」= 有不错的研究支持；「弱」= 研究还不多，或者结论有争议，当作参考。'),
+            SizedBox(height: 4),
+            Muted('每一条都挂在一条锁机规则上：规则拦你的时候，会拿出它的依据给你看。点下面的「用在锁机规则」能看到那条规则。'),
+          ]),
+        ),
+        const SizedBox(height: R.gap),
+        TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: const InputDecoration(hintText: '搜索，比如：睡眠、拖延、背单词', prefixIcon: Icon(Icons.search))),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 40,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: const Text('全部'), selected: cat.isEmpty, onSelected: (_) => setState(() => cat = ''))),
+            ...cats.map((x) => Padding(
+                padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(x), selected: cat == x, onSelected: (_) => setState(() => cat = cat == x ? '' : x)))),
+          ]),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+            spacing: 6,
+            children: ['', '强', '中', '弱']
+                .map((e) => ChoiceChip(label: Text(e.isEmpty ? '证据都看' : '证据$e'), selected: ev == e, onSelected: (_) => setState(() => ev = e)))
+                .toList()),
+        const SizedBox(height: 8),
+        Muted('共 ${list.length} 条'),
+        const SizedBox(height: 8),
+      ],
     );
   }
 }

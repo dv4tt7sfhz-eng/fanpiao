@@ -1,7 +1,6 @@
 // 拦住之后的「去处」：留白时间（练无聊耐受）和阅读阶梯（练深度阅读）。
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
@@ -82,48 +81,52 @@ class _PracticePageState extends State<PracticePage> {
     final running = timer?.isActive == true;
     final mm = (left ~/ 60).toString().padLeft(2, '0'), ss = (left % 60).toString().padLeft(2, '0');
     final past = widget.store.notes.where((n) => n.kind == widget.mode).take(10).toList();
-    return Scaffold(
-      appBar: AppBar(title: Text(blank ? '留白时间' : '阅读')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
-        Padding(padding: const EdgeInsets.symmetric(vertical: 22), child: Icon(blank ? CupertinoIcons.circle : CupertinoIcons.book, size: 64, color: kAccent)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Text(
-              blank
-                  ? '这段时间什么都不做：不看手机、不听东西，让大脑自己转一转。研究发现，很多人连独处几分钟都受不了，但这种能力可以慢慢练出来。'
-                  : '找一本纸质书或一篇长文，这段时间只读它。读完用一句话写下读到了什么。$ladder。',
-              textAlign: TextAlign.center,
-              style: Tx.footnote.copyWith(color: c.ink2)),
-        ),
-        const SizedBox(height: 18),
-        if (!running && !finished)
+    final title = blank ? '留白时间' : '阅读';
+    if (running) {
+      return StagePage(
+        scene: blank ? 'blank' : 'bored',
+        title: title,
+        // 石头和书都露出来，数字放在暗的、空的地方
+        anchor: blank ? 0.84 : 0.40,
+        center: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('$mm:$ss', style: Tx.number(88, color: c.ink, weight: FontWeight.w200).copyWith(shadows: kOnScene)),
+          const SizedBox(height: 18),
+          SizedBox(width: 260, child: ThinLine(1 - left / (minutes * 60))),
+        ]),
+        children: [
+          Text(blank ? '什么都不做，让它自己转一转。' : '这段时间只读它。', textAlign: TextAlign.center, style: Tx.callout.copyWith(color: c.ink2)),
+          const SizedBox(height: 22),
+          Center(
+            child: GlassButton('提前结束',
+                expand: false,
+                onPressed: () => setState(() {
+                      timer?.cancel();
+                      finished = true;
+                    })),
+          ),
+        ],
+      );
+    }
+    return ScenePage(
+      scene: blank ? 'blank' : 'bored',
+      title: finished ? '时间到' : title,
+      line: finished ? null : (blank ? '什么都不做，让大脑自己转一转' : ladder),
+      children: [
+        if (!finished)
           Glass(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('选时长', style: Tx.headline.copyWith(color: c.ink)),
-              const SizedBox(height: 10),
               Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: (blank ? [1, 3, 5, 10, 15] : [5, 10, 20, 30])
-                      .map((m) => ChoiceChip(label: Text('$m 分钟'), selected: m == minutes, onSelected: (_) => setState(() => minutes = m)))
+                      .map((m) => ChoiceChip(label: Text('$m 分钟'), selected: m == minutes, showCheckmark: false, onSelected: (_) => setState(() => minutes = m)))
                       .toList()),
               const SizedBox(height: 18),
-              PrimaryButton('开始', icon: Icons.play_arrow_rounded, onPressed: _start),
+              PrimaryButton('开始', onPressed: _start),
+              const SizedBox(height: 14),
+              Text(blank ? '很多人连独处几分钟都受不了，但这种能力可以慢慢练出来。' : '找一本纸质书或一篇长文。读完用一句话写下读到了什么。', style: Tx.footnote.copyWith(color: c.ink2)),
             ]),
           ),
-        if (running || finished)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(finished ? '时间到' : '$mm:$ss', style: Tx.number(finished ? 44 : 64, color: finished ? kAccent : c.ink)),
-            ),
-          ),
-        if (running)
-          GlassButton('提前结束',
-              onPressed: () => setState(() {
-                    timer?.cancel();
-                    finished = true;
-                  })),
         if (finished)
           Glass(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -150,7 +153,7 @@ class _PracticePageState extends State<PracticePage> {
                   }),
                 ]),
         ),
-      ]),
+      ],
     );
   }
 }

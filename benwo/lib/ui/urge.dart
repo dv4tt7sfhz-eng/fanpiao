@@ -2,7 +2,6 @@
 // 不硬压、不跟着做，只是看着它、跟着呼吸，3 分钟。识别到色情内容被拦下时，这是第一个去处。
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models.dart';
@@ -26,10 +25,12 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
   bool done = false;
   late final AnimationController breath = AnimationController(vsync: this, duration: const Duration(seconds: 10));
   Tip? tip;
+  final sea = SceneControl()..phase = 0.35;
 
   @override
   void initState() {
     super.initState();
+    breath.addListener(_swell);
     Future.wait([Tips.all(), RuleBook.all()]).then((_) async {
       final a = await Tips.all();
       if (mounted && a.length > 123) setState(() => tip = a[123]);
@@ -40,7 +41,18 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
   void dispose() {
     timer?.cancel();
     breath.dispose();
+    sea.dispose();
     super.dispose();
+  }
+
+  /// 吸气放大，呼气收小
+  double get _k => breath.value < 0.4 ? Curves.easeInOut.transform(breath.value / 0.4) : 1 - Curves.easeInOut.transform((breath.value - 0.4) / 0.6);
+
+  /// 浪跟着这 3 分钟走：先涨起来，中间最高，后面自己退下去；每口气再起伏一点
+  void _swell() {
+    final s = (total - left) / total;
+    final big = s < 0.45 ? Curves.easeInOut.transform(s / 0.45) : 1 - Curves.easeInOut.transform((s - 0.45) / 0.55);
+    sea.set(phase: 0.15 + 0.72 * big + 0.16 * _k);
   }
 
   bool get running => timer?.isActive == true;
@@ -89,7 +101,7 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
       spacing: 6,
       runSpacing: 6,
       children: List.generate(10, (i) => i + 1)
-          .map((n) => ChoiceChip(label: Text('$n'), selected: value == n, onSelected: (_) => setState(() => pick(n))))
+          .map((n) => ChoiceChip(label: Text('$n'), selected: value == n, showCheckmark: false, onSelected: (_) => setState(() => pick(n))))
           .toList());
 
   @override
@@ -97,19 +109,27 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
     final c = Bw.of(context);
     final past = widget.store.notes.where((n) => n.kind == 'urge').toList();
     final mm = (left ~/ 60).toString(), ss = (left % 60).toString().padLeft(2, '0');
-    return Scaffold(
-      appBar: AppBar(title: const Text('冲动冲浪 3 分钟')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 40), children: [
-        if (!running) ...[
-          const Padding(padding: EdgeInsets.symmetric(vertical: 22), child: Icon(CupertinoIcons.wind, size: 64, color: kAccent)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text('冲动不是命令。它像海浪：升起来、到最高、再自己退下去。不硬压、也不跟着做，只是看着它，一般几分钟就会弱下去。',
-                textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: c.ink2)),
-          ),
-          const SizedBox(height: 18),
+    if (running) {
+      return StagePage(
+        scene: 'urge',
+        title: '$mm:$ss',
+        control: sea,
+        anchor: 0.62,
+        center: AnimatedBuilder(animation: breath, builder: (_, _) => BreathRing(_k, text: breath.value < 0.4 ? '吸气' : '呼气')),
+        children: [
+          Text(step, textAlign: TextAlign.center, style: Tx.body.copyWith(color: c.ink, height: 1.7, shadows: kOnScene)),
+          const SizedBox(height: 24),
+          Center(child: GlassButton('冲动已经退了，提前结束', expand: false, onPressed: _stopEarly)),
         ],
-        if (!running && !done)
+      );
+    }
+    return ScenePage(
+      scene: 'urge',
+      title: '冲动冲浪 3 分钟',
+      line: '它会升起来，也会自己退下去',
+      control: sea,
+      children: [
+        if (!done)
           Glass(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('现在冲动有多强？', style: Tx.headline.copyWith(color: c.ink)),
@@ -117,40 +137,9 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
               const SizedBox(height: 12),
               _scale(before, (n) => before = n),
               const SizedBox(height: 18),
-              PrimaryButton('开始 3 分钟', icon: Icons.play_arrow_rounded, onPressed: before == null ? null : _start),
+              PrimaryButton('开始 3 分钟', onPressed: before == null ? null : _start),
             ]),
           ),
-        if (running) ...[
-          Center(
-            child: AnimatedBuilder(
-              animation: breath,
-              builder: (ctx, _) {
-                final v = breath.value;
-                final inhale = v < 0.4;
-                final k = inhale ? Curves.easeInOut.transform(v / 0.4) : 1 - Curves.easeInOut.transform((v - 0.4) / 0.6);
-                final size = 150 + 110 * k;
-                return SizedBox(
-                  height: 300,
-                  child: Center(
-                    child: Stack(alignment: Alignment.center, children: [
-                      Container(
-                          width: size,
-                          height: size,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: c.card, border: Border.all(color: kAccent.withValues(alpha: 0.6), width: 1.5))),
-                      Text(inhale ? '吸气' : '呼气',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.ink)),
-                    ]),
-                  ),
-                );
-              },
-            ),
-          ),
-          Center(child: Text('$mm:$ss', style: Tx.number(30, color: c.ink))),
-          const SizedBox(height: 14),
-          Glass(child: Text(step, style: Tx.body.copyWith(color: c.ink))),
-          const SizedBox(height: 16),
-          GlassButton('冲动已经退了，提前结束', onPressed: _stopEarly),
-        ],
         if (done)
           Glass(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -191,7 +180,7 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
             ]),
           ),
         ],
-      ]),
+      ],
     );
   }
 }

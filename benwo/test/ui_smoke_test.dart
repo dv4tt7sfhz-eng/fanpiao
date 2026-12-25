@@ -22,6 +22,7 @@ import 'package:benwo/ui/library.dart';
 import 'package:benwo/ui/mine.dart';
 import 'package:benwo/ui/now.dart';
 import 'package:benwo/ui/road_page.dart';
+import 'package:benwo/ui/roads.dart' show RoadCard;
 import 'package:benwo/ui/scroll_apps.dart';
 import 'package:benwo/ui/settings.dart';
 import 'package:benwo/ui/setup.dart';
@@ -273,6 +274,22 @@ void phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+/// 三条路的卡片一张张翻过去，每张上都有这句话；看完翻回第一张
+Future<void> eachCard(WidgetTester tester, String text) async {
+  final deck = find.byType(PageView);
+  for (final id in ['累', '无聊', '躲事']) {
+    expect(find.descendant(of: find.ancestor(of: find.text(id), matching: find.byType(RoadCard)), matching: find.text(text)), findsOneWidget, reason: id);
+    if (id != '躲事') {
+      await tester.fling(deck, const Offset(-250, 0), 900);
+      await settle(tester, 6);
+    }
+  }
+  for (var i = 0; i < 2; i++) {
+    await tester.fling(deck, const Offset(250, 0), 900);
+    await settle(tester, 6);
+  }
+}
+
 /// 滚到能看见，再点
 Future<void> tap(WidgetTester tester, Finder f) async {
   if (f.evaluate().isEmpty) await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).first);
@@ -372,7 +389,7 @@ void main() {
     expect(find.text('23:00'), findsOneWidget);
     expect(find.text('06:30'), findsOneWidget);
     // 返回键回上一步
-    await tap(tester, find.byType(IconButton));
+    await tap(tester, find.byTooltip('返回'));
     expect(find.text('手伸过去的那一秒'), findsOneWidget);
     await tap(tester, find.text('开始'));
     await tap(tester, find.text('下一步'));
@@ -394,7 +411,7 @@ void main() {
     expect({for (final o in ops.where((o) => o['op'] == 'habit')) o['road']: o['k']}, {'tired': 'eyes', 'bored': 'app', 'avoid': 'start'});
     expect(find.byType(NowPage), findsOneWidget);
     expect(s.goals, isEmpty);
-    expect(find.text('只看不拦'), findsNWidgets(3));
+    await eachCard(tester, '只看不拦');
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -472,7 +489,7 @@ void main() {
     final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
     fakeRoadData = roadsFixture('swap', {'start': at, 'end': at + 3600000, 'on': false})..['notice'] = '门紧了一点。';
     await show(tester, Scaffold(body: NowPage(store: s)));
-    expect(find.text('这个好像不合适，换一个？'), findsNWidgets(3));
+    await eachCard(tester, '这个好像不合适，换一个？');
     await tap(tester, find.text('开始'));
     expect(ops.last, {'op': 'start', 'road': 'tired'});
     await tap(tester, find.text('知道了'));
@@ -489,7 +506,7 @@ void main() {
       ..['day'] = 3
       ..['stepsBefore'] = 0;
     await show(tester, Scaffold(body: NowPage(store: s)));
-    await tester.scrollUntilVisible(find.text('这周你自己走了 3 次。它出手 9 次。'), 300);
+    await tester.scrollUntilVisible(find.text('这周你自己走了 3 次。它出手 9 次。'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpWidget(const SizedBox());
   });
 

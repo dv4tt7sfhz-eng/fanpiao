@@ -2,7 +2,7 @@
 name: 本我 苹果版
 on:
   push:
-    branches: [benwo-ios]
+    branches: [benwo-ios, benwo-ui]
     paths: ['benwo/**', '.github/workflows/benwo-ios.yml']
   workflow_dispatch:
 concurrency:
@@ -12,6 +12,7 @@ permissions:
   contents: read
 jobs:
   logic:
+    if: ${{ !contains(github.event.head_commit.message, '[win only]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +30,7 @@ jobs:
           TZ=Asia/Shanghai /tmp/t
   # macos-26（苹果芯片）更快，但忙的时候 15 分钟分不到机器就会失败，那时换 macos-15-intel
   app:
+    if: ${{ !contains(github.event.head_commit.message, '[win only]') }}
     strategy:
       fail-fast: false
       matrix:

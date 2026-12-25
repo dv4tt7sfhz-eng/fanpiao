@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../core/store.dart';
+import '../win/watch.dart';
 
 class AppInfo {
   final String pkg, label, category;
@@ -54,6 +55,13 @@ class Guard {
   static String? testPlatform;
   static bool get android => testPlatform == null ? Platform.isAndroid : testPlatform == 'android';
   static bool get ios => testPlatform == null ? Platform.isIOS : testPlatform == 'ios';
+  static bool get win => testPlatform == null ? Platform.isWindows : testPlatform == 'win';
+
+  /// 说「手机」还是「电脑」
+  static String get dev => win ? '电脑' : '手机';
+
+  /// 能放背景声的平台
+  static bool get sound => android || win;
   static List<AppInfo>? _apps;
 
   /// iPhone：换路页、共享屏幕页关掉以后，原生会叫一声，让页面重新读一次
@@ -65,6 +73,13 @@ class Guard {
   static Future<String> demo() async => await _call<String>('demo') ?? '';
 
   static Future<T?> _call<T>(String m, [dynamic arg]) async {
+    if (win && testPlatform == null) {
+      try {
+        return await Win.me.call(m, arg) as T?;
+      } catch (_) {
+        return null;
+      }
+    }
     try {
       return await _ch.invokeMethod<T>(m, arg);
     } on MissingPluginException {
@@ -118,7 +133,10 @@ class Guard {
   /// 从拦截页点「去留白」「去读书」等跳回来时，取走要打开的页面
   static Future<String?> takeRoute() => _call<String>('takeRoute');
 
-  // ---------- 三条路（安卓、iPhone） ----------
+  /// 电脑：开机自动启动
+  static Future<bool> autostart(bool on) async => await _call<bool>('autostart', on) ?? false;
+
+  // ---------- 三条路（安卓、iPhone、电脑） ----------
   /// 三条路现在的样子；没有原生部分时是空的
   static Future<Map<String, dynamic>> roads() async => _obj(await _call<String>('roads'));
 
@@ -188,6 +206,7 @@ class Guard {
   /// 存到手机「下载/本我」文件夹，返回保存的位置；失败抛出原因
   static Future<String> backupSave(String name, String json) async {
     try {
+      if (win && testPlatform == null) return await Win.me.call('backupSave', {'name': name, 'json': json}) as String;
       return await _ch.invokeMethod<String>('backupSave', {'name': name, 'json': json}) ?? '';
     } on PlatformException catch (e) {
       throw Exception(e.message ?? '保存失败');

@@ -65,18 +65,23 @@ class PeoplePage extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final talks = store.weekStats()['talkCount'] ?? 0;
-        return Scaffold(
-          appBar: AppBar(title: const Text('找人聊天')),
-          floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(context), icon: const Icon(Icons.person_add), label: const Text('添加')),
-          body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 100), children: [
-            const Muted('想刷手机的时候，其实常常是想要「连接」。和一个真人说几句话，比刷 30 分钟视频更能让大脑满足。把你想多联系的人放在这里：家人、老朋友、室友。'),
-            const SizedBox(height: 6),
-            Muted('这周联系了 $talks 次。'),
-            const SizedBox(height: 12),
-            if (store.people.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('还没有添加。点右下角添加一个人。'))),
+        return ScenePage(
+          scene: 'meet',
+          title: '找人聊天',
+          bottom: PrimaryButton('添加', icon: Icons.person_add, onPressed: () => _edit(context)),
+          children: [
+            Glass(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Muted('想刷手机的时候，其实常常是想要「连接」。和一个真人说几句话，比刷 30 分钟视频更能让大脑满足。把你想多联系的人放在这里：家人、老朋友、室友。'),
+                const SizedBox(height: 6),
+                Muted('这周联系了 $talks 次。'),
+              ]),
+            ),
+            const SizedBox(height: R.gap),
+            if (store.people.isEmpty) const Glass(child: Center(child: Muted('还没有添加。点下面添加一个人。'))),
             ...store.people.map((p) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Box(
+                  child: Glass(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Expanded(child: Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
@@ -86,36 +91,29 @@ class PeoplePage extends StatelessWidget {
                       const SizedBox(height: 8),
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         if (Guard.android && p.phone.isNotEmpty)
-                          FilledButton.tonal(
-                              onPressed: () async {
-                                await _log(p.name, '打电话给');
-                                await Guard.dial(p.phone);
-                              },
-                              child: const Text('打电话')),
+                          PrimaryButton('打电话', expand: false, height: 44, onPressed: () async {
+                            await _log(p.name, '打电话给');
+                            await Guard.dial(p.phone);
+                          }),
                         if (Guard.android && p.phone.isNotEmpty)
-                          OutlinedButton(
-                              onPressed: () async {
-                                await _log(p.name, '发短信给');
-                                await Guard.sms(p.phone);
-                              },
-                              child: const Text('发短信')),
+                          GlassButton('发短信', expand: false, height: 44, onPressed: () async {
+                            await _log(p.name, '发短信给');
+                            await Guard.sms(p.phone);
+                          }),
                         if (Guard.android)
-                          OutlinedButton(
-                              onPressed: () async {
-                                await _log(p.name, '发微信给');
-                                if (!await Guard.launch('com.tencent.mm') && context.mounted) toast(context, '没找到微信');
-                              },
-                              child: const Text('发微信')),
-                        OutlinedButton(
-                            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MeetPage(store: store, who: p.name))),
-                            child: const Text('约他见面')),
+                          GlassButton('发微信', expand: false, height: 44, onPressed: () async {
+                            await _log(p.name, '发微信给');
+                            if (!await Guard.launch('com.tencent.mm') && context.mounted) toast(context, '没找到微信');
+                          }),
+                        GlassButton('约他见面',
+                            expand: false, height: 44, onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MeetPage(store: store, who: p.name)))),
                       ]),
                     ]),
                   ),
                 )),
-            const H2('不知道说什么？'),
-            const Text('· 「最近在忙什么？」\n· 「我刚看到一个东西，想起了你……」\n· 「这周有空一起吃个饭吗？」\n· 认真听，多问一句「然后呢？」'),
-          ]),
+            const SectionLabel('不知道说什么？'),
+            const Glass(child: Text('· 「最近在忙什么？」\n· 「我刚看到一个东西，想起了你……」\n· 「这周有空一起吃个饭吗？」\n· 认真听，多问一句「然后呢？」')),
+          ],
         );
       },
     );

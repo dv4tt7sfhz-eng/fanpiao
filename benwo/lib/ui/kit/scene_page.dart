@@ -34,6 +34,9 @@ class ScenePage extends StatefulWidget {
   /// 标题下面一句话
   final String? line;
   final List<Widget> children;
+  /// 很长的列表：接在 children 后面，滚到哪里造到哪里
+  final int? itemCount;
+  final IndexedWidgetBuilder? itemBuilder;
   /// 右上角
   final List<Widget> actions;
   /// 放在画面里、标题上面的大东西（计时、数字）
@@ -54,6 +57,8 @@ class ScenePage extends StatefulWidget {
     required this.scene,
     required this.title,
     required this.children,
+    this.itemCount,
+    this.itemBuilder,
     this.line,
     this.actions = const [],
     this.head,
@@ -100,12 +105,17 @@ class _ScenePageState extends State<ScenePage> {
     final foot = widget.bottom == null ? 0.0 : 84.0;
 
     Widget list(EdgeInsets p, Widget? first) {
-      Widget l = ListView(
-        controller: scroll,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: p,
-        children: [?first, for (final c in widget.children) Padding(padding: widget.padding, child: c)],
-      );
+      final fixed = [?first, for (final c in widget.children) Padding(padding: widget.padding, child: c)];
+      final more = widget.itemBuilder;
+      Widget l = more == null
+          ? ListView(controller: scroll, physics: const AlwaysScrollableScrollPhysics(), padding: p, children: fixed)
+          : ListView.builder(
+              controller: scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: p,
+              itemCount: fixed.length + (widget.itemCount ?? 0),
+              itemBuilder: (c, i) => i < fixed.length ? fixed[i] : Padding(padding: widget.padding, child: more(c, i - fixed.length)),
+            );
       if (widget.onRefresh != null) l = RefreshIndicator(onRefresh: widget.onRefresh!, color: kAccent, edgeOffset: wide ? 40 : size.height * widget.hero * 0.6, child: l);
       return l;
     }
@@ -133,6 +143,15 @@ class _ScenePageState extends State<ScenePage> {
                 ),
               ),
               if (widget.actions.isNotEmpty) Positioned(right: 28, top: 24 + pad.top, child: Row(spacing: 10, children: widget.actions)),
+              if (widget.bottom != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 118 + pad.bottom,
+                  child: IgnorePointer(
+                      child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, 0.45], colors: [t.canvas.withValues(alpha: 0), t.canvas])))),
+                ),
               if (widget.bottom != null)
                 Positioned(left: 0, right: 0, bottom: 24 + pad.bottom, child: Center(child: SizedBox(width: math.min(widget.column, size.width - pane - 48), child: widget.bottom))),
             ]),

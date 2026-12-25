@@ -19,12 +19,35 @@ class PlanPage extends StatefulWidget {
 }
 
 class _PlanPageState extends State<PlanPage> {
+  /// 雪岭上的灯：今天做完几成就亮几成
+  final lanterns = SceneControl();
   final extra = TextEditingController();
   bool busy = false;
 
   final change = TextEditingController();
   bool adjusting = false;
   final open = <TaskItem>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _light();
+  }
+
+  @override
+  void dispose() {
+    lanterns.dispose();
+    super.dispose();
+  }
+
+  /// light 是画面里的高度：这条线以上的灯不亮（0.75 一盏没亮，0.13 全亮）
+  void _light() {
+    final g = widget.store.active;
+    final tasks = g == null ? const <TaskItem>[] : (widget.store.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[]);
+    final ratio = tasks.isEmpty ? 0.0 : tasks.where((k) => k.done).length / tasks.length;
+    final y = 0.75 - 0.62 * ratio;
+    if (y != lanterns.light) lanterns.set(light: y);
+  }
 
   Future<void> _adjust(Goal g) async {
     if (change.text.trim().isEmpty) {
@@ -105,7 +128,7 @@ class _PlanPageState extends State<PlanPage> {
                       )),
                 ),
                 const SizedBox(width: 6),
-                Text('${k.min}分', style: Tx.footnote.copyWith(color: c.ink3)),
+                Text('${k.min}分', style: Tx.footnote.copyWith(color: c.ink2)),
                 AnimatedRotation(
                   turns: expanded ? 0.25 : 0,
                   duration: M.fast,
@@ -170,7 +193,7 @@ class _PlanPageState extends State<PlanPage> {
           leading: Icon(g.id == s.active?.id ? CupertinoIcons.largecircle_fill_circle : CupertinoIcons.circle, color: kAccent, size: 22),
           title: g.title,
           subtitle: g.target.isEmpty ? '每周 ${g.days} 天，每天 ${g.minutes} 分钟' : g.target,
-          trailing: IconButton(icon: Icon(CupertinoIcons.trash, color: c.ink3, size: 19), tooltip: '删除', onPressed: () => _delete(g)),
+          trailing: IconButton(icon: Icon(CupertinoIcons.trash, color: c.ink2, size: 19), tooltip: '删除', onPressed: () => _delete(g)),
           onTap: () async {
             s.activeId = g.id;
             await s.save();
@@ -201,6 +224,7 @@ class _PlanPageState extends State<PlanPage> {
   Widget build(BuildContext context) {
     final s = widget.store, g = s.active;
     final c = Bw.of(context);
+    _light();
     if (g == null) {
       return _page([
         Glass(
@@ -222,7 +246,7 @@ class _PlanPageState extends State<PlanPage> {
     final phaseNow = _phaseIndex(p, n);
     final today = [...?s.dayOf(g, t)?.tasks]..sort((a, b) => a.time.compareTo(b.time));
     return _page(actions: [
-      IconButton(icon: const Icon(CupertinoIcons.chart_bar), tooltip: '目标复盘', onPressed: () => _push(GoalReviewPage(store: s, goal: g))),
+      RoundGlass(CupertinoIcons.chart_bar, tip: '目标复盘', onTap: () => _push(GoalReviewPage(store: s, goal: g))),
     ], [
         Text(g.title, style: Tx.title2.copyWith(color: c.ink)),
         if (g.target.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(g.target, style: Tx.footnote.copyWith(color: c.ink2))),
@@ -235,7 +259,7 @@ class _PlanPageState extends State<PlanPage> {
           Glass(child: Text(s.dayOf(g, t) != null ? '今天是休息日，好好恢复。' : '今天没有安排任务。', style: Tx.callout.copyWith(color: c.ink2)))
         else ...[
           _timeline(today),
-          Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 0), child: Text('做完点圆圈。今天实在做不了就「跳过」。', style: Tx.footnote.copyWith(color: c.ink3))),
+          Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 0), child: Text('做完点圆圈。今天实在做不了就「跳过」。', style: Tx.footnote.copyWith(color: c.ink2))),
         ],
         if (p?.summary.isNotEmpty == true) Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 0), child: Text(p!.summary, style: Tx.callout.copyWith(color: c.ink2))),
         if (p?.by == 'tpl')
@@ -264,7 +288,7 @@ class _PlanPageState extends State<PlanPage> {
           ...days.take(3).map((d) => Padding(padding: const EdgeInsets.only(bottom: R.gap), child: _day(d, t))),
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 0, 6, 0),
-          child: Text('详细任务只排最近3天，做完再按完成情况排下3天。', style: Tx.footnote.copyWith(color: c.ink3)),
+          child: Text('详细任务只排最近3天，做完再按完成情况排下3天。', style: Tx.footnote.copyWith(color: c.ink2)),
         ),
         const SectionLabel('今天有变化？'),
         TextField(controller: change, maxLines: 3, decoration: const InputDecoration(hintText: '比如：下午临时要开会，晚上只有30分钟')),
@@ -322,10 +346,8 @@ class _PlanPageState extends State<PlanPage> {
       ]);
   }
 
-  Widget _page(List<Widget> children, {List<Widget>? actions}) => Scaffold(
-        appBar: AppBar(title: const Text('目标和计划'), actions: actions),
-        body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: children),
-      );
+  Widget _page(List<Widget> children, {List<Widget> actions = const []}) =>
+      ScenePage(scene: 'plan', title: '目标和计划', control: lanterns, actions: actions, children: children);
 
   int _phaseIndex(Plan? p, int week) {
     if (p == null || p.phases.isEmpty) return -1;
@@ -425,7 +447,7 @@ class _PlanPageState extends State<PlanPage> {
           width: MediaQuery.textScalerOf(context).scale(86),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(x.when.isEmpty ? '第${i + 1}周' : x.when, style: Tx.callout.copyWith(color: now ? kAccent : c.ink, fontWeight: FontWeight.w700)),
-            if (i < 26) Text('${mdCn(ws)}–${mdCn(addDays(ws, 6))}', style: Tx.caption.copyWith(color: c.ink3)),
+            if (i < 26) Text('${mdCn(ws)}–${mdCn(addDays(ws, 6))}', style: Tx.caption.copyWith(color: c.ink2)),
             if (now) const Padding(padding: EdgeInsets.only(top: 4), child: Pill('本周', color: kAccent, filled: true)),
           ]),
         ),
@@ -464,7 +486,7 @@ class _PlanPageState extends State<PlanPage> {
                       style: Tx.callout.copyWith(color: k.done ? c.ink3 : c.ink, decoration: k.done ? TextDecoration.lineThrough : null)),
                 ),
                 const SizedBox(width: 8),
-                Text('${k.min}分', style: Tx.footnote.copyWith(color: c.ink3)),
+                Text('${k.min}分', style: Tx.footnote.copyWith(color: c.ink2)),
               ]),
             )),
       ]),

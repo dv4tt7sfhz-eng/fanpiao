@@ -1,0 +1,185 @@
+// Windows 版：认软件和网站、整屏换路页的流程、雨声文件。
+import 'dart:typed_data';
+
+import 'package:benwo/guard/guard.dart';
+import 'package:benwo/ui/common.dart';
+import 'package:benwo/win/rain.dart';
+import 'package:benwo/win/road_flow.dart';
+import 'package:benwo/win/road_store.dart';
+import 'package:benwo/win/sense.dart';
+import 'package:benwo/win/watch.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+class Mem implements KV {
+  final m = <String, String>{};
+  @override
+  String? get(String k) => m[k];
+  @override
+  Future<void> set(String k, String v) async => m[k] = v;
+}
+
+const chrome = r'C:\Program Files\Google\Chrome\Application\chrome.exe', edge = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe';
+
+void main() {
+  group('认出在看什么', () {
+    String at(String exe, String title, [String url = '']) {
+      final s = judge(exe, title, url: url);
+      return '${s.app}/${s.cat}';
+    }
+
+    test('浏览器：只看标题就能认的', () {
+      expect(at(chrome, '哔哩哔哩 (゜-゜)つロ 干杯~-bilibili - Google Chrome'), 'bili/video');
+      expect(at(chrome, '猫咪合集笑死我了_哔哩哔哩_bilibili - Google Chrome'), 'bili/video');
+      expect(at(edge, '抖音-记录美好生活 - 个人 - Microsoft\u200b Edge'), 'douyin/shortvideo');
+      expect(at(edge, '今天的晚霞 - 抖音 和另外 5 个页面 - 个人 - Microsoft\u200b Edge'), 'douyin/shortvideo');
+      expect(at(chrome, 'Lo-fi beats - YouTube - Google Chrome'), 'youtube/video');
+      expect(at(chrome, '微博 – 随时随地发现新鲜事 - Google Chrome'), 'weibo/feed');
+      expect(at(chrome, '宿舍好物 - 小红书 - Google Chrome'), 'xhs/feed');
+      expect(at(chrome, '(3) 主页 / X - Google Chrome'), 'x/feed');
+    });
+
+    test('看课不拦', () {
+      expect(at(chrome, '【高数上】第3讲 极限的定义_哔哩哔哩_bilibili - Google Chrome'), 'bili/study');
+      expect(at(chrome, '英语四级听力技巧 零基础入门 - YouTube - Google Chrome'), 'youtube/study');
+      expect(at(chrome, '搞笑英语课堂名场面_哔哩哔哩_bilibili - Google Chrome'), 'bili/video');
+    });
+
+    test('标题中间提到不算，搜索页不算', () {
+      final s = judge(chrome, '怎么卸载抖音 - Google 搜索 - Google Chrome');
+      expect((s.app, s.cat, s.ask), ('web', 'other', true));
+      expect(at(chrome, '某篇文章 - Google Chrome', 'https://www.zhihu.com/question/1'), 'zhihu/feed');
+      expect(at(chrome, '学校教务系统 - Google Chrome', 'jwxt.fjnu.edu.cn/login'), 'web/other');
+      expect(at(chrome, '我的网盘', 'https://notbilibili.com/x'), 'web/other');
+    });
+
+    test('程序：认识的、游戏平台里的、自己加的、系统窗口', () {
+      expect(at(r'D:\LeagueClient\LeagueClientUx.exe', 'League of Legends'), 'lol/game');
+      expect(at(r'D:\Steam\steamapps\common\Stardew Valley\Stardew Valley.exe', 'Stardew Valley'), 'exe:stardew valley.exe/game');
+      expect(at(r'C:\Windows\explorer.exe', '文件资源管理器'), '/other');
+      expect(at(r'C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE', '月报.docx - Word'), 'office/tool');
+      final s = judge(r'C:\x\foo.exe', 'Foo', extra: {'foo.exe': '小游戏'});
+      expect((s.app, s.label), ('exe:foo.exe', '小游戏'));
+    });
+
+    test('成人内容：浏览器里认出来', () {
+      expect(judge(edge, 'xxx - Pornhub.com - Microsoft Edge').cat, 'adult');
+      expect(judge(chrome, '扫黄打非：警方查处色情网站 - 新闻 - Google Chrome').cat, isNot('adult'));
+    });
+  });
+
+  test('雨声：是能循环的 wav，头尾接得上、不爆音', () {
+    final b = noiseWav('rain', seconds: 4, rate: 22050);
+    final d = ByteData.sublistView(b);
+    expect(String.fromCharCodes(b.sublist(0, 4)), 'RIFF');
+    expect(b.length, 44 + 4 * 22050 * 4);
+    var peak = 0, sum = 0.0;
+    for (var i = 44; i < b.length; i += 2) {
+      final v = d.getInt16(i, Endian.little).abs();
+      if (v > peak) peak = v;
+      sum += v;
+    }
+    expect(peak, lessThan(32700));
+    expect(sum / (b.length / 2), greaterThan(300));
+    expect((d.getInt16(44, Endian.little) - d.getInt16(b.length - 4, Endian.little)).abs(), lessThan(9000));
+  });
+
+  group('整屏换路页', () {
+    late RoadStore st;
+    late DateTime now;
+    setUp(() {
+      Guard.testPlatform = 'win';
+      RoadFlowPage.fast = true;
+      st = RoadStore(Mem());
+      now = DateTime.now();
+      // 已经过了观察期，三条路都在「建立」
+      st.edit((s) {
+        s.started = now.subtract(const Duration(days: 5)).millisecondsSinceEpoch;
+        for (final r in s.roads.values) {
+          r.stage = 1;
+        }
+      });
+      Win.me.reads = [
+        {'c': 'a', 't': '短文', 'p': ['第一页的字', '第二页的字', '第三页的字']}
+      ];
+    });
+    tearDown(() {
+      Guard.testPlatform = null;
+      RoadFlowPage.fast = false;
+    });
+
+    Future<void> open(WidgetTester t, Reach r, [Size size = const Size(1280, 800)]) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.dark), home: const Text('底下')));
+      final n = t.state<NavigatorState>(find.byType(Navigator));
+      n.push(MaterialPageRoute<void>(builder: (_) => RoadFlowPage(reach: r, label: '哔哩哔哩')));
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    testWidgets('无聊：呼气 → 开始 → 读一页 → 好点了吗 → 关掉', (t) async {
+      final r = st.reach('bili', now)!;
+      r.correct('bored', now);
+      await open(t, r);
+      if (find.text('现在是哪一种？').evaluate().isNotEmpty) {
+        await t.tap(find.text('无聊'));
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('开始'), findsOneWidget);
+      expect(find.text('我来做事'), findsOneWidget);
+      await t.tap(find.text('开始'));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('第一页的字'), findsOneWidget);
+      await t.tap(find.text('下一页'));
+      await t.pump(const Duration(seconds: 1));
+      expect(r.did, isTrue);
+      expect(find.text('第二页的字'), findsOneWidget);
+      await t.tap(find.text('就读到这里'));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('好点了吗？'), findsOneWidget);
+      await t.tap(find.text('好一点'));
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('底下'), findsOneWidget);
+      expect(st.state.road('bored').hits.last.r, 'new');
+      expect(st.state.road('bored').hits.last.feel, 2);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('直接离开记「离开」；还是进去记「旧路」', (t) async {
+      var r = st.reach('bili', now)!;
+      r.correct('bored', now);
+      await open(t, r, const Size(1024, 700));
+      if (find.text('现在是哪一种？').evaluate().isNotEmpty) await t.tap(find.text('无聊'));
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('离开这里'));
+      await t.pump(const Duration(seconds: 1));
+      expect(st.state.road('bored').hits.last.r, 'left');
+      r = st.reach('douyin', now.add(const Duration(minutes: 9)))!;
+      r.correct('bored', now);
+      await open(t, r);
+      if (find.text('现在是哪一种？').evaluate().isNotEmpty) await t.tap(find.text('无聊'));
+      await t.pump(const Duration(seconds: 1));
+      await t.ensureVisible(find.text('还是进去'));
+      await t.tap(find.text('还是进去'));
+      await t.pump(const Duration(seconds: 1));
+      expect(st.state.road('bored').hits.last.r, 'old');
+      expect(st.isAllowed('douyin', DateTime.now()), isTrue);
+    });
+
+    testWidgets('躲事：灯下的纸能写字；小窗口也放得下', (t) async {
+      final r = st.self('avoid');
+      await open(t, r, const Size(460, 720));
+      await t.pump(const Duration(seconds: 1));
+      await t.enterText(find.byType(TextField), '今天先写第一句');
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('今天先写第一句'), findsOneWidget);
+      expect(find.text('停在这里'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+}

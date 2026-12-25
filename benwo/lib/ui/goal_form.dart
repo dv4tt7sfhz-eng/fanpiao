@@ -94,7 +94,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
   Widget _chips<T>(String label, List<T> values, T current, String Function(T) text, void Function(T) onSel) => Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(label, style: Tx.callout.copyWith(color: Bw.of(context).ink, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(
               spacing: 8,
@@ -107,8 +107,8 @@ class _GoalFormPageState extends State<GoalFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final body = ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-      const H2('你的作息'),
+    return ScenePage(scene: widget.profileOnly ? 'mine' : 'goal', title: widget.profileOnly ? '我的作息' : '新目标', hero: 0.26, children: [
+      const SectionLabel('你的作息', top: 0),
       const Muted('AI 只会把任务排在你的空闲时间里。'),
       Row(children: [
         Expanded(child: _field('一般几点起床', wake, onTap: () => _pickTime(wake))),
@@ -119,7 +119,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
       _chips<String>('精力最好的时段', ['早上', '上午', '下午', '晚上'], focus, (v) => v, (v) => focus = v),
       _field('其他情况（可以不填）', notes, hint: '比如：周三晚上有社团活动'),
       if (!widget.profileOnly) ...[
-        const H2('你的目标'),
+        const SectionLabel('你的目标'),
         const Muted('这一页用的是心理学里很有效的「WOOP」方法：先想清楚愿望和做到后的样子，再想清楚最可能拦住你的障碍，'
             'AI 会帮你提前写好「如果……我就……」的应对办法。研究发现，只想美好结果反而容易放弃；同时想到障碍和对策，更容易坚持下来。'),
         const SizedBox(height: 8),
@@ -133,16 +133,9 @@ class _GoalFormPageState extends State<GoalFormPage> {
         _chips<int>('每天最多花多少分钟', [15, 30, 45, 60, 90, 120], minutes, (v) => '$v 分钟', (v) => minutes = v),
       ],
       const SizedBox(height: 24),
-      FilledButton(
-        onPressed: busyAi ? null : _submit,
-        child: Text(widget.profileOnly ? '保存作息' : (busyAi ? 'AI 正在排计划…' : '让 AI 生成计划')),
-      ),
+      PrimaryButton(widget.profileOnly ? '保存作息' : (busyAi ? 'AI 正在排计划…' : '让 AI 生成计划'), onPressed: busyAi ? null : _submit),
       if (busyAi) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: kAccent)),
       if (status.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Muted(status)),
     ]);
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.profileOnly ? '我的作息' : '新目标')),
-      body: SafeArea(child: body),
-    );
   }
 }

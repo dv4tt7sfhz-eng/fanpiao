@@ -45,7 +45,7 @@ float3 shot(float2 uv){ float3 a=tIMG.sample(sm,uv).rgb; if(uMix>0.002) a=mix(a,
 float3 finish(float3 c,float2 p,float2 fc){
   c*=uExpo; float2 q=p-float2(0.5,0.45); c*=1.0-dot(q,q)*0.55;
   float f=smoothstep(uFade.x,uFade.y,p.y); c=mix(c,uInk,f*uFade.z);
-  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.82);
+  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.97);
   float g=hash2(fc+fract(uTime)*float2(311.7,173.3))-0.5; c+=g*0.022*(0.35+0.65*(1.0-f)); return max(c,float3(0.0)); }
 
 float snowAt(float2 p,float asp,float amt){ float s=0.0; for(int i=0;i<4;i++){ float k=float(i); float sc=7.0+k*5.5; float2 g=float2(p.x*asp,p.y)*sc;
@@ -59,12 +59,13 @@ float3 render(float2 p,float2 fc){
   if(uR0.w>0.0){ float2 q=(u-uR0.xy)*float2(uImg.x/uImg.y,1.0); float w=smoothstep(uR0.z,uR0.z*0.35,length(q)); u+=float2(sin(uTime*0.63)*0.9+sin(uTime*1.31)*0.35,cos(uTime*0.87)*0.8+sin(uTime*2.1)*0.18)*uR0.w*w; }
   if(uR1.w>0.0){ float2 q=(u-uR1.xy)*float2(uImg.x/uImg.y,1.0); float w=smoothstep(uR1.z,0.0,length(q)); float gu=0.5+0.5*sin(uTime*0.37+1.0); u+=float2(sin(uTime*2.3+q.y*18.0)*0.5,sin(uTime*3.1+q.x*22.0)+0.5*sin(uTime*5.3+q.x*31.0))*uR1.w*w*w*(0.25+0.75*gu); }
   float4 m=tMAP.sample(sm,u);
+  float3 c; float trail=step(0.0001,uA.w)*step(m.r,0.10);
 
-  if(uA.w>0.0&&m.r<0.10){ float2 ia=float2(uImg.x/uImg.y,1.0); float2 v=(u-uB.xy)*ia; float per=26.0; float t0=fract(uTime/per),t1=fract(uTime/per+0.5); float3 acc=float3(0.0); float wt=0.0;
+  if(trail>0.5){ float2 ia=float2(uImg.x/uImg.y,1.0); float2 v=(u-uB.xy)*ia; float per=26.0; float t0=fract(uTime/per),t1=fract(uTime/per+0.5); float3 acc=float3(0.0); float wt=0.0;
     for(int i=0;i<2;i++){ float ph=i==0?t0:t1; float w=1.0-abs(2.0*ph-1.0); float a=-(ph-0.5)*uA.w; float2 r=float2(v.x*cos(a)-v.y*sin(a),v.x*sin(a)+v.y*cos(a))/ia+uB.xy;
       float ok=1.0-smoothstep(0.03,0.10,tMAP.sample(sm,clamp(r,0.002,0.998)).r); ok*=step(0.0,r.x)*step(r.x,1.0)*step(0.0,r.y); w*=ok; acc+=tIMG.sample(sm,clamp(r,0.002,0.998)).rgb*w; wt+=w; }
-    float3 base=shot(u); float k=1.0-smoothstep(0.02,0.10,m.r); float3 c=wt>0.02?mix(base,acc/max(wt,0.02),k*min(wt*1.6,1.0)):base; return finish(c,p,fc); }
-  float3 c;
+    float3 base=shot(u); float k=1.0-smoothstep(0.02,0.10,m.r); c=wt>0.02?mix(base,acc/max(wt,0.02),k*min(wt*1.6,1.0)):base; }
+  else {
 
   float g=m.g; if(g>0.01){ float2 n=float2(vnoise(u*float2(5.0,9.0)+uTime*0.05),vnoise(u*float2(5.0,9.0)+40.0-uTime*0.04))-0.5; float2 dir=uA.xy; float per=15.0; float t0=fract(uTime/per),t1=fract(uTime/per+0.5);
     float2 a=u-(dir*(t0-0.5)+n*0.010)*g, b=u-(dir*(t1-0.5)+n*0.010)*g; c=mix(shot(clamp(a,0.001,0.999)),shot(clamp(b,0.001,0.999)),abs(2.0*t0-1.0)); }
@@ -79,6 +80,7 @@ float3 render(float2 p,float2 fc){
 
   if(uC.y>0.0){ float2 q=float2(u.x*2.2*uImg.x/uImg.y,u.y*4.6); float f=fbm(q+float2(uTime*0.035,-uTime*0.008)+fbm(q*1.7-uTime*0.02)*0.8); float band=smoothstep(uB.z-0.24,uB.z,u.y)*smoothstep(uB.z+0.26,uB.z,u.y); c=mix(c,float3(lum(c)*0.5+0.36)*float3(0.93,0.97,1.0)*uC.z,smoothstep(0.42,0.95,f)*band*uC.y*(1.0-m.r*0.8)); }
   if(uA.z>0.0){ float s=snowAt(p,asp,uA.z); c+=float3(0.80,0.88,1.0)*s*0.55*(0.35+lum(c)*1.2); }
+  }
   return finish(c,p,fc); }
 
 };
@@ -144,7 +146,7 @@ float3 shot(float2 uv){ float3 a=tIMG.sample(sm,uv).rgb; if(uMix>0.002) a=mix(a,
 float3 finish(float3 c,float2 p,float2 fc){
   c*=uExpo; float2 q=p-float2(0.5,0.45); c*=1.0-dot(q,q)*0.55;
   float f=smoothstep(uFade.x,uFade.y,p.y); c=mix(c,uInk,f*uFade.z);
-  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.82);
+  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.97);
   float g=hash2(fc+fract(uTime)*float2(311.7,173.3))-0.5; c+=g*0.022*(0.35+0.65*(1.0-f)); return max(c,float3(0.0)); }
 
 float snowAt(float2 p,float asp,float amt){ float s=0.0; for(int i=0;i<4;i++){ float k=float(i); float sc=7.0+k*5.5; float2 g=float2(p.x*asp,p.y)*sc;
@@ -241,7 +243,7 @@ float3 shot(float2 uv){ float3 a=tIMG.sample(sm,uv).rgb; if(uMix>0.002) a=mix(a,
 float3 finish(float3 c,float2 p,float2 fc){
   c*=uExpo; float2 q=p-float2(0.5,0.45); c*=1.0-dot(q,q)*0.55;
   float f=smoothstep(uFade.x,uFade.y,p.y); c=mix(c,uInk,f*uFade.z);
-  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.82);
+  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.97);
   float g=hash2(fc+fract(uTime)*float2(311.7,173.3))-0.5; c+=g*0.022*(0.35+0.65*(1.0-f)); return max(c,float3(0.0)); }
 
 float snowAt(float2 p,float asp,float amt){ float s=0.0; for(int i=0;i<4;i++){ float k=float(i); float sc=7.0+k*5.5; float2 g=float2(p.x*asp,p.y)*sc;
@@ -326,7 +328,7 @@ float3 shot(float2 uv){ float3 a=tIMG.sample(sm,uv).rgb; if(uMix>0.002) a=mix(a,
 float3 finish(float3 c,float2 p,float2 fc){
   c*=uExpo; float2 q=p-float2(0.5,0.45); c*=1.0-dot(q,q)*0.55;
   float f=smoothstep(uFade.x,uFade.y,p.y); c=mix(c,uInk,f*uFade.z);
-  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.82);
+  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.97);
   float g=hash2(fc+fract(uTime)*float2(311.7,173.3))-0.5; c+=g*0.022*(0.35+0.65*(1.0-f)); return max(c,float3(0.0)); }
 
 float snowAt(float2 p,float asp,float amt){ float s=0.0; for(int i=0;i<4;i++){ float k=float(i); float sc=7.0+k*5.5; float2 g=float2(p.x*asp,p.y)*sc;
@@ -338,11 +340,12 @@ float3 render(float2 p,float2 fc){
   float asp=uSize.x/uSize.y; float ia=uImg.x/uImg.y; float2 uv=cover(p,1.055+0.010*sin(uTime*0.05)); float2 cam=camera(); float2 u=parallax(uv,cam); float4 m=tMAP.sample(sm,u); float g=m.g;
   float pe=clamp((u.y-uA.x)/max(1.0-uA.x,0.05),0.0,1.0); float2 f=float2(u.x*ia*(15.0-9.0*pe),u.y*(64.0-40.0*pe)); float t=uTime;
   float2 w=float2(vnoise(f+float2(t*0.35,-t*0.55))+vnoise(f*2.1+float2(-t*0.42,-t*0.38))-1.0,vnoise(f*1.3+float2(9.0,-t*0.62))-0.5); float sw=sin(u.x*ia*5.0+t*0.45+vnoise(float2(u.x*3.0,t*0.1))*4.0);
-  float2 o=(w*float2(0.0075,0.0060)+float2(0.0,sw*0.0042))*(0.35+pe)*g; 
+  float3 c; float2 o=(w*float2(0.0075,0.0060)+float2(0.0,sw*0.0042))*(0.35+pe)*g; 
 
-  if(uA.z>0.0){ float face=g*smoothstep(0.72,0.40,u.y); float ph=fract(t*0.11); float2 fl=float2(-0.020,0.026)*uA.z; float2 a=u+o+fl*(ph-0.5)*face, b=u+o+fl*(fract(ph+0.5)-0.5)*face; float lift=(uPhase-0.4)*0.050*smoothstep(0.75,0.36,u.y)*smoothstep(0.05,0.34,u.y); a.y+=lift; b.y+=lift;
-    float3 c=mix(tIMG.sample(sm,clamp(a,0.001,0.999)).rgb,tIMG.sample(sm,clamp(b,0.001,0.999)).rgb,abs(2.0*ph-1.0)); float sp=smoothstep(0.55,0.9,fbm(float2(u.x*ia*9.0-t*0.5,u.y*14.0+t*0.25)))*m.b; c+=float3(0.75,0.80,0.84)*sp*0.20; return finish(c,p,fc); }
-  float3 c=tIMG.sample(sm,clamp(u+o,0.001,0.999)).rgb;
+  if(uA.z>0.0){ float face=g*smoothstep(0.72,0.40,u.y); float ph=fract(t*0.11); float2 fl=float2(-0.020,0.026)*uA.z; float2 a=u+o+fl*(ph-0.5)*face, b=u+o+fl*(fract(ph+0.5)-0.5)*face; float lift=(uPhase-0.4)*0.050*smoothstep(0.80,0.40,u.y)*smoothstep(0.05,0.34,u.y); a.y+=lift; b.y+=lift;
+    c=mix(tIMG.sample(sm,clamp(a,0.001,0.999)).rgb,tIMG.sample(sm,clamp(b,0.001,0.999)).rgb,abs(2.0*ph-1.0)); float sp=smoothstep(0.55,0.9,fbm(float2(u.x*ia*9.0-t*0.5,u.y*14.0+t*0.25)))*m.b; c+=float3(0.75,0.80,0.84)*sp*0.20; }
+  else {
+  c=tIMG.sample(sm,clamp(u+o,0.001,0.999)).rgb;
 
   float2 L=uB.xy; float2 v=(u-L)*float2(ia,1.0); float th=t*uB.z; float cx=cos(th),sz=sin(th); float fogn=0.55+0.75*fbm(float2(v.x*3.2-t*0.05,v.y*5.0+t*0.02)); float beam=0.0;
   for(int i=0;i<2;i++){ float s=i==0?1.0:-1.0; float2 d=normalize(float2(cx*s,0.055*sz*s+0.012)); float al=dot(v,d); float pp=dot(v,float2(-d.y,d.x)); float wd=0.006+max(al,0.0)*(0.050+0.10*max(sz*s,0.0)); beam+=exp(-pp*pp/(wd*wd))*step(0.0,al)*smoothstep(0.0,0.03,al)/(1.0+al*3.4)*abs(cx)*(0.60+0.55*max(sz*s,0.0)); }
@@ -351,6 +354,7 @@ float3 render(float2 p,float2 fc){
 
   float gl=exp(-pow(v.x-cx*0.35,2.0)*7.0)*g*pow(vnoise(f*float2(1.5,2.6)+t*0.6),3.0)*pe; c+=float3(0.66,0.76,0.86)*gl*(0.10+0.42*max(sz,0.0))*uGlow;
   float mist=fbm(float2(u.x*ia*2.4+t*0.030,u.y*5.5))*smoothstep(uA.x-0.26,uA.x-0.02,u.y)*smoothstep(uA.x+0.13,uA.x-0.02,u.y); c+=float3(0.32,0.37,0.42)*mist*0.20*(1.0-smoothstep(0.10,0.3,m.r)*0.7);
+  }
   return finish(c,p,fc); }
 
 };
@@ -416,7 +420,7 @@ float3 shot(float2 uv){ float3 a=tIMG.sample(sm,uv).rgb; if(uMix>0.002) a=mix(a,
 float3 finish(float3 c,float2 p,float2 fc){
   c*=uExpo; float2 q=p-float2(0.5,0.45); c*=1.0-dot(q,q)*0.55;
   float f=smoothstep(uFade.x,uFade.y,p.y); c=mix(c,uInk,f*uFade.z);
-  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.82);
+  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.97);
   float g=hash2(fc+fract(uTime)*float2(311.7,173.3))-0.5; c+=g*0.022*(0.35+0.65*(1.0-f)); return max(c,float3(0.0)); }
 
 float snowAt(float2 p,float asp,float amt){ float s=0.0; for(int i=0;i<4;i++){ float k=float(i); float sc=7.0+k*5.5; float2 g=float2(p.x*asp,p.y)*sc;

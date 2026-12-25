@@ -90,28 +90,70 @@ class _GuardPageState extends State<GuardPage> {
     return onTap == null ? row : Press(onTap: onTap, scale: 0.985, child: row);
   }
 
-  bool get _on => Guard.android ? st['accessibility'] == true : st['shielded'] == true || st['watching'] == true;
+  bool get _on => Guard.win ? true : Guard.android ? st['accessibility'] == true : st['shielded'] == true || st['watching'] == true;
 
   @override
   Widget build(BuildContext context) {
-    final t = Bw.of(context);
     final on = _on;
-    return Scaffold(
-      appBar: AppBar(title: const Text('守护和权限')),
-      body: RefreshIndicator(
-        onRefresh: refresh,
-        color: kAccent,
-        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-          Row(children: [
-            Icon(on ? CupertinoIcons.checkmark_shield : CupertinoIcons.shield_slash, color: on ? kAccent : t.ink2, size: 28),
-            const SizedBox(width: 12),
-            Expanded(child: Text(on ? '守护开着' : '守护还没打开', style: Tx.title2.copyWith(color: t.ink))),
-          ]),
-          if (Guard.android) ..._android(),
-          if (Guard.ios) ..._ios(),
-        ]),
-      ),
+    return ScenePage(
+      scene: 'guard',
+      title: '守护和权限',
+      line: on ? '守护开着' : '守护还没打开',
+      onRefresh: refresh,
+      children: [
+        if (Guard.android) ..._android(),
+        if (Guard.ios) ..._ios(),
+        if (Guard.win) ..._win(),
+      ],
     );
+  }
+
+  /// 电脑版：开机启动、现在看到的、成人内容、防冲动
+  List<Widget> _win() {
+    final s = widget.store, g = s.guard;
+    return [
+      GroupList(children: [
+        GroupRow(
+          title: '开机自动启动',
+          subtitle: '收在右下角的小图标里守着',
+          trailing: Switch(
+              value: st['autostart'] == true,
+              onChanged: (v) async {
+                await Guard.autostart(v);
+                await refresh();
+              }),
+        ),
+        GroupRow(
+          title: '成人内容',
+          subtitle: '认出来就先收起来，带你去做 3 分钟冲动冲浪',
+          trailing: Switch(
+              value: g.adultBlock,
+              onChanged: (v) {
+                g.adultBlock = v;
+                s.save();
+                setState(() {});
+              }),
+        ),
+      ]),
+      const SectionLabel('改松的设置要等多久'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final h in const [0, 2, 12, 24])
+          ChoiceChip(
+            label: Text(h == 0 ? '马上生效' : '$h 小时'),
+            selected: g.coolHours == h,
+            showCheckmark: false,
+            onSelected: (_) {
+              g.coolHours = h;
+              s.save();
+              setState(() {});
+            },
+          ),
+      ]),
+      const SizedBox(height: 14),
+      const Muted('冲动的时候最想把门打开。等一等再生效，冷静的你说了算。'),
+      const SectionLabel('它看什么'),
+      const Glass(child: Muted('最前面的是哪个软件、窗口标题写着什么；浏览器认不出来时，再看一眼网址。标题里有「课程、讲解、四级、高数」这些字，就当你在学习，不出来。判断都在这台电脑里做，标题和网址不保存。')),
+    ];
   }
 
   void _go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p)).then((_) => refresh());
@@ -293,7 +335,7 @@ class _GuardPageState extends State<GuardPage> {
       }),
     ];
     return [
-      const SectionLabel('权限'),
+      const SectionLabel('权限', top: 0),
       GroupList(children: perms),
       const SizedBox(height: R.gap),
       GlassButton('守护体检：看看哪里没开好', onPressed: () => _go(const SelfTestPage())),
@@ -389,7 +431,7 @@ class _GuardPageState extends State<GuardPage> {
             Row(children: [
               Expanded(child: Text('${x['label']} · 「${x['word']}」', style: Tx.callout.copyWith(color: c.ink))),
               IconButton(
-                  icon: Icon(CupertinoIcons.trash, size: 19, color: c.ink3),
+                  icon: Icon(CupertinoIcons.trash, size: 19, color: c.ink2),
                   tooltip: '删除',
                   onPressed: () {
                     g.pages.remove(x);
@@ -454,7 +496,7 @@ class _GuardPageState extends State<GuardPage> {
     final c = Bw.of(context);
     final auth = st['authorized'] == true, sel = st['selected'] is int ? st['selected'] as int : 0, on = st['shielded'] == true;
     return [
-      const SectionLabel('让它看得见'),
+      const SectionLabel('让它看得见', top: 0),
       GroupList(children: [
         _perm('通知', '伸手时提醒你、问你值不值。', st['notify'] == true, () async {
           await Guard.open('notify');
@@ -578,32 +620,31 @@ class _FrictionPageState extends State<FrictionPage> {
   @override
   Widget build(BuildContext context) {
     final sum = widget.store.goalSummary();
-    return Scaffold(
-      appBar: AppBar(title: Text('等一下 · 第$level级')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        Text(level >= 4 ? '这一阵先锁住了' : '真的要现在打开吗？', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
+    return ScenePage(
+      scene: 'guard',
+      title: '等一下 · 第$level级',
+      line: level >= 4 ? '这一阵先锁住了' : '真的要现在打开吗？',
+      children: [
         if ('${sum['week'] ?? ''}'.isNotEmpty) Muted('这周的目标：${sum['week']}'),
         if ('${sum['nextTask'] ?? ''}'.isNotEmpty) Muted('下一个任务：${sum['nextTask']}'),
         const SizedBox(height: 12),
         const LockTipCard(rule: 'open'),
         const SizedBox(height: 16),
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('不用了，回去')),
-        const SizedBox(height: 8),
-        OutlinedButton(
-            onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PracticePage(store: widget.store, mode: 'blank'))),
-            child: const Text('去留白1分钟')),
-        const SizedBox(height: 8),
-        OutlinedButton(
-            onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PracticePage(store: widget.store, mode: 'read'))),
-            child: const Text('读10分钟')),
-        const SizedBox(height: 8),
+        PrimaryButton('不用了，回去', onPressed: () => Navigator.of(context).pop()),
+        const SizedBox(height: 10),
+        GlassButton('去留白1分钟',
+            onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PracticePage(store: widget.store, mode: 'blank')))),
+        const SizedBox(height: 10),
+        GlassButton('读10分钟',
+            onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PracticePage(store: widget.store, mode: 'read')))),
+        const SizedBox(height: 10),
         const Muted('或者给一个朋友发条消息，约他聊聊天、见个面。'),
-        const H2('还是要用'),
+        const SectionLabel('还是要用'),
         if (level >= 3)
           TextField(controller: reason, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: '写下为什么现在要用（至少4个字）')),
         const SizedBox(height: 10),
-        OutlinedButton(
+        GlassButton(
+          wait > 0 ? '再等 $wait 秒' : (level >= 4 ? '紧急使用 $minutes 分钟' : '继续使用 $minutes 分钟'),
           onPressed: canGo
               ? () async {
                   await Guard.allowFor(minutes);
@@ -612,9 +653,8 @@ class _FrictionPageState extends State<FrictionPage> {
                   Navigator.of(context).pop();
                 }
               : null,
-          child: Text(wait > 0 ? '再等 $wait 秒' : (level >= 4 ? '紧急使用 $minutes 分钟' : '继续使用 $minutes 分钟')),
         ),
-      ]),
+      ],
     );
   }
 }

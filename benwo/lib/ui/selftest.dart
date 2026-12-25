@@ -59,53 +59,57 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final bad = items.where((x) => x['ok'] == false).length;
-    return Scaffold(
-      appBar: AppBar(title: const Text('守护体检'), actions: [IconButton(onPressed: busy ? null : _run, icon: const Icon(Icons.refresh), tooltip: '再查一次')]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+    final c = Bw.of(context);
+    return ScenePage(
+      scene: 'guard',
+      title: '守护体检',
+      line: busy || items.isEmpty ? null : (bad == 0 ? '都正常' : '有 $bad 项要处理'),
+      actions: [RoundGlass(Icons.refresh, tip: '再查一次', onTap: busy ? null : _run)],
+      children: [
         if (busy) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
-        if (!busy && items.isEmpty) const Muted('这台手机查不了（只有安卓可以）。'),
+        if (!busy && items.isEmpty) const Glass(child: Muted('这台手机查不了（只有安卓可以）。')),
         if (!busy && items.isNotEmpty) ...[
-          Text(bad == 0 ? '都正常' : '有 $bad 项要处理', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: bad == 0 ? kGood : kAccent)),
-          const SizedBox(height: 4),
           Muted('${r['device'] ?? ''} · 本我 ${r['app'] ?? ''}'),
           const SizedBox(height: 12),
-          ...items.map((x) {
-            final ok = x['ok'];
-            final fix = '${x['fix'] ?? ''}';
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Box(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(ok == true ? Icons.check_circle : ok == false ? Icons.error : Icons.remove_circle_outline,
-                      color: ok == true ? kGood : ok == false ? kAccent : kNeutral),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Muted('${x['detail']}'),
-                      if (ok == false && fix.isNotEmpty)
-                        Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => Guard.open(fix), child: const Text('去打开'))),
-                    ]),
-                  ),
-                ]),
-              ),
-            );
-          }),
-          const H2('这台手机的后台设置'),
-          Muted('${r['brandTip'] ?? ''}'),
+          GroupList(children: [
+            for (final x in items) _item(c, x),
+          ]),
+          const SectionLabel('这台手机的后台设置'),
+          Glass(child: Muted('${r['brandTip'] ?? ''}')),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.copy),
-            label: const Text('复制体检结果'),
+          GlassButton(
+            '复制体检结果',
+            icon: Icons.copy,
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: _text()));
               if (context.mounted) toast(context, '已经复制。可以直接粘贴发给帮你修的人。');
             },
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           const Muted('体检不读屏幕内容，也不联网；复制的结果里只有上面这些对错和手机型号。'),
         ],
+      ],
+    );
+  }
+
+  Widget _item(Bw c, Map x) {
+    final ok = x['ok'];
+    final fix = '${x['fix'] ?? ''}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(ok == true ? Icons.check_circle : ok == false ? Icons.error : Icons.remove_circle_outline,
+            color: ok == true ? kGood : ok == false ? kAccent : kNeutral),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${x['name']}', style: Tx.headline.copyWith(color: c.ink)),
+            const SizedBox(height: 2),
+            Muted('${x['detail']}'),
+            if (ok == false && fix.isNotEmpty)
+              Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => Guard.open(fix), child: const Text('去打开'))),
+          ]),
+        ),
       ]),
     );
   }

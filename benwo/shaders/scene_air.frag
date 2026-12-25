@@ -45,7 +45,7 @@ vec3 shot(vec2 uv){ vec3 a=texture(tIMG,uv).rgb; if(uMix>0.002) a=mix(a,texture(
 vec3 finish(vec3 c,vec2 p,vec2 fc){
   c*=uExpo; vec2 q=p-vec2(0.5,0.45); c*=1.0-dot(q,q)*0.55;
   float f=smoothstep(uFade.x,uFade.y,p.y); c=mix(c,uInk,f*uFade.z);
-  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.82);
+  float side=smoothstep(uFade.w,1.0,p.x)*step(uFade.w,0.999); c=mix(c,uInk,side*0.97);
   float g=hash2(fc+fract(uTime)*vec2(311.7,173.3))-0.5; c+=g*0.022*(0.35+0.65*(1.0-f)); return max(c,vec3(0.0)); }
 
 float snowAt(vec2 p,float asp,float amt){ float s=0.0; for(int i=0;i<4;i++){ float k=float(i); float sc=7.0+k*5.5; vec2 g=vec2(p.x*asp,p.y)*sc;
@@ -59,12 +59,13 @@ vec3 render(vec2 p,vec2 fc){
   if(uR0.w>0.0){ vec2 q=(u-uR0.xy)*vec2(uImg.x/uImg.y,1.0); float w=smoothstep(uR0.z,uR0.z*0.35,length(q)); u+=vec2(sin(uTime*0.63)*0.9+sin(uTime*1.31)*0.35,cos(uTime*0.87)*0.8+sin(uTime*2.1)*0.18)*uR0.w*w; }
   if(uR1.w>0.0){ vec2 q=(u-uR1.xy)*vec2(uImg.x/uImg.y,1.0); float w=smoothstep(uR1.z,0.0,length(q)); float gu=0.5+0.5*sin(uTime*0.37+1.0); u+=vec2(sin(uTime*2.3+q.y*18.0)*0.5,sin(uTime*3.1+q.x*22.0)+0.5*sin(uTime*5.3+q.x*31.0))*uR1.w*w*w*(0.25+0.75*gu); }
   vec4 m=texture(tMAP,u);
+  vec3 c; float trail=step(0.0001,uA.w)*step(m.r,0.10);
 
-  if(uA.w>0.0&&m.r<0.10){ vec2 ia=vec2(uImg.x/uImg.y,1.0); vec2 v=(u-uB.xy)*ia; float per=26.0; float t0=fract(uTime/per),t1=fract(uTime/per+0.5); vec3 acc=vec3(0.0); float wt=0.0;
+  if(trail>0.5){ vec2 ia=vec2(uImg.x/uImg.y,1.0); vec2 v=(u-uB.xy)*ia; float per=26.0; float t0=fract(uTime/per),t1=fract(uTime/per+0.5); vec3 acc=vec3(0.0); float wt=0.0;
     for(int i=0;i<2;i++){ float ph=i==0?t0:t1; float w=1.0-abs(2.0*ph-1.0); float a=-(ph-0.5)*uA.w; vec2 r=vec2(v.x*cos(a)-v.y*sin(a),v.x*sin(a)+v.y*cos(a))/ia+uB.xy;
       float ok=1.0-smoothstep(0.03,0.10,texture(tMAP,clamp(r,0.002,0.998)).r); ok*=step(0.0,r.x)*step(r.x,1.0)*step(0.0,r.y); w*=ok; acc+=texture(tIMG,clamp(r,0.002,0.998)).rgb*w; wt+=w; }
-    vec3 base=shot(u); float k=1.0-smoothstep(0.02,0.10,m.r); vec3 c=wt>0.02?mix(base,acc/max(wt,0.02),k*min(wt*1.6,1.0)):base; return finish(c,p,fc); }
-  vec3 c;
+    vec3 base=shot(u); float k=1.0-smoothstep(0.02,0.10,m.r); c=wt>0.02?mix(base,acc/max(wt,0.02),k*min(wt*1.6,1.0)):base; }
+  else {
 
   float g=m.g; if(g>0.01){ vec2 n=vec2(vnoise(u*vec2(5.0,9.0)+uTime*0.05),vnoise(u*vec2(5.0,9.0)+40.0-uTime*0.04))-0.5; vec2 dir=uA.xy; float per=15.0; float t0=fract(uTime/per),t1=fract(uTime/per+0.5);
     vec2 a=u-(dir*(t0-0.5)+n*0.010)*g, b=u-(dir*(t1-0.5)+n*0.010)*g; c=mix(shot(clamp(a,0.001,0.999)),shot(clamp(b,0.001,0.999)),abs(2.0*t0-1.0)); }
@@ -79,6 +80,7 @@ vec3 render(vec2 p,vec2 fc){
 
   if(uC.y>0.0){ vec2 q=vec2(u.x*2.2*uImg.x/uImg.y,u.y*4.6); float f=fbm(q+vec2(uTime*0.035,-uTime*0.008)+fbm(q*1.7-uTime*0.02)*0.8); float band=smoothstep(uB.z-0.24,uB.z,u.y)*smoothstep(uB.z+0.26,uB.z,u.y); c=mix(c,vec3(lum(c)*0.5+0.36)*vec3(0.93,0.97,1.0)*uC.z,smoothstep(0.42,0.95,f)*band*uC.y*(1.0-m.r*0.8)); }
   if(uA.z>0.0){ float s=snowAt(p,asp,uA.z); c+=vec3(0.80,0.88,1.0)*s*0.55*(0.35+lum(c)*1.2); }
+  }
   return finish(c,p,fc); }
 
 void main(){ vec2 fc=FlutterFragCoord().xy; vec3 c=render(fc/uSize,fc); fragColor=vec4(c+(dot(uSize,vec2(1.0))+uTime+uMix+dot(uTilt,vec2(1.0))+dot(uFocus,vec2(1.0))+dot(uImg,vec2(1.0))+uExpo+uGlow+dot(uFade,vec4(1.0))+dot(uInk,vec3(1.0))+uPhase+dot(uA,vec4(1.0))+dot(uB,vec4(1.0))+dot(uC,vec4(1.0))+dot(uR0,vec4(1.0))+dot(uR1,vec4(1.0))+dot(uR2,vec4(1.0))+dot(uR3,vec4(1.0)))*1.0e-9,1.0); }

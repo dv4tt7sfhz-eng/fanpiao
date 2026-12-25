@@ -34,7 +34,7 @@ class BackupPage extends StatelessWidget {
         context: context,
         builder: (c) => AlertDialog(
           title: const Text('用备份覆盖现在的数据？'),
-          content: const Text('现在手机里的目标、计划、打卡等会被备份里的内容替换，不能撤销。'),
+          content: const Text('现在的目标、计划、打卡等会被备份里的内容替换，不能撤销。'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
             TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('恢复')),
@@ -68,20 +68,18 @@ class BackupPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('备份和恢复')),
-        body: ListenableBuilder(listenable: store, builder: (context, _) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: store, builder: (context, _) {
           final c = Bw.of(context);
           final days = store.lastBackup == 0 ? -1 : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(store.lastBackup)).inDays;
-          return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
+          return ScenePage(scene: 'library', title: '备份和恢复', children: [
             Glass(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(
-                    days < 0 ? '还没有备份过。所有数据只存在这台手机里，换手机、重装之前一定要先备份。' : '上次备份：${days == 0 ? '今天' : '$days 天前'}',
+                    days < 0 ? '还没有备份过。所有数据只存在这台${Guard.dev}里，换${Guard.dev}、重装之前一定要先备份。' : '上次备份：${days == 0 ? '今天' : '$days 天前'}',
                     style: Tx.callout.copyWith(color: c.ink)),
                 const SizedBox(height: 12),
-                if (Guard.android) ...[
-                  PrimaryButton('备份到手机的「下载/本我」文件夹', icon: Icons.download_rounded, onPressed: () => _backupFile(context)),
+                if (Guard.android || Guard.win) ...[
+                  PrimaryButton('备份到${Guard.win ? '' : '手机的'}「下载/本我」文件夹', icon: Icons.download_rounded, onPressed: () => _backupFile(context)),
                   const SizedBox(height: 10),
                   GlassButton('从备份文件恢复', onPressed: () => _restoreFile(context)),
                 ],
@@ -94,8 +92,7 @@ class BackupPage extends StatelessWidget {
               ]),
             ),
           ]);
-        }),
-      );
+        });
 }
 
 const privacyIos = '目标、计划、习惯、复盘、人格测试和三条路的记录都存在你的手机里。\n'
@@ -114,15 +111,20 @@ const privacyText = '目标、计划、习惯、复盘、人格测试、三条�
     'App 的名字、屏幕上的文字、截图、色情内容的记录、你放进来的书，都只留在手机上。\n'
     '本地大脑下载好以后，判断都在手机里完成，不需要联网。';
 
+const privacyWin = '目标、计划、习惯、复盘、人格测试、三条路的记录和用量都存在这台电脑里。\n'
+    '它看最前面的软件和窗口标题，认出来以后只留下名字、类别和用了多久。标题和网址不保存。\n'
+    '你在换路页上写的开头，存在「文档 / 本我」里，只有你能看到。\n'
+    '只有你填了云端 AI 的 API Key，下面这些才会发给它：\n'
+    '· 作息和目标（排计划时，包括任务完成情况，和你为调整计划写的话）；\n'
+    '· 生成每周报告时：各类别用了几分钟、三条路的次数和时段、新习惯的名字。\n'
+    '软件的名字、标题、成人内容的记录、你放进来的书，都只留在这台电脑上。';
+
 class PrivacyPage extends StatelessWidget {
   const PrivacyPage({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('隐私')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-          Glass(child: Text(Guard.ios ? privacyIos : privacyText, style: Tx.callout.copyWith(color: Bw.of(context).ink, height: 1.8))),
-        ]),
-      );
+  Widget build(BuildContext context) => ScenePage(scene: 'guard', title: '隐私', children: [
+        Glass(child: Text(Guard.win ? privacyWin : (Guard.ios ? privacyIos : privacyText), style: Tx.callout.copyWith(color: Bw.of(context).ink, height: 1.8))),
+      ]);
 }
 
 class AiSettingsPage extends StatefulWidget {
@@ -164,11 +166,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('云端 AI')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-          const Muted('选一家国内大模型，填上你自己申请的 API Key。DeepSeek 在 platform.deepseek.com 申请；通义千问在阿里云百炼申请。\n'
-              '也可以选「本地大脑（离线）」：用手机里的 Gemma 4 排计划、写报告，不花钱、不联网，但比较慢（排一次计划要 1~3 分钟）。没填 API Key 时，也会自动用本地大脑。'),
+  Widget build(BuildContext context) => ScenePage(scene: 'brain', title: '云端 AI', hero: 0.26, children: [
+          const Glass(child: Muted('选一家国内大模型，填上你自己申请的 API Key。DeepSeek 在 platform.deepseek.com 申请；通义千问在阿里云百炼申请。\n'
+              '也可以选「本地大脑（离线）」：用手机里的 Gemma 4 排计划、写报告，不花钱、不联网，但比较慢（排一次计划要 1~3 分钟）。没填 API Key 时，也会自动用本地大脑。')),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -202,12 +202,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           ),
           ],
           const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: const Text('保存')),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: testing ? null : _test, child: Text(testing ? '正在测试…' : '测试一下')),
+          PrimaryButton('保存', onPressed: _save),
+          const SizedBox(height: 10),
+          GlassButton(testing ? '正在测试…' : '测试一下', onPressed: testing ? null : _test),
           if (result.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Muted(result)),
           const SizedBox(height: 16),
-          const Muted('API Key 只存在你的手机里。以后要把 App 给别人用时，应该改成由服务器统一调用 AI，不要把 Key 打包进 App。'),
-        ]),
-      );
+          Muted('API Key 只存在你的${Guard.dev}里。以后要把 App 给别人用时，应该改成由服务器统一调用 AI，不要把 Key 打包进 App。'),
+      ]);
 }

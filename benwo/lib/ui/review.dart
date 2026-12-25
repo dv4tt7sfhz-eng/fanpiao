@@ -48,10 +48,13 @@ class _DayReviewPageState extends State<DayReviewPage> {
     final habitsToday = s.habits.where((h) => !h.archived && h.on(t)).toList();
     final focus = s.focusLogs.where((f) => ymd(DateTime.fromMillisecondsSinceEpoch(f.t)) == t && f.kind == 'focus').fold(0, (a, f) => a + f.minutes);
     final ch = s.challengeLogOf(t);
-    return Scaffold(
-      appBar: AppBar(title: const Text('今天的复盘')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        Box(
+    final past = s.reviews.where((x) => x.date != t).take(7).toList();
+    return ScenePage(
+      scene: 'blank',
+      title: '今天的复盘',
+      bottom: PrimaryButton('保存', onPressed: _save),
+      children: [
+        Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('今天的数字', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
@@ -61,24 +64,30 @@ class _DayReviewPageState extends State<DayReviewPage> {
             if (ch != null) Text('小挑战：${ch.done ? '做到了' : (ch.skip ? '跳过了' : '还没做')}'),
           ]),
         ),
-        const H2('今天做成了什么'),
+        const SectionLabel('今天做成了什么'),
         TextField(controller: did, maxLines: 2, decoration: const InputDecoration(hintText: '再小的事也算，比如：背完了 30 个单词')),
-        const H2('卡在哪里'),
+        const SectionLabel('卡在哪里'),
         TextField(controller: stuck, maxLines: 2, decoration: const InputDecoration(hintText: '比如：下午刷手机停不下来')),
-        const H2('明天第一件事'),
+        const SectionLabel('明天第一件事'),
         TextField(controller: next, decoration: const InputDecoration(hintText: '写具体：几点，做什么')),
-        const H2('今天的心情'),
+        const SectionLabel('今天的心情'),
         Wrap(
             spacing: 8,
             children: [1, 2, 3, 4, 5].map((v) => ChoiceChip(label: Text(moodNames[v]), selected: mood == v, onSelected: (_) => setState(() => mood = v))).toList()),
-        const SizedBox(height: 20),
-        FilledButton(onPressed: _save, child: const Text('保存')),
-        const H2('最近的复盘'),
-        ...s.reviews.where((x) => x.date != t).take(7).map((x) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Muted('${mdCn(x.date)} · ${moodNames[x.mood.clamp(1, 5)]}${x.did.isEmpty ? '' : ' · 做成：${x.did}'}${x.stuck.isEmpty ? '' : ' · 卡住：${x.stuck}'}'),
-            )),
-      ]),
+        if (past.isNotEmpty) ...[
+          const SectionLabel('最近的复盘'),
+          GroupList(children: [
+            for (final x in past)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Muted('${mdCn(x.date)} · ${moodNames[x.mood.clamp(1, 5)]}${x.did.isEmpty ? '' : ' · 做成：${x.did}'}${x.stuck.isEmpty ? '' : ' · 卡住：${x.stuck}'}'),
+                ),
+              ),
+          ]),
+        ],
+      ],
     );
   }
 }
@@ -142,31 +151,31 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
       ));
     }
     final past = s.notes.where((n) => n.kind == 'goalReview').take(5).toList();
-    return Scaffold(
-      appBar: AppBar(title: const Text('目标复盘')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-        Text(g.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        const Muted('每周花 5 分钟看一看：哪里做得好就保持，哪里总卡住就把任务变小、换时间或换方法。计划是为你服务的，不合适就改。'),
-        const H2('每周的完成率'),
-        ...weeks,
+    return ScenePage(
+      scene: 'blank',
+      title: '目标复盘',
+      line: g.title,
+      children: [
+        const Glass(child: Muted('每周花 5 分钟看一看：哪里做得好就保持，哪里总卡住就把任务变小、换时间或换方法。计划是为你服务的，不合适就改。')),
+        const SectionLabel('每周的完成率'),
+        Glass(child: Column(children: weeks)),
         if (s.reviews.any((r) => r.stuck.isNotEmpty)) ...[
-          const H2('最近卡住的地方'),
+          const SectionLabel('最近卡住的地方'),
           ...s.reviews.take(7).where((r) => r.stuck.isNotEmpty).map((r) => Muted('${mdCn(r.date)}：${r.stuck}')),
         ],
-        const H2('写下这周的复盘'),
+        const SectionLabel('写下这周的复盘'),
         TextField(controller: text, maxLines: 4, decoration: const InputDecoration(hintText: '这周做得好的、卡住的、想怎么调整。比如：晚上总是太累，想把背单词挪到早上。')),
         const SizedBox(height: 12),
-        FilledButton(onPressed: busy ? null : _adjust, child: Text(busy ? 'AI 正在调整…' : '让 AI 按复盘调整接下来的安排')),
+        PrimaryButton(busy ? 'AI 正在调整…' : '让 AI 按复盘调整接下来的安排', onPressed: busy ? null : _adjust),
         if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),
         if (past.isNotEmpty) ...[
-          const H2('以前的复盘'),
+          const SectionLabel('以前的复盘'),
           ...past.map((n) {
             final d = DateTime.fromMillisecondsSinceEpoch(n.t);
             return Padding(padding: const EdgeInsets.only(bottom: 8), child: Muted('${d.month}月${d.day}日：${n.text}'));
           }),
         ],
-      ]),
+      ],
     );
   }
 }
