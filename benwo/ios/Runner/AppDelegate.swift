@@ -18,6 +18,7 @@ import UserNotifications
       MainActor.assumeIsolated {
         RoadStore.me.push()
         Locker.apply()
+        Notes.plan()
         RoadPresenter.check()
       }
     }
@@ -52,6 +53,10 @@ import UserNotifications
     MainActor.assumeIsolated {
       if ["w0", "w1", "w2"].contains(r.actionIdentifier) {
         Notes.price(Int(r.actionIdentifier.dropFirst())!, road, calm: go == "calm")
+      } else if r.actionIdentifier != UNNotificationDismissActionIdentifier, go == "focus" {
+        // 到点提醒：让界面去开专注（它回到前面时用 takeRoute 来取）
+        GuardPlugin.route = ("focusNew", Roads.nowMs())
+        if RoadPresenter.flow?.busy == false { RoadPresenter.flow?.close() }
       } else if r.actionIdentifier != UNNotificationDismissActionIdentifier, !go.isEmpty, Roads.all.contains(road) {
         if go == "gate" { RoadStore.me.editSide { $0.handledAt = Roads.nowMs() } }
         RoadStore.me.pending = RoadStore.Reach(mode: go, road: road, app: app, label: label, unsure: i["unsure"] as? Bool ?? false,
@@ -67,6 +72,8 @@ import UserNotifications
 /// 三条路、共享屏幕、快捷指令都不需要特别权限；锁住别的 App 要「屏幕使用时间」权限（付费开发者账号签名才有）。
 final class GuardPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate {
   private static var channel: FlutterMethodChannel?
+  /// 点通知进来要去哪一页。只管两分钟，免得很久以后突然跳过去
+  static var route: (String, Int64)?
   private var picked: FlutterResult?
   private var pickBook = false
 
@@ -132,7 +139,11 @@ final class GuardPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate {
     case "noiseType": result(Rain.me.on ? "rain" : "off")
     case "demo": result(Demo.name)
     case "data": result(json(st.data()))
-    case "analyzeNow", "takeRoute", "usagePeaks": result(nil)
+    case "takeRoute":
+      let r = Self.route
+      Self.route = nil
+      result(r.flatMap { Roads.nowMs() - $0.1 < 2 * Roads.min ? $0.0 : nil })
+    case "analyzeNow", "usagePeaks": result(nil)
     default: result(FlutterMethodNotImplemented)
     }
   }
