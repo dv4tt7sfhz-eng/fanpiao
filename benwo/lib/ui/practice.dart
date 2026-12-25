@@ -65,7 +65,7 @@ class _PracticePageState extends State<PracticePage> {
     widget.store.notes.insert(0, Note(t: DateTime.now().millisecondsSinceEpoch, kind: widget.mode, text: note.text.trim(), minutes: used));
     await widget.store.save();
     if (!mounted) return;
-    toast(context, blank ? '记下了。留白的时间里冒出来的想法，常常就是好点子。' : '记下了。用一句话回想读过的内容，能让你记得更牢。');
+    toast(context, '记下了。');
     Navigator.of(context).pop();
   }
 
@@ -116,12 +116,12 @@ class _PracticePageState extends State<PracticePage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: (blank ? [1, 3, 5, 10, 15] : [5, 10, 20, 30])
-                      .map((m) => Pick(label: Text('$m 分钟'), selected: m == minutes, onSelected: (_) => setState(() => minutes = m)))
+                      .map((m) => Pick(height: 44, label: Text('$m 分钟'), selected: m == minutes, onSelected: (_) => setState(() => minutes = m)))
                       .toList()),
               const SizedBox(height: 18),
               PrimaryButton('开始', onPressed: _start),
               const SizedBox(height: 14),
-              Text(blank ? '很多人连独处几分钟都受不了，但这种能力可以慢慢练出来。' : '找一本纸质书或一篇长文。读完用一句话写下读到了什么。', style: Tx.footnote.copyWith(color: c.ink2)),
+              Text(blank ? '从几分钟练起，慢慢加长。' : '找一本书或一篇长文。读完写一句话。', style: Tx.footnote.copyWith(color: c.ink2)),
             ]),
           ),
         if (finished)
@@ -139,7 +139,7 @@ class _PracticePageState extends State<PracticePage> {
         const SectionLabel('最近的记录'),
         Glass(
           child: past.isEmpty
-              ? Text('还没有记录。', style: Tx.callout.copyWith(color: c.ink2))
+              ? Text(blank ? '还没有记录。上面选个时间，点「开始」。' : '还没有记录。读完第一次，会记在这里。', style: Tx.callout.copyWith(color: c.ink2))
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   ...past.map((n) {
                     final d = DateTime.fromMillisecondsSinceEpoch(n.t);

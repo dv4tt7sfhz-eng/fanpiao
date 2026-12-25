@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'glass.dart';
 import 'lamp.dart';
 import 'metal.dart';
+import 'page.dart';
 import 'tokens.dart';
 
 /// 压在画面上的字：加一层很软的暗影，亮的地方也看得清
@@ -107,7 +108,9 @@ class _ScenePageState extends State<ScenePage> {
       ]);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Roomy(builder: _page);
+
+  Widget _page(BuildContext context) {
     final t = Bw.of(context);
     final size = MediaQuery.sizeOf(context), pad = MediaQuery.paddingOf(context);
     final wide = size.width >= R.wide;
@@ -179,6 +182,8 @@ class _ScenePageState extends State<ScenePage> {
     }
 
     final top = pad.top + 116; // 灯球占的地方
+    // 竖着的平板：内容最宽 680，居中
+    final side = math.max(0.0, (size.width - 680 - R.page * 2) / 2);
     return LampSpot(
       Spot.page,
       child: Scaffold(
@@ -186,7 +191,7 @@ class _ScenePageState extends State<ScenePage> {
         body: Stack(children: [
           Positioned.fill(
             child: list(
-              EdgeInsets.only(bottom: 40 + pad.bottom + foot),
+              EdgeInsets.fromLTRB(side, 0, side, 40 + pad.bottom + foot),
               Padding(padding: EdgeInsets.fromLTRB(R.page + 4, top, R.page + 4, 18), child: _title(t)),
             ),
           ),
@@ -243,7 +248,7 @@ class _ScenePageState extends State<ScenePage> {
               bottom: 0,
               child: DecoratedBox(
                 decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, 0.4], colors: [t.canvas.withValues(alpha: 0), t.canvas])),
-                child: Padding(padding: EdgeInsets.fromLTRB(R.page, 26, R.page, 14 + pad.bottom), child: widget.bottom),
+                child: Padding(padding: EdgeInsets.fromLTRB(R.page + side, 26, R.page + side, 14 + pad.bottom), child: widget.bottom),
               ),
             ),
         ]),

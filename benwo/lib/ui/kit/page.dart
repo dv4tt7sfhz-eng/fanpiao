@@ -1,6 +1,7 @@
 // 页面骨架：画布、分组列表、段落小标题。
 import 'package:material_ui/material_ui.dart';
 
+import '../../guard/guard.dart';
 import 'glass.dart';
 import 'lamp.dart';
 import 'tokens.dart';
@@ -12,6 +13,36 @@ class AppCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LampStage.of(context) ? child : ColoredBox(color: Bw.of(context).canvas, child: child);
+}
+
+/// 平板：短边 600 以上，电脑不算
+bool isTablet(BuildContext c) => !Guard.win && MediaQuery.sizeOf(c).shortestSide >= 600;
+
+/// 平板拿得远：整页的字放大一级（系统字号照样管用）
+class Roomy extends StatelessWidget {
+  final WidgetBuilder builder;
+  const Roomy({super.key, required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Builder(builder: builder);
+    if (!isTablet(context)) return child;
+    final mq = MediaQuery.of(context);
+    return MediaQuery(data: mq.copyWith(textScaler: _Bigger(mq.textScaler)), child: child);
+  }
+}
+
+class _Bigger extends TextScaler {
+  final TextScaler base;
+  const _Bigger(this.base);
+  @override
+  double scale(double fontSize) => base.scale(fontSize) * 1.15;
+  @override
+  double get textScaleFactor => scale(14) / 14;
+  @override
+  bool operator ==(Object other) => other is _Bigger && other.base == base;
+  @override
+  int get hashCode => base.hashCode;
 }
 
 /// 一段的小标题（右边可以放一个文字按钮）
@@ -32,9 +63,13 @@ class SectionLabel extends StatelessWidget {
         if (action != null)
           Press(
             onTap: onAction,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-              child: Text(action!, style: Tx.callout.copyWith(color: kAccent, fontWeight: FontWeight.w600)),
+            // 字小，可点的地方要够大
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Align(alignment: Alignment.bottomRight, widthFactor: 1, heightFactor: 1, child: Text(action!, style: Tx.callout.copyWith(color: kAccent, fontWeight: FontWeight.w600))),
+              ),
             ),
           ),
       ]),
@@ -73,7 +108,7 @@ class GroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Bw.of(context);
     Widget row = Padding(
-      padding: EdgeInsets.fromLTRB(leading == null ? 20 : 14, 11, 12, 11),
+      padding: EdgeInsets.fromLTRB(leading == null ? 20 : 14, isTablet(context) ? 15 : 11, 12, isTablet(context) ? 15 : 11),
       child: Row(children: [
         if (leading != null) ...[SizedBox(width: 36, height: 36, child: Center(child: leading)), const SizedBox(width: 12)],
         Expanded(

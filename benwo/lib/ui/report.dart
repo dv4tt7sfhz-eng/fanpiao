@@ -214,7 +214,7 @@ class _ReportPageState extends State<ReportPage> {
         Glass(child: _hero(today)),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
-          child: Text('把${Guard.dev}上看的内容当成吃的东西：学习、阅读是营养；短视频、刷信息流、游戏是垃圾食品。', style: Tx.footnote.copyWith(color: c.ink2)),
+          child: Text('看的东西像吃的：学习、阅读是营养，短视频和游戏是垃圾。', style: Tx.footnote.copyWith(color: c.ink2)),
         ),
         if (Guard.ios) ..._ios(today, week, analyses),
         if (Guard.android || Guard.win) ...[
@@ -231,7 +231,8 @@ class _ReportPageState extends State<ReportPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
             child: Text(
-              '近7天${Guard.win ? '换路页出来 ${ev.where((e) => e['kind'] == 'road').length}' : '被拦下 ${ev.where((e) => e['kind'] == 'open').length}'} 次，识别到成人内容 ${ev.where((e) => e['kind'] == 'adult').length} 次。',
+              '近7天${Guard.win ? '换路页出来 ${ev.where((e) => e['kind'] == 'road').length}' : '被拦下 ${ev.where((e) => e['kind'] == 'open').length}'} 次，识别到成人内容 ${ev.where((e) => e['kind'] == 'adult').length} 次。'
+              '${week.total == 0 ? '\n守护开着用一会儿，上面就有数字了。' : ''}',
               style: Tx.footnote.copyWith(color: c.ink2),
             ),
           ),
@@ -239,7 +240,8 @@ class _ReportPageState extends State<ReportPage> {
           if (Guard.android) ..._brain(),
           if (Guard.android) ...[
             const SectionLabel('每小时分析'),
-            const Muted('守护服务开着时，每小时会把这一小时的汇总（只有类别和分钟数，没有屏幕内容）发给 AI，AI 给一句建议。'),
+            const Hint('守护开着时，AI 每小时给一句建议。'),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: More('发给 AI 的只有类别和分钟数，没有屏幕内容。', label: '发了什么')),
             const SizedBox(height: 10),
             GlassButton(analyzing ? '正在分析…' : '现在分析一次', onPressed: analyzing ? null : _analyze),
             ...analyses.map((a) {
@@ -267,6 +269,7 @@ class _ReportPageState extends State<ReportPage> {
         ],
         ..._practice(),
         const SectionLabel('每周体检报告'),
+        if (r == null) ...[const Hint('点一下，AI 给这一周打分，说三件下周能做的事。'), const SizedBox(height: 10)],
         PrimaryButton(busy ? 'AI 正在写报告…' : '生成本周体检报告', onPressed: busy ? null : _weekly),
         if (busy)
           const Padding(
@@ -318,7 +321,7 @@ class _ReportPageState extends State<ReportPage> {
               const SizedBox(height: 12),
               GlassButton(analyzing ? '正在看…' : (widget.store.llm.ready ? '让 AI 看看今天' : '看看今天'), onPressed: analyzing ? null : _analyze),
               const SizedBox(height: 8),
-              Text(widget.store.llm.ready ? '点了才会把上面这段话和今天的目标发给你填的 AI，别的都不发。' : '还没填云端 AI，先按规则说一句。', style: Tx.footnote.copyWith(color: c.ink2)),
+              Text(widget.store.llm.ready ? '点了才发给你的 AI：上面这段话和今天的目标。' : '还没填云端 AI，先按规则说一句。', style: Tx.footnote.copyWith(color: c.ink2)),
             ],
           ),
         ),
@@ -353,7 +356,7 @@ class _ReportPageState extends State<ReportPage> {
   /// 系统记录的屏幕使用时间
   List<Widget> _screen() {
     if (screen['granted'] != true) {
-      return [const SectionLabel('屏幕使用时间'), const Muted('打开「使用情况访问」权限后，这里能看到每天用了多久手机、拿起几次、哪些 App 用得最多。'), const SizedBox(height: 10), GlassButton('去打开权限', onPressed: () => Guard.open('usage'))];
+      return [const SectionLabel('屏幕使用时间'), const Hint('打开「使用情况访问」，能看到每天用了多久、哪些 App 最多。'), const SizedBox(height: 10), GlassButton('去打开权限', onPressed: () => Guard.open('usage'))];
     }
     final days = (screen['days'] is List ? screen['days'] as List : []).whereType<Map>().toList();
     if (days.isEmpty) return [];
@@ -375,7 +378,7 @@ class _ReportPageState extends State<ReportPage> {
             const SizedBox(height: 8),
             ...top.map(
               (a) => BarRow(
-                label: '${a['label']}'.length > 5 ? '${'${a['label']}'.substring(0, 5)}…' : '${a['label']}',
+                label: '${a['label']}',
                 ratio: (a['min'] is int ? a['min'] as int : 0) / maxApp,
                 value: '${a['min']}分',
                 color: dietOf('${a['cat']}') == 'junk' ? kAccent : kNeutral,

@@ -34,7 +34,7 @@ class BackupPage extends StatelessWidget {
         context: context,
         builder: (c) => AlertDialog(
           title: const Text('用备份覆盖现在的数据？'),
-          content: const Text('现在的目标、计划、打卡等会被备份里的内容替换，不能撤销。'),
+          content: const Text('现在的目标、计划、打卡会换成备份里的，不能撤销。'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
             TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('恢复')),
@@ -59,7 +59,7 @@ class BackupPage extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: store.exportBackup()));
     store.lastBackup = DateTime.now().millisecondsSinceEpoch;
     await store.save();
-    if (context.mounted) toast(context, '已经复制。可以粘贴到微信「文件传输助手」或备忘录里保存。');
+    if (context.mounted) toast(context, '复制好了。粘到微信「文件传输助手」里存着。');
   }
 
   Future<void> _pasteRestore(BuildContext context) async {
@@ -87,8 +87,7 @@ class BackupPage extends StatelessWidget {
                   Expanded(child: TextButton(onPressed: () => _copyBackup(context), child: const Text('复制备份内容'))),
                   Expanded(child: TextButton(onPressed: () => _pasteRestore(context), child: const Text('用复制的内容恢复'))),
                 ]),
-                Text('备份里有目标、计划、打卡、习惯、复盘、人格测试、设置。为了安全，不包含 AI 的 API Key；拦截记录和用量也不在里面。',
-                    style: Tx.footnote.copyWith(color: c.ink2)),
+                const More('备份里有目标、计划、打卡、习惯、复盘、人格测试、设置。为了安全，不包含 AI 的 API Key；拦截记录和用量也不在里面。', label: '备份里有什么'),
               ]),
             ),
           ]);
@@ -172,14 +171,18 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
 
   @override
   Widget build(BuildContext context) => ScenePage(title: '云端 AI', children: [
-          Glass(child: Muted('选一家国内大模型，填上你自己申请的 API Key。DeepSeek 在 platform.deepseek.com 申请；通义千问在阿里云百炼申请。'
-              '${Guard.android ? '\n也可以选「本地大脑（离线）」：用手机里的 Gemma 4 排计划、写报告，不花钱、不联网，但比较慢（排一次计划要 1~3 分钟）。没填 API Key 时，也会自动用本地大脑。' : ''}')),
+          Glass(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Muted('选一家 AI，填上你的 API Key（调用它用的密码）。'),
+            More('DeepSeek 的 Key 在 platform.deepseek.com 申请；通义千问的在阿里云百炼申请。'
+                '${Guard.android ? '\n「本地大脑（离线）」用手机里的 AI 模型排计划、写报告，不花钱、不联网，排一次要 1~3 分钟。没填 Key 时自动用它。' : ''}', label: '怎么申请'),
+          ])),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8, runSpacing: 8,
             children: LlmConfig.presets.entries
                 .where((e) => e.key != 'local' || Guard.android)
-                .map((e) => Pick(
+                .map((e) => Pick(height: 44, 
                       label: Text(e.value[0]),
                       selected: provider == e.key,
                       onSelected: (_) => setState(() {
@@ -213,6 +216,6 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           GlassButton(testing ? '正在测试…' : '测试一下', onPressed: testing ? null : _test),
           if (result.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Muted(result)),
           const SizedBox(height: 16),
-          Muted('API Key 只存在你的${Guard.dev}里。以后要把 App 给别人用时，应该改成由服务器统一调用 AI，不要把 Key 打包进 App。'),
+          Hint('API Key 只存在你的${Guard.dev}里。'),
       ]);
 }

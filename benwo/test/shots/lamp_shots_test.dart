@@ -4,8 +4,20 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:benwo/ai/talk.dart';
+import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/common.dart';
+import 'package:benwo/ui/bigfive_page.dart';
+import 'package:benwo/ui/brain_page.dart';
+import 'package:benwo/ui/growth.dart';
+import 'package:benwo/ui/habits.dart';
+import 'package:benwo/ui/library.dart';
+import 'package:benwo/ui/people.dart';
+import 'package:benwo/ui/practice.dart';
+import 'package:benwo/ui/review.dart';
+import 'package:benwo/ui/scroll_apps.dart';
+import 'package:benwo/ui/selftest.dart';
+import 'package:benwo/ui/goal_form.dart';
 import 'package:benwo/ui/doing.dart';
 import 'package:benwo/ui/guard_page.dart';
 import 'package:benwo/ui/lock_pages.dart';
@@ -42,6 +54,8 @@ void main() {
   final skip = _env['SHOTS'] != '1', os = _env['SHOTS_OS'] ?? 'android', only = (_env['SHOTS_ONLY'] ?? '').split(',').where((x) => x.isNotEmpty).toSet();
   setUpAll(() async {
     if (skip) return;
+    RuleBook.use(File('assets/rulebook.json').readAsStringSync());
+    Tips.use(File('assets/tips.json').readAsStringSync());
     final sc = ['$_fonts/NotoSansSC-Regular.otf', '$_fonts/NotoSansSC-Bold.otf'];
     for (final fam in ['Roboto', 'NotoSansSC', 'FlutterTest']) {
       await _font(fam, sc);
@@ -140,6 +154,25 @@ void main() {
     await push('ai', AiSettingsPage(store: s));
     await push('minepage', MinePage(store: s));
     await push('setup', SetupPage(store: s));
+    await push('schedules', SchedulesPage(store: s));
+    await push('sched', ScheduleEditPage(store: s, item: s.schedules.first));
+    await push('meet', MeetPage(store: s, who: '王同学'));
+    await push('habits', HabitsPage(store: s));
+    await push('habit', HabitEditPage(store: s));
+    await push('growth', GrowthPage(store: s));
+    await push('big5', BigFiveResultPage(store: s));
+    await push('brain', BrainPage(store: s));
+    await push('library', const LibraryPage());
+    await push('people', PeoplePage(store: s));
+    await push('privacy', const PrivacyPage());
+    await push('backup', BackupPage(store: s));
+    await push('selftest', const SelfTestPage());
+    await push('dayreview', DayReviewPage(store: s));
+    await push('goalreview', GoalReviewPage(store: s, goal: s.goals.first));
+    await push('goalform', GoalFormPage(store: s));
+    await push('apps', ScrollAppsPage(store: s));
+    await push('blank', PracticePage(store: s, mode: 'blank'));
+    await push('sroad', RoadPage(store: s, road: 'avoid'));
     await t.pumpWidget(const SizedBox());
   }, skip: skip, timeout: const Timeout(Duration(minutes: 12)));
 }

@@ -51,7 +51,7 @@ class _ScrollAppsPageState extends State<ScrollAppsPage> {
 
   Future<void> _add() async {
     final picked = await Navigator.of(context)
-        .push<List<String>>(MaterialPageRoute(builder: (_) => AppsPickerPage(title: Guard.win ? '加一个软件' : '加一个 App', selected: const [], hint: '选你常常刷起来停不下的。')));
+        .push<List<String>>(MaterialPageRoute(builder: (_) => AppsPickerPage(title: Guard.win ? '加一个软件' : '加一个 App', selected: const [], hint: '选你一刷就停不下的。')));
     if (picked == null) return;
     for (final pkg in picked) {
       final a = apps.where((x) => x.pkg == pkg).firstOrNull;

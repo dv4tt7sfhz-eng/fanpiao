@@ -24,7 +24,7 @@ Future<bool> startFocus(BuildContext context, AppStore s, {required int minutes,
           context: context,
           builder: (c) => AlertDialog(
                 title: const Text('守护还没打开'),
-                content: const Text('没打开无障碍服务「本我守护」，专注时别的 App 不会被锁住。要先去打开吗？'),
+                content: const Text('先打开无障碍服务「本我守护」，专注时才能锁住其他 App。'),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('先这样开始')),
                   TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('去打开')),
@@ -82,7 +82,7 @@ class _FocusPageState extends State<FocusPage> {
 
   Future<void> _pick() async {
     final r = await Navigator.of(context).push<List<String>>(MaterialPageRoute(
-        builder: (_) => AppsPickerPage(title: '专注时还能用的 App', selected: allow, hint: '只选学习真正要用的，比如词典、网课 App。电话、短信、闹钟不用选，一直都能用。')));
+        builder: (_) => AppsPickerPage(title: '专注时还能用的 App', selected: allow, hint: '只选学习要用的。电话、短信、闹钟一直能用。')));
     if (r == null) return;
     allow = r;
     allowText = await appNames(r);
@@ -115,7 +115,7 @@ class _FocusPageState extends State<FocusPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [15, 25, 45, 60, 90]
-                    .map((m) => Pick(
+                    .map((m) => Pick(height: 44, 
                         label: Text('$m 分钟'),
                         selected: rounds == 0 && minutes == m,
                         onSelected: (_) => setState(() {
@@ -124,19 +124,19 @@ class _FocusPageState extends State<FocusPage> {
                             })))
                     .toList()),
             const SizedBox(height: 8),
-            Text('刚开始练，25 分钟最合适；做完休息 5 分钟。', style: Tx.footnote.copyWith(color: c.ink2)),
+            Text('刚开始练，选 25 分钟。', style: Tx.footnote.copyWith(color: c.ink2)),
             const SizedBox(height: 14),
-            Text('或者：番茄钟循环（专注 25 分钟 + 休息 5 分钟）', style: Tx.headline.copyWith(color: c.ink)),
+            Text('番茄钟：做 25 分钟，歇 5 分钟', style: Tx.headline.copyWith(color: c.ink)),
             const SizedBox(height: 8),
             Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [2, 3, 4]
-                    .map((n) => Pick(
+                    .map((n) => Pick(height: 44, 
                         label: Text('$n 轮（${n * 25 + (n - 1) * 5} 分钟）'), selected: rounds == n, onSelected: (v) => setState(() => rounds = v ? n : 0)))
                     .toList()),
             const SizedBox(height: 8),
-            Text('休息的 5 分钟里不锁，到点会提醒你回来。大脑专注一段时间后，短暂休息能恢复注意力。', style: Tx.footnote.copyWith(color: c.ink2)),
+            Text('休息时不锁，到点提醒你回来。', style: Tx.footnote.copyWith(color: c.ink2)),
           ]),
         ),
         if (Guard.android) ...[
@@ -160,7 +160,7 @@ class _FocusPageState extends State<FocusPage> {
           child: FlipRow(
             contentPadding: const EdgeInsets.symmetric(horizontal: 14),
             title: const Text('严格模式'),
-            subtitle: const Text('中途不能随便结束，设置里也关不掉守护。真有急事，要等 60 秒并输入确认的话。'),
+            subtitle: const Text('中途想结束，要等 60 秒再输入确认的话。期间守护关不掉。'),
             value: strict,
             onChanged: (v) => setState(() => strict = v),
           ),
@@ -225,13 +225,12 @@ class _MeetPageState extends State<MeetPage> {
     if (widget.store.session != null) return SessionPage(store: widget.store);
     final s = widget.store;
     final week = s.weekStats();
-    final c = Bw.of(context);
     return ScenePage(
       title: '见面模式',
       line: '这周见面 ${week['meetCount']} 次，一共 ${week['meetMin']} 分钟',
       bottom: PrimaryButton('开始见面', onPressed: _start),
       children: [
-        const SectionLabel('和谁见面'),
+        const SectionLabel('和谁见面', top: 4),
         TextField(controller: who, decoration: const InputDecoration(hintText: '名字（可以不写）')),
         if (s.people.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -242,7 +241,7 @@ class _MeetPageState extends State<MeetPage> {
             spacing: 8,
             runSpacing: 8,
             children: [30, 60, 90, 120, 180]
-                .map((m) => Pick(
+                .map((m) => Pick(height: 44, 
                     label: Text(m < 60 ? '$m 分钟' : '${m / 60 == (m ~/ 60) ? m ~/ 60 : m / 60} 小时'), selected: minutes == m, onSelected: (_) => setState(() => minutes = m)))
                 .toList()),
         if (Guard.android) ...[
@@ -256,7 +255,7 @@ class _MeetPageState extends State<MeetPage> {
           ]),
         ],
         const SizedBox(height: 22),
-        Text(Guard.win ? '刷的软件和网站先锁住。合上电脑，多问对方的事，认真听完再说。' : '手机会先锁住，只留下付款、地图、相机。把它扣在桌上或放进包里，多问对方的事，认真听完再说。', style: Tx.footnote.copyWith(color: c.ink2)),
+        Hint(Guard.win ? '刷的软件和网站锁住。合上电脑，认真听对方说。' : '手机锁住，只留付款、地图、相机。扣在桌上，认真听对方说。'),
       ],
     );
   }
@@ -367,7 +366,7 @@ class _SessionPageState extends State<SessionPage> {
     await _unshieldIfAuto(s);
     await st.save();
     if (!mounted) return;
-    toast(context, s.kind == 'meet' ? '记下了。和人在一起的时间，是给大脑最好的营养。' : '完成一次专注。起来走一走，喝口水。');
+    toast(context, s.kind == 'meet' ? '记下了。' : '完成一次专注。起来走一走，喝口水。');
     Navigator.of(context).pop();
   }
 
@@ -414,7 +413,7 @@ class _SessionPageState extends State<SessionPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [1, 2, 3, 4, 5]
-                    .map((v) => Pick(label: Text(const ['', '不太好', '一般', '还行', '挺好', '特别好'][v]), selected: feel == v, onSelected: (_) => setState(() => feel = v)))
+                    .map((v) => Pick(height: 44, label: Text(const ['', '不太好', '一般', '还行', '挺好', '特别好'][v]), selected: feel == v, onSelected: (_) => setState(() => feel = v)))
                     .toList()),
           ],
           const SizedBox(height: 16),
@@ -446,7 +445,7 @@ class _SessionPageState extends State<SessionPage> {
         Text(
             resting
                 ? (Guard.win ? '休息时间，没有锁。起来走一走、喝口水、看看远处。' : '休息时间，手机没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。')
-                : (meet ? '${Guard.dev}已经锁住了，只留下你允许的 App。' : (Guard.win ? '刷的软件和网站已经锁住了。想点开的时候，先深呼吸一次，回到这件事上。' : '别的 App 已经锁住了。想看手机的时候，先深呼吸一次，回到这件事上。')),
+                : (meet ? '${Guard.dev}已经锁住了，只留下你允许的 App。' : (Guard.win ? '刷的软件和网站锁住了。想点开时，先呼一口气。' : '其他 App 锁住了。想看手机时，先呼一口气。')),
             textAlign: TextAlign.center,
             style: Tx.callout.copyWith(color: c.ink2)),
         if (!resting && !meet && Guard.sound) ...[
@@ -457,12 +456,12 @@ class _SessionPageState extends State<SessionPage> {
               runSpacing: 8,
               children: const {'off': '安静', 'white': '白噪音', 'pink': '雨声', 'brown': '海浪'}
                   .entries
-                  .map((e) => Pick(label: Text(e.value), selected: noise == e.key, onSelected: (_) => _noise(e.key)))
+                  .map((e) => Pick(height: 44, label: Text(e.value), selected: noise == e.key, onSelected: (_) => _noise(e.key)))
                   .toList()),
         ],
         if (!resting && apps.isNotEmpty) ...[
           const SectionLabel('现在可以用'),
-          Wrap(spacing: 8, runSpacing: 8, children: apps.map((a) => GlassButton(a.label, expand: false, height: 42, onPressed: () => Guard.launch(a.pkg))).toList()),
+          Wrap(spacing: 8, runSpacing: 8, children: apps.map((a) => GlassButton(a.label, expand: false, height: 44, onPressed: () => Guard.launch(a.pkg))).toList()),
         ],
         const SizedBox(height: 22),
         LockTipCard(rule: resting ? 'studyBreak' : (meet ? 'meet' : 'session')),
@@ -494,7 +493,8 @@ class _SchedulesPageState extends State<SchedulesPage> {
       title: '定时锁机',
       line: Guard.win ? '到时间，刷的软件和网站自动锁住' : '到时间自动锁住，只留下你允许的 App',
       children: [
-        if (!Guard.android && !Guard.win) const Padding(padding: EdgeInsets.only(bottom: 12), child: Muted('iPhone 暂时不支持定时锁机。')),
+        if (!Guard.android && !Guard.win) const Padding(padding: EdgeInsets.only(bottom: 12), child: Hint('iPhone 还不能定时锁机。用「专注锁机」。')),
+        if (s.schedules.isEmpty) Glass(child: Text('还没有定时。点下面选一个。', style: Tx.callout.copyWith(color: Bw.of(context).ink2))),
         if (s.schedules.isNotEmpty)
           GroupList(children: [
             for (final x in s.schedules)
@@ -520,7 +520,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
           OutlinedButton(onPressed: () => _edit(LockSchedule(name: '我的锁机时间', start: '14:00', end: '16:00'), isNew: true), child: const Text('自定义')),
         ]),
         const SizedBox(height: 20),
-        const Muted('最常用的是「睡觉」：睡前 1 小时不碰手机，睡得更好，第二天注意力也更好。'),
+        const Hint('先加「睡觉」：睡前放下手机，睡得更好。'),
       ],
     );
   }
@@ -605,7 +605,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
             runSpacing: 6,
             children: List.generate(
                 7,
-                (i) => Pick(
+                (i) => Pick(height: 44, 
                     label: Text('周${dn[i]}'),
                     selected: days.contains(i + 1),
                     onSelected: (v) => setState(() => v ? days.add(i + 1) : (days.length > 1 ? days.remove(i + 1) : null))))),
@@ -625,7 +625,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
         FlipRow(
           contentPadding: EdgeInsets.zero,
           title: const Text('严格模式'),
-          subtitle: const Muted('锁机时只能跳过这一次，而且要等 60 秒、输入确认的话；设置里也关不掉守护。'),
+          subtitle: const Muted('想跳过要等 60 秒、输入确认的话。期间守护关不掉。'),
           value: strict,
           onChanged: (v) => setState(() => strict = v),
         ),

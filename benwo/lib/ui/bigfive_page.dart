@@ -47,15 +47,16 @@ class _BigFiveTestPageState extends State<BigFiveTestPage> {
         children: [
           Glass(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('大五人格是心理学里研究得最多、最可靠的人格模型。它从五个方面描述一个人：'),
+              const Text('大五人格是研究得很多的一种性格测试，看五个方面：'),
               const SizedBox(height: 8),
               ...bfOrder.map((k) => Text('· ${bfTraits[k]!.name}：${bfTraits[k]!.short}')),
               const SizedBox(height: 12),
-              const Text('五个方面没有好坏，只是不同。「本我」会帮你找到最不擅长的那一面，每天用一个小挑战慢慢练，2~3 个月后再测一次，看看变化。'),
+              const Text('没有好坏。挑一面每天练一点，2~3 个月后再测。'),
             ]),
           ),
           const SizedBox(height: 12),
-          const Muted('一共 50 题，大约 5 分钟。按你平时真实的样子选，不要按你希望的样子选。题目来自公开的国际人格题库（IPIP），结果只存在你的手机里。'),
+          const Hint('50 题，约 5 分钟。按你平时真实的样子选。'),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: More('题目来自公开的国际人格题库（IPIP）。结果只存在你的手机里。')),
         ],
       );
     }
@@ -104,7 +105,7 @@ class BigFiveResultPage extends StatelessWidget {
           title: '我的大五人格',
           line: '${d.year}年${d.month}月${d.day}日测的。',
           children: [
-            if (prev != null) ...[const Muted('灰色的小字是上一次的分数。'), const SizedBox(height: 10)],
+            if (prev != null) ...[const Hint('灰色小字是上次的分数。'), const SizedBox(height: 10)],
             Glass(
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
               child: Column(children: [
@@ -143,13 +144,13 @@ class BigFiveResultPage extends StatelessWidget {
               ]),
             ),
             const SectionLabel('想发展哪一面？'),
-            const Muted('默认是分数最低的那一面，你也可以自己选。每天的小挑战会按这一面来出。'),
+            const Hint('默认选分数最低的，可以换。小挑战按它出。'),
             const SizedBox(height: 8),
             Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: bfOrder
-                    .map((k) => Pick(
+                    .map((k) => Pick(height: 44, 
                         label: Text(bfTraits[k]!.short),
                         selected: store.trait == k,
                         onSelected: (_) async {
@@ -158,12 +159,12 @@ class BigFiveResultPage extends StatelessWidget {
                         }))
                     .toList()),
             const SectionLabel('什么时候重测'),
-            Muted('人格不是固定的，坚持练习几个月会慢慢变化。建议 ${store.retestDays ~/ 30} 个月后重测，也就是 ${mdCn(store.retestDue)} 左右，到时候会提醒你。'),
+            Hint('${mdCn(store.retestDue)} 左右提醒你重测。'),
             const SizedBox(height: 8),
             Wrap(
                 spacing: 8, runSpacing: 8,
                 children: [60, 90]
-                    .map((n) => Pick(
+                    .map((n) => Pick(height: 44, 
                         label: Text('${n ~/ 30} 个月后'),
                         selected: store.retestDays == n,
                         onSelected: (_) async {

@@ -66,9 +66,9 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
       actions: [RoundGlass(Icons.refresh, tip: '再查一次', onTap: busy ? null : _run)],
       children: [
         if (busy) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
-        if (!busy && items.isEmpty) const Glass(child: Muted('这台手机查不了（只有安卓可以）。')),
+        if (!busy && items.isEmpty) const Glass(child: Muted('这台设备查不了。只有安卓手机、平板能体检。')),
         if (!busy && items.isNotEmpty) ...[
-          Muted('${r['device'] ?? ''} · 本我 ${r['app'] ?? ''}'),
+          Hint('${r['device'] ?? ''} · 本我 ${r['app'] ?? ''}'),
           const SizedBox(height: 12),
           GroupList(children: [
             for (final x in items) _item(c, x),
@@ -81,11 +81,11 @@ class _SelfTestPageState extends State<SelfTestPage> with WidgetsBindingObserver
             icon: Icons.copy,
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: _text()));
-              if (context.mounted) toast(context, '已经复制。可以直接粘贴发给帮你修的人。');
+              if (context.mounted) toast(context, '复制好了。发给帮你修的人。');
             },
           ),
           const SizedBox(height: 10),
-          const Muted('体检不读屏幕内容，也不联网；复制的结果里只有上面这些对错和手机型号。'),
+          const Hint('复制的结果里只有上面这些和手机型号。'),
         ],
       ],
     );

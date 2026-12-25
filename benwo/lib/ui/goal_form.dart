@@ -100,7 +100,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
               spacing: 8,
               runSpacing: 8,
               children: values
-                  .map((v) => Pick(label: Text(text(v)), selected: v == current, onSelected: (_) => setState(() => onSel(v))))
+                  .map((v) => Pick(height: 44, label: Text(text(v)), selected: v == current, onSelected: (_) => setState(() => onSel(v))))
                   .toList()),
         ]),
       );
@@ -109,19 +109,19 @@ class _GoalFormPageState extends State<GoalFormPage> {
   Widget build(BuildContext context) {
     return ScenePage(title: widget.profileOnly ? '我的作息' : '新目标', children: [
       const SectionLabel('你的作息', top: 0),
-      const Muted('AI 只会把任务排在你的空闲时间里。'),
+      const Hint('AI 只把任务排在你的空闲时间。'),
       Row(children: [
         Expanded(child: _field('一般几点起床', wake, onTap: () => _pickTime(wake))),
         const SizedBox(width: 12),
         Expanded(child: _field('一般几点睡觉', sleep, onTap: () => _pickTime(sleep))),
       ]),
-      _field('固定要做的事（上课、吃饭、通勤等）', busy, hint: '比如：周一到周五 8:00-12:00、14:00-17:30 上课', lines: 3),
+      _field('固定要做的事（上课、吃饭等）', busy, hint: '比如：周一到周五 8:00-12:00、14:00-17:30 上课', lines: 3),
       _chips<String>('精力最好的时段', ['早上', '上午', '下午', '晚上'], focus, (v) => v, (v) => focus = v),
       _field('其他情况（可以不填）', notes, hint: '比如：周三晚上有社团活动'),
       if (!widget.profileOnly) ...[
         const SectionLabel('你的目标'),
-        const Muted('这一页用的是心理学里很有效的「WOOP」方法：先想清楚愿望和做到后的样子，再想清楚最可能拦住你的障碍，'
-            'AI 会帮你提前写好「如果……我就……」的应对办法。研究发现，只想美好结果反而容易放弃；同时想到障碍和对策，更容易坚持下来。'),
+        const Hint('写下想做到的事，和最可能拦住你的东西。'),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: More('AI 会提前写好「如果……我就……」的应对办法。同时想到障碍和对策，更容易坚持。这个做法叫 WOOP。', label: '为什么问障碍')),
         const SizedBox(height: 8),
         _field('想达成什么', title, hint: '比如：学英语'),
         _field('具体想做到什么程度', target, hint: '比如：半年后能看懂简单的英文文章'),

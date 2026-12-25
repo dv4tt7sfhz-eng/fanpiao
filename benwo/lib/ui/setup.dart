@@ -118,7 +118,9 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Roomy(builder: _screen);
+
+  Widget _screen(BuildContext context) {
     final t = Bw.of(context);
     final body = switch (step) {
       0 => _hello(t),
@@ -144,6 +146,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       PrimaryButton(step == 0 ? '开始' : (step == steps - 1 ? '就这样' : '下一步'), onPressed: _next),
       if (step == steps - 1) Padding(padding: const EdgeInsets.only(top: 10), child: Text('头 3 天只看不拦。', style: Tx.footnote.copyWith(color: t.ink2))),
     ]);
+    // 竖着的平板：内容最宽 600，居中
+    final side = wide ? 0.0 : math.max(0.0, (MediaQuery.sizeOf(context).width - 648) / 2);
     // 字晚一点出来：先等灯球走到
     final page = AnimatedSwitcher(
       duration: Duration(milliseconds: SceneView.still ? 0 : 900),
@@ -155,7 +159,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       ),
       child: ListView(
         key: ValueKey(step),
-        padding: EdgeInsets.fromLTRB(24, wide ? 0 : pad.top + (step == 0 ? 0 : 116), 24, 24),
+        padding: EdgeInsets.fromLTRB(24 + side, wide ? 0 : pad.top + (step == 0 ? 0 : 116), 24 + side, 24),
         shrinkWrap: wide,
         children: body,
       ),
@@ -199,7 +203,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                     child: page,
                   ),
                 ),
-                Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 18 + pad.bottom), child: foot),
+                Padding(padding: EdgeInsets.fromLTRB(24 + side, 0, 24 + side, 18 + pad.bottom), child: foot),
               ]),
               Positioned(top: pad.top + 12, left: 14, child: back),
               Positioned(left: 0, right: 0, bottom: 5 + pad.bottom, child: Center(child: dots)),
@@ -215,7 +219,11 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
 
   List<Widget> _hello(Bw t) => [
         // 手机上文字放在灯球下面
-        if (!isWide(context)) SizedBox(height: MediaQuery.sizeOf(context).height * 0.34 + math.min(MediaQuery.sizeOf(context).width * 0.34, MediaQuery.sizeOf(context).height * 0.19) * 1.5),
+        // 矮屏上字靠近灯球一点，不然最后一行被按钮压淡
+        if (!isWide(context))
+          SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.34 +
+                  math.min(MediaQuery.sizeOf(context).width * 0.34, MediaQuery.sizeOf(context).height * 0.19) * (MediaQuery.sizeOf(context).height < 700 ? 1.15 : 1.5)),
         _title(t, '手伸过去的那一秒'),
         Text('你${Guard.win ? '点开视频网站' : '刷手机'}，常常是因为身体在要一样东西：休息、投入，或者好受一点。本我会在那一秒，带你去真的有的地方。',
             style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.82), fontSize: 17, height: 1.8)),
@@ -306,13 +314,13 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       ]),
       if (status['accessibility'] != true) ...[
         const SizedBox(height: 16),
-        Text('无障碍没开，它就不会出现。可以稍后在「自己」里打开。', style: Tx.callout.copyWith(color: t.ink2)),
+        Text('打开无障碍，它才会出现。晚点在「自己」里开也行。', style: Tx.callout.copyWith(color: t.ink2)),
       ],
       if ('${status['popTip'] ?? ''}'.isNotEmpty) ...[
         const SizedBox(height: 16),
         Text('${status['popTip']}', style: Tx.callout.copyWith(color: t.ink)),
         const SizedBox(height: 10),
-        GlassButton('去本我的设置', expand: false, height: 42, onPressed: () => Guard.open('app')),
+        GlassButton('去本我的设置', expand: false, height: 44, onPressed: () => Guard.open('app')),
       ],
     ];
   }
@@ -346,7 +354,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                   SizedBox(height: low ? 5 : 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final h in habitsOf(data, road))
-                      Pick(
+                      Pick(height: 44, 
                         label: Text(h['kind'] == 'app' && studyLabel.isNotEmpty ? '打开$studyLabel' : '${h['name']}'),
                         selected: _chosen(road) == h['k'],
                         onSelected: (_) => _choose(road, h),

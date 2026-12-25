@@ -40,7 +40,7 @@ class _ChallengeCardState extends State<ChallengeCard> {
             Expanded(child: Text('每日小挑战', style: Tx.headline.copyWith(color: cc.ink))),
           ]),
           const SizedBox(height: 8),
-          Text('先做一次大五人格测试（5 分钟），找到你最不擅长的一面，每天给你一个小挑战。', style: Tx.callout.copyWith(color: cc.ink2)),
+          Text('先测 5 分钟大五人格（性格的五个方面），再每天给你一个小挑战。', style: Tx.callout.copyWith(color: cc.ink2)),
           const SizedBox(height: 12),
           PrimaryButton('开始测试', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BigFiveTestPage(store: s)))),
         ]),
@@ -144,7 +144,7 @@ class GrowthPage extends StatelessWidget {
         if (r == null)
           Glass(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('还没有测过。50 道题、5 分钟，找到你最不擅长的一面。', style: Tx.callout.copyWith(color: c.ink)),
+              Text('还没测过。50 题、5 分钟，看性格的五个方面。', style: Tx.callout.copyWith(color: c.ink)),
               const SizedBox(height: 12),
               PrimaryButton('开始测试', onPressed: () => _go(context, BigFiveTestPage(store: s))),
             ]),
@@ -173,22 +173,22 @@ class GrowthPage extends StatelessWidget {
         ChallengeCard(store: s),
         const SectionLabel('大脑练习'),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          practice(CupertinoIcons.circle, '留白时间', '练「无聊耐受」：什么都不做，让大脑自己转一转。', '这周 ${w['blankMin']} 分', PracticePage(store: s, mode: 'blank')),
+          practice(CupertinoIcons.circle, '留白时间', '什么都不做，练着待得住。', '这周 ${w['blankMin']} 分', PracticePage(store: s, mode: 'blank')),
           const SizedBox(width: R.gap),
-          practice(CupertinoIcons.book, '阅读阶梯', '练「深度阅读」：从短文到整本书。现在第 $ladder 级。', '这周 ${w['readMin']} 分', PracticePage(store: s, mode: 'read')),
+          practice(CupertinoIcons.book, '阅读阶梯', '从短文到整本书。现在第 $ladder 级。', '这周 ${w['readMin']} 分', PracticePage(store: s, mode: 'read')),
         ]),
         const SizedBox(height: R.gap),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          practice(CupertinoIcons.person_2, '见面模式', '练「线下社交」：和人见面时把手机锁起来。', '这周 ${w['meetMin']} 分', MeetPage(store: s)),
+          practice(CupertinoIcons.person_2, '见面模式', '和人见面时，把手机锁起来。', '这周 ${w['meetMin']} 分', MeetPage(store: s)),
           const SizedBox(width: R.gap),
-          practice(CupertinoIcons.chat_bubble_2, '找人聊天', '想刷手机的时候，换成联系一个真人。', '这周 ${w['talkCount']} 次', PeoplePage(store: s)),
+          practice(CupertinoIcons.chat_bubble_2, '找人聊天', '想刷时，联系一个真人。', '这周 ${w['talkCount']} 次', PeoplePage(store: s)),
         ]),
         const SizedBox(height: R.gap),
         GroupList(children: [
           GroupRow(
             leading: const Icon(CupertinoIcons.wind, color: kAccent),
             title: '冲动冲浪',
-            subtitle: '冲动上来时：不硬压、不跟着做，看着它 3 分钟退下去。',
+            subtitle: '冲动上来时，看着它 3 分钟。',
             value: '这周 ${w['urgeCount']} 次',
             onTap: () => _go(context, UrgePage(store: s)),
           ),
@@ -198,7 +198,7 @@ class GrowthPage extends StatelessWidget {
           GroupRow(
             leading: const Icon(CupertinoIcons.lightbulb, color: kAccent),
             title: '脑科学小知识',
-            subtitle: '注意力、习惯、睡眠、情绪、学习方法……每条都有原理和做法，标了证据强弱。',
+            subtitle: '每条有原理、做法和证据强弱。',
             onTap: () => _go(context, const LibraryPage()),
           ),
         ]),

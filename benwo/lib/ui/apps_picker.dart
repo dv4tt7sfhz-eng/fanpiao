@@ -54,6 +54,7 @@ class _AppsPickerPageState extends State<AppsPickerPage> {
         TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: const InputDecoration(hintText: '搜索 App', prefixIcon: Icon(Icons.search))),
         const SizedBox(height: R.gap),
         if (loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+        if (!loading && list.isEmpty) Hint(q.isEmpty ? '这里读不到 App 列表。' : '没找到。换个词搜。'),
         if (list.isNotEmpty)
           GroupList(children: [
             for (final a in list)

@@ -84,10 +84,10 @@ class _PlanPageState extends State<PlanPage> {
                   onTap: () => _toggleDone(k),
                   child: Semantics(
                     label: k.done ? '已完成' : '完成',
-                    child: Padding(padding: const EdgeInsets.only(right: 12, left: 4), child: Tick(k.done)),
+                    child: Padding(padding: const EdgeInsets.fromLTRB(4, 8, 12, 8), child: Tick(k.done)),
                   ),
                 ),
-                SizedBox(width: MediaQuery.textScalerOf(context).scale(46), child: Text(k.time, style: Tx.number(14, color: c.ink2, weight: FontWeight.w600))),
+                _Col(46, Text(k.time, style: Tx.number(14, color: c.ink2, weight: FontWeight.w600))),
                 Expanded(
                   child: Text(k.title,
                       maxLines: expanded ? 4 : 2,
@@ -122,8 +122,8 @@ class _PlanPageState extends State<PlanPage> {
                       const SizedBox(height: 10),
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         if (!k.done && !k.skip && s.session == null)
-                          PrimaryButton('专注做', expand: false, height: 42, onPressed: () => _push(FocusPage(store: s, task: k))),
-                        GlassButton(k.skip ? '撤销跳过' : '跳过', expand: false, height: 42, color: c.ink2, onPressed: () => _toggleSkip(k)),
+                          PrimaryButton('专注做', expand: false, height: 44, onPressed: () => _push(FocusPage(store: s, task: k))),
+                        GlassButton(k.skip ? '撤销跳过' : '跳过', expand: false, height: 44, color: c.ink2, onPressed: () => _toggleSkip(k)),
                       ]),
                     ]),
                   ),
@@ -218,24 +218,27 @@ class _PlanPageState extends State<PlanPage> {
     return _page(actions: [
       RoundGlass(CupertinoIcons.chart_bar, tip: '目标复盘', onTap: () => _push(GoalReviewPage(store: s, goal: g))),
     ], [
-        Text(g.title, style: Tx.title2.copyWith(color: c.ink)),
-        if (g.target.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(g.target, style: Tx.footnote.copyWith(color: c.ink2))),
-        if (total > 0) ...[
-          const SizedBox(height: 14),
-          _weeksBar(n, total),
-        ],
+        // 和页面标题、小标题同一条左边线
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(g.title, style: Tx.title2.copyWith(color: c.ink)),
+            if (g.target.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(g.target, style: Tx.footnote.copyWith(color: c.ink2))),
+            if (total > 0) ...[const SizedBox(height: 14), _weeksBar(n, total)],
+          ]),
+        ),
         const SectionLabel('今天的安排', top: 22),
         if (today.isEmpty)
-          Glass(child: Text(s.dayOf(g, t) != null ? '今天是休息日，好好恢复。' : '今天没有安排任务。', style: Tx.callout.copyWith(color: c.ink2)))
+          Glass(child: Text(s.dayOf(g, t) != null ? '今天是休息日，好好恢复。' : '今天没有任务。点下面的「排接下来3天」。', style: Tx.callout.copyWith(color: c.ink2)))
         else ...[
           _timeline(today),
-          Padding(padding: const EdgeInsets.fromLTRB(6, 8, 6, 0), child: Text('做完点圆圈。今天实在做不了就「跳过」。', style: Tx.footnote.copyWith(color: c.ink2))),
+          Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text('做完点圆圈。做不了的点开「跳过」。', style: Tx.footnote.copyWith(color: c.ink2))),
         ],
         if (p?.summary.isNotEmpty == true) Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 0), child: Text(p!.summary, style: Tx.callout.copyWith(color: c.ink2))),
         if (p?.by == 'tpl')
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Glass(tint: kAccent, child: Text('这份计划是内置模板，填好 AI 设置后点「排接下来3天」就会换成 AI 的安排。', style: Tx.footnote.copyWith(color: c.ink))),
+            child: Glass(tint: kAccent, child: Text('这是内置模板。填好云端 AI，再点「排接下来3天」。', style: Tx.footnote.copyWith(color: c.ink))),
           ),
         const SectionLabel('本周目标', top: 22),
         Glass(
@@ -253,11 +256,11 @@ class _PlanPageState extends State<PlanPage> {
         ),
         const SectionLabel('接下来 3 天'),
         if (days.isEmpty)
-          Glass(child: Text('没有接下来的任务了，点下面的按钮让 AI 排接下来3天。', style: Tx.callout.copyWith(color: c.ink2)))
+          Glass(child: Text('后面还没排。点下面的「排接下来3天」。', style: Tx.callout.copyWith(color: c.ink2)))
         else
           ...days.take(3).map((d) => Padding(padding: const EdgeInsets.only(bottom: R.gap), child: _day(d, t))),
         Padding(
-          padding: const EdgeInsets.fromLTRB(6, 0, 6, 0),
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
           child: Text('详细任务只排最近3天，做完再按完成情况排下3天。', style: Tx.footnote.copyWith(color: c.ink2)),
         ),
         const SectionLabel('今天有变化？'),
@@ -280,16 +283,16 @@ class _PlanPageState extends State<PlanPage> {
         const SectionLabel('排接下来 3 天'),
         Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('AI 会看你最近完成和跳过了什么，结合这周的长期目标，重新排接下来3天。', style: Tx.footnote.copyWith(color: c.ink2)),
+            Text('AI 看你最近做完和跳过的，排接下来3天。', style: Tx.footnote.copyWith(color: c.ink2)),
             const SizedBox(height: 12),
-            TextField(controller: extra, maxLines: 2, decoration: const InputDecoration(hintText: '想补充什么（可以不填），比如：单词太多了背不完')),
+            TextField(controller: extra, maxLines: 2, decoration: const InputDecoration(hintText: '想补充什么（可以不填）')),
             const SizedBox(height: 12),
             PrimaryButton(busy ? 'AI 正在排…' : '排接下来3天', onPressed: busy ? null : roll),
             if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),
           ]),
         ),
         const SizedBox(height: R.gap),
-        GlassButton('目标复盘：看每周完成率，调整计划', icon: Icons.insights_rounded, onPressed: () => _push(GoalReviewPage(store: s, goal: g))),
+        GlassButton('目标复盘', icon: Icons.insights_rounded, onPressed: () => _push(GoalReviewPage(store: s, goal: g))),
         if (p != null && p.phases.isNotEmpty) ...[
           const SectionLabel('长期安排'),
           Glass(
@@ -413,9 +416,9 @@ class _PlanPageState extends State<PlanPage> {
       padding: const EdgeInsets.all(12),
       decoration: now ? ShapeDecoration(shape: squircle(18), color: kAccent.withValues(alpha: 0.1)) : null,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: MediaQuery.textScalerOf(context).scale(86),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _Col(
+          86,
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(x.when.isEmpty ? '第${i + 1}周' : x.when, style: Tx.callout.copyWith(color: now ? kAccent : c.ink, fontWeight: FontWeight.w700)),
             if (i < 26) Text('${mdCn(ws)}–${mdCn(addDays(ws, 6))}', style: Tx.caption.copyWith(color: c.ink2)),
             if (now) const Padding(padding: EdgeInsets.only(top: 4), child: Pill('本周', color: kAccent, filled: true)),
@@ -440,9 +443,13 @@ class _PlanPageState extends State<PlanPage> {
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('${mdCn(d.date)} ${weekdayCn(d.date)}', style: Tx.headline.copyWith(color: c.ink)),
-          if (today) ...[const SizedBox(width: 8), const Pill('今天', color: kAccent, filled: true)],
-          const Spacer(),
+          Expanded(
+            child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('${mdCn(d.date)} ${weekdayCn(d.date)}', style: Tx.headline.copyWith(color: c.ink)),
+              if (today) const Pill('今天', color: kAccent, filled: true),
+            ]),
+          ),
+          const SizedBox(width: 8),
           Text('${d.tasks.where((k) => k.done).length}/${d.tasks.length}', style: Tx.number(14, color: c.ink3, weight: FontWeight.w600)),
         ]),
         const SizedBox(height: 8),
@@ -450,7 +457,7 @@ class _PlanPageState extends State<PlanPage> {
         ...d.tasks.map((k) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 52, child: Text(k.time, style: Tx.number(14, color: c.ink2, weight: FontWeight.w600))),
+                _Col(52, Text(k.time, style: Tx.number(14, color: c.ink2, weight: FontWeight.w600))),
                 Expanded(
                   child: Text(k.title,
                       style: Tx.callout.copyWith(color: k.done ? c.ink3 : c.ink, decoration: k.done ? TextDecoration.lineThrough : null)),
@@ -462,4 +469,13 @@ class _PlanPageState extends State<PlanPage> {
       ]),
     );
   }
+}
+
+/// 一列固定宽度的字：宽度跟着这里的字号走
+class _Col extends StatelessWidget {
+  final double width;
+  final Widget child;
+  const _Col(this.width, this.child);
+  @override
+  Widget build(BuildContext context) => SizedBox(width: MediaQuery.textScalerOf(context).scale(width), child: child);
 }

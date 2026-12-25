@@ -36,7 +36,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
     s.reviews.insert(0, r);
     await s.save();
     if (!mounted) return;
-    toast(context, '复盘好了。睡前回顾一天，能帮大脑整理今天的记忆。早点睡。');
+    toast(context, '复盘好了。早点睡。');
     Navigator.of(context).pop();
   }
 
@@ -72,7 +72,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
         const SectionLabel('今天的心情'),
         Wrap(
             spacing: 8, runSpacing: 8,
-            children: [1, 2, 3, 4, 5].map((v) => Pick(label: Text(moodNames[v]), selected: mood == v, onSelected: (_) => setState(() => mood = v))).toList()),
+            children: [1, 2, 3, 4, 5].map((v) => Pick(height: 44, label: Text(moodNames[v]), selected: mood == v, onSelected: (_) => setState(() => mood = v))).toList()),
         if (past.isNotEmpty) ...[
           const SectionLabel('最近的复盘'),
           GroupList(children: [
@@ -145,7 +145,7 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
         padding: const EdgeInsets.only(bottom: 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           BarRow(label: '第${w + 1}周', ratio: total == 0 ? 0 : done / total, value: total == 0 ? '没任务' : '${(done * 100 / total).round()}%'),
-          if (wp != null && wp.target.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 72), child: Muted('目标：${wp.target}')),
+          if (wp != null && wp.target.isNotEmpty) Builder(builder: (c) => Padding(padding: EdgeInsets.only(left: barLabelWidth(c)), child: Muted('目标：${wp.target}'))),
         ]),
       ));
     }
@@ -154,7 +154,7 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
       title: '目标复盘',
       line: g.title,
       children: [
-        const Glass(child: Muted('每周花 5 分钟看一看：哪里做得好就保持，哪里总卡住就把任务变小、换时间或换方法。计划是为你服务的，不合适就改。')),
+        const Glass(child: Muted('每周看 5 分钟。卡住的地方：任务变小、换时间或换方法。')),
         const SectionLabel('每周的完成率'),
         Glass(child: Column(children: weeks)),
         if (s.reviews.any((r) => r.stuck.isNotEmpty)) ...[
@@ -162,9 +162,9 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
           ...s.reviews.take(7).where((r) => r.stuck.isNotEmpty).map((r) => Muted('${mdCn(r.date)}：${r.stuck}')),
         ],
         const SectionLabel('写下这周的复盘'),
-        TextField(controller: text, maxLines: 4, decoration: const InputDecoration(hintText: '这周做得好的、卡住的、想怎么调整。比如：晚上总是太累，想把背单词挪到早上。')),
+        TextField(controller: text, maxLines: 4, decoration: const InputDecoration(hintText: '比如：晚上太累，想把背单词挪到早上')),
         const SizedBox(height: 12),
-        PrimaryButton(busy ? 'AI 正在调整…' : '让 AI 按复盘调整接下来的安排', onPressed: busy ? null : _adjust),
+        PrimaryButton(busy ? 'AI 正在调整…' : '让 AI 调整安排', onPressed: busy ? null : _adjust),
         if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),
         if (past.isNotEmpty) ...[
           const SectionLabel('以前的复盘'),
