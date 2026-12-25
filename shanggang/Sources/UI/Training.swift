@@ -128,11 +128,11 @@ struct TrainingPage: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ZStack(alignment: .bottomLeading) {
                             ZStack {
-                                if rest { Backdrop(name: "between", video: "clip06", lift: 60, stops: [stop(0.5, 0), stop(0.12, 0.2), stop(0.3, 0.55), stop(1, 1)], flat: true).transition(.opacity) }
+                                if rest { Backdrop(name: "between", video: "clip06", lift: 60, stops: [stop(0.5, 0), stop(0.12, 0.2), stop(0.3, 0.55), stop(1, 1)], flat: true).contentShape(Rectangle()).transition(.opacity) }
                                 else { MoveHero(e: e, w: g.size.width, h: hero, top: top).transition(.opacity).id(e.id).onTapGesture { sheet = .tip } }
                             }.animation(.easeInOut(duration: 0.45), value: rest)
                             Group { if rest { clock(a, l, e) } else { title(a, l, e) } }.padding(.horizontal, 18).padding(.bottom, 10)
-                        }.frame(height: hero).id("top")
+                        }.frame(height: hero).turns(rest ? 0 : 1).id("top")
                         if rest, a.restAfter > 0, let j = store.justDone, store.ex(j.ex)?.seconds == false { DoneStrip(ex: j.ex, nth: j.nth, set: j.set) { sheet = .reps }.padding(.horizontal, 18).padding(.bottom, 8).transition(.opacity) }
                         if rest, store.canDrop { Button { Feel.tap(store.data.settings); withAnimation(.snappy) { store.startDrop() } } label: { Label("不歇，减重量接着做", systemImage: "arrow.down.right").font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 46).background(Color.white.opacity(0.08), in: Capsule()) }.buttonStyle(Press()).padding(.horizontal, 18).padding(.bottom, 8) }
                         sets(l, e).padding(.horizontal, 18)
@@ -467,13 +467,13 @@ struct CountDown: View {
             Color.ink.ignoresSafeArea()
             VStack(spacing: 34) {
                 ZStack {
-                    Image("plate-\(max(1, min(3, k)))").resizable()
+                    if ThingGPU.shared != nil { Thing(kind: .plate(max(1, min(3, k)))) } else { Image("plate-\(max(1, min(3, k)))").resizable() }
                     Text("\(max(1, k))").font(.num(190)).foregroundStyle(Color.white).shadow(color: .black.opacity(0.75), radius: 16)
                 }.frame(width: 310, height: 310).scaleEffect(on ? 1 : 1.35).opacity(on ? 1 : 0).id(k)
                 Text("点一下直接开始").font(.system(size: 16)).foregroundStyle(Color.mute)
             }
         }
-        .contentShape(Rectangle()).onTapGesture { finish() }
+        .contentShape(Rectangle()).onTapGesture { finish() }.turns(free: true)
         .task {
             for i in stride(from: n, through: 1, by: -1) {
                 k = i; on = false; Feel.tap(store.data.settings); withAnimation(.spring(duration: 0.34, bounce: 0.3)) { on = true }
@@ -510,8 +510,8 @@ struct Pose: View {
         let mine = Catalog.map[e.id] == nil, room = h - top + 18, iw = mine ? max(w, room * 1.5) : min(w * (Self.flat.contains(e.id) ? 1.16 : 1.5), room * 1.5), ih = iw / 1.5
         ZStack(alignment: .top) {
             Color(hex: 0x07080A)
-            if mine { Image(exPhoto(e)).resizable().scaledToFill().frame(width: w, height: h).clipped() }
-            else { Image(exPhoto(e)).resizable().frame(width: iw, height: ih).mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)).offset(y: top - 6 + max(0, (room - ih) * 0.3)) }
+            if mine { Pic(exPhoto(e), live: true).scaledToFill().frame(width: w, height: h).clipped() }
+            else { Pic(exPhoto(e), live: true).frame(width: iw, height: ih).mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)).offset(y: top - 6 + max(0, (room - ih) * 0.3)) }
             LinearGradient(stops: [stop(0.45, 0), stop(0, 0.2), stop(0, 0.56), stop(0.86, 0.84), stop(1, 1)], startPoint: .top, endPoint: .bottom)
         }.frame(width: w, height: h).clipped().accessibilityHidden(true)
     }
@@ -573,7 +573,7 @@ struct FinishPage: View {
         return GeometryReader { g in
             ScrollView {
                 ZStack(alignment: .top) {
-                    Image(pr ? "record" : "done").resizable().scaledToFill().frame(width: g.size.width, height: 300).clipped().overlay(LinearGradient(stops: [stop(0.3, 0), stop(0, 0.26), stop(0.1, 0.46), stop(1, 0.96)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
+                    Pic(pr ? "record" : "done", live: true).scaledToFill().frame(width: g.size.width, height: 300).clipped().overlay(LinearGradient(stops: [stop(0.3, 0), stop(0, 0.26), stop(0.1, 0.46), stop(1, 0.96)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: g.safeAreaInsets.top + (pr ? 40 : 62))
                         Text(pr ? "破纪录了" : "练完了").font(.hei(62)).kerning(-2).lineLimit(1).minimumScaleFactor(0.6)
@@ -590,7 +590,7 @@ struct FinishPage: View {
             }.scrollIndicators(.hidden).ignoresSafeArea(edges: .top)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { BigButton(title: "好了", action: close).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8).background(Color.ink.ignoresSafeArea()) }
-        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(330)
     }
     private var plain: some View {
         let pr = !s.records.isEmpty
@@ -610,7 +610,7 @@ struct FinishPage: View {
                 BigButton(title: "好了", height: 64, action: close).padding(.top, 20)
                 Button("再来一段有氧") { close(); nav.path.append(.cardio) }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44)
             }.padding(.horizontal, 24).padding(.bottom, 16)
-        }.background(Color.ink.ignoresSafeArea())
+        }.background(Color.ink.ignoresSafeArea()).turns()
     }
     private var nextTime: String {
         let up = s.items.compactMap { l -> String? in guard let e = store.ex(l.ex), let n = store.data.next[l.ex], n > l.top + 0.001 else { return nil }; return "\(e.name) \(Engine.num(n)) 公斤" }

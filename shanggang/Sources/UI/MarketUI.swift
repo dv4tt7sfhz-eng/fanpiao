@@ -9,7 +9,7 @@ struct Cover: View {
         Color.slate.overlay(alignment: tall ? .top : .center) {
             GeometryReader { g in
                 let w = max(g.size.width, g.size.height * (tall ? 9.0 / 16 : 0.75)), h = w * (tall ? 16.0 / 9 : 4.0 / 3)
-                Image(name).resizable().frame(width: w, height: h).offset(x: (g.size.width - w) / 2, y: tall ? -min(h - g.size.height, w * 0.1) : -(h - g.size.height) * y)
+                Pic(name).frame(width: w, height: h).offset(x: (g.size.width - w) / 2, y: tall ? -min(h - g.size.height, w * 0.1) : -(h - g.size.height) * y)
             }
         }.clipped().accessibilityHidden(true)
     }
@@ -33,7 +33,7 @@ struct DetailShell<C: View, B: View>: View {
             }.padding(.horizontal, 12)
         }
         .safeAreaInset(edge: .bottom) { bottom.padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 12).background(Color.ink.ignoresSafeArea()) }
-        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(420)
     }
 }
 
@@ -94,7 +94,7 @@ struct MarketView: View {
                 Text(c.name).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 9)
                 HStack(spacing: 5) { if let d = c.dot { EffortBars(level: d) }; Text(c.sub).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75) }.padding(.top, 2)
             }.contentShape(Rectangle())
-        }.buttonStyle(Press())
+        }.buttonStyle(Press()).turns()
     }
     @ViewBuilder private func shelf(_ c: Cat) -> some View {
         HStack { Text(c.rawValue).font(.system(size: 20, weight: .bold)); Spacer(); Button("全部") { withAnimation(.snappy) { cat = c } }.font(.system(size: 15)).foregroundStyle(Color.mute).frame(height: 44) }.padding(.top, 14)

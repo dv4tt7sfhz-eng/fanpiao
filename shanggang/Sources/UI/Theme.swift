@@ -87,8 +87,7 @@ struct Backdrop: View {
             let w = g.size.width, h = w * (wide.contains(name) ? 1.5 : ratio)
             ZStack(alignment: .top) {
                 Color.ink
-                Image(name).resizable().scaledToFill().frame(width: w, height: h).clipped()
-                    .overlay { if let video, let u = Bundle.main.url(forResource: video, withExtension: "mp4") { Clip(url: u, loop: loop, sound: sound, onEnd: onEnd).id(video) } }
+                Pic(name, live: true, video: video, loop: loop, sound: sound, onEnd: onEnd).scaledToFill().frame(width: w, height: h).clipped()
                     .offset(y: -lift)
                 LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom).frame(height: g.size.height)
             }.frame(width: w, height: g.size.height, alignment: .top).clipped()
@@ -189,14 +188,14 @@ struct PhotoPage<C: View>: View {
             ScrollView {
                 ZStack(alignment: .top) {
                     GeometryReader { g in
-                        Image(name).resizable().scaledToFill().frame(width: g.size.width, height: g.size.width * ratio)
+                        Pic(name, live: true).scaledToFill().frame(width: g.size.width, height: g.size.width * ratio)
                             .overlay(LinearGradient(stops: [stop(0.4, 0), stop(0.05, 0.16), stop(0.15, 0.42), stop(1, 0.92)], startPoint: .top, endPoint: .bottom))
                     }.accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) { Color.clear.frame(height: head); content }.padding(.horizontal, 24).padding(.bottom, 34)
                 }
             }.scrollIndicators(.hidden).defaultScrollAnchor(bottom ? .bottom : .top).topFade(44).ignoresSafeArea(edges: .top)
             if back { HStack { BackButton(); Spacer() }.padding(.horizontal, 12) }
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(head + 60)
     }
 }
 

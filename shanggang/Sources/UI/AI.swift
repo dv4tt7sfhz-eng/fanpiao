@@ -135,7 +135,7 @@ struct AIPlanPage: View {
                 else { BigButton(title: outside ? "做成一段话" : "排好给我看", action: make) }
             }.padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 12).background(Color.ink.ignoresSafeArea())
         }
-        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(330)
         .onAppear { ai = AI.ready(store.data.settings); if avoid == nil { avoid = store.data.avoid }; if ProcessInfo.processInfo.arguments.contains("aidone") { avoid = .knee; draft = rules() } }.onDisappear { job?.cancel() }
     }
     private var prompt: String { AIPlan.prompt(days: days, goal: goal, avoid: avoid, words: String(words.prefix(200)), sessions: store.data.sessions, all: store.exercises.filter { !$0.custom }, now: store.clock()) }
@@ -452,7 +452,7 @@ struct AIOnePage: View {
                     if !ai { Button("连一个自己的 AI，就不用来回复制") { nav.path.append(.ai) }.font(.system(size: 15)).foregroundStyle(Color.mute).frame(height: 36) }
                 }
             }.padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 12).background(Color.ink.ignoresSafeArea())
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).onDisappear { job?.cancel() }
+        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(330).onDisappear { job?.cancel() }
     }
     private func read(_ t: String) {
         do { let x = try AIPlan.readOne(t, avoid: store.data.avoid, all: store.exercises); say = ""; withAnimation(.snappy) { got = x; steps = false } }

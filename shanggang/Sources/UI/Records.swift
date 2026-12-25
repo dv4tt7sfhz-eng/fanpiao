@@ -159,10 +159,10 @@ struct RecordsHome: View {
             let c = Engine.curve(e, store.data.sessions), p = Array(c.points.suffix(6)), h = Engine.headline(e.name, p, c.kind)
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
-                    GeometryReader { g in Image(exPhoto(e)).resizable().scaledToFill().frame(width: 252, height: 168).clipped().mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .leading, endPoint: .trailing)).offset(x: g.size.width - 236) }
+                    GeometryReader { g in Pic(exPhoto(e)).scaledToFill().frame(width: 252, height: 168).clipped().mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .leading, endPoint: .trailing)).offset(x: g.size.width - 236) }
                     LinearGradient(stops: [stop(0, 0.4), stop(1, 1)], startPoint: .top, endPoint: .bottom)
                     Text(h.0 + "\n" + h.1).font(.hei(30)).kerning(-0.5).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 18).shadow(color: .black.opacity(0.7), radius: 8)
-                }.frame(height: 168).id(e.id).transition(.opacity)
+                }.frame(height: 168).id(e.id).transition(.opacity).turns()
                 ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(list) { x in Chip(title: x.name, on: x.id == e.id) { withAnimation(.snappy) { pick = x.id } } } }.padding(.horizontal, 18) }.scrollIndicators(.hidden).padding(.top, 14)
                 CurveView(points: p, now: store.clock()).frame(height: 168).padding(.horizontal, 18).padding(.top, 10)
             }
@@ -203,7 +203,7 @@ struct RecordsHome: View {
                     Cover(name: "memo", y: 0.42).frame(height: 96); LinearGradient(colors: [Color.ink.opacity(0.9), Color.ink.opacity(0.35)], startPoint: .leading, endPoint: .trailing)
                     Text("写一条").font(.system(size: 18, weight: .bold)).padding(.leading, 18)
                 }.frame(height: 96).clipShape(RoundedRectangle(cornerRadius: 22))
-            }.buttonStyle(Press())
+            }.buttonStyle(Press()).turns()
             ForEach(xs.prefix(3)) { m in Button { memo = m } label: { MemoRow(m: m) }.buttonStyle(Press()) }
         }
     }
@@ -345,7 +345,7 @@ struct SessionPage: View {
                 }.scrollIndicators(.hidden)
             }
             HStack { BackButton(); Spacer(); if let s = store.data.sessions.first(where: { $0.id == id }), s.run == nil { Button("改") { fix = s }.font(.system(size: 16, weight: .semibold)).padding(.horizontal, 19).frame(height: 44).glass(Capsule()).buttonStyle(Press()).accessibilityLabel("改这次训练") } }.padding(.horizontal, 12)
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(330)
             .fullScreenCover(item: $fix) { EditSession(fresh: false, s: $0) }.onAppear { if arg("pastedit") || arg("editpick") { fix = store.data.sessions.first { $0.id == id } } }
             .sheet(item: $seen) { l in RepsPage(l: l, i: l.done.lastIndex { $0.note != nil } ?? 0) }
             .confirmationDialog("删掉这次记录？删了就找不回来。", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { dismiss(); store.removeSession(id) } }

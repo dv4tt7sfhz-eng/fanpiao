@@ -178,7 +178,7 @@ struct CardioRunPage: View {
                     if a.pausedAt != nil || t.course == nil { BigButton(title: "结束", main: a.pausedAt == nil, height: 64) { ending = true } }
                 }
             }.padding(.horizontal, 24).padding(.bottom, 12)
-        }
+        }.turns(420)
         .confirmationDialog("到这里结束？", isPresented: $ending, titleVisibility: .visible) {
             Button("结束，记下来") { if a.pausedAt == nil { t.pause() }; saving = true }
             Button("不记了，直接丢掉", role: .destructive) { t.stop(); store.cancelCardio(); dismiss() }
@@ -254,7 +254,7 @@ struct CardioDone: View {
                 EffortPick(value: $effort)
                 BigButton(title: "记下来", height: 64) { store.finishCardio(km: km, effort: effort, cadence: Buds.shared.average, hr: Heart.shared.average, top: Heart.shared.top); close() }.padding(.top, 22)
             }.padding(.horizontal, 24).padding(.bottom, 16)
-        }.onAppear { end = store.clock(); if a.pausedAt == nil { let n = end; store.editCardio { $0.pausedAt = n } } }
+        }.turns(420).onAppear { end = store.clock(); if a.pausedAt == nil { let n = end; store.editCardio { $0.pausedAt = n } } }
     }
 }
 
@@ -286,7 +286,7 @@ struct CardioPage: View {
                 }.padding(.horizontal, 24).padding(.bottom, 30)
             }.scrollIndicators(.hidden)
             HStack { BackButton(); Spacer() }.padding(.horizontal, 12)
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $log) { RunSheet() }
+        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(360).sheet(isPresented: $log) { RunSheet() }
     }
     private func small(_ t: String, _ k: CardioKind, _ out: Bool) -> some View {
         Button { go(k, out) } label: { Text(t).font(.system(size: 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 50).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press())

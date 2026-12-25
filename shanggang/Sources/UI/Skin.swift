@@ -5,7 +5,7 @@ import SwiftUI
 struct Wall: View {
     var body: some View {
         GeometryReader { g in
-            Image("wall").resizable().frame(width: g.size.width, height: g.size.width * 4 / 3).opacity(0.62)
+            Pic("wall").frame(width: g.size.width, height: g.size.width * 4 / 3).opacity(0.62)
                 .overlay(LinearGradient(stops: [stop(0.1, 0), stop(0.3, 0.4), stop(1, 0.98)], startPoint: .top, endPoint: .bottom))
         }.accessibilityHidden(true).allowsHitTesting(false)
     }
@@ -69,7 +69,7 @@ struct PhotoCard<T: View>: View {
             if let fig {
                 GeometryReader { g in
                     let hh = g.size.height * 1.26
-                    Image(fig).resizable().frame(width: hh * 1.5, height: hh)
+                    Pic(fig).frame(width: hh * 1.5, height: hh)
                         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)], startPoint: .leading, endPoint: .trailing))
                         .offset(x: g.size.width - hh * 1.5 + hh * 0.2, y: -hh * 0.09)
                 }

@@ -8,7 +8,7 @@ struct MoveCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Color(hex: 0x050607).aspectRatio(0.88, contentMode: .fit)
-                .overlay { if FigStage.has(e.id) { FigView(stage: stage, fps: 30, high: 0.5) } else { Image(exPhoto(e)).resizable().scaledToFill() } }
+                .overlay { if FigStage.has(e.id) { FigView(stage: stage, fps: 30, high: 0.5) } else { Pic(exPhoto(e)).scaledToFill() } }
                 .clipShape(RoundedRectangle(cornerRadius: 20)).overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.10), lineWidth: 0.8) }
             Text(e.name).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 9)
             Text(e.what).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 1)
@@ -32,7 +32,7 @@ struct PickRow: View {
         let me = on == id
         return Button { tap(id) } label: {
             HStack(spacing: 8) {
-                if let pic { Image(pic).resizable().scaledToFill().frame(width: 36, height: 36).clipShape(Circle()) }
+                if let pic { Pic(pic).scaledToFill().frame(width: 36, height: 36).clipShape(Circle()) }
                 Text(t).font(.system(size: 15, weight: .semibold)).fixedSize()
             }.padding(.leading, pic == nil ? 17 : 5).padding(.trailing, pic == nil ? 17 : 15).frame(height: 46)
                 .foregroundStyle(me ? Color.ink : Color.chalk).background(me ? Color.chalk : Color.white.opacity(0.09), in: Capsule())

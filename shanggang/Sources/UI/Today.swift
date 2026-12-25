@@ -31,7 +31,7 @@ struct TodayPage: View {
              }.padding(.bottom, 14).frame(height: g.size.height)
              WidgetBoard().padding(.top, 10).padding(.bottom, 24)
             }.foregroundStyle(Color.chalk).padding(.horizontal, 24).padding(.top, g.safeAreaInsets.top)
-          }
+          }.contentShape(Rectangle()).turns()
         }.scrollIndicators(.hidden).defaultScrollAnchor(arg("widgets") ? .bottom : .top).topFade().ignoresSafeArea(edges: .top)
         }
         .confirmationDialog("今天想练哪套", isPresented: $picking, titleVisibility: .visible) {
@@ -120,7 +120,7 @@ struct NextCard: View {
         Color.slate.frame(height: 84).overlay {
             if ["legs", "push", "pull"].contains(look) {
                 GeometryReader { g in
-                    Image(photo(look)).resizable().scaledToFill().frame(width: g.size.width * 1.3).brightness(0.09).contrast(1.15)
+                    Pic(photo(look)).scaledToFill().frame(width: g.size.width * 1.3).brightness(0.09).contrast(1.15)
                         .offset(x: -g.size.width * 0.15, y: -g.size.width * (look == "legs" ? 0.18 : look == "push" ? 0.36 : 0.12))
                 }
             } else { Cover(name: photo(look)).brightness(0.05) }

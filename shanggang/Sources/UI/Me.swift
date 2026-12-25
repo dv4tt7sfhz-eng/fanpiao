@@ -11,7 +11,7 @@ struct MePage: View {
         GeometryReader { g in
             ScrollView {
                 ZStack(alignment: .top) {
-                    Image("me").resizable().frame(width: g.size.width, height: g.size.width * 4 / 3).offset(y: g.safeAreaInsets.top - 59 - 104)
+                    Pic("me", live: true).frame(width: g.size.width, height: g.size.width * 4 / 3).offset(y: g.safeAreaInsets.top - 59 - 104)
                         .overlay(LinearGradient(stops: [stop(0.45, 0), stop(0.08, 0.2), stop(0.2, 0.36), stop(1, 0.74)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 158 + g.safeAreaInsets.top)
@@ -50,7 +50,7 @@ struct MePage: View {
                 Button { nav.path.append(.settings) } label: { Image(systemName: "gearshape").font(.system(size: 18, weight: .semibold)).frame(width: 50, height: 44).contentShape(Rectangle()) }.accessibilityLabel("打开设置")
             }.buttonStyle(Press()).glass(Capsule()).padding(.trailing, 18).padding(.top, 4)
         }
-        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(420)
     }
     private var remind: String { let r = store.data.remind; return [r.train.map { "训练 \(Vital.clock($0))" }, r.weigh != nil ? "称体重" : nil, r.bed ? "睡觉" : nil].compactMap { $0 }.joined(separator: "，") }
     private func big(_ v: String, _ u: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(v).font(.num(44)).lineLimit(1).minimumScaleFactor(0.6); Text(u).font(.system(size: 14)).foregroundStyle(Color.mute) }.frame(width: 88, alignment: .leading).accessibilityElement(children: .combine) }
@@ -60,7 +60,7 @@ struct MePage: View {
                 Cover(name: p, y: y).frame(height: 150); LinearGradient(stops: [stop(0, 0.35), stop(0.9, 1)], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 3) { Text(t).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7); HStack(spacing: 5) { Circle().fill(Color.chalk.opacity(on ? 1 : 0.35)).frame(width: 6, height: 6); Text(s).font(.system(size: 13)).foregroundStyle(on ? Color.chalk : Color.mute).lineLimit(1).minimumScaleFactor(0.7) } }.padding(11)
             }.frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 18)).overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.09), lineWidth: 0.8) }.contentShape(RoundedRectangle(cornerRadius: 18))
-        }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("\(t)，\(s)").accessibilityAddTraits(.isButton)
+        }.buttonStyle(Press()).turns().accessibilityElement(children: .ignore).accessibilityLabel("\(t)，\(s)").accessibilityAddTraits(.isButton)
     }
     private func go(_ i: String, _ t: String, _ s: String, _ r: Route) -> some View {
         VStack(spacing: 0) {

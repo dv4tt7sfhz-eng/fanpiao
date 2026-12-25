@@ -25,7 +25,7 @@ struct FlowSetup: View {
             ZStack(alignment: .top) {
                 ScrollView {
                     ZStack(alignment: .top) {
-                        Image("barbell").resizable().scaledToFill().frame(width: g.size.width, height: 300).clipped().overlay(LinearGradient(stops: [stop(0.35, 0), stop(0.2, 0.4), stop(1, 0.97)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
+                        Pic("barbell", live: true).scaledToFill().frame(width: g.size.width, height: 300).clipped().overlay(LinearGradient(stops: [stop(0.35, 0), stop(0.2, 0.4), stop(1, 0.97)], startPoint: .top, endPoint: .bottom)).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 0) {
                             Color.clear.frame(height: g.safeAreaInsets.top + 62)
                             Text("长肌肉的课表").font(.hei(42)).kerning(-1.4).lineLimit(1).minimumScaleFactor(0.7)
@@ -48,7 +48,7 @@ struct FlowSetup: View {
             BigButton(title: "就这样排") { Feel.tap(store.data.settings); store.begin(days: days, minutes: minutes, place: place, level: level); nav.tab = .plan; nav.planTab = .week; dismiss() }
                 .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8).background(Color.ink.ignoresSafeArea())
         }
-        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(300)
         .onAppear { if let f = store.flow { days = f.days; minutes = f.minutes; place = f.place; level = f.level } }
         .confirmationDialog("不用了？课还留着，只是不会再自己变。", isPresented: $stop1, titleVisibility: .visible) { Button("不用了") { store.endFlow(); dismiss() } }
     }
@@ -67,7 +67,7 @@ struct FlowSetup: View {
                 let l: Template? = at.firstIndex(of: d).map { ls[$0] }
                 VStack(spacing: 6) {
                     Color.white.opacity(0.05).frame(height: 74).overlay {
-                        if let l, let e = standing(l) { Image(exPhoto(e)).resizable().scaledToFill() } else { Text("歇").font(.system(size: 13)).foregroundStyle(Color.mute.opacity(0.8)) }
+                        if let l, let e = standing(l) { Pic(exPhoto(e)).scaledToFill() } else { Text("歇").font(.system(size: 13)).foregroundStyle(Color.mute.opacity(0.8)) }
                     }.clipShape(RoundedRectangle(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.1), lineWidth: 0.8) }
                     Text(l?.name ?? Engine.dayNames[d]).font(.system(size: 12)).foregroundStyle(l == nil ? Color.mute : Color.soft).lineLimit(1).minimumScaleFactor(0.65)
                 }.frame(maxWidth: .infinity).accessibilityElement(children: .ignore).accessibilityLabel("\(Engine.dayNames[d])，\(l?.name ?? "休息")")

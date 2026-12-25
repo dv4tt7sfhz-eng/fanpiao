@@ -274,7 +274,7 @@ struct Opening: View {
                 BigButton(title: "进去", action: leave).padding(.top, 72).opacity(first ? 1 : 0).disabled(!first)
             }.padding(.horizontal, 24).padding(.bottom, 24)
         }
-        .contentShape(Rectangle()).onTapGesture { if !first { leave() } }
+        .contentShape(Rectangle()).onTapGesture { if !first { leave() } }.turns()
         .task {
             // 没有视频，或者视频没放起来，也不能卡在这里
             let has = Bundle.main.url(forResource: "clip01", withExtension: "mp4") != nil

@@ -172,7 +172,7 @@ struct WeekView: View {
         }
         return HStack(alignment: .center, spacing: gap) {
             ForEach(Array(days.enumerated()), id: \.element) { i, d in day(d, pics[i], hot && Engine.days(store.clock(), d) == 0 ? one * 1.34 : one) }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        }.frame(maxWidth: .infinity, alignment: .leading).turns()
     }
     // 竖的小照片只放站着的动作，躺着的裁不全
     private func tall(_ xs: [String]) -> [String] { let s = xs.filter { !Pose.flat.contains($0) && $0 != "dbrow" && Catalog.map[$0] != nil }; return s.isEmpty ? xs : s }
@@ -188,7 +188,7 @@ struct WeekView: View {
                 Color.white.opacity(0.05)
                 if away < 0 && done == nil || pic == nil { Text(free ? "" : away < 0 ? (skip ? "没练" : began ? "歇" : "") : "歇").font(.system(size: 13)).foregroundStyle(Color.mute.opacity(0.8)) }
                 else if let pic {
-                    if let e = store.ex(pic) { Image(exPhoto(e)).resizable().scaledToFill().frame(width: w, height: now ? 116 : 104) } else { Cover(name: pic) }
+                    if let e = store.ex(pic) { Pic(exPhoto(e)).scaledToFill().frame(width: w, height: now ? 116 : 104) } else { Cover(name: pic) }
                     if done == nil, !now { Color.ink.opacity(0.4) }
                 }
             }.frame(width: w, height: now ? 116 : 104).clipShape(r)
@@ -208,20 +208,20 @@ struct WeekView: View {
     // 今天练的那套，大照片
     @ViewBuilder private var today: some View {
         if let a = store.active {
-            Button { nav.training = true } label: { PhotoCard(title: a.session.name, sub: "练到一半，做了 \(a.session.setCount) 组", h: 204, fs: 48, fig: a.session.items.isEmpty ? nil : store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex).map(exPhoto)) { WhitePill(t: "接着练") } }.buttonStyle(Press())
+            Button { nav.training = true } label: { PhotoCard(title: a.session.name, sub: "练到一半，做了 \(a.session.setCount) 组", h: 204, fs: 48, fig: a.session.items.isEmpty ? nil : store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex).map(exPhoto)) { WhitePill(t: "接着练") } }.buttonStyle(Press()).turns()
         } else if let s = store.todayDone {
-            Button { nav.path.append(.session(s.id)) } label: { PhotoCard(title: "练完了", sub: "\(s.name)，" + (s.setCount > 0 ? "\(s.setCount) 组，" : "") + "用了 \(s.minutes) 分钟", h: 204, fs: 48, cover: "done") { EmptyView() } }.buttonStyle(Press())
+            Button { nav.path.append(.session(s.id)) } label: { PhotoCard(title: "练完了", sub: "\(s.name)，" + (s.setCount > 0 ? "\(s.setCount) 组，" : "") + "用了 \(s.minutes) 分钟", h: 204, fs: 48, cover: "done") { EmptyView() } }.buttonStyle(Press()).turns()
         } else {
             switch store.plan(on: store.clock()) {
             case .t(let t):
                 let xs = store.items(t), top = xs.first.flatMap { store.ex($0.ex) }
                 Button { nav.path.append(.template(t.id)) } label: {
                     PhotoCard(title: t.name, sub: "\(xs.count) 个动作，大约 \(store.minutes(t)) 分钟" + (top.flatMap { e in Engine.best(e.id, in: store.data.sessions).flatMap { $0.kg > 0 ? "\n\(e.name)最重做过 \(Engine.num($0.kg)) 公斤" : nil } } ?? ""), h: store.shifts.isEmpty ? 204 : 176, fs: store.shifts.isEmpty ? 50 : 44, fig: top.map(exPhoto), cover: top == nil ? photo(t.look) : nil) { WhitePill(t: "开始") }
-                }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("今天练\(t.name)，看动作")
+                }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("今天练\(t.name)，看动作").turns()
             case .c(let c):
-                Button { nav.path.append(.course(c.id)) } label: { PhotoCard(title: c.name, sub: "\(c.minutes) 分钟，\(effortNames[max(0, min(3, c.effort - 1))])", h: 204, fs: 42, cover: photo(c.photo)) { WhitePill(t: "开始") } }.buttonStyle(Press())
+                Button { nav.path.append(.course(c.id)) } label: { PhotoCard(title: c.name, sub: "\(c.minutes) 分钟，\(effortNames[max(0, min(3, c.effort - 1))])", h: 204, fs: 42, cover: photo(c.photo)) { WhitePill(t: "开始") } }.buttonStyle(Press()).turns()
             case nil:
-                Button { nav.path.append(.cardio) } label: { PhotoCard(title: "今天休息", sub: "想动一动，可以慢跑或者散步", h: 180, fs: 42, cover: "rest") { EmptyView() } }.buttonStyle(Press())
+                Button { nav.path.append(.cardio) } label: { PhotoCard(title: "今天休息", sub: "想动一动，可以慢跑或者散步", h: 180, fs: 42, cover: "rest") { EmptyView() } }.buttonStyle(Press()).turns()
             }
         }
     }
@@ -236,7 +236,7 @@ struct WeekView: View {
             if list.isEmpty, !k.isEmpty { Text("没有找到。").font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 44) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible())], spacing: 11) {
                 ForEach(list) { t in
-                    Button { nav.path.append(.template(t.id)) } label: { PhotoCard(title: t.name, sub: t.items.isEmpty ? "还没有动作" : which(t) + "\(store.items(t).count) 个动作，\(store.minutes(t)) 分钟", h: 166, fs: 27, cover: photo(t.look)) { EmptyView() }.overlay(alignment: .topTrailing) { if !t.items.isEmpty { BodyMap(hits: store.hits(t), h: 62).padding(.top, 9).padding(.trailing, 7).shadow(color: .black, radius: 9) } } }.buttonStyle(Press()).accessibilityElement(children: .combine)
+                    Button { nav.path.append(.template(t.id)) } label: { PhotoCard(title: t.name, sub: t.items.isEmpty ? "还没有动作" : which(t) + "\(store.items(t).count) 个动作，\(store.minutes(t)) 分钟", h: 166, fs: 27, cover: photo(t.look)) { EmptyView() }.overlay(alignment: .topTrailing) { if !t.items.isEmpty { BodyMap(hits: store.hits(t), h: 62).padding(.top, 9).padding(.trailing, 7).shadow(color: .black, radius: 9) } } }.buttonStyle(Press()).turns().accessibilityElement(children: .combine)
                 }
             }
         }

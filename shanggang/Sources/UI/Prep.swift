@@ -39,7 +39,7 @@ struct TemplatePage: View {
                 }
             }.buttonStyle(Press()).padding(.horizontal, 18).padding(.top, 4)
         }
-        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(400)
         .sheet(item: $pick) { i in ItemSheet(item: i, saved: t.items.contains { $0.id == i.id && $0.ex == i.ex }, next: t.items.firstIndex { $0.id == i.id }.flatMap { k in t.items.indices.contains(k + 1) ? store.ex(t.items[k + 1].ex)?.name : nil }) { n in change { x in if let k = x.items.firstIndex(where: { $0.id == n.id }) { x.items[k] = n } } } }
         .starter($want)
         .sheet(item: $saying) { s in SaySheet(t: t, first: s.text) }
@@ -101,7 +101,7 @@ struct TemplatePage: View {
         let r = store.recovery, k: CGFloat = 0.8, show = spots.filter { h.contains($0.m) }, low = show.contains { $0.m == .leg || $0.m == .glute }
         let x0 = w - 390 * k + (low ? 26 : -8), y0 = top - 33 - (low ? 108 : 0), ys = heights(show.map { y0 + $0.dot.y * k }, top + 209)
         return ZStack(alignment: .topLeading) {
-            Image("body").resizable().frame(width: 390 * k, height: 520 * k).mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.72), .init(color: .clear, location: 0.98)], startPoint: .top, endPoint: .bottom)).offset(x: x0, y: y0)
+            Pic("body", live: true).frame(width: 390 * k, height: 520 * k).mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.72), .init(color: .clear, location: 0.98)], startPoint: .top, endPoint: .bottom)).offset(x: x0, y: y0)
             LinearGradient(stops: [stop(0.35, 0), stop(0, 0.2), stop(0, 0.66), stop(0.92, 0.93), stop(1, 1)], startPoint: .top, endPoint: .bottom)
             LinearGradient(stops: [stop(1, 0), stop(0, 0.42)], startPoint: .leading, endPoint: .trailing)
             ForEach(Array(show.enumerated()), id: \.element.m) { i, s in

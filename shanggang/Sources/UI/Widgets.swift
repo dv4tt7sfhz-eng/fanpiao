@@ -12,7 +12,7 @@ struct WidgetBoard: View {
             HStack { Text("我的小组件").font(.system(size: 20, weight: .bold)); Spacer(); Button(edit ? "好了" : "改") { withAnimation(.snappy) { edit.toggle() } }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(width: 60, height: 44, alignment: .trailing) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(ws, id: \.self) { w in
-                    tile(w).frame(height: 176).clipShape(RoundedRectangle(cornerRadius: 20)).allowsHitTesting(!edit).overlay { if edit { tools(w, ws) } }
+                    tile(w).turns(free: w == "sleep").frame(height: 176).clipShape(RoundedRectangle(cornerRadius: 20)).allowsHitTesting(!edit).overlay { if edit { tools(w, ws) } }
                         .contextMenu { if !edit { Button("改小组件", systemImage: "square.grid.2x2") { withAnimation(.snappy) { edit = true } }; Button("拿掉这个", systemImage: "minus.circle", role: .destructive) { drop(w) } } }
                 }
             }
@@ -54,7 +54,7 @@ struct CoachTile: View {
                     Spacer(minLength: 0)
                     HStack { Text("教练便签"); Spacer(); Text("换一条") }.font(.system(size: 13)).foregroundStyle(Color(hex: 0x5C6266))
                 }.padding(.horizontal, 14).padding(.top, 20).padding(.bottom, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background { Image("tex-note").resizable().scaledToFill() }.clipped().padding(.horizontal, 12).padding(.vertical, 13).rotationEffect(.degrees(-1.6)).shadow(color: .black.opacity(0.5), radius: 8, y: 5)
+                    .background { Image("tex-note").resizable().scaledToFill() }.clipped().padding(.horizontal, 12).padding(.vertical, 13).rotationEffect(.degrees(-1.6)).slab()
             }
         }.buttonStyle(Press()).accessibilityLabel("教练便签：" + xs[k % xs.count]).accessibilityHint("点一下换一条")
     }
@@ -70,7 +70,7 @@ struct StreakTile: View {
                 Text("\(Engine.cal.component(.day, from: d))").font(.num(72)).foregroundStyle(Color(hex: 0x15181A)).frame(maxHeight: .infinity)
                 HStack(spacing: 5) { ForEach(store.week(0), id: \.self) { x in let on = store.finished(on: x) != nil; Circle().fill(on ? Color(hex: 0x15181A) : .clear).overlay(Circle().strokeBorder(Color(hex: 0x8B9297), lineWidth: 1)).frame(width: 9, height: 9) } }
                 Text(n == 0 ? "今天动一动吧" : "这周动了 \(n) 天").font(.system(size: 13, weight: .medium)).foregroundStyle(Color(hex: 0x4A5054)).padding(.vertical, 9)
-            }.background { Image("tex-paper").resizable().scaledToFill() }.clipped()
+            }.background { Image("tex-paper").resizable().scaledToFill() }.clipped().slab(15).background(Color(hex: 0x101417))
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
@@ -120,7 +120,7 @@ struct HoursTile: View {
                         }
                         Rectangle().fill(Color.black).frame(width: 4).position(x: g.size.width / 2, y: g.size.height / 2)
                     }
-                }.frame(height: 46).clipShape(RoundedRectangle(cornerRadius: 6)).padding(.horizontal, -6)
+                }.frame(height: 46).clipShape(RoundedRectangle(cornerRadius: 6)).padding(.horizontal, -6).slab(18)
             }
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }
@@ -191,7 +191,7 @@ struct FanpiaoTile: View {
                         }
                     } else { Text("吃喝都在饭票里记。连上以后，这里能看今天吃了多少。").font(.system(size: 14, weight: .medium)).lineSpacing(3) }
                     Spacer(minLength: 0)
-                }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 13).frame(maxHeight: .infinity).background { Image("tex-paper").resizable().scaledToFill() }.clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 9)
+                }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 13).frame(maxHeight: .infinity).background { Image("tex-paper").resizable().scaledToFill() }.clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 9).slab()
             }
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }

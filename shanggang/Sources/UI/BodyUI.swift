@@ -7,6 +7,9 @@ struct Moon: View {
     var lit: Double
     var off = false
     var body: some View {
+        if ThingGPU.shared != nil { Thing(kind: .moon(lit)).aspectRatio(1, contentMode: .fit).opacity(off ? 0.28 : 1).accessibilityHidden(true) } else { flat }
+    }
+    private var flat: some View {
         Image("moon").resizable().scaledToFit().clipShape(Circle())
             // 明暗交界要软一点：叠七层，一层比一层窄（不用模糊，省电，老机器也画得出来）
             .overlay { ZStack { ForEach(0..<7, id: \.self) { i in Shade(lit: min(1, lit + Double(i) * 0.013)).fill(Color.ink.opacity(0.33)) } } }
