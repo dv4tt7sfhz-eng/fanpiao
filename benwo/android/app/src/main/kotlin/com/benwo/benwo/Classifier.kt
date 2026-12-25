@@ -79,7 +79,13 @@ object Classifier {
     private val funWords = listOf("搞笑", "鬼畜", "直播", "抽奖", "八卦", "吃瓜", "综艺", "短剧", "整活", "名场面", "颜值", "热搜", "爆笑")
 
     fun categoryOf(p: String): String =
-        pkgCat[p] ?: prefixCat.firstOrNull { p.startsWith(it.first) }?.second ?: "other"
+        pkgCat[p] ?: Sites.of(p)?.cat ?: prefixCat.firstOrNull { p.startsWith(it.first) }?.second ?: "other"
+
+    /** 视频网站上看课：标题里有学习的词、没有娱乐的词（和电脑版一样） */
+    fun lesson(title: String): Boolean {
+        val low = title.lowercase()
+        return studyWords.any { low.contains(it) } && funWords.none { low.contains(it) }
+    }
 
     fun classify(p: String, text: String): Result {
         val low = text.lowercase()

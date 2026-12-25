@@ -59,7 +59,7 @@ object RoadStore {
     fun sig(st: GuardStore, now: Long, switches5: Int = 0): Roads.Sig {
         val prof = st.profile()
         val c = Calendar.getInstance().apply { timeInMillis = now }
-        val g = st.goal()
+        val g = st.goal(now)
         return Roads.Sig(
             minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE),
             sleep = RuleEngine.parseHm(prof.optString("sleep")) ?: (23 * 60),
@@ -71,6 +71,26 @@ object RoadStore {
             pickups30 = st.pickups(30),
         )
     }
+
+    // ---------------- 写下的第一步 ----------------
+
+    /** 留给首页问一句「接着做吗」：只要第一行，24 字内 */
+    fun setFirstStep(ctx: Context, text: String, now: Long = System.currentTimeMillis()) {
+        val line = text.trim().substringBefore('\n').trim()
+        if (line.length < 2) return
+        val cut = if (line.codePointCount(0, line.length) > 24) line.substring(0, line.offsetByCodePoints(0, 24)) else line
+        setOpt(ctx, "firstStep", cut)
+        setOpt(ctx, "firstStepAt", "$now")
+    }
+
+    /** 5.0 写下的没有时间：不知道是哪天的，不再拿出来 */
+    fun firstStep(ctx: Context): JSONObject? {
+        val t = opt(ctx, "firstStepAt").toLongOrNull() ?: 0L
+        val s = opt(ctx, "firstStep")
+        return if (t > 0 && s.isNotEmpty()) JSONObject().put("text", s).put("t", t) else null
+    }
+
+    private fun dropStep(ctx: Context) { setOpt(ctx, "firstStep", ""); setOpt(ctx, "firstStepAt", "") }
 
     // ---------------- 给界面 ----------------
 
@@ -119,6 +139,7 @@ object RoadStore {
             out.put("softToday", Roads.softToday(s, now)).put("softLeft", Roads.softLeft(s, now))
             out.put("notice", s.notice).put("trying", opt(ctx, "try") == "1")
             out.put("selfWeek", s.roads.values.sumOf { Roads.week(it, now).optInt(Roads.SELF) })
+            out.put("firstStep", firstStep(ctx) ?: JSONObject.NULL)
             out.put("steps", Roads.steps(s, now)).put("stepsBefore", Roads.steps(s, now, 1))
             out.put("guesses", s.guesses).put("wrongs", s.wrongs)
             // 你的规律：最近 14 天，每两小时伸手几次、最多的原因
@@ -178,7 +199,7 @@ object RoadStore {
                 val r = a.optString("r")
                 if (h == null || r !in setOf(Roads.NEW, Roads.OLD, Roads.LEFT)) "没找到这条记录。" else { h.r = r; "" }
             }
-            "clear" -> { edit(ctx) { s -> s.roads.values.forEach { it.hits.clear() }; s.base.clear(); s.fixes.clear(); s.works.clear(); "" } }
+            "clear" -> { edit(ctx) { s -> s.roads.values.forEach { it.hits.clear() }; s.base.clear(); s.fixes.clear(); s.works.clear() }; dropStep(ctx); "" }
             // 放一本自己的书（txt 的内容）；空的就是换回自带的短文
             "book" -> {
                 val f = java.io.File(ctx.filesDir, "book.txt")
@@ -207,11 +228,9 @@ object RoadStore {
                 JSONObject().put("title", p.title).put("text", p.text).toString()
             } catch (_: Throwable) { "" }
             "turn" -> { try { Reader.next(ctx, Reader.open(ctx)) } catch (_: Throwable) {}; "" }
-            "first" -> {
-                val t = (a.opt("text") as? String ?: "").trim()
-                if (t.length >= 2) setOpt(ctx, "firstStep", t)
-                ""
-            }
+            "first" -> { setFirstStep(ctx, a.opt("text") as? String ?: "", now); "" }
+            // 首页把第一步收走了
+            "stepTaken" -> { if (a.optLong("t") == firstStep(ctx)?.optLong("t")) dropStep(ctx); "" }
             else -> "不认识这个操作。"
         }
     }

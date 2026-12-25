@@ -19,7 +19,7 @@ object Analyzer {
         "shopping" to "购物", "adult" to "成人内容", "other" to "其他",
     )
     private val good = setOf("study", "reading")
-    private val junk = setOf("shortvideo", "feed", "video", "game", "shopping", "adult")
+    private val junk = setOf("shortvideo", "feed", "video", "game", "shopping")
 
     fun runAsync(ctx: Context, done: ((String) -> Unit)? = null) {
         Thread {
@@ -37,6 +37,8 @@ object Analyzer {
         var j = 0
         val parts = ArrayList<String>()
         cats.keys().forEach { k ->
+            // 成人内容只记在手机上：分钟数不发给云端，也不并进别的数里
+            if (k == "adult") return@forEach
             val m = cats.optInt(k)
             if (k in good) g += m
             if (k in junk) j += m
