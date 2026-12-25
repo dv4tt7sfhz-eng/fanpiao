@@ -88,8 +88,14 @@ do {
     ["date": "2026-12-08", "tasks": [["id": "c", "t": "读书", "at": "07:00", "min": 5, "cue": "早饭后", "done": false], ["id": "d", "t": "做完了", "at": "09:00", "done": true]]],
   ]]
   let days = Today.parse(goal), l = Today.tasks(days, now)!
-  ok(l.map(\.id) == ["a", "b", "z", "n"] && Today.next(l) == "08:00 跑步" && Today.overdue(l, 720) && !Today.overdue(l, 480), "今天的事按时间排，下一件现算", "\(l)")
-  ok(Today.tasks(days, now.addingTimeInterval(86400))!.first?.id == "c" && Today.tasks(days, now.addingTimeInterval(5 * 86400))! == [] && Today.tasks([], now) == nil, "按今天的日期取")
+  let ids: [String] = l.map(\.id), head: String = Today.next(l)
+  ok(ids == ["a", "b", "z", "n"], "今天的事按时间排", "\(l)")
+  ok(head == "08:00 跑步", "下一件现算", head)
+  ok(Today.overdue(l, 720) && !Today.overdue(l, 480), "过没过点现算")
+  let tomorrow = Today.tasks(days, now.addingTimeInterval(86400)), later = Today.tasks(days, now.addingTimeInterval(5 * 86400))
+  ok(tomorrow?.first?.id == "c", "按今天的日期取")
+  ok(later?.isEmpty == true, "过了三天就没有清单")
+  ok(Today.tasks([], now) == nil, "没推过清单")
   let old = Today.parse(["date": "2026-12-07", "tasks": [["time": "09:00", "title": "旧的", "done": false, "skip": false], ["time": "10:00", "title": "跳过", "done": false, "skip": true]]])
   ok(old.count == 1 && old[0].tasks.map(\.t) == ["旧的"] && Today.parse([:]).isEmpty, "没有 days 就用旧字段", "\(old)")
   var a = AppSide(); a.days = days
