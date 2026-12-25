@@ -46,11 +46,117 @@ struct AppSide: Codable {
   var trial = false
 
   struct TaskLite: Codable { var time: Int; var done: Bool }
+  /// 今天起 3 天的事。要可选：旧版存下的 app.json 里没有这一项，不可选会整份读不出来
+  var days: [DayList]?
 
   func pending(_ now: Date) -> Bool {
+    if let days, let l = Today.tasks(days, now) { return Today.overdue(l, Today.minuteOf(now)) }
     let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: now)
     guard taskDay == String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!) else { return false }
     return tasks.contains { !$0.done && $0.time < c.hour! * 60 + c.minute! }
+  }
+}
+
+// ---------------- 计划里的事 ----------------
+
+struct DayTask: Codable, Equatable {
+  var id: String
+  var t: String
+  /// 一天里的第几分钟；没定时间是 nil
+  var at: Int?
+  var mins = 0
+  var cue = ""
+  var done = false
+}
+
+struct DayList: Codable, Equatable { var date: String; var tasks: [DayTask] }
+
+/// 排好的一条到点提醒
+struct Remind: Equatable { var key: String; var time: Int64; var title: String; var body: String }
+
+/// 「下一件」「过了点没做」都照现在的时间现算（和电脑版 road_store.dart 一样），早上没打开本我也对
+enum Today {
+  /// 推来的日期是公历，手机设成别的历法也要对得上
+  private static var cal: Calendar { Calendar(identifier: .gregorian) }
+
+  static func date(_ d: Date) -> String {
+    let c = cal.dateComponents([.year, .month, .day], from: d)
+    return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+  }
+
+  static func minuteOf(_ d: Date) -> Int {
+    let c = cal.dateComponents([.hour, .minute], from: d)
+    return c.hour! * 60 + c.minute!
+  }
+
+  static func minute(_ s: Any?) -> Int? {
+    let p = (s as? String ?? "").replacingOccurrences(of: "：", with: ":").split(separator: ":").compactMap { Int($0) }
+    guard p.count == 2, (0...24).contains(p[0]), (0..<60).contains(p[1]) else { return nil }
+    return (p[0] * 60 + p[1]) % 1440
+  }
+
+  /// 目标摘要里的 days；老格式只有推的那一天（date + tasks），跳过的不要
+  static func parse(_ goal: [String: Any]?) -> [DayList] {
+    var days = goal?["days"] as? [[String: Any]]
+    if days == nil, let ts = goal?["tasks"] as? [[String: Any]], let d = goal?["date"] as? String {
+      let l = ts.filter { !($0["skip"] as? Bool ?? false) }.map { k -> [String: Any] in ["t": k["title"] ?? "", "at": k["time"] ?? "", "done": k["done"] ?? false] }
+      days = [["date": d, "tasks": l]]
+    }
+    return (days ?? []).map { d in
+      DayList(date: d["date"] as? String ?? "", tasks: (d["tasks"] as? [[String: Any]] ?? []).compactMap { k -> DayTask? in
+        let t = (k["t"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { return nil }
+        return DayTask(id: k["id"] as? String ?? t, t: t, at: minute(k["at"]), mins: (k["min"] as? NSNumber)?.intValue ?? 0,
+                       cue: (k["cue"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), done: k["done"] as? Bool ?? false)
+      })
+    }
+  }
+
+  /// 今天的事，按时间排（没定时间的在后面）。nil = 根本没推清单，用旧字段
+  static func tasks(_ days: [DayList], _ now: Date) -> [DayTask]? {
+    if days.isEmpty { return nil }
+    let d = date(now)
+    return (days.first { $0.date == d }?.tasks ?? []).sorted { ($0.at ?? 9999) < ($1.at ?? 9999) }
+  }
+
+  static func clock(_ m: Int) -> String { String(format: "%02d:%02d", m / 60, m % 60) }
+
+  /// 第一件没做的，写成「19:30 背 10 个单词」
+  static func next(_ l: [DayTask]) -> String {
+    guard let k = l.first(where: { !$0.done }) else { return "" }
+    return k.at.map { "\(clock($0)) \(k.t)" } ?? k.t
+  }
+
+  static func overdue(_ l: [DayTask], _ minute: Int) -> Bool { l.contains { k in !k.done && (k.at.map { $0 < minute } ?? false) } }
+
+  /// 写下的第一步：只要第一行，24 个字内；不到 2 个字不算
+  static func firstStep(_ text: String) -> String? {
+    let line = (text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\n").first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    if line.utf16.count < 2 { return nil }
+    return String(String.UnicodeScalarView(line.unicodeScalars.prefix(24)))
+  }
+
+  private static func time(_ date: String, _ minute: Int) -> Int64? {
+    let p = date.split(separator: "-").compactMap { Int($0) }
+    guard p.count == 3, let d = cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: minute / 60, minute: minute % 60)) else { return nil }
+    return Int64(d.timeIntervalSince1970 * 1000)
+  }
+
+  /// 要排的到点提醒，近的在前，最多 limit 条（系统一共只留 64 条）。
+  /// 做完的、睡觉时间里的、专注中的不排；sent 里记着已经响过的，改了时间也不再响
+  static func reminders(_ days: [DayList], now: Int64, sleep: Int, wake: Int, focus: (Int64, Int64), sent: [String: Int64], limit: Int = 50) -> [Remind] {
+    var out = [Remind]()
+    for d in days {
+      for k in d.tasks where !k.done {
+        guard let m = k.at, let t = time(d.date, m), t > now else { continue }
+        if sleep != wake && Roads.inWindow(m, sleep, wake) { continue }
+        if t >= focus.0 && t < focus.1 { continue }
+        let key = "\(d.date)|\(k.id)"
+        if let s = sent[key], s <= now { continue }
+        out.append(Remind(key: key, time: t, title: "该\(k.t)了", body: !k.cue.isEmpty ? k.cue : (k.mins > 0 ? "\(k.mins) 分钟就好。" : "现在开始就好。")))
+      }
+    }
+    return Array(out.sorted { ($0.time, $0.key) < ($1.time, $1.key) }.prefix(limit))
   }
 }
 
@@ -73,6 +179,8 @@ struct ShareSide: Codable {
   var segments: [Segment] = []
   /// 你平常的样子（切换几次、拿起几次），Roads 判断「多不多」时用
   var base: [Int: [Double]] = [:]
+  /// base 是按哪一次「删除全部记录」清过的
+  var forgot: Int64?
 }
 
 enum Nudge: Equatable {
@@ -277,6 +385,8 @@ final class Watcher {
     let f = Set(a.forget)
     out.segments.removeAll { f.contains($0.id) || $0.end <= a.forgetBefore }
     if a.forgetBefore > 0 { out.happens.removeAll { $0.t <= a.forgetBefore } }
+    // 删过记录：学到的「你平常的样子」也清一次，不然它会把旧的又交回给 App
+    if a.forgetBefore > (out.forgot ?? 0) { out.base = [:]; out.forgot = a.forgetBefore }
   }
 }
 
