@@ -237,4 +237,44 @@ class Native51Test {
         g.onDestroy()
         assertNotNull("学到的路停着，本来的路没停：照样出来", i)
     }
+
+    @Test
+    fun siteListReadsTheAddressBar() {
+        assertEquals("web:douyin", Sites.match("www.douyin.com/video/1")!!.id)
+        assertEquals("web:bili", Sites.match("https://m.bilibili.com")!!.id)
+        assertEquals("web:tieba", Sites.match("tieba.baidu.com/f?kw=a")!!.id)
+        for (s in listOf("怎么卸载 douyin.com", "搜索或输入网址", "notdouyin.com", "www.baidu.com/s?wd=douyin.com", "")) assertNull(s, Sites.match(s))
+    }
+
+    @Test
+    fun douyinInTheBrowserGetsTheRoadPage() {
+        val chrome = "com.android.chrome"
+        RoadStore.edit(ctx) { s -> s.started = System.currentTimeMillis() - 5 * Roads.DAY; s.buildAt = System.currentTimeMillis() - Roads.DAY; s.roads.values.forEach { it.stage = Roads.BUILD } }
+        val g = Robolectric.setupService(GuardService::class.java)
+        var url = "搜索或输入网址"
+        g.addressOf = { url }
+        fun fire(type: Int) {
+            val e = android.view.accessibility.AccessibilityEvent.obtain(type)
+            e.packageName = chrome
+            g.onAccessibilityEvent(e)
+            ShadowLooper.shadowMainLooper().idleFor(java.time.Duration.ofSeconds(1))
+        }
+        val next = { org.robolectric.Shadows.shadowOf(ctx).nextStartedActivity }
+        fire(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        assertNull("浏览器本身不拦", next())
+        url = "douyin.com"
+        fire(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        val i = next()
+        assertNotNull("打开抖音网页版要出来", i)
+        assertEquals("web:douyin", i!!.getStringExtra("pkg"))
+        // 放行 10 分钟只给这个网站
+        st.allow("web:douyin", 10)
+        RoadActivity.called = -10_000L
+        fire(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        assertNull(next())
+        url = "xiaohongshu.com"
+        fire(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        assertEquals("web:xhs", next()?.getStringExtra("pkg"))
+        g.onDestroy()
+    }
 }

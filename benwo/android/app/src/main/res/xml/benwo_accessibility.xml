@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 本我守护：监听「换了哪个窗口」和「滑动了屏幕」（滑动后马上查一次画面）；屏幕文字和截图只在手机上判断 -->
+<!-- 本我守护：监听「换了哪个窗口」和「滑动了屏幕」（滑动后马上查一次画面）；浏览器里只看地址栏认网站；屏幕文字、网址和截图只在手机上判断 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeViewScrolled"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:notificationTimeout="200"

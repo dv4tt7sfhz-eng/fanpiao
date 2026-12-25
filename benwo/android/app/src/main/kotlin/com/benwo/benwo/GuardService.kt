@@ -229,13 +229,71 @@ class GuardService : AccessibilityService() {
             onScroll(e.packageName?.toString())
             return
         }
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            onPage(e.packageName?.toString())
+            return
+        }
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val p = e.packageName?.toString() ?: return
         if (p in ignore || p == imePackage()) return
+        watchPage(Classifier.isBrowser(p))
         if (p == packageName) { fg = p; return }
         val changed = p != fg
         fg = p
         look(p, changed, e.eventTime)
+    }
+
+    // ---------------- 浏览器里的网站 ----------------
+
+    /** 浏览器包名 → 现在停在哪个认识的网站。只在内存里 */
+    private val siteOf = HashMap<String, String>()
+    /** 地址栏写着什么（测试时换掉） */
+    internal var addressOf: (String) -> String? = { p -> rootInActiveWindow?.takeIf { it.packageName?.toString() == p }?.let { Sites.bar(it, p) } }
+
+    /** 算「伸手」时 p 当成什么：浏览器停在短视频这类网站上，就按那个网站算 */
+    private fun roadId(p: String) = siteOf[p] ?: p
+
+    /** 看一眼地址栏；换了网站返回 true。看不到地址栏就当没换 */
+    private fun readSite(p: String): Boolean {
+        if (!Classifier.isBrowser(p)) return false
+        val text = addressOf(p) ?: return false
+        var site = Sites.match(text)
+        if (site != null && site.cat in setOf("shortvideo", "feed", "video")) {
+            val title = rootInActiveWindow?.let { Sites.title(it) } ?: ""
+            if (Classifier.lesson(title)) site = null
+        }
+        // 平时不算「刷」的网站（白天的购物、新闻）：还按浏览器算
+        val id = site?.id?.takeIf { GuardStore(this).scrolls(it, cfg().conf) }
+        if (siteOf[p] == id) return false
+        if (id == null) siteOf.remove(p) else siteOf[p] = id
+        return true
+    }
+
+    /** 打开网页不换窗口，要盯着内容变化；只在浏览器在前面时听，省电 */
+    private var watching = false
+    private fun watchPage(on: Boolean) {
+        if (on == watching) return
+        val i = serviceInfo ?: return
+        val bit = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        i.eventTypes = if (on) i.eventTypes or bit else i.eventTypes and bit.inv()
+        serviceInfo = i
+        watching = on
+    }
+
+    private var pageWaiting = false
+    private val pageRun = Runnable {
+        pageWaiting = false
+        val p = fg
+        if (current() != p || !readSite(p)) return@Runnable
+        val st = GuardStore(this)
+        if (st.activeLock() == null) roadGate(st, roadId(p), true)
+    }
+
+    /** 网页一直在变：半秒看一次地址栏就够了 */
+    private fun onPage(p: String?) {
+        if (p == null || p != fg || pageWaiting || !Classifier.isBrowser(p)) return
+        pageWaiting = true
+        h.postDelayed(pageRun, 500)
     }
 
     /** 屏幕上换成了 p：该拦的拦下。at 是系统说的那一刻（不知道就是 0） */
@@ -267,7 +325,8 @@ class GuardService : AccessibilityService() {
             return
         }
         openedAt = at
-        val gated = roadGate(st, p, changed)
+        val moved = readSite(p)
+        val gated = roadGate(st, roadId(p), changed || moved)
         openedAt = 0L
         if (gated) return
         val needText = st.pageRules(p).isNotEmpty() || Classifier.isBrowser(p)
@@ -300,7 +359,7 @@ class GuardService : AccessibilityService() {
     private fun checkPop(p: String) {
         val mark = RoadActivity.called
         h.postDelayed({
-            if (RoadActivity.called != mark || !RoadActivity.stuck || !lit() || current() != p) return@postDelayed
+            if (RoadActivity.called != mark || !RoadActivity.stuck || !lit() || roadId(current()) != p) return@postDelayed
             Hush.off(this)
             RoadStore.setOpt(this, "stuck", "1")
             val st = GuardStore(this)
@@ -360,8 +419,8 @@ class GuardService : AccessibilityService() {
         val now = System.currentTimeMillis()
         // 放行刚到点、做事的时间刚到：等你往下划的那一下，不在看到一半的时候打断
         if (!changed && (pass?.pkg == p || work?.pkg == p || easy == p)) return false
-        if (changed && far(p)) {
-            h.postDelayed({ if (fg == p && current() == p) roadGate(st, p, true, line) }, 250)
+        if (changed && far(if (Sites.of(p) != null) fg else p)) {
+            h.postDelayed({ if (roadId(fg) == p && roadId(current()) == p) roadGate(st, p, true, line) }, 250)
             return false
         }
         val sig = RoadStore.sig(st, now, switches5())
@@ -561,7 +620,7 @@ class GuardService : AccessibilityService() {
     /** 一滑动就查（推特、浏览器最快 1.2 秒一次，短视频、信息流最快 3 秒一次） */
     private fun onScroll(p: String?) {
         if (p == null || p != fg) return
-        roadSwipe(p)
+        roadSwipe(roadId(p))
         if (risk < 2) return
         val gap = if (risk >= 3) 1200L else 3000L
         planScan(maxOf(600L, lastScan + gap - SystemClock.uptimeMillis()))
@@ -775,7 +834,8 @@ class GuardService : AccessibilityService() {
         // 关掉了「看屏幕」：只按 App 算时间，三条路照样走
         if (!st.sampleOn()) {
             st.addUsage(p, catOf(p), 30)
-            roadTick(st, p)
+            readSite(p)
+            roadTick(st, roadId(p))
             return
         }
         val text = collectText(root, 1500)
@@ -787,7 +847,8 @@ class GuardService : AccessibilityService() {
             return
         }
         if (pageHit(st, p, text) || incognitoHit(st, p, text)) return
-        roadTick(st, p)
+        readSite(p)
+        roadTick(st, roadId(p))
         if (RoadActivity.showing) return
         val wantImg = Build.VERSION.SDK_INT >= 30 && Brain.ready(this) && Brain.vision(this)
         if (wantImg && !scanning) {
@@ -858,16 +919,16 @@ class GuardService : AccessibilityService() {
             return
         }
         val w = work ?: return
-        if (w.pkg != p || current() != p) return
+        if (w.pkg != roadId(p) || current() != p) return
         if (seen in setOf("shortvideo", "feed", "video", "game") && w.swipes >= 3) {
             endWork(true)
-            roadGate(st, p, true, "事情做完了，收工")
+            roadGate(st, roadId(p), true, "事情做完了，收工")
         } else {
             // 真的在做事：接着放行
             w.swipes = 0
             w.late = 0
             w.seen = true
-            st.allow(p, 3)
+            st.allow(w.pkg, 3)
         }
     }
 

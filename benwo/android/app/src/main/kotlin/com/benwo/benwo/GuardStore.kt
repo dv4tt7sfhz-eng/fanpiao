@@ -29,7 +29,7 @@ class GuardStore(ctx: Context) {
         return (0 until a.length()).map { a.optString(it) }.toSet()
     }
     fun isGuarded(p: String) = guarded().contains(p)
-    fun label(p: String): String = config().optJSONObject("labels")?.optString(p, "")?.takeIf { it.isNotEmpty() } ?: p
+    fun label(p: String): String = config().optJSONObject("labels")?.optString(p, "")?.takeIf { it.isNotEmpty() } ?: Sites.of(p)?.label ?: p
     fun adultBlock() = config().optBoolean("adultBlock", true)
     fun sampleOn() = config().optBoolean("sample", true)
     fun nsfwImage() = config().optBoolean("nsfwImage", true)
