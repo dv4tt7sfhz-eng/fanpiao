@@ -17,6 +17,8 @@ void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   final store = AppStore();
+  // 跟着 Windows 开机起来的：窗口还没露面，灯球先不画。露面时 HomeShell 叫醒它
+  if (args.contains('--hide')) Lamp.me.sleep(true);
   runApp(BenwoApp(store: store));
   SharedPreferences.getInstance().then((p) async {
     if (p.getBool('sceneStill') == true) SceneView.stillness.value = true;
@@ -53,7 +55,10 @@ class BenwoApp extends StatelessWidget {
         // 灯球垫在所有页面后面，换页面它一直在；电脑上跟着鼠标轻轻偏一点
         builder: (c, child) {
           final all = LampStage(child: child!);
-          return Guard.win ? Listener(behavior: HitTestBehavior.translucent, onPointerHover: (e) => Tilt.pointer(e.position, MediaQuery.sizeOf(c)), child: all) : all;
+          return Guard.win ? Listener(behavior: HitTestBehavior.translucent, onPointerHover: (e) {
+            Lamp.me.sleep(false); // 鼠标都在上面了，肯定看得见
+            Tilt.pointer(e.position, MediaQuery.sizeOf(c));
+          }, child: all) : all;
         },
         home: ListenableBuilder(listenable: store, builder: (_, _) => HomeShell(store: store)),
       );

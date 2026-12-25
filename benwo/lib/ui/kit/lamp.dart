@@ -11,6 +11,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'metal.dart';
 import 'scene.dart';
 import 'tokens.dart';
 import 'trip.dart' show TripArt;
@@ -22,7 +23,7 @@ enum Spot { home, listen, think, answer, page, run, off }
 class LampArt {
   static ui.FragmentShader? shader;
   static final img = <ui.Image>[]; // 灯、板面的光、边、湖、宽的湖、颗粒
-  static ui.Image? photo; // 着色器用不了时的静止照片
+  static ui.Image? photo; // 着色器用不了时才读的静止照片
   static Future<void>? _all;
   static final ready = ValueNotifier(false);
 
@@ -90,7 +91,6 @@ class LampArt {
         try {
           final l = await Future.wait([_pack(['left.webp', 'right.webp', 'lamp.webp']), _read('light.webp'), _read('mask.png'), _pack(['near.webp', 'far.webp']), _read('wide.webp'), _grain()]);
           img.addAll(l);
-          photo = await _read('far.webp');
           final t = Stopwatch()..start(), sh = (await ui.FragmentProgram.fromAsset('shaders/lamp.frag')).fragmentShader();
           if (Platform.isWindows || Platform.isAndroid) await TripArt.compiled();
           TripArt.note?.call('编译 lamp：${t.elapsedMilliseconds} 毫秒');
@@ -100,6 +100,10 @@ class LampArt {
           shader = sh;
         } catch (e) {
           debugPrint('灯球用不了：$e');
+          // 着色器或者哪张图读不出来：换成静止的湖，板用现成的那块钛
+          try {
+            photo = await _read('far.webp');
+          } catch (_) {}
         }
         ready.value = true;
       }();
@@ -124,8 +128,51 @@ class _Spring {
 class LampPad {
   final int sx, sy;
   LampPad(this.sx, this.sy);
-  double hit = 0, hitV = 0, hitTo = 0, lit = 1, rx = 0, ry = 0;
+  double hit = 0, hitV = 0, hitTo = 0, lit = 1, litTo = 1, rx = 0, ry = 0;
   Matrix4 at = Matrix4.identity();
+
+  /// 翻面：0 到 1 是翻半圈，前一半看见的是旧的字，后一半是新的
+  double turn = 0, _turnV = 0, _wait = 0;
+  int _way = 1;
+  bool turning = false, before = false;
+  double get angle => turning ? _way * math.pi * (turn < 0.5 ? turn : turn - 1) : 0;
+
+  void _flip(int way, double wait) {
+    if (before) return; // 还没翻过去：接着翻，翻过去就是最新的字
+    if (turning) {
+      // 翻到后一半时要再翻：从现在歪着的地方接着走
+      final k = way == _way ? 1 : -1;
+      turn = (turn - 1) * k;
+      _turnV *= k;
+    } else {
+      turn = _turnV = 0;
+      _wait = wait;
+    }
+    _way = way;
+    turning = before = true;
+  }
+
+  void _stop() {
+    turning = before = false;
+    turn = _turnV = _wait = 0;
+  }
+
+  void _step(double h) {
+    hitV += (420 * (hitTo - hit) - 26 * hitV) * h;
+    hit += hitV * h;
+    lit += (litTo - lit) * h * 5;
+    if (!turning) return;
+    if (_wait > 0) {
+      _wait -= h;
+      return;
+    }
+    _turnV += (150 * (1 - turn) - 17 * _turnV) * h;
+    turn += _turnV * h;
+    if (turn >= 0.5) before = false;
+    if ((1 - turn).abs() < 0.003 && _turnV.abs() < 0.04) _stop();
+  }
+
+  bool get still => !turning && hitTo == 0 && hit.abs() < 0.004 && (lit - litTo).abs() < 0.02;
 }
 
 /// 四块板摆在哪、多大。照片里的机器：长边半长 275，短边半长 179，灯球半径 124
@@ -139,7 +186,8 @@ class LampFit {
 
   /// top 到 bottom 是上面分页和下面提示中间空出来的地方
   factory LampFit.of(Size s, double top, double bottom) {
-    final h = (bottom - top) / 2, c = Offset(s.width / 2, (top + bottom) / 2), side = s.width / 2 - 13;
+    // 分屏、窗口很矮的时候也留一点，不然板会反过来
+    final h = math.max(48.0, (bottom - top) / 2), c = Offset(s.width / 2, math.max(top + 48, (top + bottom) / 2)), side = math.max(60.0, s.width / 2 - 13);
     if (s.width > s.height * 1.15) {
       final z = math.min(h / 179, side / 240);
       return LampFit(s, c, math.min(side, z * 330), h, z, true);
@@ -149,6 +197,12 @@ class LampFit {
   }
 
   double get gap => 5 * z;
+
+  /// 板比手机上的大多少，上面的字就跟着大多少
+  double get say => (wide ? math.min((u - gap) / 300, (v - gap) / 165) : math.min((u - gap) / 178, (v - gap) / 270)).clamp(1.0, 1.72);
+
+  /// 平板和电脑上，分页、底栏、提示这些条大一级
+  static double up(Size s) => s.shortestSide < 600 ? 1 : (s.height > s.width ? 1.2 : 1.1);
   double get r => 124.1 * z;
   Rect rect(LampPad p) => Rect.fromLTRB(p.sx < 0 ? c.dx - u : c.dx + gap, p.sy < 0 ? c.dy - v : c.dy + gap, p.sx < 0 ? c.dx - gap : c.dx + u, p.sy < 0 ? c.dy - gap : c.dy + v);
 
@@ -166,12 +220,21 @@ class Lamp {
   static final routes = RouteObserver<PageRoute<dynamic>>();
 
   final pads = [LampPad(-1, -1), LampPad(1, -1), LampPad(-1, 1), LampPad(1, 1)];
-  final _x = _Spring(), _y = _Spring(), _r = _Spring(), _e = _Spring(), _w = _Spring(), _k = _Spring(), _d = _Spring(), _f = _Spring(), _b = _Spring(), _l = _Spring();
-  late final _all = [_x, _y, _r, _e, _w, _k, _d, _f, _b, _l];
+  final _x = _Spring(), _y = _Spring(), _r = _Spring(), _e = _Spring(), _w = _Spring(), _k = _Spring(), _d = _Spring(), _f = _Spring(), _b = _Spring(), _l = _Spring(), _g = _Spring();
+  late final _all = [_x, _y, _r, _e, _w, _k, _d, _f, _b, _l, _g];
   LampFit fit = LampFit.none;
   Spot spot = Spot.home;
-  double _yaw = 0, _yawV = 0, drag = 0, _pulse = 0, _speak = 0;
-  double _top = 0;
+  double _yaw = 0, _yawV = 0, drag = 0, _pulse = 0;
+  double _top = 0, _keys = 0;
+
+  /// 说话声：_speak 是刚听到的，_loud 跟着它走——上去快，停了慢慢落
+  double _speak = 0, _loud = 0;
+
+  /// 一圈涟漪：走了几秒（-1 没有）、多大
+  double _ring = -1, _power = 0;
+
+  /// 手指按在灯球上
+  double _touchTo = 0, _held = 0;
 
   /// 做事的时候灯球自己慢慢呼吸
   bool calm = false;
@@ -183,10 +246,9 @@ class Lamp {
 
   Offset get ball => Offset(_x.x, _y.x - _l.x);
 
-  /// 停稳以后灯球在哪、多大（排字的时候用）
-  Offset get rest => Offset(_x.to, _y.to);
-  double get restRadius => _r.to;
-  double get radius => _r.x;
+  /// 画出来多大：呼吸、说话声、手指按着都会变一点
+  double get radius => _r.x * _swell;
+  double get _swell => 1 + _b.x * 0.09 + _loud * 0.055 - _held * 0.018;
 
   /// 0 在四块板中间，1 已经穿过去了
   double get through => _k.x.clamp(0.0, 1.0);
@@ -195,6 +257,14 @@ class Lamp {
   double get board => (1.15 - _k.x * 1.5).clamp(0.0, 1.0);
 
   void _touch() => _tell(wake);
+
+  /// 没人看得见（切走了、开机时窗口还没露过面）：停下，不画
+  bool asleep = false;
+  void sleep(bool on) {
+    if (asleep == on) return;
+    asleep = on;
+    _touch();
+  }
 
   /// 正在搭页面的时候不能叫别人重画：等这一帧搭完再叫
   static void _tell(ValueNotifier<int> n) {
@@ -212,15 +282,20 @@ class Lamp {
     if (spot == s) return;
     spot = s;
     _l.to = 0;
+    // 拖到一半、按到一半就换了地方：手指松开时不会再有人来告诉它
+    drag = 0;
+    release();
+    if (s != Spot.home) focus(-1);
     aim();
   }
 
-  /// 排版变了：重新算每个地方该停在哪
-  void place(LampFit f, double top) {
-    final same = f.size == fit.size && f.c == fit.c && f.u == fit.u && f.v == fit.v && top == _top;
+  /// 排版变了：重新算每个地方该停在哪。keys 是键盘占了多高
+  void place(LampFit f, double top, {double keys = 0}) {
+    final same = f.size == fit.size && f.c == fit.c && f.u == fit.u && f.v == fit.v && top == _top && keys == _keys;
     if (same) return;
     fit = f;
     _top = top;
+    _keys = keys;
     aim(jump: !_placed);
     _placed = true;
   }
@@ -238,21 +313,50 @@ class Lamp {
     if (fit.size != s) place(LampFit.of(s, top + 72, s.height - 148), top);
   }
 
+  /// 每个地方：灯球在哪、多大。字和输入框照着这个排，所以不用等灯球走到
+  ({Offset c, double r}) at(Spot s) {
+    final w = fit.size.width, h = fit.size.height, pane = (w * 0.40).clamp(340.0, 640.0);
+    // 竖着的平板又高又宽：灯球大一点、低一点，不然下面空着一大半
+    final tall = fit.size.shortestSide >= 600 && h > w * 1.15;
+    ({Offset c, double r}) p(double x, double y, double r) => (c: Offset(x, y), r: r);
+    switch (s) {
+      case Spot.home:
+        return p(fit.c.dx, fit.c.dy, fit.r);
+      case Spot.listen:
+        final r = tall ? math.min(w * 0.31, h * 0.19) : math.min(w * 0.33, h * 0.165), y = tall ? h * 0.32 : h * 0.225 + _top * 0.5;
+        // 键盘出来以后剩下的地方放不下：灯球缩小、往上让，水面以下那一截可以被输入框挡住
+        final room = h - _keys - 56 * LampFit.up(fit.size) - 18, k = math.min(r, math.max(30.0, (room - _top - 8) / 1.86));
+        return p(w / 2, _keys > 0 ? math.min(y, math.max(_top + 8 + k, room - k * 0.86)) : y, _keys > 0 ? k : r);
+      case Spot.think:
+        return tall ? p(w / 2, h * 0.34, math.min(w * 0.26, h * 0.16)) : p(w / 2, h * 0.30, math.min(w * 0.27, h * 0.15));
+      case Spot.answer:
+        return tall ? p(w / 2, _top + h * 0.155, math.min(w * 0.16, h * 0.095)) : p(w / 2, _top + h * 0.095, math.min(w * 0.125, h * 0.06));
+      case Spot.page || Spot.off:
+        return w >= R.wide ? p(pane / 2 + 8, h * 0.36, math.min(pane * 0.24, h * 0.17)) : p(w / 2, _top + 58, 32);
+      case Spot.run:
+        return p(w / 2, h * 0.34, math.min(w * 0.34, h * 0.19));
+    }
+  }
+
   void aim({bool jump = false}) {
-    final s = fit.size, w = s.width, h = s.height, wide = w >= R.wide, pane = (w * 0.40).clamp(340.0, 640.0);
-    // x y 半径 亮一点 湖面 穿过去 周围亮度 字后面压暗
-    final List<double> t = switch (spot) {
-      Spot.home => [fit.c.dx, fit.c.dy, fit.r, 0, 0, 0, 1, 0],
-      Spot.listen => [w / 2, h * 0.225 + _top * 0.5, math.min(w * 0.33, h * 0.165), 0.1, 1, 1, 1, 0],
-      Spot.think => [w / 2, h * 0.30, math.min(w * 0.27, h * 0.15), -0.35, 1, 1, 0.9, 0],
-      Spot.answer => [w / 2, _top + h * 0.095, math.min(w * 0.125, h * 0.06), 0, 1, 1, 0.9, 1],
-      Spot.page || Spot.off => wide ? [pane / 2 + 8, h * 0.36, math.min(pane * 0.24, h * 0.17), 0, 1, 1, 0.8, 1] : [w / 2, _top + 58, 32, 0, 1, 1, 0.72, 1],
-      Spot.run => [w / 2, h * 0.34, math.min(w * 0.34, h * 0.19), 0, 1, 1, 0.95, 0.9],
-    };
+    final p = at(spot), wide = fit.size.width >= R.wide;
+    // 亮一点 湖面 穿过去 周围亮度 字后面压暗
+    final List<double> t = [
+      p.c.dx, p.c.dy, p.r, //
+      ...switch (spot) {
+        Spot.home => const [0, 0, 0, 1, 0],
+        Spot.listen => const [0.1, 1, 1, 1, 0],
+        Spot.think => const [-0.35, 1, 1, 0.9, 0],
+        Spot.answer => const [0, 1, 1, 0.9, 1],
+        Spot.page || Spot.off => [0, 1, 1, wide ? 0.8 : 0.72, 1],
+        Spot.run => const [0, 1, 1, 0.95, 0.9],
+      },
+    ];
     for (var i = 0; i < 8; i++) {
       jump ? _all[i].put(t[i]) : _all[i].to = t[i];
     }
     if (spot != Spot.run) _b.to = 0;
+    _g.to = spot == Spot.think ? 1 : 0;
     if (jump || SceneView.still) settle();
     _touch();
   }
@@ -265,9 +369,12 @@ class Lamp {
     for (final p in pads) {
       p.hit = p.hitTo;
       p.hitV = 0;
-      p.lit = 1;
+      p.lit = p.litTo;
+      p._stop();
     }
-    _yaw = _yawV = _pulse = _speak = 0;
+    _held = _touchTo;
+    _yaw = _yawV = _pulse = _speak = _loud = 0;
+    _ring = -1;
     _pose();
     _tell(frame);
   }
@@ -284,15 +391,47 @@ class Lamp {
     _touch();
   }
 
-  /// 换分页：反光扫过去，四块挨个轻轻一沉
+  /// 水面上走出去一圈
+  void ripple([double a = 0.6]) {
+    _ring = 0;
+    _power = a;
+    _touch();
+  }
+
+  /// 回答出来那一下：亮起来，水面一圈涟漪
+  void bloom() {
+    _pulse = math.max(_pulse, 1.5);
+    ripple(1);
+  }
+
+  /// 换一页：反光扫过去
   void turn(int d) {
     _yawV += d * 2.2;
     kick(0.5);
   }
 
+  /// 换分页：四块板挨个翻过去，转着圈来
+  void flip(int d) {
+    _yawV += d * 1.1;
+    kick(0.5);
+    const order = [0, 1, 3, 2];
+    for (var k = 0; k < 4; k++) {
+      pads[order[k]]._flip(d, k * 0.07 + 0.001);
+    }
+    _touch();
+  }
+
+  /// 点成了：点得再快也看得见它沉一下
   void tap(int i) {
-    pads[i].lit = 1.9;
-    pads[i].hitV = 9;
+    pads[i].hitV = math.max(pads[i].hitV, 15);
+    _touch();
+  }
+
+  /// 键盘走到哪块（-1 都没有）：那块亮着
+  void focus(int i) {
+    for (var k = 0; k < 4; k++) {
+      pads[k].litTo = k == i ? 1.75 : 1;
+    }
     _touch();
   }
 
@@ -300,15 +439,22 @@ class Lamp {
   void press(int i, Offset at) {
     pads[i]
       ..hitTo = 1
-      ..rx = at.dy * -5
-      ..ry = at.dx * 5;
+      ..rx = at.dy * -7
+      ..ry = at.dx * 7;
     _touch();
+  }
+
+  /// 按在灯球上：它也往里收一点
+  void pressBall() {
+    _touchTo = 1;
+    kick(0.4);
   }
 
   void release() {
     for (final p in pads) {
       p.hitTo = 0;
     }
+    _touchTo = 0;
     _touch();
   }
 
@@ -318,25 +464,46 @@ class Lamp {
     _touch();
   }
 
-  bool get moving => _placed && (_all.any((s) => !identical(s, _b) && !s.still) || _pulse > 0.02 || _speak > 0.02 || drag != 0 || _yaw.abs() > 0.004 || _yawV.abs() > 0.02 || pads.any((p) => p.hitTo != 0 || p.hit.abs() > 0.004 || p.lit - 1 > 0.02));
+  bool get moving =>
+      _placed &&
+      (_all.any((s) => !identical(s, _b) && !s.still) ||
+          _pulse > 0.02 ||
+          _speak > 0.02 ||
+          _loud > 0.02 ||
+          _ring >= 0 ||
+          drag != 0 ||
+          _yaw.abs() > 0.004 ||
+          _yawV.abs() > 0.02 ||
+          (_held - _touchTo).abs() > 0.02 ||
+          pads.any((p) => !p.still));
+
+  /// 说话那几个地方灯球自己在喘气：听的时候匀一点，想的时候又慢又深
+  double? get _breath => switch (spot) {
+        Spot.run when calm => math.sin(SceneClock.t * 0.63) * 0.9,
+        Spot.listen => math.sin(SceneClock.t * 1.35) * 0.24 * (1 - _loud).clamp(0.0, 1.0),
+        Spot.think => math.sin(SceneClock.t * 0.85) * 0.5,
+        Spot.answer => math.sin(SceneClock.t * 1.1) * 0.16,
+        _ => null,
+      };
 
   void step(double dt) {
     final n = math.max(1, (dt / 0.012).ceil()), h = dt / n;
-    if (calm && spot == Spot.run) _b.to = math.sin(SceneClock.t * 0.63) * 0.9;
+    _b.to = _breath ?? _b.to;
     for (var i = 0; i < n; i++) {
       for (final s in _all) {
-        s.go(identical(s, _b) ? 2.6 : 5.2, h);
+        s.go(identical(s, _b) || identical(s, _g) ? 2.6 : 5.2, h);
       }
       for (final p in pads) {
-        p.hitV += (420 * (p.hitTo - p.hit) - 26 * p.hitV) * h;
-        p.hit += p.hitV * h;
-        p.lit += (1 - p.lit) * h * 4.5;
+        p._step(h);
       }
       _yawV += (14 * (drag - _yaw) - 5.4 * _yawV) * h;
       _yaw += _yawV * h;
+      _loud += (_speak - _loud) * (1 - math.exp(-h * (_speak > _loud ? 13 : 2.4)));
+      _held += (_touchTo - _held) * (1 - math.exp(-h * 16));
+      _speak *= math.exp(-h * 5);
     }
     _pulse *= math.exp(-dt * 3.2);
-    _speak *= math.exp(-dt * 5);
+    if (_ring >= 0 && (_ring += dt) > 4.2) _ring = -1;
     _pose();
     frame.value++;
   }
@@ -354,12 +521,14 @@ class Lamp {
         ..translateByDouble(p.sx * k * fit.size.width * 0.30, p.sy * k * fit.size.height * 0.16, k * 420, 1)
         ..rotateX(-_sy * 57 * deg)
         ..rotateY((_sx * 57 + p.sx * k * 26) * deg);
-      if (p.hit.abs() > 0.002) {
-        final r = fit.rect(p).center - fit.c;
+      final a = p.angle;
+      if (p.hit.abs() > 0.002 || a != 0) {
+        final b = fit.rect(p), r = b.center - fit.c;
         m
-          ..translateByDouble(r.dx, r.dy, -16 * p.hit, 1)
+          // 翻的时候往里让半块板那么深：靠前的那条边不会戳出来碰到旁边
+          ..translateByDouble(r.dx, r.dy, -22 * fit.z * p.hit - math.sin(a.abs()) * b.width * 0.5, 1)
           ..rotateX(p.rx * p.hit * deg)
-          ..rotateY(p.ry * p.hit * deg)
+          ..rotateY(p.ry * p.hit * deg + a)
           ..translateByDouble(-r.dx, -r.dy, 0, 1);
       }
       p.at = m;
@@ -381,22 +550,53 @@ class Lamp {
   void feed(ui.FragmentShader sh, double w, double h, double f, double dots) {
     final t = SceneClock.t, still = SceneView.still, br = _b.x;
     final s = ((still ? 0.3 : math.sin(t * 0.31) * 0.75) + _sx * 5).clamp(-1.15, 1.15);
-    final lamp = (0.90 + (still ? 0 : math.sin(t * 0.9) * 0.05)) * (1 + _e.x + _pulse * 0.22 + _speak * 0.4 + br * 0.16);
+    final lamp = (0.90 + (still ? 0 : math.sin(t * 0.9) * 0.05)) * (1 + _e.x + _pulse * 0.22 + _loud * 0.30 + br * 0.16);
     final v = <double>[
-      w, h, still ? 9 : t % 900, through, //
+      w, h, still ? 9 : t % 14400, through, //
       0.27 - 0.22 * s, 0.27 + 0.22 * s, lamp, fit.wide ? 1 : 0,
-      _x.x * f, (_y.x - _l.x) * f, math.max(8, _r.x * (1 + br * 0.09)) * f, (_w.x * 1.6 - 0.3).clamp(0.0, 1.0),
+      _x.x * f, (_y.x - _l.x) * f, math.max(8, radius) * f, (_w.x * 1.6 - 0.3).clamp(0.0, 1.0),
       _sx * 2.2, _sy * 2.2, _d.x, _f.x,
-      fit.c.dx * f, fit.c.dy * f, _speak + _pulse * 0.5, dots / f,
+      fit.c.dx * f, fit.c.dy * f, _loud * 1.3 + math.min(_pulse, 1) * 0.5, dots / f,
       fit.u * f, fit.v * f, fit.z * f, board,
     ];
     for (final p in pads) {
       final q = _undo(p.at, f);
-      v.addAll([q[0], q[1], q[2], q[3], q[4], q[5], 0, q[7], q[6], p.lit + p.hit * 0.6]);
+      // 翻到斜着的时候正好对着灯，亮一下
+      v.addAll([q[0], q[1], q[2], q[3], q[4], q[5], p.hit.clamp(0.0, 1.2), q[7], q[6], p.lit + p.hit * 0.45 + 0.9 * math.sin(p.angle.abs() * 2).clamp(0.0, 1.0)]);
     }
+    final ring = _ring < 0 ? 0.0 : _power * math.exp(-_ring * 0.85) * (_ring / 0.15).clamp(0.0, 1.0);
+    v.addAll([_g.x.clamp(0.0, 1.0), 0.7 + math.max(0, _ring) * 2.1, ring, 0]);
     for (var i = 0; i < v.length; i++) {
       sh.setFloat(i, v[i]);
     }
+  }
+}
+
+/// 一帧画多少个点才跟得上。慢了就少画；快了再多画一点——多画以后马上又慢的话，下次等久一倍再试，不来回跳
+class LampPace {
+  LampPace(this.dots, this.limit);
+  double dots;
+  final double limit;
+  final _ms = <double>[];
+  int _good = 0, _need = 1;
+
+  /// 画完一帧记一笔，改了清晰度就返回 true
+  bool add(double ms, double drawn) {
+    if (drawn > dots * 1.1) return false; // 还是上一个清晰度画的
+    _ms.add(ms);
+    if (_ms.length < 16 && !(_ms.length >= 5 && _ms.reduce((a, b) => a + b) > 500)) return false;
+    _ms.sort();
+    final m = _ms[_ms.length ~/ 2], was = dots;
+    _ms.clear();
+    if (m > limit) {
+      dots = math.max(3.0e5, drawn * (limit * 0.8 / m).clamp(0.3, 0.85));
+      _good = 0;
+      _need = math.min(_need * 4, 1024);
+    } else if (m < limit * 0.4 && was < 5e6 && drawn > was * 0.9 && ++_good >= _need) {
+      dots = was * 1.2;
+      _good = 0;
+    }
+    return dots != was;
   }
 }
 
@@ -422,11 +622,9 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
   Lamp get l => Lamp.me;
 
   // 清晰度：显卡跟不上就少画一点再放大。动的时候和停着的时候分开算
-  static final _dots = [2.6e6, 4.0e6];
-  static const _limit = [14.5, 14.0];
+  static final _pace = [LampPace(2.6e6, 14.5), LampPace(4.0e6, 14.0)];
   final _drawn = <int, (int, double)>{};
-  final _cost = [<double>[], <double>[]];
-  double scaleOf(double dots) => math.min(1, math.sqrt(_dots[l.moving ? 0 : 1] / dots));
+  double scaleOf(double dots) => math.min(1, math.sqrt(_pace[l.moving ? 0 : 1].dots / dots));
   void drew(double dots) {
     if (_drawn.length > 200) _drawn.clear();
     _drawn[ui.PlatformDispatcher.instance.frameData.frameNumber] = (l.moving ? 0 : 1, dots);
@@ -435,18 +633,9 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
   void _timing(List<ui.FrameTiming> list) {
     for (final t in list) {
       final d = _drawn.remove(t.frameNumber);
-      if (d == null || d.$2 > _dots[d.$1] * 1.1) continue;
-      final k = d.$1, c = _cost[k]..add(t.rasterDuration.inMicroseconds / 1000);
-      if (c.length < 16 && !(c.length >= 5 && c.reduce((a, b) => a + b) > 500)) continue;
-      c.sort();
-      final m = c[c.length ~/ 2], was = _dots[k];
-      c.clear();
-      if (m > _limit[k]) {
-        _dots[k] = math.max(3.0e5, d.$2 * (_limit[k] * 0.8 / m).clamp(0.3, 0.85));
-      } else if (m < _limit[k] * 0.4 && was < 5e6) {
-        _dots[k] = was * 1.2;
-      }
-      if (_dots[k] != was) TripArt.note?.call('灯球画一帧 ${m.toStringAsFixed(1)} 毫秒，${(d.$2 / 1e6).toStringAsFixed(2)} → ${(_dots[k] / 1e6).toStringAsFixed(2)} 百万点');
+      if (d == null) continue;
+      final p = _pace[d.$1], ms = t.rasterDuration.inMicroseconds / 1000;
+      if (p.add(ms, d.$2)) TripArt.note?.call('灯球画一帧 ${ms.toStringAsFixed(1)} 毫秒，${(d.$2 / 1e6).toStringAsFixed(2)} → ${(p.dots / 1e6).toStringAsFixed(2)} 百万点');
     }
   }
 
@@ -476,10 +665,21 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
 
   bool get still => SceneView.still || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
-  /// 动的时候跟着屏幕刷新；停着时 30 帧就够；盖住了就不画
+  /// 切到后台：节拍也停。守护开着时这个进程一直在，不停的话它在后面一秒响 30 次
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) => l.sleep(s == AppLifecycleState.hidden || s == AppLifecycleState.paused || s == AppLifecycleState.detached);
+
+  /// 系统里把动画关掉或打开了
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _wake();
+  }
+
+  /// 动的时候跟着屏幕刷新；停着时 30 帧就够；盖住了、切走了就不画
   void _wake() {
     if (!mounted) return;
-    if (still || l.spot == Spot.off) {
+    if (still || l.asleep || l.spot == Spot.off) {
       ticker.stop();
       beat?.cancel();
       beat = null;
@@ -535,7 +735,7 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
 class _LampPainter extends CustomPainter {
   final _LampStageState s;
   final double dpr;
-  _LampPainter(this.s, this.dpr) : super(repaint: Listenable.merge([s.l.frame, LampArt.ready]));
+  _LampPainter(this.s, this.dpr) : super(repaint: Listenable.merge([s.l.frame, LampArt.ready, Slab.ready]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -565,12 +765,29 @@ class _LampPainter extends CustomPainter {
     if (a < 1) canvas.drawRect(all, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - a * a * (3 - 2 * a)));
   }
 
-  /// 着色器用不了：静止的湖，灯球对准该在的地方
+  /// 着色器用不了：静止的湖，灯球对准该在的地方；首页的四块板用卡片那块钛
   void _plain(Canvas canvas, Size size) {
-    final i = LampArt.photo;
-    if (i == null) return;
-    final l = s.l, k = l.radius / 77.5, to = Rect.fromLTWH(l.ball.dx - 469.9 * k, l.ball.dy - 350.6 * k, i.width * k, i.height * k);
-    canvas.drawImageRect(i, Rect.fromLTWH(0, 0, i.width * 1.0, i.height * 1.0), to, Paint()..filterQuality = FilterQuality.medium);
+    final i = LampArt.photo, l = s.l, r = l.radius, k = r / 77.5;
+    if (i == null) {
+      canvas.drawCircle(l.ball, r, Paint()..color = const Color(0xFFD9DCDE));
+    } else {
+      canvas.drawImageRect(i, Rect.fromLTWH(0, 0, i.width * 1.0, i.height * 1.0), Rect.fromLTWH(l.ball.dx - 469.9 * k, l.ball.dy - 350.6 * k, i.width * k, i.height * k), Paint()..filterQuality = FilterQuality.medium);
+    }
+    if (l.board <= 0.01) return;
+    unawaited(Slab.load());
+    final f = l.fit, hole = Path()..addOval(Rect.fromCircle(center: f.c, radius: 133 * f.z));
+    canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, l.board));
+    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), hole));
+    for (final p in l.pads) {
+      canvas
+        ..save()
+        ..translate(f.c.dx, f.c.dy)
+        ..transform(p.at.storage)
+        ..translate(-f.c.dx, -f.c.dy);
+      Slab.paint(canvas, f.rect(p), 'plate', radius: 24 * f.z, light: 0.66 * p.lit.clamp(1.0, 1.4));
+      canvas.restore();
+    }
+    canvas.restore();
   }
 
   @override

@@ -44,12 +44,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     widget.store.addListener(_changed);
     if (Guard.ios) Guard.onRefresh(_refresh);
     if (Guard.win) {
-      Win.me.onChange = _refresh;
+      Win.me.onChange = () {
+        // 窗口可能露出来了；换路页收回托盘后也会叫到这里，那时候还是看不见的
+        Lamp.me.sleep(WidgetsBinding.instance.lifecycleState == AppLifecycleState.hidden);
+        _refresh();
+      };
       Win.me.onRoute = (_) => _onResume();
     }
     // 软件一直开着（电脑、平板）：每小时看一眼计划要不要续上
     hour = Timer.periodic(const Duration(hours: 1), (_) => _keep(push: true));
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    scheduleMicrotask(_start);
   }
 
   void _refresh() {
@@ -100,7 +104,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _changed() {
     if (!mounted) return;
     setState(() {});
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    // 不等画完一帧：开机就收在托盘里的窗口一帧都不画，等下去设置永远到不了守护
+    scheduleMicrotask(_start);
     // 换了一个目标：它的计划可能停在好几天前
     if (started && goal != widget.store.active?.id) {
       goal = widget.store.active?.id;
@@ -137,6 +142,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _refresh();
     goal = s.active?.id;
     unawaited(_keep());
+    // 下面要开页面：首页还没搭好就等它搭好（窗口没露面时就等到露面）
+    if (s.roadsReady && page.currentState == null) await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final r = await Guard.takeRoute();
     if (!mounted || !s.roadsReady) return;
     if (r == null || r.isEmpty) {

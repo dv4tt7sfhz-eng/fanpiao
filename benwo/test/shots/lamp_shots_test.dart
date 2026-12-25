@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:benwo/ai/talk.dart';
+import 'package:benwo/core/more_models.dart';
 import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/common.dart';
@@ -97,6 +98,7 @@ void main() {
             builder: (_, c) => LampStage(child: c!),
             home: Scaffold(resizeToAvoidBottomInset: false, backgroundColor: Colors.transparent, body: OrbPage(key: orb, store: s)))));
     expect(LampArt.shader, isNotNull);
+    SceneClock.fixed = SceneClock.fixed! + 2; // 开场从黑里亮起来那一下已经过了
     Future<void> settle() async {
       for (var i = 0; i < 6; i++) {
         await t.pump(const Duration(milliseconds: 200));
@@ -135,7 +137,61 @@ void main() {
       // ignore: invalid_use_of_protected_member
       orb.currentState!.setState(() => orb.currentState!.talk = Spot.answer);
     });
+    await shot('keys', () async {
+      orb.currentState!.home();
+      t.view.viewInsets = FakeViewPadding(bottom: (os == 'padv' ? 430 : (os == 'pad' ? 380 : 320)) * t.view.devicePixelRatio);
+      await orb.currentState!.open();
+    });
+    t.view.resetViewInsets();
     orb.currentState!.home();
+    // 会动的几张：钟自己往前拨，拨到那一下停住
+    Future<void> live(String n, double secs, void Function() go) async {
+      if (only.isNotEmpty && !only.contains(n)) return;
+      final at = SceneClock.fixed!;
+      await settle();
+      SceneView.stillness.value = false;
+      await t.pump();
+      go();
+      for (var i = 0.0; i < secs; i += 0.02) {
+        SceneClock.fixed = SceneClock.fixed! + 0.02;
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      await shot(n);
+      SceneClock.fixed = at;
+      SceneView.stillness.value = true;
+      await t.pump(const Duration(seconds: 3));
+    }
+
+    await live('press', 0.16, () => Lamp.me.press(0, const Offset(-0.2, 0.1)));
+    Lamp.me.release();
+    await live('turn', 0.17, () => orb.currentState!.turnTo(2));
+    orb.currentState!.home();
+    void talk(Spot m) {
+      orb.currentState!
+        ..ask = '我想过英语四级，每天都没时间背单词'
+        ..turn = const TalkTurn('先从小的开始，一天 10 个。放在晚上 7 点半，可以吗？', card: TalkCard(CardKind.plan, title: '背 10 个单词', at: '19:30', day: '每天', min: 10))
+        // ignore: invalid_use_of_protected_member
+        ..setState(() => orb.currentState!.talk = m);
+    }
+
+    await live('think', 3, () => talk(Spot.think));
+    for (final (n, secs) in const [('bloom', 0.35), ('bloom2', 0.8), ('bloom3', 1.4)]) {
+      talk(Spot.think);
+      await live(n, secs, () {
+        talk(Spot.answer);
+        Lamp.me.bloom();
+      });
+    }
+    orb.currentState!.home();
+    await shot('live', () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      s.session = LockSession(title: '写实验报告', start: now - 9 * 60000, end: now + 16 * 60000);
+      fakeRoadData['calm'] = {'start': now - 20 * 60000, 'end': now + 40 * 60000, 'on': true};
+      await orb.currentState!.refresh();
+    });
+    s.session = null;
+    fakeRoadData.remove('calm');
+    await orb.currentState!.refresh();
     await shot('plan', () async => orb.currentState!.go(1));
     await shot('record', () async => orb.currentState!.go(2));
     await shot('mine', () async => orb.currentState!.go(3));
