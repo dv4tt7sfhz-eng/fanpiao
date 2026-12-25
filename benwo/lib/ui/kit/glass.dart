@@ -39,18 +39,18 @@ class Glass extends StatelessWidget {
 }
 
 /// 键盘也按得到：Tab 走到这里画一圈细的亮边，回车、空格就是点一下。用手指时看不见它
-class Reach extends StatefulWidget {
+class KeyTap extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
 
   /// 走到、离开的时候告诉一声；给了它就不画边（自己有别的样子）
   final ValueChanged<bool>? onReach;
-  const Reach({super.key, required this.child, this.onTap, this.onReach});
+  const KeyTap({super.key, required this.child, this.onTap, this.onReach});
   @override
-  State<Reach> createState() => _ReachState();
+  State<KeyTap> createState() => _KeyTapState();
 }
 
-class _ReachState extends State<Reach> {
+class _KeyTapState extends State<KeyTap> {
   bool on = false;
 
   @override
@@ -70,8 +70,8 @@ class _Edge extends CustomPainter {
       RRect.fromRectAndRadius((Offset.zero & size).deflate(0.5), Radius.circular(size.shortestSide > R.card * 2 ? R.card : size.shortestSide / 2)),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = const Color(0xF2FFFFFF));
+        ..strokeWidth = 1.6
+        ..color = const Color(0x99FFFFFF));
   @override
   bool shouldRepaint(_Edge o) => false;
 }
@@ -125,7 +125,7 @@ class _PressState extends State<Press> with SingleTickerProviderStateMixin {
         child: AnimatedBuilder(
           animation: c,
           builder: (_, child) => Transform.scale(scale: c.value, child: child),
-          child: Reach(onTap: widget.onTap == null ? null : _tap, child: widget.child),
+          child: KeyTap(onTap: widget.onTap == null ? null : _tap, child: widget.child),
         ),
       ),
     );

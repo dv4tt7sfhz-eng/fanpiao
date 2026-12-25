@@ -1,4 +1,6 @@
 // 主框架：首页是灯球（orb.dart）。第一次打开（或从旧版本升级上来）先走一遍设置。
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
@@ -39,10 +41,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     widget.store.addListener(_changed);
     if (Guard.ios) Guard.onRefresh(_refresh);
     if (Guard.win) {
-      Win.me.onChange = _refresh;
+      Win.me.onChange = () {
+        // 窗口可能露出来了；换路页收回托盘后也会叫到这里，那时候还是看不见的
+        Lamp.me.sleep(WidgetsBinding.instance.lifecycleState == AppLifecycleState.hidden);
+        _refresh();
+      };
       Win.me.onRoute = (_) => _onResume();
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    scheduleMicrotask(_start);
   }
 
   void _refresh() => page.currentState?.refresh();
@@ -83,7 +89,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _changed() {
     if (!mounted) return;
     setState(() {});
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    // 不等画完一帧：开机就收在托盘里的窗口一帧都不画，等下去设置永远到不了守护
+    scheduleMicrotask(_start);
     // 冷静期：刚才改松的设置没有马上生效，告诉一声
     final n = widget.store.justDelayed;
     if (n > 0) {
@@ -113,6 +120,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (s.pendingGuard.any((p) => p.at <= now)) await s.save();
     await Guard.pushConfig(s);
     _refresh();
+    // 下面要开页面：首页还没搭好就等它搭好（窗口没露面时就等到露面）
+    if (s.roadsReady && page.currentState == null) await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final r = await Guard.takeRoute();
     if (!mounted || !s.roadsReady) return;
     if (r == null || r.isEmpty) {

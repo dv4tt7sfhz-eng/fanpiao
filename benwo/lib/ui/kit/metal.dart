@@ -278,7 +278,7 @@ class Flip extends StatelessWidget {
         toggled: value,
         enabled: onChanged != null,
         container: true,
-        child: Reach(
+        child: KeyTap(
           onTap: onChanged == null ? null : _tap,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -337,7 +337,7 @@ class FlipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-        child: ListTile(contentPadding: contentPadding, title: title, subtitle: subtitle, enabled: onChanged != null, onTap: onChanged == null ? null : () => onChanged!(!value), trailing: Flip(value: value, onChanged: onChanged)),
+        child: ListTile(contentPadding: contentPadding, title: title, subtitle: subtitle, enabled: onChanged != null, onTap: onChanged == null ? null : () => onChanged!(!value), trailing: ExcludeFocus(child: Flip(value: value, onChanged: onChanged))),
       );
 }
 

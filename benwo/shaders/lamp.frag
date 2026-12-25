@@ -40,7 +40,7 @@ float lake(vec2 p,float d,float px){
   float y=p.y-0.775,wet=smoothstep(0.0,0.10,y),crest=0.0; vec2 q=p;
   if(y>0.0){ vec2 u=vec2(p.x/(y+0.30)*2.6,log(y+0.10)*9.0); vec2 n=nz(u+vec2(uTime*0.10,-uTime*0.62))+0.6*nz(u*2.1+vec2(-uTime*0.16,-uTime*0.95)); float e=length(vec2(p.x,y*2.6)); float ring=sin(e*13.0-uTime*7.0)*exp(-e*0.7)*uMid.z;
     // 回答出来那一下：一圈涟漪从球边走出去
-    if(uLive.z>0.004){ float k=(e-uLive.y)/0.55; crest=exp(-k*k)*uLive.z; ring+=crest*sin((e-uLive.y)*8.0)*2.2; }
+    if(uLive.z>0.004){ float k=(e+0.5*n.x-uLive.y)/0.42; crest=exp(-k*k)*uLive.z; ring+=crest*sin((e-uLive.y)*8.0)*2.2; }
     q+=wet*(vec2(0.085,0.055)*n*min(y,2.4)*1.2+vec2(0.02,0.035)*ring); q.y=max(q.y,0.79); }
   float s=uBall.z/min(uSize.x,uSize.y*0.55),fe=mix(0.24,0.05,smoothstep(0.7,1.0,uBall.z*3.22/uSize.x)); // 近的那张盖不满屏幕时，边上化得宽一点
   vec2 t1=(vec2(467.6,558.6)+q*290.8)/vec2(941.0,1672.0),t2=(vec2(469.9,350.6)+q*77.5)/vec2(941.0,1672.0),t3=(vec2(767.8,331.2)+q*24.5)/vec2(1536.0,1024.0);
@@ -58,12 +58,12 @@ float lake(vec2 p,float d,float px){
   float ball=smoothstep(1.0,1.0-px*2.0,d)*step(y,0.0);
   if(ball>0.0){ float z=sqrt(1.0-min(d*d,1.0)),in1=1.0+0.10*nz(p*2.0+uTime*0.13).x;
     // 在想：里面有一团光很慢地流
-    if(uLive.x>0.004){ vec2 a=nz(p*1.1+vec2(uTime*0.05,-uTime*0.07)); in1+=uLive.x*1.15*nz(p*1.5+a*2.6+vec2(-uTime*0.06,uTime*0.09)).x*(0.35+0.65*z); }
+    if(uLive.x>0.004){ vec2 a=nz(p*1.1+vec2(uTime*0.05,-uTime*0.07)); in1+=uLive.x*0.95*nz(p*1.35+a*1.7+vec2(-uTime*0.06,uTime*0.09)).x*(0.35+0.65*z); }
     g=mix(g,pow(g,1.5)*1.12*(0.84+0.22*z)*in1,ball); }
   g+=(1.0-ball)*0.045*exp(-max(d-1.0,0.0)*4.0)*(1.0-wet*0.5);
   float far=smoothstep(1.0,1.95,p.y)*smoothstep(2.6,1.4,abs(p.x)-0.6);
-  if(wet>0.0) g=g*(1.0+0.10*wet*nz(vec2(p.x*2.0,y*6.0-uTime*0.8)).y+crest*0.9)+crest*wet*0.010*exp(-abs(p.x)*0.5);
-  return g*uLight.z*mix(uLook.z,mix(uLook.z,1.0,0.75),ball)*(1.0-uLook.w*0.80*far*(1.0-0.5*crest));
+  if(wet>0.0) g=g*(1.0+0.10*wet*nz(vec2(p.x*2.0,y*6.0-uTime*0.8)).y+crest*0.9);
+  return g*uLight.z*mix(uLook.z,mix(uLook.z,1.0,0.75),ball)*(1.0-uLook.w*0.80*far)+crest*wet*0.026*exp(-abs(p.x)*0.25);
 }
 
 vec2 dial(vec2 p){ return p/vec2(1024.0,1536.0); }
@@ -97,8 +97,8 @@ void main(){
       vec2 u=vec2(h.x>0.5?far(a.x,150.0,240.0,275.0,E.x):far(a.x,143.0,147.0,179.0,E.x),h.y>0.5?far(a.y,150.0,240.0,275.0,E.y):far(a.y,143.0,147.0,179.0,E.y))*sg;
       vec2 mu=dial(vec2(511.0,766.0)+(uLight.w<0.5?u:u.yx)*2.6458); vec3 m=TX(tMask,clamp(mu,0.001,0.999)).rgb; al=mix(m.r,m.b,uBlur)*uFit.w;
       if(mu.x<0.0||mu.x>1.0||mu.y<0.0||mu.y>1.0){ al=0.0; m=vec3(0.0); }
-      // 板陷下去：灯从它四周的缝里漏出来
-      leak=clamp(B.z,0.0,1.2)*uLight.z*0.55*m.b*(1.0-m.r)*exp(-max(d-1.0,0.0)*0.8)*uFit.w;
+      // 板陷下去：灯从它四周的缝里漏出来，离灯越远越淡，到旁边那块之前就没了
+      vec2 mid=clamp(abs(e)/(uFit.z*6.0),0.0,1.0); leak=clamp(B.z,0.0,1.2)*uLight.z*0.42*m.b*(1.0-m.r)*exp(-max(d-1.0,0.0)*1.9)*mid.x*mid.y*uFit.w;
       if(al>0.004){ float in1=mix(m.g,1.0,uBlur*0.9); vec2 L=mix(vec2(179.0),vec2(275.0),h),f=mix(a,100.0+(a-100.0)*(L-100.0)/max(E-100.0,vec2(1.0)),step(100.0,a))*sg;
         // 板面中间只用一张、边上那一线才两张都取
         vec3 t=li3(in1>0.996?sheet(f):(in1<0.004?lights(u):mix(lights(u),sheet(f),in1))); vec4 g=noise(q*uMid.w); vec2 n=g.rg*2.0-1.0; float sp=smoothstep(0.90,1.0,g.b),gr=m.g*(1.0-uBlur); vec2 to=normalize(-q);

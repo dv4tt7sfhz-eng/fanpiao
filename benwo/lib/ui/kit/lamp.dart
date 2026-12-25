@@ -258,6 +258,14 @@ class Lamp {
 
   void _touch() => _tell(wake);
 
+  /// 没人看得见（切走了、开机时窗口还没露过面）：停下，不画
+  bool asleep = false;
+  void sleep(bool on) {
+    if (asleep == on) return;
+    asleep = on;
+    _touch();
+  }
+
   /// 正在搭页面的时候不能叫别人重画：等这一帧搭完再叫
   static void _tell(ValueNotifier<int> n) {
     final b = SchedulerBinding.instance;
@@ -317,7 +325,7 @@ class Lamp {
       case Spot.listen:
         final r = tall ? math.min(w * 0.31, h * 0.19) : math.min(w * 0.33, h * 0.165), y = tall ? h * 0.32 : h * 0.225 + _top * 0.5;
         // 键盘出来以后剩下的地方放不下：灯球缩小、往上让，水面以下那一截可以被输入框挡住
-        final room = h - _keys - 56 - 18, k = math.min(r, math.max(30.0, (room - _top - 8) / 1.86));
+        final room = h - _keys - 56 * LampFit.up(fit.size) - 18, k = math.min(r, math.max(30.0, (room - _top - 8) / 1.86));
         return p(w / 2, _keys > 0 ? math.min(y, math.max(_top + 8 + k, room - k * 0.86)) : y, _keys > 0 ? k : r);
       case Spot.think:
         return tall ? p(w / 2, h * 0.34, math.min(w * 0.26, h * 0.16)) : p(w / 2, h * 0.30, math.min(w * 0.27, h * 0.15));
@@ -404,7 +412,8 @@ class Lamp {
 
   /// 换分页：四块板挨个翻过去，转着圈来
   void flip(int d) {
-    turn(d);
+    _yawV += d * 1.1;
+    kick(0.5);
     const order = [0, 1, 3, 2];
     for (var k = 0; k < 4; k++) {
       pads[order[k]]._flip(d, k * 0.07 + 0.001);
@@ -657,12 +666,8 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
   bool get still => SceneView.still || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
   /// 切到后台：节拍也停。守护开着时这个进程一直在，不停的话它在后面一秒响 30 次
-  bool asleep = false;
   @override
-  void didChangeAppLifecycleState(AppLifecycleState s) {
-    asleep = s == AppLifecycleState.hidden || s == AppLifecycleState.paused || s == AppLifecycleState.detached;
-    _wake();
-  }
+  void didChangeAppLifecycleState(AppLifecycleState s) => l.sleep(s == AppLifecycleState.hidden || s == AppLifecycleState.paused || s == AppLifecycleState.detached);
 
   /// 系统里把动画关掉或打开了
   @override
@@ -674,7 +679,7 @@ class _LampStageState extends State<LampStage> with SingleTickerProviderStateMix
   /// 动的时候跟着屏幕刷新；停着时 30 帧就够；盖住了、切走了就不画
   void _wake() {
     if (!mounted) return;
-    if (still || asleep || l.spot == Spot.off) {
+    if (still || l.asleep || l.spot == Spot.off) {
       ticker.stop();
       beat?.cancel();
       beat = null;
