@@ -89,7 +89,10 @@ class Road {
 class Calm {
   final int start, end;
   bool asked;
-  Calm(this.start, this.end, [this.asked = false]);
+
+  /// 结束时问的「值吗」：-1 没答，0 不值，1 一般，2 值
+  int worth;
+  Calm(this.start, this.end, [this.asked = false, this.worth = -1]);
 }
 
 class RoadState {
@@ -121,7 +124,7 @@ class RoadState {
         'v': 1, 'started': started, 'buildAt': buildAt, 'tightenAt': tightenAt,
         'checked': checked, 'notice': notice, 'guesses': guesses, 'wrongs': wrongs,
         'roads': [for (final r in roads.values) r.json()],
-        'calms': [for (final c in calms) {'s': c.start, 'e': c.end, 'a': c.asked}],
+        'calms': [for (final c in calms) {'s': c.start, 'e': c.end, 'a': c.asked, 'w': c.worth}],
         'softDays': [...softDays],
         'fixes': {...fixes},
         'works': {...works},
@@ -142,7 +145,7 @@ class RoadState {
       if (Roads.ALL.contains(id)) s.roads[id] = Road.of(id, r);
     }
     for (final c in _maps(o['calms'])) {
-      s.calms.add(Calm(_int(c['s']), _int(c['e']), _bool(c['a'])));
+      s.calms.add(Calm(_int(c['s']), _int(c['e']), _bool(c['a']), _int(c['w'], -1)));
     }
     final soft = o['softDays'];
     if (soft is List) s.softDays.addAll(soft.map(_int));

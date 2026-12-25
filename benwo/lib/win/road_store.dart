@@ -21,6 +21,9 @@ typedef Activity = ({int screen, int study, int switches5, int pickups30});
 /// 「为什么」：标题、讲法、可靠程度、知识库里第几条（从 0 数）
 typedef Why = ({String title, String why, String ev, int index});
 
+/// 计划里的一件事。at 是 "19:30"，没定时间就是空的
+typedef DayTask = ({String id, String t, String at, int min, String cue, bool done});
+
 class RoadStore {
   final KV kv;
   RoadStore(this.kv, {this.onStart, this.onTry, this.activity, this.label, this.reads});
@@ -100,10 +103,84 @@ class RoadStore {
     setOpt('wake', '${p['wake'] ?? ''}');
     setOpt('behind', g['behind'] == true ? '1' : '');
     setOpt('nextTask', '${g['nextTask'] ?? ''}');
+    // 推来的是几天的任务，过没过点到时候现算；老格式只有推的那一天
+    var days = g['days'];
+    if (days is! List && g['tasks'] is List && g['date'] != null) {
+      days = [
+        {
+          'date': g['date'],
+          'tasks': [
+            for (final k in (g['tasks'] as List).whereType<Map>())
+              if (k['skip'] != true) {'t': k['title'], 'at': k['time'], 'done': k['done']}
+          ]
+        }
+      ];
+    }
+    setOpt('days', days is List ? jsonEncode(days) : '');
   }
 
-  /// 下一件事（躲事这条路上显示）
+  /// 推送那一刻的「下一件」。要现在的用 [next]
   String get nextTask => opt('nextTask');
+
+  // ---------------- 今天的事 ----------------
+
+  static String _date(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+
+  /// 今天的任务，按时间排（没定时间的在后面）。null = 这份设置里没有任务清单
+  List<DayTask>? today(DateTime now) {
+    final raw = opt('days');
+    if (raw.isEmpty) return null;
+    try {
+      final day = (jsonDecode(raw) as List).whereType<Map>().where((d) => d['date'] == _date(now.toLocal())).firstOrNull;
+      final out = <DayTask>[];
+      for (final k in (day?['tasks'] as List? ?? const []).whereType<Map>()) {
+        final m = _hm(k['at']), title = '${k['t'] ?? ''}'.trim();
+        if (title.isEmpty) continue;
+        final at = m == null ? '' : '${'${m ~/ 60}'.padLeft(2, '0')}:${'${m % 60}'.padLeft(2, '0')}';
+        out.add((id: '${k['id'] ?? title}', t: title, at: at, min: k['min'] is num ? (k['min'] as num).toInt() : 0, cue: '${k['cue'] ?? ''}'.trim(), done: k['done'] == true));
+      }
+      String key(DayTask k) => k.at.isEmpty ? '99:99' : k.at;
+      return out..sort((a, b) => key(a).compareTo(key(b)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 下一件没做的事，写成「19:30 背 10 个单词」；没有就是空的
+  String next(DateTime now) {
+    final l = today(now);
+    if (l == null) return nextTask;
+    final k = l.where((k) => !k.done).firstOrNull;
+    return k == null ? '' : '${k.at} ${k.t}'.trim();
+  }
+
+  /// 有事过了点还没做
+  bool pending(DateTime now) {
+    final l = today(now);
+    if (l == null) return opt('behind') == '1';
+    final m = _minute(now.toLocal());
+    return l.any((k) => !k.done && k.at.isNotEmpty && _hm(k.at)! < m);
+  }
+
+  // ---------------- 写下的第一步 ----------------
+
+  /// 留给首页问一句「接着做吗」：只要第一行，24 字内
+  void setFirstStep(String text, DateTime now) {
+    final line = text.trim().split('\n').first.trim();
+    if (line.length < 2) return;
+    setOpt('firstStep', String.fromCharCodes(line.runes.take(24)));
+    setOpt('firstStepAt', '${now.millisecondsSinceEpoch}');
+  }
+
+  Map<String, dynamic>? get firstStep {
+    final t = int.tryParse(opt('firstStepAt')) ?? 0, s = opt('firstStep');
+    return t > 0 && s.isNotEmpty ? {'text': s, 't': t} : null;
+  }
+
+  void _dropStep() {
+    setOpt('firstStep', '');
+    setOpt('firstStepAt', '');
+  }
 
   static int _minute(DateTime t) => t.hour * 60 + t.minute;
 
@@ -115,7 +192,7 @@ class RoadStore {
         wake: _hm(opt('wake')) ?? 6 * 60 + 30,
         screen: a?.screen ?? 0,
         study: a?.study ?? 0,
-        pending: opt('behind') == '1',
+        pending: pending(now),
         switches5: a?.switches5 ?? 0,
         pickups30: a?.pickups30 ?? 0);
   }
@@ -189,6 +266,11 @@ class RoadStore {
       'guesses': s.guesses,
       'wrongs': s.wrongs,
       'rhythm': slots,
+      'firstStep': firstStep,
+      'calmLog': [
+        for (final c in s.calms.reversed)
+          if (c.end <= ms) {'start': c.start, 'end': c.end, 'worth': c.worth}
+      ],
     };
   }
 
@@ -273,7 +355,11 @@ class RoadStore {
           s.base.clear();
           s.fixes.clear();
           s.works.clear();
+          for (final c in s.calms) {
+            c.worth = -1;
+          }
         });
+        _dropStep();
         return '';
       // 放一本自己的书（txt 的内容）；空的就是换回自带的短文
       case 'book':
@@ -314,8 +400,11 @@ class RoadStore {
         } catch (_) {}
         return '';
       case 'first':
-        final t = str('text').trim();
-        if (t.length >= 2) setOpt('firstStep', t);
+        setFirstStep(str('text'), now);
+        return '';
+      // 首页把第一步收走了
+      case 'stepTaken':
+        if (num_('t') == firstStep?['t']) _dropStep();
         return '';
       default:
         return '不认识这个操作。';
@@ -365,8 +454,14 @@ class RoadStore {
 
   /// 安心刷结束页。看到就算问过了
   Reach calmAsk(String app, DateTime now) {
-    edit((s) => Roads.calmOver(s, now.millisecondsSinceEpoch)?.asked = true);
-    return Reach._(this, 'calm', Roads.BORED, app)..settled = true;
+    final start = edit((s) {
+      final c = Roads.calmOver(s, now.millisecondsSinceEpoch);
+      c?.asked = true;
+      return c?.start;
+    });
+    return Reach._(this, 'calm', Roads.BORED, app)
+      ..settled = true
+      ..calmStart = start;
   }
 
   /// 记一次结果并推进阶段
@@ -493,6 +588,9 @@ class Reach {
   bool did = false;
   Hit? hit;
 
+  /// 安心刷结束页问的是哪一段
+  int? calmStart;
+
   Reach._(this.store, this.mode, this.road, this.app, {this.unsure = false, this.trial = false, this.why = ''}) : guessed = road;
 
   /// 开头呼吸几秒（躲事呼两口）
@@ -579,8 +677,9 @@ class Reach {
         return w[Roads.SELF]! + w[Roads.NEW]!;
       });
 
-  /// 值吗。安心刷的只看不记
+  /// 值吗。安心刷的记在那一段上
   void price(int v) {
-    if (mode != 'calm') store.price(road, v);
+    if (mode != 'calm') return store.price(road, v);
+    store.edit((s) => s.calms.where((c) => c.start == calmStart).firstOrNull?.worth = v);
   }
 }

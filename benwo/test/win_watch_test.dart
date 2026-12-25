@@ -66,6 +66,13 @@ Future<void> front(WidgetTester t, Map<String, Object?> w) async {
   await settle(t);
 }
 
+/// 去别的窗口待着：连续 2 秒以上才算走开
+Future<void> leaveTo(WidgetTester t, Map<String, Object?> w) async {
+  await front(t, w);
+  skew += const Duration(seconds: 2);
+  await tick(t);
+}
+
 /// 一秒一次的那个定时器走一下
 Future<void> tick(WidgetTester t) async {
   _tickCb!(_NoTimer());
@@ -239,7 +246,7 @@ void main() {
   scenario('盖着的时候去了别的窗口：页面关掉，记「直接离开」，不动那个窗口', (t) async {
     await front(t, biliWin);
     calls.clear();
-    await front(t, wordWin);
+    await leaveTo(t, wordWin);
     expect(Win.me.covering, isFalse);
     expect(find.byType(RoadFlowPage), findsNothing);
     expect(hits().map((h) => h.r), ['left']);
@@ -248,7 +255,7 @@ void main() {
   scenario('盖着的时候去了别的窗口：不能又把刚才那个窗口拉回前面', (t) async {
     await front(t, biliWin);
     calls.clear();
-    await front(t, wordWin);
+    await leaveTo(t, wordWin);
     expect(named('uncover').single.arguments, {'minimize': 0, 'back': 0, 'stay': true});
   });
 
@@ -412,7 +419,7 @@ void main() {
   scenario('锁机页开着时切到允许用的 Word：锁机页让开', (t) async {
     await config({'session': session(start: nowMs() - 1000, end: nowMs() + 3600000)});
     await front(t, biliWin);
-    await front(t, wordWin);
+    await leaveTo(t, wordWin);
     await tick(t);
     expect(Win.me.covering, isFalse);
   });
@@ -425,7 +432,7 @@ void main() {
     await t.tap(find.text('拍好了'));
     await settle(t);
     expect(find.text('好点了吗？'), findsOneWidget);
-    await front(t, wordWin);
+    await leaveTo(t, wordWin);
     await tick(t);
     expect(Win.me.covering, isFalse);
   });
@@ -499,7 +506,7 @@ void main() {
     await front(t, biliWin);
     await native('route', 'focusNew');
     await settle(t);
-    await front(t, wordWin);
+    await leaveTo(t, wordWin);
     expect(Win.me.covering, isFalse);
     expect(find.byType(RoadFlowPage, skipOffstage: false), findsNothing);
   });
@@ -544,7 +551,7 @@ void main() {
     await settle(t);
     await t.tap(find.text('开始'));
     await settle(t);
-    await front(t, wordWin);
+    await leaveTo(t, wordWin);
     expect(Win.me.covering, isFalse);
     expect(hits(), isEmpty);
     for (var i = 0; i < 121; i++) {
