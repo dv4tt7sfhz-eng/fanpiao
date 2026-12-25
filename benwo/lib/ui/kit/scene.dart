@@ -78,7 +78,14 @@ class Tilt {
   }
 
   static void pointer(Offset p, Size s) => _target.value = Offset((p.dx / s.width * 2 - 1).clamp(-1, 1), (p.dy / s.height * 2 - 1).clamp(-1, 1));
-  static void step(double dt) => now += (_target.value - now) * (1 - math.exp(-dt * 2.6));
+  static double _at = 0;
+
+  /// 一屏里有好几块画面时，每个时刻只走一步
+  static void step() {
+    final t = SceneClock.t, dt = (t - _at).clamp(0.0, 0.1);
+    _at = t;
+    now += (_target.value - now) * (1 - math.exp(-dt * 2.6));
+  }
 }
 
 /// 一圈涟漪：位置（0 到 1）、出生时间、力度
@@ -155,10 +162,40 @@ class SceneView extends StatefulWidget {
   State<SceneView> createState() => _SceneViewState();
 }
 
+/// 慢慢动的画面共用一个节拍，一起画一次。每块各画各的，屏幕会一直在重画，费电
+class _Beat {
+  static final _all = <_SceneViewState>{};
+  static Timer? _timer;
+  static int _n = 0;
+
+  static void join(_SceneViewState s) {
+    if (_all.add(s)) s.last = -1;
+    _timer ??= Timer.periodic(const Duration(milliseconds: 33), (_) => _go());
+  }
+
+  static void leave(_SceneViewState s) {
+    _all.remove(s);
+    if (_all.isEmpty) {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  static void _go() {
+    final b = SchedulerBinding.instance;
+    if (!b.framesEnabled) return;
+    // 电脑上窗口不在最前面：再慢 4 倍
+    if (b.lifecycleState == AppLifecycleState.inactive && ++_n % 4 != 0) return;
+    for (final s in _all.toList()) {
+      if (!s.ticker.muted) s._step();
+    }
+  }
+}
+
 class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMixin {
-  late final Ticker ticker = createTicker(_tick);
+  late final Ticker ticker = createTicker((_) => _step());
   final frame = ValueNotifier(0);
-  Duration last = Duration.zero;
+  double last = -1;
   ui.FragmentShader? shader;
   ui.Image? a, b, m;
   bool wide = false, asked = false;
@@ -196,6 +233,7 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   void dispose() {
     SceneView.stillness.removeListener(_quiet);
     widget.control?.removeListener(_poke);
+    _Beat.leave(this);
     ticker.dispose();
     shader?.dispose();
     frame.dispose();
@@ -214,26 +252,32 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
 
   bool get moving => widget.play && !SceneView.still && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
+  /// 静水要跟手、小块的雨要顺，跟着屏幕刷新；别的都是慢慢动的，30 帧就够
+  bool get _fast {
+    if (def.fx == 'water') return true;
+    final big = MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
+    return def.fx == 'rain' && big.width * big.height < 2.8e6;
+  }
+
   void _run() {
-    if (moving && !ticker.isActive) {
-      last = Duration.zero;
+    final go = moving, fast = go && _fast;
+    fast ? _Beat.leave(this) : (go ? _Beat.join(this) : _Beat.leave(this));
+    if (fast && !ticker.isActive) {
+      last = -1;
       ticker.start();
-    } else if (!moving && ticker.isActive) {
+    } else if (!fast && ticker.isActive) {
       ticker.stop();
     }
   }
 
-  void _tick(Duration d) {
-    // 静水要跟手，60 帧；别的都是慢慢动的，30 帧就够，省电
-    final big = MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
-    final gap = def.fx == 'water' || (def.fx == 'rain' && big.width * big.height < 2.8e6) ? 0 : 30;
-    if (last != Duration.zero && (d - last).inMilliseconds < gap) return;
-    final dt = ((d - last).inMicroseconds / 1e6).clamp(0.0, 0.1);
-    last = d;
-    Tilt.step(dt);
+  void _step() {
+    final now = SceneClock.t;
+    final dt = last < 0 ? 0.0 : (now - last).clamp(0.0, 0.1);
+    last = now;
+    Tilt.step();
     if (a != null && shown < 1) shown = math.min(1, shown + dt / 0.7);
     frame.value++;
-    final n = SceneClock.t * 30 ~/ 1;
+    final n = now * 30 ~/ 1;
     if (n != Art.pulse.value) Art.pulse.value = n;
   }
 
@@ -287,6 +331,7 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
       shader = p?.fragmentShader();
       if (!moving) shown = 1;
     });
+    _run();
   }
 
   @override
