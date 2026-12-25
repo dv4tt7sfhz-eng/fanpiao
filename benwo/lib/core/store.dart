@@ -8,6 +8,7 @@ import '../data/bigfive.dart';
 import '../data/challenges.dart';
 import '../guard/guard.dart';
 import 'advise.dart';
+import 'care.dart';
 import 'cooldown.dart';
 import 'dates.dart';
 import 'models.dart';
@@ -260,7 +261,9 @@ class AppStore extends ChangeNotifier {
     return jsonEncode({'app': 'benwo', 'backupVersion': 2, 'exportedAt': DateTime.now().toIso8601String(), 'data': m});
   }
 
-  /// 从备份恢复：成功返回 null，失败返回原因。现在手机上的 API Key 会保留
+  /// 从备份恢复：成功返回 null，失败返回原因。
+  /// 恢复换的是目标、计划、记录和设置，不能当成解锁的办法：正在进行的专注、开着的严格定时锁机、
+  /// 冷静期里等着的改松，都以这台设备现在的为准；守护设置改松的部分照样走冷静期（save 里比）
   Future<String?> importBackup(String raw) async {
     Map m;
     try {
@@ -270,19 +273,25 @@ class AppStore extends ChangeNotifier {
     } catch (_) {
       return '备份内容不完整，没法读出来';
     }
-    final key = llm.apiKey;
-    final old = _toMap();
-    final ready = roadsReady;
+    final old = _toMap(), ready = roadsReady, ai = llm, on = session, waiting = pendingGuard, step = stepAt;
+    final strict = [for (final x in schedules) if (x.on && x.strict) x];
     try {
       if (m['goals'] is! List) throw const FormatException('备份里没有数据');
       _fromMap(m);
       // 旧版本的备份里没有这一项，做过的设置不用再做一遍
       roadsReady = roadsReady || ready;
-      if (llm.apiKey.isEmpty) llm.apiKey = key;
+      // 这台设备上填好了云端 AI 就整套留着：只留 Key 的话，会把它发到备份里写的那个地址去
+      if (ai.apiKey.isNotEmpty) llm = ai;
     } catch (e) {
       _fromMap(old);
+      session = on;
       return '恢复失败：${'$e'.replaceFirst('FormatException: ', '')}';
     }
+    session = on;
+    pendingGuard = waiting;
+    if (step > stepAt) stepAt = step; // 收过的「第一步」不再放一次
+    final ids = {for (final x in strict) x.id};
+    schedules = [...strict, for (final x in schedules) if (!ids.contains(x.id)) x];
     await save();
     return null;
   }
@@ -367,7 +376,7 @@ class AppStore extends ChangeNotifier {
     if (text.length < 2 || at <= 0 || at == stepAt) return false;
     if (text.length > 60) text = text.substring(0, 60);
     stepAt = at;
-    var put = n.millisecondsSinceEpoch - at < 86400000;
+    var put = n.millisecondsSinceEpoch - at < 86400000 && careFor(text) == null; // 写的是难受的话，不排成一件事
     if (put) {
       final day = dayFor(ensureGoal(now: n), ymd(n));
       put = !day.tasks.any((k) => k.src == 'road' && k.title == text && !k.done);
@@ -440,7 +449,7 @@ class AppStore extends ChangeNotifier {
       dayOf(g, d)?.tasks.removeWhere((k) => k.src == 'review' && !k.done);
     }
     TaskItem? k;
-    if (r.next.trim().isNotEmpty) {
+    if (r.next.trim().isNotEmpty && careFor(r.next) == null) {
       final w = readWhen(r.next, wake: wake), l = dayFor(ensureGoal(now: now ?? DateTime.now()), d).tasks;
       k = TaskItem(title: w.title.length > 60 ? w.title.substring(0, 60) : w.title, time: w.at.isEmpty ? addMin(wake, 60) : w.at, min: w.min, src: 'review');
       if (!l.any((x) => x.src == 'review' && x.title == k!.title)) l.add(k);
@@ -468,6 +477,14 @@ class AppStore extends ChangeNotifier {
   // ---------- 照你的记录给一条能做的事 ----------
   /// 今天这一条：一天只给一条，给过的记着，14 天内不重复。数据还不够就是 null
   Advice? adviceToday(List<DoTip> all, Map roads, {DateTime? now}) {
+    if (peakOf(rhythmOf(roads['rhythm'])) == null) {
+      // 记录删掉了（或者还太少）：以前照着它给的那条不能再说「你最常在几点」
+      if (roads['rhythm'] is List && advised.isNotEmpty) {
+        advised.clear();
+        save();
+      }
+      return null;
+    }
     final t = ymd(now ?? DateTime.now()), had = advised.where((x) => x.date == t).firstOrNull, tip = all.where((x) => x.id == had?.id).firstOrNull;
     if (tip != null) return Advice(tip, had!.road, had.slot);
     final a = pickAdvice(all, rhythm: rhythmOf(roads['rhythm']), roads: roadWeeks(roads), date: t, recent: [for (final x in advised) if (daysBetween(x.date, t).abs() < 14) x.id]);

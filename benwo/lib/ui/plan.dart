@@ -3,9 +3,11 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/planner.dart';
+import '../core/care.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
+import 'care.dart';
 import 'common.dart';
 import 'goal_form.dart';
 import 'lock_pages.dart';
@@ -36,6 +38,7 @@ class _PlanPageState extends State<PlanPage> {
       toast(context, '先写一句今天有什么变化。');
       return;
     }
+    if (careFor(change.text) case final say?) return showCare(context, say);
     setState(() => adjusting = true);
     try {
       final r = await Planner.adjustToday(widget.store, g, change.text.trim());
@@ -178,6 +181,7 @@ class _PlanPageState extends State<PlanPage> {
   Future<void> roll() async {
     final s = widget.store, g = s.active;
     if (g == null || busy) return;
+    if (careFor(extra.text) case final say?) return showCare(context, say);
     setState(() => busy = true);
     final r = await Planner.rollNext(s, g, extra.text.trim());
     extra.clear();

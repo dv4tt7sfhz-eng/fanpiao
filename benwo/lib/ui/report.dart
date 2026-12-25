@@ -321,7 +321,7 @@ class _ReportPageState extends State<ReportPage> {
               const SizedBox(height: 12),
               GlassButton(analyzing ? '正在看…' : (widget.store.llm.ready ? '让 AI 看看今天' : '看看今天'), onPressed: analyzing ? null : _analyze),
               const SizedBox(height: 8),
-              Text(widget.store.llm.ready ? '点了才发给你的 AI：上面这段话和今天的目标。' : '还没填云端 AI，先按规则说一句。', style: Tx.footnote.copyWith(color: c.ink2)),
+              Text(widget.store.llm.ready ? '点了才发给你的 AI。App 的名字不发。' : '还没填云端 AI，先按规则说一句。', style: Tx.footnote.copyWith(color: c.ink2)),
             ],
           ),
         ),

@@ -2,8 +2,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/planner.dart';
+import '../core/care.dart';
 import '../core/models.dart';
 import '../core/store.dart';
+import 'care.dart';
 import 'common.dart';
 
 class GoalFormPage extends StatefulWidget {
@@ -61,6 +63,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
       setState(() => status = '先写下你想达成什么。');
       return;
     }
+    if (careFor([title, target, why, obs, level].map((c) => c.text).join(' ')) case final say?) return showCare(context, say);
     final g = Goal(
         title: title.text.trim(),
         target: target.text.trim(),

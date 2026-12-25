@@ -1,5 +1,6 @@
 // 跟灯球说话：你说一句，它回一两句，再给一张卡片。按了卡片才去做，它自己什么都不动。
 // 用你填的云端模型（或者手机上的本地大脑）；都没有时只认几句固定的话。
+import '../core/care.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/store.dart';
@@ -45,6 +46,7 @@ int _near(dynamic v, List<int> all, int d) {
 
 /// 把一件小事放进计划。说「每天」就记成每天固定的，一直都有；没有目标时先建一个「我的小事」
 Future<void> addSmall(AppStore s, {required String title, required String at, required int min, required String day, String cue = '', DateTime? now}) async {
+  if (careFor(title) != null) return; // 这种话不排成一件事
   final n = now ?? DateTime.now(), t = ymd(n), g = s.ensureGoal(now: n, min: min), i = planDays.indexOf(day), late = at.compareTo(hmOf(n)) < 0;
   if (i < 0) {
     // 同一件再说一次是改时间，不叠加。今天那个点已经过了就从明天开始
@@ -77,13 +79,13 @@ List<TaskItem> todoToday(AppStore s) {
 }
 
 class Talk {
-  static final _hurt = RegExp('不想活|自杀|想死|去死|伤害自己|割腕|活着没意思|活不下去|结束生命');
   static final _why = RegExp('为什么.{0,4}拦|干嘛拦|拦错');
   static final _count = RegExp('(这周|上周|最近|今天|这几天|昨天).{0,4}(表现|进步|退步)|^(我)?(这周|最近|这几天)(过得|表现)?怎么样|(拦|刷|伸手|进去|走开).{0,4}(几次|多少次)|(几次|多少次).{0,4}(拦|刷)');
 
   static Future<TalkTurn> ask(AppStore s, Map roads, List<({bool me, String text})> before, String q) async {
     // 这几种不交给云端：一种要马上接住，一种说的是你开了什么软件，一种照着记录数就行
-    if (_hurt.hasMatch(q)) return const TalkTurn('听到你这么说，我很在意你。现在就找一个信得过的人陪着你，或者打 12356，那里有人听你说。人有危险就打 120。', card: TalkCard(CardKind.call));
+    final care = _care(before, q);
+    if (care != null) return care;
     if (_why.hasMatch(q)) return _because(roads);
     if (_count.hasMatch(q)) return _week(roads, q, DateTime.now());
     if (!s.llm.local && !s.llm.ready && !await Llm.localReady()) return guess(s, q);
@@ -98,12 +100,23 @@ class Talk {
     }
   }
 
+  /// 很难受的话：先接住人，只给电话，不给任何要做的事。刚说完下一句也还陪着，说好一点了才放下
+  static TalkTurn? _care(List<({bool me, String text})> before, String q) {
+    const call = TalkCard(CardKind.call);
+    final say = careFor(q);
+    if (say != null) return TalkTurn(say, card: call);
+    final last = before.isEmpty || before.last.me || !isCare(before.last.text) || before.last.text == careBetter ? '' : before.last.text;
+    if (last.isEmpty) return null;
+    if (feelsBetter(q)) return const TalkTurn(careBetter);
+    return last == careStay ? null : const TalkTurn(careStay, card: call);
+  }
+
   /// 当时没交给云端的那几句（很难受的话、开了什么软件），后面接着聊也不带出去
   static List<({bool me, String text})> _open(List<({bool me, String text})> before) => [
         for (var i = 0; i < before.length; i++)
-          if (!_shut(before[i].me ? before[i].text : (i > 0 && before[i - 1].me ? before[i - 1].text : ''))) before[i]
+          if (!(before[i].me ? _shut(before[i].text, i + 1 < before.length ? before[i + 1].text : '') : _shut(i > 0 && before[i - 1].me ? before[i - 1].text : '', before[i].text))) before[i]
       ];
-  static bool _shut(String q) => _hurt.hasMatch(q) || _why.hasMatch(q);
+  static bool _shut(String q, String a) => careFor(q) != null || isCare(a) || _why.hasMatch(q);
 
   /// 三条路这周的次数：自己走开、拦下后走新路、还是进去、直接离开
   static ({int self, int fresh, int old, int left, int before}) counts(Map roads) {
@@ -220,6 +233,7 @@ review：他想回头看看今天、写几句今天的事。
   static TalkTurn? read(Map j, AppStore s, [Map roads = const {}]) {
     final say = _cut(j['say'], 90), c = j['card'];
     if (say.isEmpty) return null;
+    if (say.contains(careLine)) return TalkTurn(say, card: const TalkCard(CardKind.call));
     if (c is! Map) return TalkTurn(say);
     final title = _cut(c['title'], 14), at = _hm.hasMatch('${c['at']}') ? '${c['at']}'.padLeft(5, '0') : '', day = '${c['day'] ?? ''}'.trim();
     final card = switch ('${c['kind']}') {
