@@ -86,7 +86,7 @@ final class RoadStore {
       share.lite = true
       share.endedBy = "这台手机认字太占内存，系统把它停了。已经换成省内存的认法，再点一次开始就行"
     }
-    if share.on && Roads.nowMs() - share.beat > 10 * Roads.min { share.on = false; if share.endedBy.isEmpty { share.endedBy = "被系统停掉了" } }
+    if share.on && !share.alive(Roads.nowMs()) { share.on = false; if share.endedBy.isEmpty { share.endedBy = "被系统停掉了" } }
   }
 
   private func take(_ got: ShareSide) {
@@ -149,7 +149,7 @@ final class RoadStore {
 
   // ---------------- 伸手（快捷指令、锁定页、通知都走这里） ----------------
 
-  struct Reach: Codable { var mode: String; var road: String; var app: String; var label: String; var unsure = false; var trial = false; var t = Roads.nowMs(); var why: String? }
+  struct Reach: Codable { var mode: String; var road: String; var app: String; var label: String; var unsure = false; var trial = false; var t = Roads.nowMs(); var why: String?; var floor: String? }
 
   /// 打开了一个刷的 App：要不要停一下。要停就把换路页准备好
   func reach(_ id: String, _ label: String) -> Bool {
@@ -157,15 +157,15 @@ final class RoadStore {
     let now = Roads.nowMs()
     if state.started == 0 || state.buildAt == 0 { edit { Roads.advance(&$0, now) } }
     if side.allowUntil > now || Roads.calmNow(state, now) != nil { return false }
-    let g = Roads.recognise(state, sig(now), now)
+    let sg = sig(now), g = Roads.recognise(state, sg, now), floor = Roads.natural(state, sg, now)
     let trial = opt("try") == "1"
     if trial { setOpt("try", "") }
-    if !trial && Roads.gate(state, g.road, now) == nil {
+    if !trial && Roads.gate(state, g.road, now, floor: [floor]) == nil {
       edit { Roads.record(&$0, g.road, Roads.seen, id, now) }
       return false
     }
     editSide { $0.handledAt = now }
-    pending = Reach(mode: "gate", road: g.road, app: id, label: label, unsure: g.unsure, trial: trial, why: g.why)
+    pending = Reach(mode: "gate", road: g.road, app: id, label: label, unsure: g.unsure, trial: trial, why: g.why, floor: floor)
     return true
   }
 
@@ -507,7 +507,7 @@ enum Notes {
     var keep = old.filter { $0.value <= now && now - $0.value < 4 * Roads.day }
     for r in l {
       keep[r.key] = r.time
-      add("task|\(r.key)", "", r.title, r.body, ["go": "focus"], Double(r.time - Roads.nowMs()) / 1000)
+      add("task|\(r.key)", "", r.title, r.body, ["go": "focus", "task": r.id], Double(r.time - Roads.nowMs()) / 1000)
     }
     d.set(keep.mapValues { NSNumber(value: $0) }, forKey: "reminded")
   }

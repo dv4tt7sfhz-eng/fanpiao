@@ -6,7 +6,8 @@ class ShieldTap: ShieldActionDelegate {
   private func tap(_ a: ShieldAction, _ done: @escaping (ShieldActionResponse) -> Void) {
     var side = Bridge.read("app.json", AppSide.self) ?? AppSide()
     let now = Roads.nowMs(), c = Calendar.current.dateComponents([.hour, .minute], from: Date())
-    let g = Roads.recognise(side.state, Roads.Sig(minute: c.hour! * 60 + c.minute!, sleep: side.sleep, wake: side.wake, pending: side.pending(Date())), now)
+    let sg = Roads.Sig(minute: c.hour! * 60 + c.minute!, sleep: side.sleep, wake: side.wake, pending: side.pending(Date()))
+    let g = Roads.recognise(side.state, sg, now)
     if a == .secondaryButtonPressed {
       side.allowUntil = now + Int64(Roads.passMin) * Roads.min
       side.allowKind = "pass"; side.allowRoad = g.road; side.handledAt = now
@@ -23,7 +24,7 @@ class ShieldTap: ShieldActionDelegate {
     n.body = r.h.say(r.h.ladder[Roads.amountIdx(side.state, r, now)])
     n.sound = .default
     n.categoryIdentifier = "road"
-    n.userInfo = ["go": "gate", "road": g.road, "app": "", "label": "", "t": now]
+    n.userInfo = ["go": "gate", "road": g.road, "app": "", "label": "", "floor": Roads.natural(side.state, sg, now), "t": now]
     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "road", content: n, trigger: nil)) { _ in done(.close) }
   }
   override func handle(action: ShieldAction, for application: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) { tap(action, completionHandler) }

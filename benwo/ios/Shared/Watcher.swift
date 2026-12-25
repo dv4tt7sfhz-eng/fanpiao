@@ -72,7 +72,7 @@ struct DayTask: Codable, Equatable {
 struct DayList: Codable, Equatable { var date: String; var tasks: [DayTask] }
 
 /// 排好的一条到点提醒
-struct Remind: Equatable { var key: String; var time: Int64; var title: String; var body: String }
+struct Remind: Equatable { var key: String; var id: String; var time: Int64; var title: String; var body: String }
 
 /// 「下一件」「过了点没做」都照现在的时间现算（和电脑版 road_store.dart 一样），早上没打开本我也对
 enum Today {
@@ -106,7 +106,7 @@ enum Today {
       DayList(date: d["date"] as? String ?? "", tasks: (d["tasks"] as? [[String: Any]] ?? []).compactMap { k -> DayTask? in
         let t = (k["t"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { return nil }
-        return DayTask(id: k["id"] as? String ?? t, t: t, at: minute(k["at"]), mins: (k["min"] as? NSNumber)?.intValue ?? 0,
+        return DayTask(id: k["id"] as? String ?? "", t: t, at: minute(k["at"]), mins: (k["min"] as? NSNumber)?.intValue ?? 0,
                        cue: (k["cue"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), done: k["done"] as? Bool ?? false)
       })
     }
@@ -126,6 +126,9 @@ enum Today {
     guard let k = l.first(where: { !$0.done }) else { return "" }
     return k.at.map { "\(clock($0)) \(k.t)" } ?? k.t
   }
+
+  /// 点了到点提醒去哪：有编号就打开那一件
+  static func route(_ id: String) -> String { id.isEmpty ? "focusNew" : "focus:\(id)" }
 
   static func overdue(_ l: [DayTask], _ minute: Int) -> Bool { l.contains { k in !k.done && (k.at.map { $0 < minute } ?? false) } }
 
@@ -151,9 +154,9 @@ enum Today {
         guard let m = k.at, let t = time(d.date, m), t > now else { continue }
         if sleep != wake && Roads.inWindow(m, sleep, wake) { continue }
         if t >= focus.0 && t < focus.1 { continue }
-        let key = "\(d.date)|\(k.id)"
+        let key = "\(d.date)|\(k.id.isEmpty ? k.t : k.id)"
         if let s = sent[key], s <= now { continue }
-        out.append(Remind(key: key, time: t, title: "该\(k.t)了", body: !k.cue.isEmpty ? k.cue : (k.mins > 0 ? "\(k.mins) 分钟就好。" : "现在开始就好。")))
+        out.append(Remind(key: key, id: k.id, time: t, title: "该\(k.t)了", body: !k.cue.isEmpty ? k.cue : (k.mins > 0 ? "\(k.mins) 分钟就好。" : "现在开始就好。")))
       }
     }
     return Array(out.sorted { ($0.time, $0.key) < ($1.time, $1.key) }.prefix(limit))
@@ -181,6 +184,9 @@ struct ShareSide: Codable {
   var base: [Int: [Double]] = [:]
   /// base 是按哪一次「删除全部记录」清过的
   var forgot: Int64?
+
+  /// 扩展每 30 秒写一次时间；超过 90 秒没写，就是没在看了
+  func alive(_ now: Int64) -> Bool { on && now - beat <= 90_000 }
 }
 
 enum Nudge: Equatable {
@@ -207,6 +213,8 @@ final class Watcher {
   private var lastFrame: Int64 = 0
   private var flips: [Int64] = []
   private var learnAt: Int64 = 0
+  /// 上一次提醒时，不看学到的时段本来是哪条路（跟着通知带给 App）
+  private(set) var floor = ""
 
   init(app: AppSide, out: ShareSide) {
     self.app = app
@@ -364,7 +372,8 @@ final class Watcher {
     } else if !fresh && reach != now && lastSeenEvent >= reach { return nil }
 
     let guess = Roads.recognise(app.state, g, now)
-    guard let gate = app.trial ? Roads.trial(app.state, guess.road) : Roads.gate(app.state, guess.road, now) else {
+    floor = Roads.natural(app.state, g, now)
+    guard let gate = app.trial ? Roads.trial(app.state, guess.road) : Roads.gate(app.state, guess.road, now, floor: [floor]) else {
       if now - lastSeenEvent > 5 * Roads.min || lastSeenEvent < reach { tell(Roads.seen, guess.road, s.app, now); lastSeenEvent = now }
       return nil
     }

@@ -72,6 +72,7 @@ final class RoadFlow: ObservableObject {
   private(set) var fromPaper = false
   /// 认原因时的那句「现在出来是因为」
   let reason: String
+  private let floor: [String]     // 改成别的路时，门不许比这几条松
   let cam: RoadCamera
   private var heading = false       // 镜头从小屋出发了
   @Published var fill = 0.0
@@ -109,6 +110,10 @@ final class RoadFlow: ObservableObject {
       let now = Roads.nowMs(), g = Roads.recognise(RoadStore.me.state, RoadStore.me.sig(now), now)
       reason = g.road == r.road ? g.why : ""
     } else { reason = "" }
+    if r.mode == "gate" {
+      let now = Roads.nowMs()
+      floor = [r.road, r.floor ?? Roads.natural(RoadStore.me.state, RoadStore.me.sig(now), now)]
+    } else { floor = [] }
     cam = RoadCamera(at: .place(r.mode == "gate" ? "now" : r.road), fast: Self.fast,
                      still: UIAccessibility.isReduceMotionEnabled || UserDefaults.standard.bool(forKey: "flutter.sceneStill"), lamp: r.mode == "gate")
     cam.near = { [weak self] s in self?.near(s) }
@@ -209,7 +214,7 @@ final class RoadFlow: ObservableObject {
 
   // ---------------- 规则 ----------------
 
-  var gate: Roads.Gate? { Roads.gate(st.state, road, Roads.nowMs()) ?? (trial ? Roads.trial(st.state, road) : nil) }
+  var gate: Roads.Gate? { Roads.gate(st.state, road, Roads.nowMs(), floor: floor) ?? (trial ? Roads.trial(st.state, road) : nil) }
   var hb: Roads.Habit { st.state[road].h }
   var amount: Int { let r = st.state[road]; return r.h.ladder[Roads.amountIdx(st.state, r, Roads.nowMs())] }
   var task: String { st.nextTask() }
@@ -409,6 +414,7 @@ final class RoadFlow: ObservableObject {
     settle(Roads.old)
     st.allow("pass", road, Roads.passMin)
     Locker.pass(Roads.passMin)
+    st.pull()
     if !st.watching { Notes.worth(road, app, label, minutes: Roads.passMin) }
     back()
   }

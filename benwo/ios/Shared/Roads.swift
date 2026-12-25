@@ -206,13 +206,24 @@ enum Roads {
     st.calms[i].w = v
   }
 
-  static func gate(_ st: State, _ road: String, _ now: Int64) -> Gate? {
+  /// 不看学到的时段，本来会认成哪条
+  static func natural(_ st: State, _ s: Sig, _ now: Int64) -> String {
+    var x = st
+    x.fixes = [:]
+    return recognise(x, s, now).road
+  }
+
+  /// 几条路里最紧的阶段；停着的不算
+  static func tightest(_ st: State, _ roads: [String]) -> Int { roads.reduce(observe) { st[$1].paused ? $0 : Swift.max($0, st[$1].stage) } }
+
+  /// floor：这一次原本认成的路。改成别的路，门照两边更紧的那个来，停着的路也不能直接放行
+  static func gate(_ st: State, _ road: String, _ now: Int64, floor: [String] = []) -> Gate? {
     if calmNow(st, now) != nil { return nil }
-    let r = st[road]
-    if r.paused || r.stage == observe { return nil }
+    let r = st[road], stage = tightest(st, floor + [road])
+    if stage == observe { return nil }
     let h = r.h
-    return Gate(road: road, stage: r.stage, habit: h, amount: h.ladder[amountIdx(st, r, now)], auto: road == tired && h.kind != "app",
-                enter: r.stage == build ? 0 : (r.stage == firm ? 1 : 2))
+    return Gate(road: road, stage: stage, habit: h, amount: h.ladder[amountIdx(st, r, now)], auto: road == tired && h.kind != "app",
+                enter: stage == build ? 0 : (stage == firm ? 1 : 2))
   }
 
   /// 观察期里「试一次」：按建立阶段的样子出来，只做最小的

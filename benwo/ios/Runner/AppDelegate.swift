@@ -55,12 +55,14 @@ import UserNotifications
         Notes.price(Int(r.actionIdentifier.dropFirst())!, road, calm: go == "calm")
       } else if r.actionIdentifier != UNNotificationDismissActionIdentifier, go == "focus" {
         // 到点提醒：让界面去开专注（它回到前面时用 takeRoute 来取）
-        GuardPlugin.route = ("focusNew", Roads.nowMs())
+        GuardPlugin.route = (Today.route(i["task"] as? String ?? ""), Roads.nowMs())
         if RoadPresenter.flow?.busy == false { RoadPresenter.flow?.close() }
+        // 人正在本我里点横幅时没有「回到前面」：叫界面刷新，它会来取 takeRoute
+        NotificationCenter.default.post(name: .init("benwo.refresh"), object: nil)
       } else if r.actionIdentifier != UNNotificationDismissActionIdentifier, !go.isEmpty, Roads.all.contains(road) {
         if go == "gate" { RoadStore.me.editSide { $0.handledAt = Roads.nowMs() } }
         RoadStore.me.pending = RoadStore.Reach(mode: go, road: road, app: app, label: label, unsure: i["unsure"] as? Bool ?? false,
-                                               trial: go == "gate" && RoadStore.me.state[road].stage == Roads.observe)
+                                               trial: go == "gate" && RoadStore.me.state[road].stage == Roads.observe, floor: i["floor"] as? String)
         if UIApplication.shared.applicationState != .background { RoadPresenter.check() }
       }
     }
