@@ -14,7 +14,9 @@ jobs:
         include:
           - { os: macos-26, sfx: "" }
           - { os: macos-15, sfx: "-15" }
+          - { os: macos-15-intel, sfx: "-intel", slow: true }   # 老机器，慢一倍，但是马上能排到；跑不完不算失败
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.slow == true }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
