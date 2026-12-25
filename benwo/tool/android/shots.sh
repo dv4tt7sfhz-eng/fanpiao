@@ -63,6 +63,9 @@ tap 下一页; sleep 1; pic self_read2
 adb shell input keyevent HOME; sleep 1
 adb shell am start -n $S --es mode worth --es road bored --es pkg com.ss.android.ugc.aweme; sleep 3; pic worth
 adb shell input keyevent HOME
+else
+  # 主程序先开一次：刚装好、没打开过的 App，系统不给它开无障碍
+  still on; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 15; pic app_1; still off
 fi
 # 三、守护真的拦不拦得住：打开无障碍，点「试一次」，再打开 YouTube（模拟器里有的「刷的 App」）
 adb shell am force-stop com.google.android.apps.nexuslauncher
@@ -93,7 +96,7 @@ adb shell cmd notification allow_listener $P/$P.BatchService; sleep 10
 has() { adb shell cmd notification list | grep -c "com.android.shell"; }
 adb logcat -b events -c
 { echo "说好 $AT 给，现在 $(adb shell date +%H:%M:%S)"
-  adb shell cmd notification post -t 刷的App 攒一条 有人点赞了你 >/dev/null; sleep 4
+  adb shell su 2000 cmd notification post -t 刷的App 攒一条 有人点赞了你 2>&1 | tail -1; sleep 4
   echo "发完 4 秒，通知栏里有 $(has) 条"; adb shell dumpsys notification | sed -n '/Snoozed notifications/,/Ranking Config/p' | head -8
   echo "系统记的："; adb logcat -b events -d | grep -aE "notification_(alert|cancel|enqueue)" | grep shell | cut -c1-200 | tail -6; } | tee shots/batch.txt
 pic batch_held
