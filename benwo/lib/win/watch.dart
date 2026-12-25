@@ -21,11 +21,32 @@ import 'sense.dart';
 
 class _Prefs implements KV {
   final SharedPreferences p;
-  _Prefs(this.p);
+  /// 自己放的书单独存一个文件：设置文件每写一次都是整个重写，书塞在里面每分钟要写几十 MB
+  final File? book;
+  _Prefs(this.p, this.book);
   @override
-  String? get(String k) => p.getString('win.$k');
+  String? get(String k) {
+    final f = book;
+    if (k == 'book_text' && f != null && f.existsSync()) {
+      try {
+        return f.readAsStringSync();
+      } catch (_) {}
+    }
+    return p.getString('win.$k');
+  }
+
   @override
-  Future<void> set(String k, String v) => p.setString('win.$k', v);
+  Future<void> set(String k, String v) async {
+    final f = book;
+    if (k == 'book_text' && f != null) {
+      try {
+        f.writeAsStringSync(v, flush: true);
+        await p.remove('win.$k');
+        return;
+      } catch (_) {}
+    }
+    await p.setString('win.$k', v);
+  }
 }
 
 const _scroll = {'shortvideo', 'feed', 'video', 'game'};
@@ -52,6 +73,7 @@ class Win {
   Seen seen = Seen.none;
   int _prevHwnd = 0;
   String _prev = '', _title = '';
+  bool _scrolled = false; // 上一眼是不是在刷
   DateTime _last = clock(), _since = clock();
   bool _busy = false, covering = false, _leaving = false;
   Route<void>? _coverRoute;
@@ -67,7 +89,7 @@ class Win {
 
   ({String road, String app, DateTime until})? _pass;
   ({String road, String app, DateTime at, DateTime until, int turns, bool study})? _work;
-  ({String road, String exe, DateTime at, int secs, bool self})? _studyRun;
+  ({String road, DateTime at, Map<String, int> secs, bool self})? _studyRun;
   String route = '';
   String _remindDone = '';
 
@@ -86,8 +108,11 @@ class Win {
   Future<void> start({bool demo = false}) async {
     this.demo = demo;
     prefs = await SharedPreferences.getInstance();
+    File? book;
     try {
-      _log = File('${(await getApplicationSupportDirectory()).path}\\log.txt');
+      final dir = (await getApplicationSupportDirectory()).path;
+      book = File('$dir\\book.txt');
+      _log = File('$dir\\log.txt');
       final old = FlutterError.onError;
       FlutterError.onError = (d) {
         log('界面出错：${d.exceptionAsString()}\n${d.stack.toString().split('\n').take(8).join('\n')}');
@@ -99,7 +124,7 @@ class Win {
       };
       log('启动');
     } catch (_) {}
-    roads = RoadStore(_Prefs(prefs), activity: _activity, label: label, onStart: _self, onTry: () {}, reads: () => reads);
+    roads = RoadStore(_Prefs(prefs, book), activity: _activity, label: label, onStart: _self, onTry: () {}, reads: () => reads);
     Map m(String k) {
       try {
         return jsonDecode(prefs.getString('win.$k') ?? '{}') as Map;
@@ -150,7 +175,13 @@ class Win {
         case 'shown':
           onChange?.call();
         case 'close':
-          RoadFlowPage.current?.esc();
+          // Alt+F4：专注锁页这些也要能收掉
+          final page = RoadFlowPage.current;
+          if (page != null && page.widget.cover) {
+            page.esc();
+          } else {
+            await uncover(away: true);
+          }
         case 'hidden':
           if (prefs.getBool('win.hiddenTold') != true) {
             await prefs.setBool('win.hiddenTold', true);
@@ -247,30 +278,39 @@ class Win {
       if (_urls.length > 200) _urls.clear();
       _urls[key] = url.isEmpty ? '-' : url;
       x = _look(s, url);
+      // 读网址可能花一两秒：这中间你已经换了窗口或分页，就不能按刚才那个盖
+      final n = await WinHost.snap();
+      if (n.hwnd != s.hwnd || n.title != s.title) return;
     }
-    if (demo && s.title != _title) log('看到 ${exeName(s.exe)} | ${s.title} | $url → ${x.app}/${x.cat} 刷=${scrolls(x, now)}');
+    // 窗口标题和网址不写进日志
+    if (demo && s.title != _title) log('看到 ${exeName(s.exe)} → ${x.app}/${x.cat} 刷=${scrolls(x, now)}');
     if (x.app.isEmpty) {
-      // 桌面、任务栏：不记在上一个软件上
+      // 桌面、任务栏：不记在上一个软件上。最小化以后再点回来，要重新看一次
       seen = Seen.none;
+      _scrolled = false;
       return;
     }
     if (x.app.startsWith('exe:')) names.putIfAbsent(exeName(s.exe), () => x.label);
 
-    final changed = x.app != _prev || (web && s.hwnd != _prevHwnd && scrolls(x, now));
+    final off = scrolls(x, now), moved = x.app != _prev;
+    // 同一个网站从网课点到了娱乐，也算刚开始刷
+    final changed = moved || off && (!_scrolled || web && s.hwnd != _prevHwnd);
     final turned = !changed && s.title != _title; // 同一个网站里换了一条：相当于往下划了一下
-    if (changed && _prev.isNotEmpty) _switches.add(now);
+    if (moved && _prev.isNotEmpty) _switches.add(now);
+    _scrolled = off;
     seen = x;
     _title = s.title;
     _prevHwnd = s.hwnd;
     final was = _prev;
     _prev = x.app;
-    if (changed) _left(was, now);
+    if (moved) _left(was, now);
 
     if (x.cat == 'adult' && conf['adultBlock'] != false) return _adult(s);
     if (await _locked(s, x, now)) return;
-    if (!scrolls(x, now)) {
+    // 选的学习软件可能是个网站（算「刷」的那种），放行着的时候也要记
+    if (tick && (!off || roads.isAllowed(x.app, now))) _runStudy(x, s, now);
+    if (!off) {
       if (_work?.app == x.app && x.cat == 'study') _work = (road: _work!.road, app: x.app, at: _work!.at, until: _work!.until, turns: 0, study: true);
-      _runStudy(s, now, tick);
       return;
     }
     await _gate(s, x, now, changed: changed, turned: turned);
@@ -457,22 +497,20 @@ class Win {
   /// 去别的软件里做这件事：在同一个软件里用满 2 分钟就记上
   void follow(Reach r) {
     r.settled = true;
-    _studyRun = (road: r.road, exe: '', at: clock(), secs: 0, self: r.mode == 'self');
+    _studyRun = (road: r.road, at: clock(), secs: {}, self: r.mode == 'self');
   }
 
-  void _runStudy(Snap s, DateTime now, bool tick) {
+  /// 每个软件分开数：刚点完时最前面常常是别的窗口（启动画面、桌面后面那个），不能认死第一个
+  void _runStudy(Seen x, Snap s, DateTime now) {
     final r = _studyRun;
-    if (r == null || !tick) return;
-    final exe = r.exe.isEmpty && now.difference(r.at).inSeconds < 40 ? s.exe : r.exe;
-    final secs = exe.isNotEmpty && exe == s.exe ? r.secs + 1 : r.secs;
+    if (r == null) return;
+    final secs = s.idle < 120 ? r.secs[x.app] = (r.secs[x.app] ?? 0) + 1 : 0;
     if (secs >= 120) {
       _studyRun = null;
-      roads.record(r.road, r.self ? Roads.SELF : Roads.NEW, exe, now);
+      roads.record(r.road, r.self ? Roads.SELF : Roads.NEW, x.app, now);
     } else if (now.difference(r.at).inMinutes >= 15) {
       _studyRun = null;
-      if (!r.self) roads.record(r.road, Roads.LEFT, exe, now);
-    } else {
-      _studyRun = (road: r.road, exe: exe, at: r.at, secs: secs, self: r.self);
+      if (!r.self) roads.record(r.road, Roads.LEFT, '', now);
     }
   }
 
@@ -481,6 +519,11 @@ class Win {
   static String _day(DateTime d) => '${d.year}${'${d.month}'.padLeft(2, '0')}${'${d.day}'.padLeft(2, '0')}';
 
   void _account(DateTime now) {
+    // 电脑睡了一觉：之前「连续用了多久」不算了
+    if (now.difference(_last).inMinutes >= 5) {
+      _screen = _study = 0;
+      _backs.add(now);
+    }
     // 定时器会早一点晚一点，按毫秒攒，够一秒再记
     _ms += now.difference(_last).inMilliseconds.clamp(0, 5000);
     _last = now;
@@ -517,10 +560,11 @@ class Win {
     final cut = _day(clock().subtract(const Duration(days: 35)));
     _usage.removeWhere((k, _) => k.substring(0, 8).compareTo(cut) < 0);
     _apps.removeWhere((k, _) => k.compareTo(cut) < 0);
-    await prefs.setString('win.usage', jsonEncode(_usage));
-    await prefs.setString('win.apps', jsonEncode(_apps));
-    await prefs.setString('win.events', jsonEncode(_events));
-    await prefs.setString('win.names', jsonEncode(names));
+    // 没变就不写（每写一次是整个设置文件重写）
+    for (final (k, v) in [('usage', _usage), ('apps', _apps), ('events', _events), ('names', names)]) {
+      final j = jsonEncode(v);
+      if (prefs.getString('win.$k') != j) await prefs.setString('win.$k', j);
+    }
     await roads.flush();
   }
 
