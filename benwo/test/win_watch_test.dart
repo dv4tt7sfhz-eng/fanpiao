@@ -786,10 +786,46 @@ void main() {
     await plan(now, [task('old', '早读', '08:00'), task('ok', '晨跑', '09:50', done: true), task('a', '背单词', '09:55', cue: '喝完水就做'), task('later', '写作业', '11:00')]);
     await ticks(t, 40);
     expect(notes(), ['该背单词了']);
-    expect(named('notify').single.arguments, {'title': '该背单词了', 'text': '喝完水就做', 'route': 'focusNew'});
+    expect(named('notify').single.arguments, {'title': '该背单词了', 'text': '喝完水就做', 'route': 'focus:a'});
+    expect((named('next').last.arguments as Map)['route'], 'focus:old', reason: '托盘点「下一件」也打开那一件');
     skew += const Duration(minutes: 60);
     await ticks(t, 40);
     expect(notes(), ['该背单词了', '该写作业了']);
+  });
+
+  scenario('没有编号的事，点提醒还是去专注', (t) async {
+    final now = tenAm();
+    await plan(now, [
+      {'t': '背单词', 'at': '09:55'}
+    ]);
+    await ticks(t, 40);
+    expect((named('notify').single.arguments as Map)['route'], 'focusNew');
+  });
+
+  scenario('守住的门：点「改」换到松的路、停着的路，还是进不去', (t) async {
+    // 测试里认成「无聊」
+    Win.me.roads.edit((s) {
+      s.road(Roads.BORED).stage = Roads.HOLD;
+      s.road(Roads.AVOID).paused = true;
+    });
+    for (final to in [Roads.TIRED, Roads.AVOID]) {
+      await front(t, biliWin);
+      expect(find.text('还是进去'), findsNothing);
+      await t.tap(find.textContaining('· 改'));
+      await settle(t);
+      await t.tap(find.text(Roads.NAMES[to]!));
+      await settle(t);
+      expect(Win.me.covering, isTrue, reason: '停着的路不能直接放行');
+      expect(find.text('还是进去'), findsNothing);
+      expect(find.text('这个时候，刷的软件打不开。'), findsOneWidget);
+      // 下一次：学到的时段认成松的那条，门照样紧
+      await leaveTo(t, wordWin);
+      await front(t, biliWin);
+      expect(Win.me.covering, isTrue);
+      expect(find.text('还是进去'), findsNothing);
+      await leaveTo(t, wordWin);
+      Win.me.roads.edit((s) => s.fixes.clear());
+    }
   });
 
   scenario('专注中、睡觉时间不发到点提醒', (t) async {

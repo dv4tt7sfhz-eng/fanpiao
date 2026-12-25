@@ -443,7 +443,7 @@ void Host::Menu() {
   if (c == 1) ShowMain();
   if (c == 2 || c == 4) {
     if (!covering_) ShowMain();
-    Tell("route", "focusNew");
+    Tell("route", c == 4 ? next_route_ : "focusNew");
   }
   if (c == 3) {
     // 先让 Dart 把记录存好，它存完会叫 quit；万一没回话，两秒后也退
@@ -581,6 +581,7 @@ void Host::OnCall(const flutter::MethodCall<Value>& call, Result result) {
   }
   if (m == "next") {
     next_ = Wide(Str(a, "text"));
+    next_route_ = Str(a, "route");
     return result->Success();
   }
   if (m == "canQuit") {

@@ -48,7 +48,7 @@ class WinHost {
   static Future<void> show() => _call('show');
   static Future<void> minimize(int hwnd) => _call('minimize', {'hwnd': hwnd});
   /// 托盘菜单最上面那一行「下一件」；空的就不显示
-  static Future<void> next(String text) => _call('next', {'text': text});
+  static Future<void> next(String text, String route) => _call('next', {'text': text, 'route': route});
   static Future<void> canQuit(bool on) => _call('canQuit', {'on': on});
   static Future<void> sound(String path, {bool loop = true}) => _call('sound', {'path': path, 'loop': loop});
   static Future<void> notify(String title, String text, [String route = '']) => _call('notify', {'title': title, 'text': text, 'route': route});

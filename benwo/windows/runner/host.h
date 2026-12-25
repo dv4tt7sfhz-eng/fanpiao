@@ -62,6 +62,7 @@ class Host {
   RECT cover_{};
   std::string route_;
   std::wstring next_;  // 托盘菜单里的「下一件」
+  std::string next_route_;
 };
 
 #endif  // RUNNER_HOST_H_

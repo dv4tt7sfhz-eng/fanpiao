@@ -627,9 +627,10 @@ class Win {
     var t = roads.next(now);
     if (t.runes.length > 24) t = '${String.fromCharCodes(t.runes.take(24))}…';
     t = t.replaceAll('&', '&&').replaceAll(RegExp(r'\s+'), ' ');
-    if (t == _tray) return;
-    _tray = t;
-    await WinHost.next(t);
+    final go = RoadStore.focusRoute(roads.nextOf(now));
+    if ('$go $t' == _tray) return;
+    _tray = '$go $t';
+    await WinHost.next(t, go);
   }
 
   /// 任务到点提醒一次。睡醒以后只补最近 30 分钟的
@@ -646,12 +647,13 @@ class Win {
     final day = _day(now), nowMin = now.hour * 60 + now.minute;
     if (!_reminded.startsWith('$day;')) _reminded = '$day;';
     for (final k in list) {
-      if (k.done || k.at.isEmpty || _reminded.contains(';${k.id};')) continue;
+      final key = k.id.isEmpty ? k.t : k.id;
+      if (k.done || k.at.isEmpty || _reminded.contains(';$key;')) continue;
       final late = nowMin - (int.parse(k.at.substring(0, 2)) * 60 + int.parse(k.at.substring(3)));
       if (late < 0 || late > 30) continue;
-      _reminded += '${k.id};';
+      _reminded += '$key;';
       unawaited(prefs.setString('win.reminded', _reminded));
-      WinHost.notify('该${k.t}了', k.cue.isNotEmpty ? k.cue : (k.min > 0 ? '${k.min} 分钟就好。' : '现在开始就好。'), 'focusNew');
+      WinHost.notify('该${k.t}了', k.cue.isNotEmpty ? k.cue : (k.min > 0 ? '${k.min} 分钟就好。' : '现在开始就好。'), RoadStore.focusRoute(k));
       return; // 气泡一次只放得下一个，下一件过几秒再发
     }
   }

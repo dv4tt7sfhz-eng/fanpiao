@@ -957,6 +957,27 @@ void main() {
       expect(jsonDecode(jsonEncode(m)), m);
     });
 
+    test('改了原因门不变松：取更紧的，停着的不算，学到的时段不改原本认成哪条', () {
+      final (s, _) = ready();
+      final st = s.state, ms = now.millisecondsSinceEpoch;
+      const night = Sig(23 * 60 + 30);
+      st.road(tired).stage = Roads.HOLD;
+      Roads.correct(st, night, tired, bored);
+      expect(Roads.recognise(st, night, ms).road, bored);
+      expect(Roads.natural(st, night, ms), tired);
+      expect(st.fixes.values, [bored]);
+      final g = Roads.gate(st, bored, ms, floor: [tired])!;
+      expect((g.road, g.stage, g.enter), (bored, Roads.HOLD, 2));
+      st.road(bored).paused = true;
+      expect(Roads.gate(st, bored, ms, floor: [tired])?.enter, 2);
+      expect(Roads.gate(st, bored, ms), isNull);
+      st.road(bored)
+        ..paused = false
+        ..stage = Roads.HOLD;
+      st.road(tired).stage = Roads.BUILD;
+      expect(Roads.gate(st, bored, ms, floor: [tired])?.enter, 2, reason: '改成紧的路就照紧的');
+    });
+
     test('snapshot 里的 firstStep 是 {text,t}，calmLog 只列过完的安心刷、新的在前', () {
       final (s, _) = ready();
       s.setFirstStep('打开文档\n第二行', now);

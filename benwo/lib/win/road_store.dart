@@ -137,7 +137,7 @@ class RoadStore {
         final m = _hm(k['at']), title = '${k['t'] ?? ''}'.trim();
         if (title.isEmpty) continue;
         final at = m == null ? '' : '${'${m ~/ 60}'.padLeft(2, '0')}:${'${m % 60}'.padLeft(2, '0')}';
-        out.add((id: '${k['id'] ?? title}', t: title, at: at, min: k['min'] is num ? (k['min'] as num).toInt() : 0, cue: '${k['cue'] ?? ''}'.trim(), done: k['done'] == true));
+        out.add((id: '${k['id'] ?? ''}', t: title, at: at, min: k['min'] is num ? (k['min'] as num).toInt() : 0, cue: '${k['cue'] ?? ''}'.trim(), done: k['done'] == true));
       }
       String key(DayTask k) => k.at.isEmpty ? '99:99' : k.at;
       return out..sort((a, b) => key(a).compareTo(key(b)));
@@ -150,9 +150,14 @@ class RoadStore {
   String next(DateTime now) {
     final l = today(now);
     if (l == null) return nextTask;
-    final k = l.where((k) => !k.done).firstOrNull;
+    final k = nextOf(now);
     return k == null ? '' : '${k.at} ${k.t}'.trim();
   }
+
+  DayTask? nextOf(DateTime now) => today(now)?.where((k) => !k.done).firstOrNull;
+
+  /// 点提醒、点托盘「下一件」打开哪一件：有编号就指名那一件
+  static String focusRoute(DayTask? k) => k == null || k.id.isEmpty ? 'focusNew' : 'focus:${k.id}';
 
   /// 有事过了点还没做
   bool pending(DateTime now) {
@@ -426,8 +431,8 @@ class RoadStore {
     if (Roads.calmNow(state, ms) != null) return null;
     if (Roads.calmOver(state, ms) != null && !changed) return null;
     advance(now);
-    final g = Roads.recognise(state, sig(now), ms);
-    final gate = Roads.gate(state, g.road, ms);
+    final s = sig(now), g = Roads.recognise(state, s, ms), floor = Roads.natural(state, s, ms);
+    final gate = Roads.gate(state, g.road, ms, floor: [floor]);
     // 观察期里点了「试一次」：这一次照样出来
     final trial = gate == null && changed && state.road(g.road).stage == Roads.OBSERVE && opt('try') == '1';
     if (trial) setOpt('try', '');
@@ -440,7 +445,7 @@ class RoadStore {
       return null;
     }
     edit((s) => s.guesses++);
-    return Reach._(this, 'gate', g.road, app, unsure: g.unsure, trial: trial, why: g.why);
+    return Reach._(this, 'gate', g.road, app, unsure: g.unsure, trial: trial, why: g.why, floor: [g.road, floor]);
   }
 
   /// 自己来走一条路
@@ -581,6 +586,9 @@ class Reach {
   final bool unsure;
   final bool trial;
 
+  /// 改成别的路时，门不许比这几条松
+  final List<String> floor;
+
   /// 这一页已经有结果了（记过了），离开时不用再记「直接离开」
   bool settled = false;
 
@@ -591,7 +599,7 @@ class Reach {
   /// 安心刷结束页问的是哪一段
   int? calmStart;
 
-  Reach._(this.store, this.mode, this.road, this.app, {this.unsure = false, this.trial = false, this.why = ''}) : guessed = road;
+  Reach._(this.store, this.mode, this.road, this.app, {this.unsure = false, this.trial = false, this.why = '', this.floor = const []}) : guessed = road;
 
   /// 开头呼吸几秒（躲事呼两口）
   int get breatheSeconds => road == Roads.AVOID ? 6 : 3;
@@ -607,7 +615,7 @@ class Reach {
   /// 问的那一屏。null = 不拦了（这条路停着，或刚好到了安心刷），直接关掉
   Gate? gate(DateTime now) {
     _needApp();
-    final g = Roads.gate(store.state, road, now.millisecondsSinceEpoch) ?? (trial ? Roads.trial(store.state, road) : null);
+    final g = Roads.gate(store.state, road, now.millisecondsSinceEpoch, floor: floor) ?? (trial ? Roads.trial(store.state, road) : null);
     if (g == null) settled = true;
     return g;
   }
