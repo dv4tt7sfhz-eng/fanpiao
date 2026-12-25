@@ -7,9 +7,12 @@ import UIKit
 enum RoadPresenter {
   private static var host: UIHostingController<RoadView>?
   static var flow: RoadFlow?
+  private static var turn = 0 // 第几次要开
 
   static func show(_ r: RoadStore.Reach, tries: Int = 0) {
     if let f = flow, f.busy, r.mode == "gate" { return } // 正在走新路，不重来
+    turn += 1
+    let mine = turn
     // 上一页先真的停掉：只是看不见的话，它到点还会自己「开始」，放起雨声
     flow?.end()
     flow = nil
@@ -18,7 +21,8 @@ enum RoadPresenter {
     guard let top = topVC() else { return }
     // 前一页还在收（或者别的页正在开）：这时候弹，系统会直接丢掉。等它完了再弹
     if tries < 20, top.isBeingPresented || top.presentedViewController != nil {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { show(r, tries: tries + 1) }
+      // 等的时候又要开别的页：这一次作废，免得回头把新的那页顶掉
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if mine == turn { show(r, tries: tries + 1) } }
       return
     }
     Voice.me.giveUp() // 正在听你说话的话，把话筒和声音让出来
@@ -66,6 +70,8 @@ final class RoadFlow: ObservableObject {
   @Published var landed = false     // 镜头推到纸上了：字可以出来
   @Published var breathOver = false // 气呼完了：那三个字收起来
   private(set) var fromPaper = false
+  /// 认原因时的那句「现在出来是因为」
+  let reason: String
   let cam: RoadCamera
   private var heading = false       // 镜头从小屋出发了
   @Published var fill = 0.0
@@ -98,6 +104,11 @@ final class RoadFlow: ObservableObject {
   init(_ r: RoadStore.Reach) {
     mode = r.mode; app = r.app; label = r.label; trial = r.trial; unsure = r.unsure
     _road = Published(wrappedValue: r.road); guessed = r.road
+    // 点通知进来的没带原因：现认一次，认得一样才写
+    if let w = r.why { reason = w } else if r.mode == "gate" {
+      let now = Roads.nowMs(), g = Roads.recognise(RoadStore.me.state, RoadStore.me.sig(now), now)
+      reason = g.road == r.road ? g.why : ""
+    } else { reason = "" }
     cam = RoadCamera(at: .place(r.mode == "gate" ? "now" : r.road), fast: Self.fast,
                      still: UIAccessibility.isReduceMotionEnabled || UserDefaults.standard.bool(forKey: "flutter.sceneStill"), lamp: r.mode == "gate")
     cam.near = { [weak self] s in self?.near(s) }
@@ -201,12 +212,13 @@ final class RoadFlow: ObservableObject {
   var gate: Roads.Gate? { Roads.gate(st.state, road, Roads.nowMs()) ?? (trial ? Roads.trial(st.state, road) : nil) }
   var hb: Roads.Habit { st.state[road].h }
   var amount: Int { let r = st.state[road]; return r.h.ladder[Roads.amountIdx(st.state, r, Roads.nowMs())] }
-  var task: String { st.opt("nextTask") }
+  var task: String { st.nextTask() }
   var works: Bool { Roads.oftenWorks(st.state, app, st.sig(Roads.nowMs()).minute) }
 
   func ask() {
+    // 选了学习 App 却还没选软件：先改回读书，按钮上的字才对
+    if hb.kind == "app" && st.opt("app").isEmpty { st.edit { Roads.setHabit(&$0, self.road, "read") } }
     guard let g = gate else { settled = true; close(); return }
-    if g.habit.kind == "app" && st.opt("app").isEmpty { st.edit { Roads.setHabit(&$0, self.road, "read") } }
     go("ask")
     // 累的时候人只挑最省力的：什么都不按，就等于走新路。开着旁白时 5 秒念不完，等他自己按
     if g.auto && !Self.fast && !UIAccessibility.isVoiceOverRunning { autoAt = Date().addingTimeInterval(5.2); withAnimation(.linear(duration: 5)) { fill = 1 } }
@@ -369,7 +381,7 @@ final class RoadFlow: ObservableObject {
   func wrote() {
     let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if s.count < 2 { say("写几个字就行。"); return }
-    st.setOpt("firstStep", s)
+    st.setFirstStep(s)
     achieved()
     after()
   }
@@ -559,9 +571,6 @@ struct RoadView: View {
         .opacity(onSheet ? 0 : (f.screen == "breathe" ? 0.5 : 1))
       // 「为什么」字多，整个再压暗一点
       LinearGradient(colors: [.clear, Ink.dark.opacity(f.screen == "why" ? 0.62 : 0)], startPoint: .top, endPoint: .center)
-      // 纸上的墨字：纸的边角偏灰，蒙一层淡白
-      LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.14), .white.opacity(0.3)], startPoint: .top, endPoint: .bottom)
-        .opacity(f.landed ? 1 : 0)
       Ink.dark.opacity(f.screen == "do" && f.hb.kind == "sound" && f.secs > 8 ? 0.45 : 0).animation(.easeInOut(duration: 4), value: f.secs > 8)
     }
     .ignoresSafeArea()
@@ -599,7 +608,7 @@ struct RoadView: View {
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 12) { v() }
           .padding(.horizontal, 24).padding(.top, 90).padding(.bottom, 20)
-          .frame(maxWidth: 560, minHeight: g.size.height, alignment: .bottomLeading)
+          .frame(maxWidth: 508, minHeight: g.size.height, alignment: .bottomLeading) // 508 - 两边 24 = 按钮最宽 460
           .frame(maxWidth: .infinity)
       }
     }
@@ -611,7 +620,7 @@ struct RoadView: View {
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 14) { v() }
           .padding(.horizontal, 28).padding(.top, 36).padding(.bottom, 20)
-          .frame(maxWidth: 520, minHeight: g.size.height, alignment: .topLeading)
+          .frame(maxWidth: 516, minHeight: g.size.height, alignment: .topLeading) // 516 - 两边 28 = 460
           .frame(maxWidth: .infinity)
       }
     }
@@ -640,7 +649,9 @@ struct RoadView: View {
       bottom {
         if let g = f.gate {
           title(g.habit.say(g.amount))
-          if f.road == Roads.avoid && !f.task.isEmpty { Text(f.task).zi(17).foregroundStyle(Ink.ink) }
+          if !f.task.isEmpty { nextLine(f.task, big: f.road == Roads.avoid) }
+          // 你改过原因以后，原来那句就不对了
+          if !f.reason.isEmpty && f.road == f.guessed { sub("现在出来是因为：\(f.reason)", 13) }
           let w = Roads.worthLine(RoadStore.me.state[f.road])
           if !w.isEmpty { sub(w, 15) }
           if g.enter == 2 { sub("这个时候，刷的 App 打不开。", 15) }
@@ -658,6 +669,13 @@ struct RoadView: View {
           .glassPill().padding(.leading, 20).padding(.top, 8)
       }
     }
+  }
+
+  /// 躲事时要做的就是这件事：字大一点
+  private func nextLine(_ t: String, big: Bool) -> some View {
+    let size: CGFloat = big ? 21 : 16
+    let weight: Font.Weight = big ? .semibold : .regular
+    return Text("下一件：\(t)").zi(size, weight).foregroundStyle(Ink.ink).shadow(color: .black.opacity(0.6), radius: 10).lineLimit(2)
   }
 
   private var which: some View {
