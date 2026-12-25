@@ -28,6 +28,7 @@ import CoreMotion
         mm.deviceMotionUpdateInterval = 1 / 50
         mm.startDeviceMotionUpdates(to: line1) { m, _ in
             guard let m, box.c != nil else { return }
+            WristLean.now = SIMD2(Float(m.gravity.x), Float(m.gravity.y))
             let a = SIMD3<Float>(Float(m.gravity.x + m.userAcceleration.x), Float(m.gravity.y + m.userAcceleration.y), Float(m.gravity.z + m.userAcceleration.z)), g = SIMD3<Float>(Float(m.rotationRate.x), Float(m.rotationRate.y), Float(m.rotationRate.z))
             box.c!.k.least = max(3, Int((Double(box.target) * 0.5).rounded()))
             let x = box.c!.feed(m.timestamp, -a, g); guard x != .none else { return }

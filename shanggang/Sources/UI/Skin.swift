@@ -134,7 +134,7 @@ struct TabBar: View {
                 let on = nav.tab == t
                 Button { if !on { Feel.tick(store.data.settings) }; nav.tab = t } label: {
                     VStack(spacing: 3) {
-                        if t == .me { Image("ava").resizable().frame(width: 25, height: 25).clipShape(Circle()).overlay { Circle().strokeBorder(Color.chalk, lineWidth: 1.4) } }
+                        if t == .me { Pic("ava").frame(width: 25, height: 25).clipShape(Circle()).overlay { Circle().strokeBorder(Color.chalk, lineWidth: 1.4) } }
                         else { Image(systemName: icon(t, on)).font(.system(size: 20, weight: .medium)).frame(height: 25) }
                         Text(t.rawValue).font(.system(size: 11, weight: on ? .bold : .medium))
                     }.foregroundStyle(on ? Color.white : Color.soft).frame(maxWidth: .infinity).frame(height: 54).background(on ? Color.black.opacity(0.42) : .clear, in: Capsule()).contentShape(Rectangle())

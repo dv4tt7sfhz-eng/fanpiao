@@ -2,10 +2,11 @@
 import sys,time
 from pack import *
 FACES=json.load(open('faces.json')) if os.path.exists('faces.json') else {}
-SP={'push':dict(face=(300,200,620,560,3),fine=(320,215,590,485)),'legs':dict(big=.006),'ai':dict(fine=(395,215,745,565)),'morning':dict(tau=.03),'food':dict(mid=False),'memo':dict(mid=False),'me':dict(mid=False)}
+SP={'push':dict(face=(300,200,620,560,3),fine=(320,215,590,485)),'legs':dict(big=.006),'ai':dict(fine=(395,215,745,565)),'morning':dict(tau=.03),'body':dict(lim=(-14,14)),'food':dict(mid=False,lim=(-11,11)),'memo':dict(mid=False),'me':dict(mid=False),'opening':dict(front=(.05,.12),fillr=.3,lim=(-10,10)),'night':dict(lim=(-14,14),pack=dict(refl=True)),'pulse':dict(mid=False,flat=.2,lim=(-7,7)),'countlit':dict(mid=False,flat=.3,lim=(-9,9)),'buds':dict(lim=(-8,8)),'stairs':dict(lim=(-13,13),pack=dict(refl=True)),'longroad':dict(pack=dict(refl=True)),'arm':dict(lim=(-11,11))}
 OUT='/home/claude/sg/app4/shanggang/Resources/Solid/'
 DUST={'legs','push','pull','rest','between','ai','arm','barbell','bike','body','done','gym','record','rope','shoulder','stretch','pushup','plates','wall','x'}
 def one(n):
+    if n[:2]=='x-' or n[:4]=='gear': import solid,lama;solid.HI=840;lama.SIDE=600      # 小图，不用算那么细
     sp=dict(SP.get(n,{}));fb=sp.pop('fine',None);lim=sp.pop('lim',None);k=sp.pop('pack',{})
     if 'face' not in sp and n in FACES: f=FACES[n];b=f[1];sp['face']=(*b,640/(b[2]-b[0]))
     q=make(n,**sp)

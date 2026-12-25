@@ -131,7 +131,7 @@ final class SolidPack: @unchecked Sendable {
     static let shader = """
     #include <metal_stdlib>
     using namespace metal;
-    // rot: 转向的 cos sin；m: 远近的两个数、绕着哪里转、高宽比；k: 镜头、近、远、每个点几个贴图格；l: 最浅最深、硬不硬、是不是最后面；r: 在照片里哪一块；v: 亮一点、时间、有没有视频、灰尘；t: 第几格、挪多少、一共几格、是不是远近
+    // rot: 转向的 cos sin；m: 远近的两个数、绕着哪里转、高宽比；k: 镜头、近、远、每个点几个贴图格；l: 最浅最深、硬不硬、是不是最后面；r: 在照片里哪一块；v: 亮一点、时间、有没有视频、放大一点；t: 第几格、挪多少、一共几格、是不是远近
     struct Uni { float4 rot, m, k, l, r, v, t; uint4 g; };
     struct VO { float4 at [[position]]; float2 uv; float2 q; };
     constexpr sampler lin(coord::normalized, filter::linear, address::clamp_to_edge);
@@ -139,7 +139,7 @@ final class SolidPack: @unchecked Sendable {
     static float4 place(float2 q, float d, constant Uni &u, float2 out) {
         float z = 1 / (d * u.m.x + u.m.y); float3 P = float3((q.x - 0.5) * z / u.k.x, (q.y - 0.5) * u.m.w * z / u.k.x, z - u.m.z); P.xy *= out;
         float x1 = P.x * u.rot.x + P.z * u.rot.y, z1 = -P.x * u.rot.y + P.z * u.rot.x, y2 = P.y * u.rot.z - z1 * u.rot.w, z2 = P.y * u.rot.w + z1 * u.rot.z + u.m.z;
-        return float4(2 * u.k.x * x1, -2 * u.k.x / u.m.w * y2, (z2 - u.k.y) * u.k.z / (u.k.z - u.k.y), z2);
+        return float4(2 * u.k.x * x1 * (1 + u.v.w), -2 * u.k.x / u.m.w * y2 * (1 + u.v.w), (z2 - u.k.y) * u.k.z / (u.k.z - u.k.y), z2);
     }
     vertex VO solidV(uint i [[vertex_id]], constant Uni &u [[buffer(0)]], texture2d<float> dep [[texture(0)]], texture2d_array<float> fl [[texture(1)]]) {
         uint n = u.g.x + 1, x = i % n, y = i / n; float2 g = float2(x, y) / float2(u.g.xy), q = mix(u.r.xy, u.r.zw, g); float d = dep.sample(lin, g, level(0)).r;
@@ -231,7 +231,7 @@ extension View {
     func add(_ v: SolidTicks) { views.add(v); start() }
     private func start() {
         guard link == nil else { return }
-        let l = CADisplayLink(target: self, selector: #selector(tick)); l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60); l.add(to: .main, forMode: .common); link = l
+        let l = CADisplayLink(target: self, selector: #selector(tick)); let slow = ProcessInfo.processInfo.isLowPowerModeEnabled; l.preferredFrameRateRange = CAFrameRateRange(minimum: slow ? 20 : 30, maximum: slow ? 30 : 60, preferred: slow ? 30 : 60); l.add(to: .main, forMode: .common); link = l
         if motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive { motion.deviceMotionUpdateInterval = 1 / 50; motion.startDeviceMotionUpdates() }
     }
     private func stop() { link?.invalidate(); link = nil; last = 0; motion.stopDeviceMotionUpdates(); tilt = .zero }
@@ -294,7 +294,8 @@ final class SolidBox: UIView, SolidTicks {
         e.setRenderPipelineState(g.pipe); e.setDepthStencilState(g.depth); e.setVertexTexture(p.field ?? g.still, index: 1); e.setFragmentTexture(shot ?? g.none, index: 2); e.setFragmentTexture(p.field ?? g.still, index: 4)
         // 开场、练完、破纪录：整个画面都在动，一格一格都有自己的远近
         if on, let f = p.flow, f.depth, let shot, let q = g.grid(76, 136), let l = p.layers.first {
-            let yb = ya * 0.6; u.rot = SIMD4(cos(yb), sin(yb), cos(pa), sin(pa)); u.k = SIMD4(p.f, 0.25, 60, 1); u.l = SIMD4(0, 1, 0, 1); u.r = SIMD4(0, 0, 1, 1); u.v = SIMD4(0, Float(t), 1, 0); u.g = SIMD4(76, 136, 0, 0)
+            let yb = ya * 0.42; u.rot = SIMD4(cos(yb), sin(yb), cos(pa), sin(pa)); u.k = SIMD4(p.f, 0.25, 60, 1); u.l = SIMD4(0, 1, 0, 1); u.r = SIMD4(0, 0, 1, 1); u.v = SIMD4(0, Float(t), 1, Float(min(1, abs(x))) * 0.1); u.g = SIMD4(76, 136, 0, 0)      // 转的时候放大一点，边上才不会露出来
+
             e.setVertexBytes(&u, length: MemoryLayout<SolidGPU.Uni>.stride, index: 0); e.setFragmentBytes(&u, length: MemoryLayout<SolidGPU.Uni>.stride, index: 0); e.setVertexTexture(l.depth, index: 0); e.setFragmentTexture(shot, index: 0); e.setFragmentTexture(g.none, index: 1); e.setFragmentTexture(g.none, index: 3)
             e.drawIndexedPrimitives(type: .triangle, indexCount: q.1, indexType: .uint32, indexBuffer: q.0, indexBufferOffset: 0)
             e.endEncoding(); cb.present(d); cb.commit(); show(); return

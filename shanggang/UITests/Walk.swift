@@ -208,4 +208,14 @@ final class Walk: XCTestCase {
         page("drift"); XCTAssertTrue(app.buttons["存进计划"].waitForExistence(timeout: 10)); snap("q7-存进计划"); app.buttons["存进计划"].tap(); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '存好了'")).firstMatch.waitForExistence(timeout: 6))
         page("goalset"); tap("就这个"); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '目标 '")).firstMatch.waitForExistence(timeout: 8)); snap("q8-目标"); page("memos"); see("座椅调到第 4 格，握宽一点"); snap("q9-备注")
     }
+    // 照片能拖着转，拖完页面还在原地，该点的照样点得动
+    func testR_Turn() {
+        func page(_ p: String) { app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", p]; app.launch() }
+        func drag(_ y: CGFloat, _ a: CGFloat, _ b: CGFloat) { let w = app.windows.firstMatch; w.coordinate(withNormalizedOffset: CGVector(dx: a, dy: y)).press(forDuration: 0.03, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: b, dy: y)), withVelocity: .fast, thenHoldForDuration: 0) }
+        page("today"); XCTAssertTrue(app.buttons["开始训练"].waitForExistence(timeout: 20)); drag(0.35, 0.8, 0.2); snap("r1-首页往左拖"); XCTAssertTrue(app.buttons["开始训练"].exists); drag(0.35, 0.2, 0.8); snap("r2-首页往右拖")
+        app.buttons["开始训练"].tap(); see("第 1 个动作")
+        page("plan"); sleep(3); drag(0.3, 0.75, 0.3); snap("r3-计划"); app.swipeUp(velocity: .slow); sleep(1); snap("r4-计划往下翻")
+        page("records"); sleep(3); drag(0.3, 0.75, 0.3); snap("r5-记录"); page("recovery"); sleep(3); drag(0.45, 0.75, 0.3); snap("r6-肌肉人")
+        page("sleep"); sleep(3); drag(0.3, 0.75, 0.3); snap("r7-月亮")
+    }
 }

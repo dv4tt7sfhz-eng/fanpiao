@@ -3,7 +3,7 @@ import io,json,struct
 from solid import *
 def jpg(a,q): b=io.BytesIO();Image.fromarray(a).save(b,'JPEG',quality=q,optimize=True,subsampling=0 if a.ndim==3 and q>88 else 2);return b.getvalue()
 def png(a): b=io.BytesIO();Image.fromarray(a).save(b,'PNG',optimize=True);return b.getvalue()
-def pack(q,lim=(-18,18),zn=2.2,R=3.2,f=1.45,dust=False,dk=4,qc=86):
+def pack(q,lim=(-18,18),zn=2.2,R=3.2,f=1.45,dust=False,dk=4,qc=86,refl=False):
     h,w=q['im'].shape[:2];Z=Zf(zn,R);F=f*max(w,h*.62);px,py=q['pad'];bl=[];off=0;js=dict(w=w,h=h,a=1/zn-1/(zn*R),b=1/(zn*R),f=F/w,p=pivot(q,Z),lim=list(lim),dust=dust,layers=[])
     def put(b):
         nonlocal off;bl.append(b);o=[off,len(b)];off+=len(b);return o
@@ -14,12 +14,12 @@ def pack(q,lim=(-18,18),zn=2.2,R=3.2,f=1.45,dust=False,dk=4,qc=86):
         s=col.shape[0]/h;ys,xs=np.where(a>.04)
         if len(ys)<50: continue
         # 碰到照片边的东西（杠铃、架子）往外接一段，转的时候才不会露出断口
-        e=[px if (a[:,:3]>.5).any() else 0,px if (a[:,-3:]>.5).any() else 0,py if (a[:3]>.5).any() else 0,py if (a[-3:]>.5).any() else 0];bd=lambda z,k=1:cv2.copyMakeBorder(z,int(e[2]*k),int(e[3]*k),int(e[0]*k),int(e[1]*k),cv2.BORDER_REPLICATE);W0,H0=w,h
+        e=[px if (a[:,:3]>.5).any() else 0,px if (a[:,-3:]>.5).any() else 0,py if (a[:3]>.5).any() else 0,py if (a[-3:]>.5).any() else 0];bd=lambda z,k=1:cv2.copyMakeBorder(z,int(e[2]*k),int(e[3]*k),int(e[0]*k),int(e[1]*k),cv2.BORDER_REFLECT_101 if refl else cv2.BORDER_REPLICATE);W0,H0=w,h
         if any(e): col,d,a=bd(col,s),bd(d.astype('f4')),bd(a.astype('f4'));ys,xs=np.where(a>.04)
         hh,ww=a.shape
         m=max(6,h//90);x0,x1,y0,y1=max(0,xs.min()-m),min(ww,xs.max()+m),max(0,ys.min()-m),min(hh,ys.max()+m);sl=lambda z,k=1:z[int(y0*k):int(y1*k),int(x0*k):int(x1*k)]
         cc=sl(col,s).astype('f4');aa=sl(a);M=cv2.resize(cv2.dilate((aa>.02).astype('f4'),el(h/260)),(cc.shape[1],cc.shape[0]));far=G(cc*M[...,None],h/60)/np.maximum(G(M,h/60),1e-2)[...,None];cc=np.where(M[...,None]>.5,cc,np.clip(far,0,255)).astype('u1')
-        c,lo,hi,g=dep(sl(d),dk);js['layers'].append(dict(c=put(jpg(cc,qc)),a=put(jpg((np.clip(aa,0,1)*255).round().astype('u1'),88)),d=c,lo=lo,hi=hi,g=list(g),r=[(x0-e[0])/w,(y0-e[2])/h,(x1-e[0])/w,(y1-e[2])/h],hard=1 if j>=1 or q.get('hard') else 0))
+        c,lo,hi,g=dep(sl(d),dk);js['layers'].append(dict(c=put(jpg(cc,qc)),a=put(jpg((np.clip(aa,0,1)*255).round().astype('u1'),88)),d=c,lo=lo,hi=hi,g=list(g),r=[(x0-e[0])/w,(y0-e[2])/h,(x1-e[0])/w,(y1-e[2])/h],hard=1 if q['rigid'][j] else 0))
     t=json.dumps(js,separators=(',',':')).encode();return b'S3D1'+struct.pack('<I',len(t))+t+b''.join(bl)
 def unpack(b):
     n=struct.unpack('<I',b[4:8])[0];js=json.loads(b[8:8+n]);o=8+n;g=lambda r:np.asarray(Image.open(io.BytesIO(b[o+r[0]:o+r[0]+r[1]])));return js,[(g(l['c']),g(l['d']).astype('f4')/255*(l['hi']-l['lo'])+l['lo'],g(l['a']).astype('f4')/255 if 'a' in l else None,l) for l in js['layers']]

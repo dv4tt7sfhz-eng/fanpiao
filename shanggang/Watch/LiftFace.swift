@@ -60,8 +60,8 @@ struct WaitFace: View {
     var body: some View {
         let auto = hand.auto(l), heat = l.heat?.first, kg = heat?.first ?? l.kg, reps = heat.map { Int($0.last ?? 0) } ?? l.reps
         ZStack(alignment: .bottomLeading) {
-            VStack(spacing: 0) { Image("m-" + l.id).resizable().scaledToFit().frame(width: 330 * k).frame(width: 208 * k).clipped(); Spacer(minLength: 0) }
-            LinearGradient(stops: [.init(color: .black.opacity(0.2), location: 0), .init(color: .black.opacity(0.1), location: 0.36), .init(color: .black, location: auto ? 0.84 : 0.74)], startPoint: .top, endPoint: .bottom)
+            VStack(spacing: 0) { ReliefPic(id: l.id).id(l.id).frame(width: 330 * k).frame(width: 208 * k).clipped(); Spacer(minLength: 0) }
+            LinearGradient(stops: [.init(color: .black.opacity(0.2), location: 0), .init(color: .black.opacity(0.1), location: 0.36), .init(color: .black, location: auto ? 0.84 : 0.74)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 0) {
                 if let h = heat { Text("热身，还有 \(l.heat?.count ?? 1) 组").font(.system(size: 14 * k)).foregroundStyle(Look.soft).id(h.count) }
                 Text(l.name).font(Look.hei(29 * k)).lineLimit(1).minimumScaleFactor(0.5)
@@ -165,8 +165,8 @@ struct LooseFace: View {
     var more: () -> Void
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            VStack(spacing: 0) { Image("m-dbcurl").resizable().scaledToFit().frame(width: 330 * k).frame(width: 208 * k).clipped(); Spacer(minLength: 0) }
-            LinearGradient(stops: [.init(color: .black.opacity(0.1), location: 0), .init(color: .black.opacity(0.2), location: 0.36), .init(color: .black, location: 0.74)], startPoint: .top, endPoint: .bottom)
+            VStack(spacing: 0) { ReliefPic(id: "dbcurl").frame(width: 330 * k).frame(width: 208 * k).clipped(); Spacer(minLength: 0) }
+            LinearGradient(stops: [.init(color: .black.opacity(0.1), location: 0), .init(color: .black.opacity(0.2), location: 0.36), .init(color: .black, location: 0.74)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 4 * k) {
                 Text("拿起来就练").font(Look.hei(31 * k)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(hand.reads ? "什么动作、几次，手表来认。认不准会问你" : "先在手机上选个动作").font(.system(size: 14.5 * k)).foregroundStyle(Look.soft).lineLimit(2).fixedSize(horizontal: false, vertical: true)
