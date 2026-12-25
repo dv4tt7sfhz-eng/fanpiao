@@ -126,6 +126,12 @@ void main() {
         });
 
     await shot('home');
+    await shot('news', () async {
+      // ignore: invalid_use_of_protected_member
+      orb.currentState!.setState(() => orb.currentState!.data['notice'] = '看了 3 天。从今天开始，你伸手的时候它会出现。');
+    });
+    // ignore: invalid_use_of_protected_member
+    orb.currentState!.setState(() => orb.currentState!.data.remove('notice'));
     await shot('tab2', () async => orb.currentState!.turnTo(2));
     await shot('tab5', () async => orb.currentState!.turnTo(5));
     orb.currentState!.turnTo(0);

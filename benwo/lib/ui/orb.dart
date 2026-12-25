@@ -961,7 +961,7 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
 
   /// 小提示：平常是「看看演示」，做完一件事告诉你记上了
   Widget _hint(double foot, double up, bool atHome) {
-    final h = 38 * up, t = Bw.of(context), talkNow = said.isNotEmpty, on = atHome && (talkNow || !hintOff);
+    final h = 38 * up, t = Bw.of(context), talkNow = said.isNotEmpty, on = atHome && (talkNow || !hintOff) && _news.isEmpty;
     return Positioned(
       left: 20,
       right: 20,
@@ -1026,32 +1026,45 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
     await (await SharedPreferences.getInstance()).setBool('hintOff', true);
   }
 
-  /// 有话要跟你说的时候：一张卡片盖在下面，看过就收走
+  String get _news {
+    final n = '${data['notice'] ?? ''}';
+    if (n.isNotEmpty) return n;
+    return !moodSeen && lowMood(s.reviews, DateTime.now()) ? '这两周你写下的心情都不太好。找朋友、老师，或者学校的心理中心聊聊，会比一个软件有用。' : '';
+  }
+
+  /// 有话要跟你说的时候：一张卡片盖在下面，看过就收走。横的屏幕矮，摊成一条，不压住下面两块板
   Widget _notice(Size size, double foot, double up) {
-    final n = '${data['notice'] ?? ''}', low = !moodSeen && lowMood(s.reviews, DateTime.now());
-    if (n.isEmpty && !low) return const SizedBox.shrink();
+    final n = '${data['notice'] ?? ''}', text = _news, flat = size.width > size.height && size.width > 620;
+    if (text.isEmpty) return const SizedBox.shrink();
+    final say = Text(text, style: Tx.callout.copyWith(color: Bw.of(context).ink));
+    final got = GlassButton('知道了', expand: false, height: flat ? 36 : 40, onPressed: () async {
+      if (n.isEmpty) return setState(() => moodSeen = true);
+      await Guard.roadsDo({'op': 'seen'});
+      await refresh();
+    });
     return Positioned(
       left: 0,
       right: 0,
-      bottom: foot + 64 * up + 10,
+      bottom: foot + 64 * up + (flat ? 6 : 10),
       child: Center(
-        child: SizedBox(
-          width: math.min(size.width - 36, 520),
-          child: Glass(
-            padding: const EdgeInsets.fromLTRB(20, 16, 14, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(n.isNotEmpty ? n : '这两周你写下的心情都不太好。找朋友、老师，或者学校的心理中心聊聊，会比一个软件有用。', style: Tx.callout.copyWith(color: Bw.of(context).ink)),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: GlassButton('知道了', expand: false, height: 40, onPressed: () async {
-                  if (n.isEmpty) return setState(() => moodSeen = true);
-                  await Guard.roadsDo({'op': 'seen'});
-                  await refresh();
-                }),
-              ),
-            ]),
-          ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: math.min(size.width - 36, flat ? 760 : 520)),
+          child: flat
+              ? Metal(
+                  stuff: Stuff.dark,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 5, 4),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: say), const SizedBox(width: 14), got]),
+                  ),
+                )
+              : Glass(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 14, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    say,
+                    const SizedBox(height: 10),
+                    Align(alignment: Alignment.centerRight, child: got),
+                  ]),
+                ),
         ),
       ),
     );
