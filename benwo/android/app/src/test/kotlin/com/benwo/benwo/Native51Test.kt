@@ -138,4 +138,32 @@ class Native51Test {
         assertEquals("", RoadStore.op(ctx, JSONObject().put("op", "stepTaken").put("t", 5_000L)))
         assertTrue(RoadStore.view(ctx).isNull("firstStep"))
     }
+
+    @Test
+    fun adultMinutesNeverLeaveThePhone() {
+        val server = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        var sent = ""
+        val t = Thread {
+            server.accept().use { c ->
+                val input = c.getInputStream()
+                var head = ""
+                while (!head.endsWith("\r\n\r\n")) head += input.read().toChar()
+                val n = Regex("(?i)content-length: (\\d+)").find(head)!!.groupValues[1].toInt()
+                val body = ByteArray(n)
+                var got = 0
+                while (got < n) got += input.read(body, got, n - got)
+                sent = String(body, Charsets.UTF_8)
+                val reply = JSONObject().put("choices", JSONArray().put(JSONObject().put("message", JSONObject().put("content", "{}")))).toString().toByteArray()
+                c.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${reply.size}\r\nConnection: close\r\n\r\n".toByteArray() + reply)
+            }
+        }.apply { start() }
+        st.setConfig(JSONObject().put("llm", JSONObject().put("baseUrl", "http://127.0.0.1:${server.localPort}").put("apiKey", "k").put("model", "m")).toString())
+        st.addUsage("com.android.chrome", "adult", 600)
+        st.addUsage("com.youdao.dict", "study", 600)
+        Analyzer.run(ctx)
+        t.join(5000)
+        server.close()
+        assertTrue(sent, sent.contains("学习"))
+        assertFalse(sent, sent.contains("成人"))
+    }
 }
