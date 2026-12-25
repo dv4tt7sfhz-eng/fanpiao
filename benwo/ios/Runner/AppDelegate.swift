@@ -215,6 +215,7 @@ struct BenwoPicker: View {
           }
         }
     }
+    .navigationViewStyle(.stack) // 平板上不写这句会变成左右两栏，右边空着
     .onDisappear { onClose() }
   }
 }
