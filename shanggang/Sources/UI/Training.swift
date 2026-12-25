@@ -260,7 +260,7 @@ struct TrainingPage: View {
             ForEach(0..<n, id: \.self) { i in
                 let d = i < l.done.count, p = d ? SetPlan(kg: l.done[i].kg, reps: l.done[i].reps) : l.plan(i), was = old.isEmpty ? nil : old[min(i, old.count - 1)]
                 if i == l.done.count, let x = counting(l) { LiveCard(x: x, nth: i + 1, goal: p.reps).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity) }
-                else if i == sel { editor(i, p, d, e).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity) }
+                else if i == sel { editor(i, p, d, e, l).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity) }
                 else {
                     if i > 0, i - 1 != sel { Hair() }
                     SwipeRow(hint: i == (sel == 0 ? 1 : 0), copy: { withAnimation(.snappy) { pick = nil; store.againSet(i) } }, cut: n > 1 ? { wipe("删掉了第 \(i + 1) 组") { store.removeSet(i) } } : nil) {
@@ -273,7 +273,7 @@ struct TrainingPage: View {
                             if let was {
                                 let v = d ? Engine.versus(l.done[i], was) : nil
                                 if let v { Image(systemName: v > 0 ? "arrow.up" : v < 0 ? "arrow.down" : "equal").font(.system(size: 12, weight: .black)).foregroundStyle(v > 0 ? Color.chalk : Color.mute).padding(.trailing, 6).accessibilityHidden(true) }
-                                Text("上次 " + (was.kg > 0 && (abs(was.kg - p.kg) > 0.01 || v == 0 || !d) ? Engine.num(was.kg) : "\(was.reps) \(e.seconds ? "秒" : "次")")).font(.system(size: 14)).foregroundStyle(Color.mute)
+                                Text("上次 " + (was.kg > 0 && (abs(was.kg - p.kg) > 0.01 || v == 0 || !d) ? Engine.num(was.kg) : "\(was.reps) \(e.seconds ? "秒" : "次")")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.6)
                             }
                             ZStack { Circle().fill(d ? Color.chalk : .clear).overlay { Circle().strokeBorder(Color.chalk.opacity(d ? 1 : 0.34), lineWidth: 1.6) }; if d { Image(systemName: "checkmark").font(.system(size: 12, weight: .black)).foregroundStyle(Color.ink) } }.frame(width: 26, height: 26).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 6 }.padding(.leading, 14)
                         }.foregroundStyle(d ? Color.chalk : Color.soft.opacity(0.75)).frame(height: 46).contentShape(Rectangle())
@@ -284,7 +284,7 @@ struct TrainingPage: View {
                 }
             }
             if let p = store.active?.drop { DropCard(p: p, e: e).padding(.horizontal, -8).padding(.vertical, 6).transition(.opacity) }
-            if let h = store.harder(l) { Button { withAnimation(.snappy) { store.swap(store.active!.index, h.id) } } label: { Label("上次很轻松，换更难的\(h.name)", systemImage: "arrow.up.forward").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 46).background(Color.white.opacity(0.1), in: Capsule()) }.buttonStyle(Press()).padding(.top, 8) }
+            if let h = store.harder(l) { Button { if let k = store.active?.index { withAnimation(.snappy) { store.swap(k, h.id) } } } label: { Label("上次很轻松，换更难的\(h.name)", systemImage: "arrow.up.forward").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 46).background(Color.white.opacity(0.1), in: Capsule()) }.buttonStyle(Press()).padding(.top, 8) }
             if !l.full, store.active?.drop == nil { Button { sheet = .swap } label: { Label("器械被占了，换一个", systemImage: "arrow.triangle.2.circlepath").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press()) }
             if l.full, pick == nil, store.active?.drop == nil { Button { store.edit { $0.session.items[$0.index].sets = $0.session.items[$0.index].done.count + 1 } } label: { Label("再加一组", systemImage: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press()) }
         }
@@ -312,8 +312,8 @@ struct TrainingPage: View {
     }
     private func unit(_ v: String, _ u: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 4) { Text(v).font(.num(26)).monospacedDigit(); Text(u).font(.system(size: 13)).foregroundStyle(Color.mute) }.fixedSize() }
     // 展开的那一组
-    private func editor(_ i: Int, _ p: SetPlan, _ d: Bool, _ e: Exercise) -> some View {
-        let r = e.seconds ? 5 : 1, body = e.gear == .body, two = e.perSide && !e.seconds, now = store.active!.session.items[store.active!.index], s = d && now.done.indices.contains(i) ? now.done[i].sides ?? [p.reps, p.reps] : [p.reps, store.active?.right ?? p.reps]
+    private func editor(_ i: Int, _ p: SetPlan, _ d: Bool, _ e: Exercise, _ now: ExLog) -> some View {   // now 要传进来：收工的那一下 store.active 已经空了，这里还会再算一遍
+        let r = e.seconds ? 5 : 1, body = e.gear == .body, two = e.perSide && !e.seconds, s = d && now.done.indices.contains(i) ? now.done[i].sides ?? [p.reps, p.reps] : [p.reps, store.active?.right ?? p.reps]
         return VStack(alignment: .leading, spacing: 8) {
             HStack { Text(pick == nil ? "第 \(i + 1) 组" : d ? "改第 \(i + 1) 组，做完的" : "改第 \(i + 1) 组").font(.system(size: 15, weight: .bold)); Spacer(minLength: 8); Text(tip(p.kg, e)).font(.system(size: 14)).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8) }
             HStack(spacing: 12) {
