@@ -39,7 +39,7 @@ struct FilmPage: View {
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).preferredColorScheme(.dark).statusBarHidden()
         .task(id: "\(touched)\(stage.playing)\(listing)") {
             guard stage.playing, !listing, !UIAccessibility.isVoiceOverRunning, !arg("filmtools") else { return }
-            try? await Task.sleep(for: .seconds(3)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.5)) { tools = false } }
+            try? await Task.sleep(for: .seconds(3.6)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.5)) { tools = false } }
         }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true

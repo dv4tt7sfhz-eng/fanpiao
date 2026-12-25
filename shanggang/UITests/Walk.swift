@@ -182,7 +182,7 @@ final class Walk: XCTestCase {
     }
     // 2.0：教程片子：停、换段、拖到后面、快慢、念给我听、一步一步的老教程、按钮自己藏起来
     func testS_Film() {
-        app.launchArguments = ["-sgDemo", "-sgPage", "move", "-sgMove", "dbbench"]; app.launch(); see("哑铃卧推"); sleep(2); snap("s0-动作页"); tap("教程"); see("教程片子"); sleep(1); snap("s1-开头")
+        app.launchArguments = ["-sgDemo", "-sgPage", "move", "-sgMove", "dbbench", "filmtools"]; app.launch(); see("哑铃卧推"); sleep(2); snap("s0-动作页"); tap("教程"); see("教程片子"); sleep(1); snap("s1-开头")
         func say(_ t: String) { let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 10), t) }
         app.tap(); tap("停一下"); XCTAssertTrue(app.buttons["接着放"].waitForExistence(timeout: 6)); say("双脚踩实"); tap("有哪些段"); see("哑铃卧推教程"); see("念给我听"); sleep(1); snap("s2-有哪些段")
         app.buttons.matching(NSPredicate(format: "label CONTAINS '连起来做一次'")).firstMatch.tap(); sleep(2); say("连起来做一次"); snap("s3-完整做一次"); app.tap(); tap("停一下"); tap("快慢，现在 正常"); XCTAssertTrue(app.buttons["快慢，现在 快一点"].waitForExistence(timeout: 4)); tap("放完再来，开着"); XCTAssertTrue(app.buttons["放完再来，关着"].waitForExistence(timeout: 4))

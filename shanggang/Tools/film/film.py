@@ -108,7 +108,6 @@ def build(k):
     if k in FV_: b=(1,)+FV_[k]
     if not still and not L: # 会动的肉：取中间的位置看
         c_=np.concatenate([a_ for _,a_,_ in cand]);ctr=(c_.max(0)+c_.min(0))/2;rad=np.linalg.norm(c_-ctr,axis=1).max();df=float(np.clip(rad*4.0+.55,1.4,3.2))
-    if __import__("os").environ.get("DBG"): print(k,g0,sgn,mu,h.sum(),ctr,rad,df,b)
     yf,pf=b[1],b[2];yf=cy+((yf-cy+180)%360-180);DF=5.2
     osc=[[0,q1],[.5,q1],[1.9,q2],[3.2,q1],[4.9,q0]] if not L else [[0,tf]]
     add(ch='找发力',title=x[12],sub=x[13],dur=DF,cut=1,x=osc,cam=[[0,*V(ctr,df*1.08,yf-sgn*7,pf)],[DF,*V(ctr,df*.95,yf+sgn*7,pf)]],foc=[[0,mu[0],mu[1],min(.42,rad*.95+.08),1]],heat=[[0,.55],[1.0,1.],[2.2,.75],[3.3,1.],[DF,.85]],marks=[dict(u=[.6,3.6],mk=[],tag=[fr if vis(k,i,ctr,df,yf,pf,apos(W,T,fr)[None],None)>.2 else (mu[1] if mu[0]!=mu[1] else fr),lesson.ZH[g0]],t=tf)])
