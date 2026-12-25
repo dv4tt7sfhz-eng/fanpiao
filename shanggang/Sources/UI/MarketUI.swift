@@ -81,7 +81,7 @@ struct MarketView: View {
                     grid(hit)
                 }
             }.padding(.horizontal, 18).padding(.bottom, 24)
-          }
+          }.contentShape(Rectangle()).turns()
         }.scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately).background(Color.ink.ignoresSafeArea())
     }
     private func grid(_ cs: [Card]) -> some View {

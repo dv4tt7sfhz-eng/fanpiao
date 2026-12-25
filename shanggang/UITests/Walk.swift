@@ -215,7 +215,7 @@ final class Walk: XCTestCase {
         page("today"); XCTAssertTrue(app.buttons["开始训练"].waitForExistence(timeout: 20)); drag(0.35, 0.8, 0.2); snap("r1-首页往左拖"); XCTAssertTrue(app.buttons["开始训练"].exists); drag(0.35, 0.2, 0.8); snap("r2-首页往右拖")
         app.buttons["开始训练"].tap(); see("第 1 个动作")
         page("plan"); sleep(3); drag(0.3, 0.75, 0.3); snap("r3-计划"); app.swipeUp(velocity: .slow); sleep(1); snap("r4-计划往下翻")
-        page("records"); sleep(3); drag(0.3, 0.75, 0.3); snap("r5-记录"); page("recovery"); sleep(3); drag(0.45, 0.75, 0.3); snap("r6-肌肉人")
+        page("records"); sleep(3); drag(0.3, 0.75, 0.3); snap("r5-记录"); see("今天感觉"); XCTAssertTrue(app.buttons["四周"].firstMatch.isHittable, "拖一下就点进体重了"); page("recovery"); sleep(3); drag(0.45, 0.75, 0.3); snap("r6-肌肉人")
         page("sleep"); sleep(3); drag(0.3, 0.75, 0.3); snap("r7-月亮")
         // 在卡片上拖：转一下，不能点进去；点一下才进去
         page("plan"); let k = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '胸肩三头'")).firstMatch; XCTAssertTrue(k.waitForExistence(timeout: 12)); if k.frame.midY > app.frame.height * 0.8 { app.swipeUp(velocity: .slow); sleep(1) }

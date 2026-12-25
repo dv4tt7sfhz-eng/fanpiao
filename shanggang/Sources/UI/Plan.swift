@@ -112,7 +112,7 @@ struct WeekView: View {
                         mine.padding(.top, off == 0 ? 11 : 6)
                         HStack(spacing: 9) { pill(store.flow == nil ? "AI 重排" : "重新排", store.flow == nil ? "sparkles" : "arrow.triangle.2.circlepath") { nav.path.append(store.flow == nil ? .aiPlan : .grow) }; pill("恢复", "figure.arms.open") { nav.path.append(.recovery) }; pill("动作库", "books.vertical") { nav.path.append(.library) } }.padding(.top, 14)
                     }.padding(.horizontal, 18).padding(.bottom, 22)
-                }
+                }.contentShape(Rectangle()).turns()
             }.scrollIndicators(.hidden).topFade(56).ignoresSafeArea(edges: .top)
         }
         .onReceive(NotificationCenter.default.publisher(for: .editWeek)) { _ in off = 0; withAnimation(.snappy) { editing = true } }
@@ -277,7 +277,7 @@ struct MonthView: View {
                 HStack(spacing: 14) { ForEach(1...4, id: \.self) { i in HStack(spacing: 6) { RoundedRectangle(cornerRadius: 4).fill(effortColor(i)).frame(width: 13, height: 13); Text(effortNames[i - 1]).font(.system(size: 14)).foregroundStyle(Color.mute) } } }.padding(.top, 14)
                 panel(sel ?? (off == 0 ? store.clock() : f)).padding(.top, 22)
             }.padding(.horizontal, 18).padding(.bottom, 24)
-          }
+          }.contentShape(Rectangle()).turns()
         }.scrollIndicators(.hidden)
     }
     private func summary(_ s: [Session]) -> String {

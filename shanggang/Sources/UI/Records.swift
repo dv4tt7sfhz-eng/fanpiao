@@ -37,7 +37,7 @@ struct RecordsHome: View {
                         memos.padding(.horizontal, 18).padding(.top, 22)
                         Color.clear.frame(height: 84)
                     }
-                }
+                }.contentShape(Rectangle()).turns()
             }.scrollIndicators(.hidden).defaultScrollAnchor(arg("bodymore") ? .bottom : .top).topFade().ignoresSafeArea(edges: .top)
         }
         .overlay(alignment: .bottomTrailing) {
