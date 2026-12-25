@@ -146,6 +146,12 @@ class Guard {
   /// 在三条路上做一个操作。返回空字符串表示成功，否则是给人看的原因
   static Future<String> roadsDo(Map<String, dynamic> op) async => await _call<String>('roadsDo', jsonEncode(op)) ?? '这台手机还不支持。';
 
+  /// 现在该读的那一页
+  static Future<({String title, String text})> page() async {
+    final m = _obj(await roadsDo({'op': 'page'}));
+    return (title: '${m['title'] ?? ''}', text: '${m['text'] ?? ''}');
+  }
+
   /// 选一本自己的书（txt）放进来。返回空字符串表示放好了或者取消了，否则是原因
   static Future<String> pickBook() async => await _call<String>('pickBook') ?? '';
 

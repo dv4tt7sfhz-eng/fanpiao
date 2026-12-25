@@ -99,7 +99,7 @@ class Win {
       };
       log('启动');
     } catch (_) {}
-    roads = RoadStore(_Prefs(prefs), activity: _activity, label: label, onStart: _self, onTry: () {});
+    roads = RoadStore(_Prefs(prefs), activity: _activity, label: label, onStart: _self, onTry: () {}, reads: () => reads);
     Map m(String k) {
       try {
         return jsonDecode(prefs.getString('win.$k') ?? '{}') as Map;

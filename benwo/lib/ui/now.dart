@@ -1,6 +1,4 @@
-// 「现在」页：一张图、一句话、三条路、安心刷、今天放轻、下一件事。
-import 'dart:async';
-import 'dart:math' as math;
+// 「今天」：下一件事、安心刷、今天放轻。首页（一镜到底）在 journey.dart。
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
@@ -12,8 +10,6 @@ import '../core/store.dart';
 import '../guard/guard.dart';
 import 'common.dart';
 import 'lock_pages.dart';
-import 'practice.dart';
-import 'road_page.dart';
 import 'roads.dart';
 
 /// 现在算不算夜里（睡觉时间前两小时到起床）
@@ -45,49 +41,42 @@ String dayWord(DateTime d, DateTime now) {
   return '${d.month}月${d.day}日';
 }
 
-String _clock(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
+String clockText(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
+String _clock(DateTime d) => clockText(d);
 
-class NowPage extends StatefulWidget {
+/// 「今天」：下一件事、安心刷、放轻、试一次、这周怎么样。停在小屋前面的一页
+class TodayPage extends StatefulWidget {
   final AppStore store;
-  const NowPage({super.key, required this.store});
+  const TodayPage({super.key, required this.store});
   @override
-  State<NowPage> createState() => NowPageState();
+  State<TodayPage> createState() => TodayPageState();
 }
 
-class NowPageState extends State<NowPage> {
+class TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   Map<String, dynamic> data = {};
-  bool loaded = false, guardOff = false, sheetOpen = false;
-  Timer? clock;
-  final scroll = ScrollController();
-  late final deck = PageController(viewportFraction: 0.84);
-  int at = 0;
+  bool sheetOpen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     refresh();
-    clock = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) setState(() {});
-    });
   }
 
   @override
   void dispose() {
-    clock?.cancel();
-    scroll.dispose();
-    deck.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) refresh();
   }
 
   Future<void> refresh() async {
     final d = await Guard.roads();
-    final st = Guard.android ? await Guard.status() : <String, dynamic>{};
-    if (!mounted) return;
-    setState(() {
-      data = d;
-      loaded = true;
-      guardOff = Guard.android && st.isNotEmpty && st['accessibility'] != true;
-    });
+    if (mounted) setState(() => data = d);
   }
 
   Future<String> _do(Map<String, dynamic> op) async {
@@ -99,175 +88,24 @@ class NowPageState extends State<NowPage> {
 
   void _push(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p)).then((_) => refresh());
 
-  /// 三条路的卡片。原生还没给数据时用自带的
-  List<Widget> _cards(List<Map> roads, {required bool wide}) {
-    if (roads.isEmpty) return loaded ? [for (var i = 0; i < roadIds.length; i++) _fallback(roadIds[i], wide || at == i)] : const [];
-    return [for (var i = 0; i < roads.length; i++) _road(roads[i], wide || at == i)];
-  }
-
-  /// 该走哪条路：夜里先放「累」，有事先放「躲事」
-  void _lead(List<Map> roads, String line) {
-    if (led || roads.isEmpty) return;
-    led = true;
-    final want = isNight(widget.store.profile, DateTime.now()) ? 'tired' : (line.startsWith('有事') ? 'avoid' : '');
-    final i = roads.indexWhere((r) => r['id'] == want);
-    if (i > 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && deck.hasClients) deck.jumpToPage(i);
-      });
-    }
-  }
-
-  bool led = false;
-
-  Widget _time(DateTime now, String line, double size) {
-    final t = Bw.of(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(_clock(now), style: Tx.number(size, color: t.ink, weight: FontWeight.w200).copyWith(shadows: kOnScene))),
-      const SizedBox(height: 10),
-      Text(line, style: Tx.body.copyWith(color: t.ink, fontSize: 17, shadows: kOnScene)),
-    ]);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final t = Bw.of(context);
-    final s = widget.store;
-    final now = DateTime.now();
-    final line = '${data['line'] ?? ''}';
+    final t = Bw.of(context), now = DateTime.now();
     final roads = asMaps(data['roads']);
-    final notice = '${data['notice'] ?? ''}';
-    final pad = MediaQuery.paddingOf(context), size = MediaQuery.sizeOf(context);
-    final wide = size.width >= R.wide;
-    _lead(roads, line);
-    Widget inset(Widget w) => Padding(padding: const EdgeInsets.fromLTRB(R.page, 0, R.page, R.gap), child: w);
-    final cards = _cards(roads, wide: wide);
-    final alert = guardOff
-        ? Glass(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('守护没有打开，它不会出现。', style: Tx.headline.copyWith(color: t.ink)),
-              const SizedBox(height: 12),
-              PrimaryButton('去打开', height: 46, onPressed: () => Guard.open('accessibility')),
-            ]),
-          )
-        : null;
-    final rest = <Widget>[
-      if (notice.isNotEmpty)
-        Glass(
-          tint: kAccent,
-          padding: const EdgeInsets.fromLTRB(18, 16, 10, 6),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(notice, style: Tx.callout.copyWith(color: t.ink)),
-            Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _do({'op': 'seen'}), child: const Text('知道了'))),
-          ]),
-        ),
-      if (lowMood(s.reviews, now))
-        Glass(child: Text('这两周你写下的心情都不太好。找朋友、老师，或者学校的心理中心聊聊，会比一个软件有用。', style: Tx.callout.copyWith(color: t.ink))),
-      if (Guard.ios && data['share'] is Map) _share(data['share'] as Map),
-      ?_nextCard((w) => w),
-      if (roads.isNotEmpty && !guardOff && roads.every((r) => asInt(r['stage']) == 0)) _card([_try()]),
-      if (roads.isNotEmpty) _card([_calm(now), _soft()]),
-      if (roads.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(_week(), style: Tx.callout.copyWith(color: t.ink2))),
-    ];
-
-    // 画面铺满整屏不动，内容在上面滚；滚下去时画面慢慢沉进黑里
-    final scene = AnimatedBuilder(
-      animation: scroll,
-      builder: (_, child) {
-        final o = scroll.hasClients && scroll.positions.length == 1 ? scroll.offset : 0.0;
-        final k = (o / (size.height * 0.55)).clamp(0.0, 1.0);
-        return Stack(fit: StackFit.expand, children: [
-          Transform.translate(offset: Offset(0, -math.max(0, o) * 0.18), child: child),
-          if (k > 0) IgnorePointer(child: ColoredBox(color: t.canvas.withValues(alpha: k * 0.86))),
-        ]);
-      },
-      child: SceneView('now', hour: SceneClock.fixed == null ? null : now),
+    Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: R.gap), child: w);
+    return ScenePage(
+      scene: 'now',
+      title: '今天',
+      line: '${data['line'] ?? ''}',
+      onRefresh: refresh,
+      children: [
+        ?_nextCard(gap),
+        if (Guard.ios && data['share'] is Map) gap(_share(data['share'] as Map)),
+        if (roads.isNotEmpty && roads.every((r) => asInt(r['stage']) == 0)) gap(_card([_try()])),
+        if (roads.isNotEmpty) gap(_card([_calm(now), _soft()])),
+        if (roads.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(_week(), style: Tx.callout.copyWith(color: t.ink2))),
+      ],
     );
-
-    if (wide) {
-      return Stack(fit: StackFit.expand, children: [
-        scene,
-        ListView(
-          controller: scroll,
-          padding: EdgeInsets.fromLTRB(128, 0, 56, 56 + pad.bottom),
-          children: [
-            SizedBox(
-              height: math.max(size.height - 28, 560),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(height: size.height * 0.12),
-                _time(now, line, (size.height * 0.17).clamp(84.0, 150.0)),
-                const Spacer(),
-                if (alert != null) Padding(padding: const EdgeInsets.only(bottom: 18), child: SizedBox(width: 420, child: alert)),
-                SizedBox(
-                  height: (size.height * 0.31).clamp(196.0, 280.0),
-                  child: Row(spacing: 18, children: [for (final c in cards) Expanded(child: c)]),
-                ),
-                const SizedBox(height: 26),
-              ]),
-            ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 980),
-                child: LayoutBuilder(builder: (_, box) {
-                  final two = box.maxWidth > 700;
-                  return Wrap(spacing: 16, runSpacing: 16, children: [for (final w in rest) SizedBox(width: two && w is Glass ? (box.maxWidth - 16) / 2 : box.maxWidth, child: w)]);
-                }),
-              ),
-            ),
-          ],
-        ),
-      ]);
-    }
-
-    return Stack(fit: StackFit.expand, children: [
-      scene,
-      RefreshIndicator(
-        onRefresh: refresh,
-        color: kAccent,
-        edgeOffset: pad.top,
-        child: ListView(
-          controller: scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.only(bottom: pad.bottom + 24),
-          children: [
-            // 时间在天上，小屋露在中间，路在脚下
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: math.max(size.height * 0.60, 330)),
-              child: Padding(padding: EdgeInsets.fromLTRB(R.page + 6, pad.top + size.height * 0.055, R.page + 4, 20), child: _time(now, line, 96)),
-            ),
-            if (alert != null) inset(alert),
-            if (cards.isNotEmpty) ...[
-              SizedBox(
-                height: 212 * MediaQuery.textScalerOf(context).scale(16) / 16,
-                child: PageView(
-                  controller: deck,
-                  clipBehavior: Clip.none,
-                  onPageChanged: (i) => setState(() => at = i),
-                  children: [for (final c in cards) Padding(padding: const EdgeInsets.symmetric(horizontal: 7), child: c)],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 14, bottom: 22),
-                child: ExcludeSemantics(
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    for (var i = 0; i < cards.length; i++)
-                      AnimatedContainer(
-                        duration: M.normal,
-                        curve: M.curve,
-                        width: i == at ? 20 : 6,
-                        height: 6,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        decoration: ShapeDecoration(shape: const StadiumBorder(), color: i == at ? Colors.white : const Color(0x59FFFFFF)),
-                      ),
-                  ]),
-                ),
-              ),
-            ],
-            for (final w in rest) inset(w),
-          ],
-        ),
-      ),
-    ]);
   }
 
   /// iPhone：共享屏幕。开着时显示看到了什么，没开时一个「打开」
@@ -317,39 +155,20 @@ class NowPageState extends State<NowPage> {
     );
   }
 
-  Widget _road(Map r, bool live) {
-    final id = '${r['id']}';
-    final last = [for (final x in (r['last'] is List ? r['last'] as List : const [])) '$x'];
-    final observe = asInt(r['stage']) == 0 && r['paused'] != true;
-    return RoadCard(
-      id: id,
-      stage: '${r['stageName'] ?? ''}',
-      todo: '${r['do'] ?? ''}',
-      last: observe ? const [] : last,
-      note: r['swap'] == true ? '这个好像不合适，换一个？' : (observe ? '只看不拦' : ''),
-      live: live,
-      onStart: () => _do({'op': 'start', 'road': id}),
-      onTap: () => _push(RoadPage(store: widget.store, road: id)),
-    );
-  }
-
-  Widget _fallback(String id, bool live) {
-    final s = widget.store;
-    final page = switch (id) {
-      'tired' => PracticePage(store: s, mode: 'blank'),
-      'bored' => PracticePage(store: s, mode: 'read'),
-      _ => FocusPage(store: s),
-    };
-    final todo = switch (id) { 'tired' => '什么都不做，待 1 分钟', 'bored' => '读一会儿书', _ => '只做开头那一点' };
-    return RoadCard(id: id, todo: todo, live: live, onStart: () => _push(page));
-  }
-
   Widget _row(String title, String sub, {Widget? trailing, VoidCallback? onTap}) =>
       GroupRow(title: title, subtitle: sub, onTap: onTap, trailing: trailing);
 
+  Future<void> _plan() async {
+    if (sheetOpen) return;
+    sheetOpen = true;
+    await showCalm(context);
+    sheetOpen = false;
+    await refresh();
+  }
+
   Widget _calm(DateTime now) {
     final c = data['calm'];
-    if (c is! Map) return _row('定一段安心刷', '提前定好的刷，不拦', onTap: openCalm);
+    if (c is! Map) return _row('定一段安心刷', '提前定好的刷，不拦', onTap: _plan);
     final a = DateTime.fromMillisecondsSinceEpoch(asInt(c['start'])), b = DateTime.fromMillisecondsSinceEpoch(asInt(c['end']));
     final when = '${dayWord(a, now)} ${_clock(a)} 到 ${_clock(b)}';
     if (c['on'] == true) return _row('正在安心刷', when);
@@ -408,17 +227,10 @@ class NowPageState extends State<NowPage> {
     return '这周你自己走了 ${asInt(data['selfWeek'])} 次。它出手 ${asInt(data['steps'])} 次$tail。';
   }
 
-  /// 定一段安心刷
-  Future<void> openCalm() async {
-    if (sheetOpen) return;
-    final c = data['calm'];
-    if (c is Map) return;
-    sheetOpen = true;
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => const CalmSheet());
-    sheetOpen = false;
-    await refresh();
-  }
 }
+
+/// 定一段安心刷的小页
+Future<void> showCalm(BuildContext context) => showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => const CalmSheet());
 
 class CalmSheet extends StatefulWidget {
   const CalmSheet({super.key});

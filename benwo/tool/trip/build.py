@@ -1,0 +1,56 @@
+# 拼出每一段镜头的着色器：place_x（停在一处）、trip_a_b（从 a 到 b）。竖屏一套，宽屏一套（名字后面加 _w）
+# 用法：build.py → 写 Flutter 的 shaders/、网页样子的 WebGL2、安卓换路页的 GLES、苹果换路页的 Metal
+import os,sys,re; H=os.path.dirname(os.path.abspath(__file__))+'/'; sys.path.insert(0,H); from places import P,PW,T,AIM,AIMW,CAB,CABW
+rd=lambda n:open(H+n,encoding='utf-8').read(); scene=lambda n:open(H+'../scene/'+n,encoding='utf-8').read()
+common=scene('common.glsl').split('// 铺满')[0]; rain=scene('rain.glsl').split('vec3 render')[0]
+g=lambda x:(lambda s:s if '.' in s or 'e' in s else s+'.0')(f'{float(x):.6g}')
+f=lambda t,n=4:','.join(g(x) for x in list(t)+[0]*(n-len(t)))
+# 每个地方：前景从多近算起、前景最高到哪、主体的远近
+S=dict(now=('0.24',.456,'0.41'),tired=('0.30',0.,'0.10'),bored=('0.17',.231,'0.60'),avoid=('0.26',.222,'0.44'),focus=('0.13',.219,'0.298'),mine=('0.26',.598,'0.52'))
+SW=dict(now=('0.35',.495,'0.545'),tired=('0.30',.82,'0.10'),bored=('0.17',.215,'0.62'),avoid=('0.26',.245,'0.44'),focus=('0.13',.40,'0.235'),mine=('0.30',.615,'0.50'))
+TINT=dict(now='0.34,0.40,0.47',tired='0.30,0.36,0.42',bored='0.55,0.62,0.72',avoid='0.33,0.35,0.38',focus='0.24,0.28,0.32',mine='0.34,0.39,0.46'); PUSH=dict(now=1.1,tired=2.9,bored=.7,avoid=.7,focus=1.0,mine=.6)
+def slot(s,n,w):
+    p=(PW if w else P)[n]; q=(SW if w else S)[n]; t=rd('slot.glsl')+rd(p['kind']+'.glsl')
+    for k in('R0','R1','A','B','C'): t=t.replace('@'+k+')',f(p.get(k,(0,0,1,0) if k[0]=='R' else ()))+')')
+    t=t.replace('@LD',q[2] if n=='focus' else '0.3')
+    d=f"const vec2 F{s}=vec2({f(p['f'],2)}); const vec2 S{s}=vec2({f(p['s'],2)}); const float SD{s}={q[2]}; const float FG{s}={q[0]}; const float FT{s}={g(q[1])}; const vec2 FD{s}=vec2({f(p['fade'],2)}); const vec3 C{s}=vec3({f(p['close'],3)}); const bool CAB{s}={'true' if n=='now' else 'false'}; const bool UP{s}={'true' if n in('now','focus','mine') else 'false'};\n"
+    return d+t.replace('@',s)
+dq=lambda z:f'{(1/z-.045)/.955:.5f}'
+def flat(tr,A):   # 推到很近的时候把主体压平：(A 从哪到哪, A 的远近, B 从哪到哪, B 的远近)
+    v={'LIGHT':((.10,.30),dq(A['bulb'][2]),(.66,.90),dq(A['lamp'][2])),'PAGE':((.10,.30),dq(A['page'][2]),(.66,.90),dq(A['paper'][2]))}.get(tr)
+    if not v: return '#define FLATA 0.0\n#define FQA 0.0\n#define FLATB 0.0\n#define FQB 0.0\n'
+    cut=('*smoothstep(0.60,0.48,u.y)' if A is AIM else '*smoothstep(0.70,0.60,u.y)') if tr=='LIGHT' else ''
+    return f'#define FLATA smoothstep({v[0][0]},{v[0][1]},uP){cut}\n#define FQA {v[1]}\n#define FLATB (1.0-smoothstep({v[2][0]},{v[2][1]},uP))\n#define FQB {v[3]}\n'
+def body(name,steps=28):
+    w=name.endswith('_w'); k=(name[:-2] if w else name).split('_'); Q=PW if w else P; A=AIMW if w else AIM; c=CABW if w else CAB; need={Q[x]['kind'] for x in k[1:]}
+    o=f'const vec3 INK=vec3(0.043,0.047,0.055);\n#define STEPS {steps}\n'+common+rd('core.glsl')+(rain if 'RAIN' in need else '')
+    if k[0]=='place': o+=(f"#define FLATA smoothstep(0.25,0.85,uClose)\n#define FQA {dq(A['lamp'][2])}\n" if k[1]=='focus' else '#define FLATA 0.0\n#define FQA 0.0\n')+slot('A',k[1],w)+rd('shot_place.glsl')
+    else:
+        tr=T[(k[1],k[2])]; o+=flat(tr,A)+slot('A',k[1],w)+slot('B',k[2],w)+f'const vec3 TINTA=vec3({TINT[k[1]]}); const vec3 TINTB=vec3({TINT[k[2]]}); const float PUSHA={PUSH[k[1]]}; const float BACKB={"1.55" if k[2]=="tired" else "0.40"}; const float LIFTA={"0.62" if k[1]!="mine" else "0.50"}; const float LIFTB={"0.42" if k[2]=="mine" else "0.48"};\n'
+        if w: o=o.replace('const float LIFTA=0.62','const float LIFTA=0.72').replace('const float LIFTA=0.50','const float LIFTA=0.62').replace('const float LIFTB=0.42','const float LIFTB=0.60').replace('const float LIFTB=0.48','const float LIFTB=0.62')
+        if tr=='FOG': o+=rd('cloud.glsl')
+        o+=rd({'WIN':'shot_win.glsl','FOG':'shot_fog.glsl','PAGE':'shot_page.glsl','LIGHT':'shot_light.glsl','SKY':'shot_sky.glsl','STAR':'shot_sky.glsl'}[tr])
+    W=A['win']; m={'K':'0.62' if w else '0.93','IA':'1.777778' if w else '0.75','WR':f(W[:4]),'WM':g(W[4]),'WC':f(W[5:],2),
+       'CAB':''.join(f'const float {a}={g(b)}; ' for a,b in zip(('CX','CD','CS','CE','LX','LD','LS','TL','TC','TS','CF'),(*c['r'],*c['l'],*c['top'],c['foot'])))}
+    for a in('page','paper','bulb','lamp'): m[a.upper()]=f(A[a][:2],2); m[a.upper()+'Z']=g(A[a][2])
+    return re.sub(r'%([A-Z]+)%',lambda x:m[x[1]],o)
+NAMES=[n+w for w in('','_w') for n in ['place_'+n for n in P]+['trip_'+a+'_'+b for a,b in T]]
+def parts(name): k=name.replace('_w','').split('_'); return k[1:]
+def used(name): two=name.startswith('trip'); return ['IMGA','AUXA']+(['IMGB','AUXB'] if two else [])+(['CLOUD'] if two and T[tuple(parts(name))]=='FOG' else [])
+tex=lambda b,r:re.sub(r'TEX\(\s*(IMGA|AUXA|IMGB|AUXB|CLOUD)\s*,',r,b)
+strip=lambda b:re.sub(r'[ \t]*//.*','',b)
+def webgl(name,steps=28):
+    u='uniform vec2 uSize,uTilt;uniform float uTime,uP,uClose,uGlow,uExpo;\nuniform sampler2D '+','.join(used(name))+';\n'
+    return '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'+u+'#define TEX(t,u) textureLod(t,u,0.0)\n'+body(name,steps)+'\nuniform float uH;out vec4 o;void main(){vec2 fc=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);o=vec4(render(fc/uSize,fc),1.0);}\n'
+def flutter(name,steps=28):   # 九个数：uSize2 uTilt2 uTime uP uClose uGlow uExpo
+    s='#version 460 core\n#include <flutter/runtime_effect.glsl>\nprecision highp float;\n// 由 tool/trip/build.py 生成\nuniform vec2 uSize;\nuniform vec2 uTilt;\nuniform float uTime;\nuniform float uP;\nuniform float uClose;\nuniform float uGlow;\nuniform float uExpo;\n'
+    s+=''.join(f'uniform sampler2D t{x};\n' for x in used(name))+'out vec4 fragColor;\n'+tex(strip(body(name,steps)),r'texture(t\1,')
+    return s+'\nvoid main(){ vec2 fc=FlutterFragCoord().xy; vec3 c=render(fc/uSize,fc); fragColor=vec4(c+(uTilt.x+uTilt.y+uTime+uP+uClose+uGlow+uExpo)*1.0e-9,1.0); }\n'
+if __name__=='__main__':
+    A=H+'../../'; W=os.environ.get('WEB','')
+    for n in NAMES: open(A+f'shaders/{n}.frag','w',encoding='utf-8').write(flutter(n))
+    open(A+'lib/ui/kit/trip_table.dart','w',encoding='utf-8').write('// 由 tool/trip/build.py 生成\n/// 有哪几段镜头（从哪_到哪）。反过来走就是倒着放\nconst tripShots = {\n'+''.join(f"  '{a}_{b}',\n" for a,b in T)+'};\n\n/// 穿云的那几段，要多一张云\nconst tripClouds = {\n'+''.join(f"  '{a}_{b}',\n" for (a,b),k in T.items() if k=='FOG')+'};\n')
+    if W:
+        os.makedirs(W,exist_ok=True)
+        for n in NAMES: open(f'{W}/{n}.frag','w',encoding='utf-8').write(webgl(n))
+    print(len(NAMES),'段')

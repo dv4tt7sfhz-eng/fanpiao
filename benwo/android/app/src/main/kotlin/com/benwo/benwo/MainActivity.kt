@@ -112,9 +112,14 @@ class MainActivity : FlutterActivity() {
                 // ---------- 三条路 ----------
                 "roads" -> result.success(RoadStore.view(this).toString())
                 "roadsDo" -> {
-                    val r = try { RoadStore.op(this, JSONObject("${call.arguments}")) } catch (e: Exception) { "没做成：${e.message}" }
-                    BenwoWidget.refresh(this)
-                    result.success(r)
+                    val a = try { JSONObject("${call.arguments}") } catch (_: Exception) { JSONObject() }
+                    // 很大的书第一次切页要一会儿，放到后台做
+                    if (a.optString("op") in setOf("page", "turn") && Reader.heavy(this)) bg(result) { RoadStore.op(applicationContext, a) }
+                    else {
+                        val r = try { RoadStore.op(this, a) } catch (e: Exception) { "没做成：${e.message}" }
+                        BenwoWidget.refresh(this)
+                        result.success(r)
+                    }
                 }
                 "pickBook" -> {
                     bookResult?.success("")

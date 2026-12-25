@@ -8,6 +8,7 @@ import 'glass.dart';
 import 'liquid.dart';
 import 'scene.dart';
 import 'tokens.dart';
+import 'trip.dart';
 
 /// 压在画面上的字：加一层很软的暗影，亮的地方也看得清
 const kOnScene = [Shadow(color: Color(0x99060709), blurRadius: 22), Shadow(color: Color(0x59060709), blurRadius: 5)];
@@ -103,6 +104,7 @@ class _ScenePageState extends State<ScenePage> {
     final back = canPop ? RoundGlass(CupertinoIcons.back, tip: '返回', onTap: () => Navigator.of(context).maybePop()) : null;
     final fade = _bright.contains(widget.scene) ? const [0.12, 0.94, 1.0, 1.0] : const [0.30, 0.95, 1.0, 1.0];
     final foot = widget.bottom == null ? 0.0 : 84.0;
+    final behind = TripBehind.of(context); // 后面就是那个地方，不用再画一张
 
     Widget list(EdgeInsets p, Widget? first) {
       final fixed = [?first, for (final c in widget.children) Padding(padding: widget.padding, child: c)];
@@ -122,13 +124,13 @@ class _ScenePageState extends State<ScenePage> {
 
     if (wide) {
       final pane = (size.width * 0.40).clamp(340.0, 640.0);
-      return Scaffold(
-        backgroundColor: t.canvas,
+      final page = Scaffold(
+        backgroundColor: behind ? Colors.transparent : t.canvas,
         body: Row(children: [
           SizedBox(
             width: pane,
             child: Stack(fit: StackFit.expand, children: [
-              SceneView(widget.scene, fit: SceneFit.side, control: widget.control),
+              if (!behind) SceneView(widget.scene, fit: SceneFit.side, control: widget.control),
               Positioned(left: 44, right: 28, bottom: 48 + pad.bottom, child: _title(t, size: 40)),
               if (back != null) Positioned(left: 24, top: 24 + pad.top, child: back),
             ]),
@@ -158,13 +160,39 @@ class _ScenePageState extends State<ScenePage> {
           ),
         ]),
       );
+      if (!behind) return page;
+      return DecoratedBox(
+        decoration: BoxDecoration(gradient: LinearGradient(stops: const [0.10, 0.46, 1], colors: [t.canvas.withValues(alpha: 0.10), t.canvas.withValues(alpha: 0.90), t.canvas.withValues(alpha: 0.94)])),
+        child: page,
+      );
     }
 
     final paneH = math.min(size.width * 4 / 3, size.height * 0.74);
     final heroH = math.max(size.height * widget.hero, pad.top + 170);
     return Scaffold(
-      backgroundColor: t.canvas,
+      backgroundColor: behind ? Colors.transparent : t.canvas,
       body: Stack(children: [
+        if (behind)
+          // 滚下去时，后面的地方慢慢沉进黑里
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: scroll,
+                builder: (_, _) {
+                  final k = (_off / (size.height * 0.5)).clamp(0.0, 1.0);
+                  return DecoratedBox(
+                      decoration: BoxDecoration(
+                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, widget.hero * 0.9, widget.hero + 0.22, 1], colors: [
+                    t.canvas.withValues(alpha: 0.10 + 0.72 * k),
+                    t.canvas.withValues(alpha: 0.42 + 0.46 * k),
+                    t.canvas.withValues(alpha: 0.86 + 0.08 * k),
+                    t.canvas.withValues(alpha: 0.95),
+                  ])));
+                },
+              ),
+            ),
+          )
+        else
         // 画面比内容走得慢一点，往下拉时会被拉长
         AnimatedBuilder(
           animation: scroll,

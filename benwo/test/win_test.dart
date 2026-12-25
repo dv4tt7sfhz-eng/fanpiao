@@ -87,6 +87,60 @@ void main() {
     expect((d.getInt16(44, Endian.little) - d.getInt16(b.length - 4, Endian.little)).abs(), lessThan(9000));
   });
 
+  group('首页自己做的几件事', () {
+    final t0 = DateTime(2026, 12, 7, 12);
+    late Mem kv;
+    late RoadStore st;
+    setUp(() {
+      kv = Mem();
+      st = RoadStore(kv, reads: () => [
+            {'c': 'a', 't': '短文', 'p': ['第一页', '第二页']}
+          ]);
+    });
+    List<Hit> hits() => st.state.road(Roads.BORED).hits;
+    String feel(int v, DateTime now) => st.apply({'op': 'feel', 'road': Roads.BORED, 'v': v}, now);
+
+    test('did：记成自己走的，半小时里只算一次', () {
+      expect(st.apply({'op': 'did', 'road': 'x'}, t0), '没有这条路。');
+      expect(st.apply({'op': 'did', 'road': Roads.BORED}, t0), '');
+      st.apply({'op': 'did', 'road': Roads.BORED}, t0.add(const Duration(minutes: 10)));
+      expect(hits().map((h) => (h.r, h.p, h.t)), [(Roads.SELF, '', t0.millisecondsSinceEpoch)]);
+    });
+
+    test('feel：只记在 2 小时内走新路的那一次上', () {
+      expect(feel(2, t0), '');
+      st.apply({'op': 'did', 'road': Roads.BORED}, t0);
+      feel(3, t0);
+      feel(-1, t0);
+      st.apply({'op': 'feel', 'road': Roads.BORED}, t0);
+      expect(hits().single.feel, -1);
+      feel(2, t0.add(const Duration(hours: 2)));
+      expect(hits().single.feel, 2);
+      feel(0, t0.add(const Duration(hours: 2, seconds: 1)));
+      expect(hits().single.feel, 2);
+      st.record(Roads.BORED, Roads.OLD, 'douyin', t0.add(const Duration(hours: 3)));
+      feel(1, t0.add(const Duration(hours: 3)));
+      expect(hits().map((h) => h.feel), [2, -1]);
+    });
+
+    test('page、turn：短文翻页；放了自己的书就翻自己的书', () {
+      String page() => st.apply({'op': 'page'}, t0);
+      expect(page(), '{"title":"短文　1/2","text":"第一页"}');
+      expect(st.apply({'op': 'turn'}, t0), '');
+      expect(page(), '{"title":"短文　2/2","text":"第二页"}');
+      st.apply({'op': 'book', 'title': '书', 'text': '天很蓝。' * 100}, t0);
+      st.apply({'op': 'turn'}, t0); // 还没看过就翻，也要翻自己的书
+      expect(page(), startsWith('{"title":"书　2/'));
+      expect(st.opt('at_short'), '1');
+    });
+
+    test('first：去掉空格，太短的不存', () {
+      expect(st.apply({'op': 'first', 'text': '  打开文档  '}, t0), '');
+      st.apply({'op': 'first', 'text': ' 写 '}, t0);
+      expect(st.opt('firstStep'), '打开文档');
+    });
+  });
+
   group('整屏换路页', () {
     late RoadStore st;
     late DateTime now;

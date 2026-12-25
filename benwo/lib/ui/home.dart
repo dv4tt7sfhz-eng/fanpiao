@@ -1,5 +1,4 @@
-// 主框架：底部两个页面（现在 / 我）。第一次打开（或从旧版本升级上来）先走一遍设置。
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+// 主框架：首页是一镜到底（journey.dart）。第一次打开（或从旧版本升级上来）先走一遍设置。
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
@@ -11,9 +10,8 @@ import '../win/watch.dart';
 import 'common.dart';
 import 'growth.dart';
 import 'guard_page.dart';
+import 'journey.dart';
 import 'lock_pages.dart';
-import 'mine.dart';
-import 'now.dart';
 import 'people.dart';
 import 'practice.dart';
 import 'report.dart';
@@ -30,10 +28,8 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
-  int tab = 0;
   bool started = false;
-  final nowKey = GlobalKey<NowPageState>();
-  final mineKey = GlobalKey<MinePageState>();
+  final page = GlobalKey<JourneyPageState>();
 
   @override
   void initState() {
@@ -48,10 +44,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
-  void _refresh() {
-    nowKey.currentState?.refresh();
-    mineKey.currentState?.refresh();
-  }
+  void _refresh() => page.currentState?.refresh();
 
   @override
   void dispose() {
@@ -74,7 +67,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (d.isEmpty || d == 'setup' || !mounted) return;
     widget.store.profile ??= Profile();
     widget.store.roadsReady = true;
-    setState(() => tab = d.startsWith('mine') ? 1 : 0);
+    setState(() {});
+    // at-0.42：镜头停在第几个地方、走了多少
+    if (d.startsWith('at-')) WidgetsBinding.instance.addPostFrameCallback((_) => page.currentState?.cam.put(double.tryParse(d.substring(3)) ?? 0));
+    if (d.startsWith('mine')) WidgetsBinding.instance.addPostFrameCallback((_) => page.currentState?.cam.put(5));
     if (d.startsWith('road-')) _push(RoadPage(store: widget.store, road: d.substring(5)));
     if (d == 'report') _push(ReportPage(store: widget.store));
     if (d == 'mine-guard') _push(GuardPage(store: widget.store));
@@ -112,8 +108,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (s.pendingGuard.any((p) => p.at <= now)) await s.save();
     await Guard.pushConfig(s);
-    nowKey.currentState?.refresh();
-    mineKey.currentState?.refresh();
+    _refresh();
     final r = await Guard.takeRoute();
     if (!mounted || !s.roadsReady) return;
     if (r == null || r.isEmpty) {
@@ -122,7 +117,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     void home() {
       Navigator.of(context).popUntil((x) => x.isFirst);
-      setState(() => tab = 0);
+      page.currentState?.home();
     }
 
     switch (r) {
@@ -130,8 +125,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         home();
       case 'calm':
         home();
-        await nowKey.currentState?.refresh();
-        nowKey.currentState?.openCalm();
+        await page.currentState?.refresh();
+        page.currentState?.openCalm();
       case 'blank':
       case 'read':
         home();
@@ -165,30 +160,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
-    if (!s.loaded) return Scaffold(backgroundColor: Bw.of(context).canvas, body: const SceneView('now'));
+    if (!s.loaded) return ColoredBox(color: Bw.of(context).canvas);
     if (!s.roadsReady) return SetupPage(store: s);
-    final wide = isWide(context);
-    final bar = FloatingTabBar(
-      index: tab,
-      vertical: wide,
-      onTap: (i) {
-        setState(() => tab = i);
-        (i == 0 ? nowKey.currentState?.refresh() : mineKey.currentState?.refresh());
-      },
-      items: const [
-        TabItem('现在', CupertinoIcons.circle, CupertinoIcons.largecircle_fill_circle),
-        TabItem('我', CupertinoIcons.person, CupertinoIcons.person_fill),
-      ],
-    );
-    final pages = IndexedStack(index: tab, children: [
-      TickerMode(enabled: tab == 0, child: NowPage(key: nowKey, store: s)),
-      TickerMode(enabled: tab == 1, child: MinePage(key: mineKey, store: s)),
-    ]);
-    return Scaffold(
-      extendBody: true,
-      backgroundColor: Bw.of(context).canvas,
-      body: wide ? Stack(fit: StackFit.expand, children: [pages, Positioned(left: 26, top: 0, bottom: 0, child: Center(child: bar))]) : pages,
-      bottomNavigationBar: wide ? null : bar,
-    );
+    return Scaffold(resizeToAvoidBottomInset: false, backgroundColor: Bw.of(context).canvas, body: JourneyPage(key: page, store: s));
   }
 }

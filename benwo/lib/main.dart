@@ -21,6 +21,7 @@ void main(List<String> args) {
   runApp(BenwoApp(store: store));
   // --demo：打包机器上截图用，当作设置已经走完
   final demo = args.contains('--demo');
+  if (demo) TripArt.note = Guard.win ? Win.log : debugPrint;
   final ready = Guard.win ? Win.me.start(demo: demo) : Future<void>.value();
   ready.then((_) async {
     await store.load();

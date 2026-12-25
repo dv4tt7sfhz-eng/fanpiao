@@ -252,6 +252,45 @@ class RoadPageTest {
         assertFalse("后来走了新路，就不提了", line().contains("昨晚"))
     }
 
+    private fun op(name: String, f: JSONObject.() -> Unit = {}, now: Long = System.currentTimeMillis()) =
+        RoadStore.op(ctx, JSONObject().put("op", name).apply(f), now)
+
+    @Test
+    fun didAndFeelFromTheHomeScreen() {
+        val t0 = System.currentTimeMillis()
+        fun feel(v: Int, now: Long) = op("feel", { put("road", Roads.BORED).put("v", v) }, now)
+        fun feels() = RoadStore.read(ctx) { s -> s.road(Roads.BORED).hits.map { it.feel } }
+        assertEquals("没有这条路。", op("did", { put("road", "x") }, t0))
+        assertEquals("", feel(2, t0))
+        assertEquals("", op("did", { put("road", Roads.BORED) }, t0))
+        op("did", { put("road", Roads.BORED) }, t0 + 10 * Roads.MIN)
+        assertEquals("半小时里只算一次", listOf(Roads.SELF), hits(Roads.BORED))
+        feel(3, t0)
+        op("feel", { put("road", Roads.BORED) }, t0)
+        assertEquals(listOf(-1), feels())
+        feel(2, t0 + 2 * Roads.HOUR)
+        feel(0, t0 + 2 * Roads.HOUR + 1)
+        assertEquals(listOf(2), feels())
+        RoadStore.edit(ctx) { Roads.record(it, Roads.BORED, Roads.OLD, dy, t0 + 3 * Roads.HOUR) }
+        feel(1, t0 + 3 * Roads.HOUR)
+        assertEquals(listOf(2, -1), feels())
+    }
+
+    @Test
+    fun pageTurnAndFirstStepFromTheHomeScreen() {
+        fun page() = JSONObject(op("page"))
+        val first = page()
+        assertEquals(Reader.page(ctx, Reader.open(ctx)).text, first.getString("text"))
+        assertEquals("", op("turn"))
+        assertNotEquals(first.getString("text"), page().getString("text"))
+        op("book", { put("title", "书").put("text", "天很蓝。".repeat(100)) })
+        op("turn")
+        assertTrue(page().getString("title"), page().getString("title").startsWith("书　2/"))
+        assertEquals("", op("first", { put("text", "  打开文档  ") }))
+        op("first", { put("text", " 写 ") })
+        assertEquals("打开文档", RoadStore.opt(ctx, "firstStep"))
+    }
+
     @Test
     fun booksInChineseEncodingsAreReadable() {
         val t = "第一章　他抬头看了看天，风很轻，云也很轻。"

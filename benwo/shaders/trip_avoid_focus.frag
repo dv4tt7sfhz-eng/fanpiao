@@ -1,0 +1,121 @@
+#version 460 core
+#include <flutter/runtime_effect.glsl>
+precision highp float;
+// 由 tool/trip/build.py 生成
+uniform vec2 uSize;
+uniform vec2 uTilt;
+uniform float uTime;
+uniform float uP;
+uniform float uClose;
+uniform float uGlow;
+uniform float uExpo;
+uniform sampler2D tIMGA;
+uniform sampler2D tAUXA;
+uniform sampler2D tIMGB;
+uniform sampler2D tAUXB;
+out vec4 fragColor;
+const vec3 INK=vec3(0.043,0.047,0.055);
+#define STEPS 28
+
+
+float hash1(float n){ return fract(sin(n*12.9898)*43758.5453); }
+float hash2(vec2 p){ vec3 q=fract(vec3(p.x,p.y,p.x)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec2 hash22(vec2 p){ vec3 q=fract(vec3(p.x,p.y,p.x)*vec3(0.1031,0.1030,0.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
+float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(hash2(i),hash2(i+vec2(1.0,0.0)),f.x),mix(hash2(i+vec2(0.0,1.0)),hash2(i+vec2(1.0,1.0)),f.x),f.y); }
+float fbm(vec2 p){ float a=0.5,s=0.0; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; } return s; }
+float lum(vec3 c){ return dot(c,vec3(0.2126,0.7152,0.0722)); }
+
+const float ZN=0.045; const float K=0.93; const float IA=0.75;
+vec2 mir(vec2 u){ u=abs(u); return 1.0-abs(1.0-u); }
+vec2 tile(vec2 u,vec2 o){ return clamp(mir(u),vec2(0.0012,0.0009),vec2(0.9988,0.9991))*0.5+o; }
+float QD(float d){ return ZN+(1.0-ZN)*d; }
+vec3 at3(vec2 u,float z){ return vec3((u-0.5)*vec2(IA*K,K)*z,z); }
+vec2 see(vec3 C,vec3 X){ return (X.xy-C.xy)/((X.z-C.z)*vec2(IA*K,K))+0.5; }
+vec2 frame(vec2 f,float zoom){ float sa=uSize.x/uSize.y; return (sa>IA?vec2(1.0,IA/sa):vec2(sa/IA,1.0))/zoom; }
+vec2 center(vec2 f,vec2 s){ vec2 h=s*0.5; return clamp(f,h,vec2(1.0)-h); }
+vec3 ray(vec2 u){ return vec3((u-0.5)*vec2(IA*K,K),1.0); }
+vec2 onPlane(vec3 C,vec3 D,float z){ return (C.xy+D.xy*(z-C.z))/(z*vec2(IA*K,K))+0.5; }
+float ease(float x){ x=clamp(x,0.0,1.0); return x*x*x*(x*(x*6.0-15.0)+10.0); }
+
+vec3 idle(){ return vec3(0.075*sin(uTime*0.19)+0.03*sin(uTime*0.11+2.0)+uTilt.x*0.11,0.026*sin(uTime*0.15+1.0)+uTilt.y*0.055,0.045*sin(uTime*0.12)); }
+vec3 finish(vec3 c,vec2 p,vec2 fc,vec2 fd,float amt){
+  c*=uExpo; vec2 q=p-vec2(0.5,0.45); c*=1.0-dot(q,q)*0.55; float f=smoothstep(fd.x,fd.y,p.y)*amt; c=mix(c,INK,f);
+  float g=hash2(fc+fract(uTime)*vec2(311.7,173.3))-0.5; c+=g*0.020*(1.0-0.7*f); return max(c,vec3(0.0)); }
+
+const float CX=0.734; const float CD=0.424; const float CS=-0.4541; const float CE=0.919; const float LX=0.6774; const float LD=0.378; const float LS=0.8099; const float TL=0.4545; const float TC=0.4542; const float TS=0.1492; const float CF=0.5575; 
+float cabTop(float x){ return x<CX?mix(TL,TC,(x-LX)/(CX-LX)):TC+(x-CX)*TS; }
+vec4 wall(vec3 C,vec3 D,float a,float b){ float al=0.5+D.x/(IA*K), be=(C.x-D.x*C.z)/(IA*K); float q=(a+b*al)/(1.0-b*be); if(q<=0.0||q*C.z>0.996) return vec4(9.0); return vec4(onPlane(C,D,1.0/q),1.0,q); }
+const float WRA=0.045+0.955*(CD-CX*CS); const float WRB=0.955*CS; const float WLA=0.045+0.955*(LD-LX*LS); const float WLB=0.955*LS;
+vec4 cabin(vec3 C,vec3 D,vec4 h){ vec4 r=wall(C,D,WRA,WRB); if(r.x>CX&&r.x<CE&&r.y>cabTop(r.x)&&r.y<CF&&r.w>h.w) h=r; r=wall(C,D,WLA,WLB); if(r.x>LX&&r.x<=CX+0.0005&&r.y>cabTop(r.x)&&r.y<CF&&r.w>h.w) h=r; return h; }
+#define FLATA smoothstep(0.1,0.3,uP)*smoothstep(0.60,0.48,u.y)
+#define FQA 0.44219
+#define FLATB (1.0-smoothstep(0.66,0.9,uP))
+#define FQB 0.29846
+const vec2 FA=vec2(0.55,0.555); const vec2 SA=vec2(0.58,0.45); const float SDA=0.44; const float FGA=0.26; const float FTA=0.222; const vec2 FDA=vec2(0.62,0.95); const vec3 CA=vec3(0.47,0.7,0.3); const bool CABA=false; const bool UPA=false;
+vec3 imA(vec2 u){ if(UPA&&u.y<0.0) return texture(tAUXA,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return texture(tIMGA,mir(u)).rgb; }
+vec4 geoA(vec2 u){ if(UPA&&u.y<0.002) u.y=0.002; vec4 g=texture(tAUXA,tile(u,vec2(0.0))); g.r=mix(g.r,FQA,FLATA); return g; }
+vec3 plateA(vec2 u){ return texture(tAUXA,tile(u,vec2(0.5,0.0))).rgb; }
+vec4 mapA(vec2 u){ if(UPA&&u.y<0.0){ float l=lum(imA(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return texture(tAUXA,tile(u,vec2(0.0,0.5))); }
+vec3 softA(vec2 u){ return texture(tAUXA,tile(u,vec2(0.5,0.5))).rgb; }
+
+
+vec4 tracA(vec3 C,vec3 D){
+  float q0=1.0/max(C.z+0.05,0.99), q1=min(QD(FGA)-0.015,q0*0.9), qa=q0, qb=q1, ev=0.0; vec4 g=geoA(onPlane(C,D,1.0/q0)); float inn=step(0.5,g.b);
+  float go=step(FTA-0.012,max(onPlane(C,D,1.0/q0).y,onPlane(C,D,1.0/q1).y));
+  for(int i=1;i<=STEPS;i++){ if(ev<0.5&&go>0.5){ float q=mix(q0,q1,float(i)/float(STEPS)); g=geoA(onPlane(C,D,1.0/q)); float now=step(0.5,g.b); if(now>0.5&&q<=QD(g.r)){ ev=inn>0.5?1.0:2.0; qb=q; } else qa=q; inn=now; } }
+  if(ev>1.5){ float lo=qa,hi=qb; for(int i=0;i<6;i++){ float q=0.5*(lo+hi); if(geoA(onPlane(C,D,1.0/q)).b>0.5) hi=q; else lo=q; } g=geoA(onPlane(C,D,1.0/hi)); if(hi>QD(g.r)-0.004){ ev=1.0; qa=hi; } else ev=0.0; }
+  if(ev>0.5){ for(int i=0;i<6;i++){ float q=0.5*(qa+qb); if(q<=QD(geoA(onPlane(C,D,1.0/q)).r)) qb=q; else qa=q; } return vec4(onPlane(C,D,1.0/qb),1.0,qb); }
+  float q=ZN; float zc=1.0/(C.z+0.4); for(int i=0;i<5;i++) q=min(QD(geoA(onPlane(C,D,1.0/q)).g),zc); return vec4(onPlane(C,D,1.0/q),0.0,q); }
+vec4 traceA(vec3 C,vec3 D){ vec4 h=tracA(C,D); if(CABA) h=cabin(C,D,h); return h; }
+vec3 baseA(vec4 h){ vec3 a=imA(h.xy); if(h.z<0.5){ float o=smoothstep(0.02,0.12,geoA(h.xy).b); if(o>0.0) a=mix(a,plateA(h.xy),o); } return a; }
+
+vec3 lookA(vec3 C,vec3 D,vec2 p){
+  const vec4 PA=vec4(0.06,0.42,0.42,0.0), PB=vec4(0.605,0.322,-0.1,1.0); vec4 h=traceA(C,D); vec2 u=h.xy; vec4 m=mapA(u); vec3 c=baseA(h); float br=1.0+0.050*sin(uTime*0.55); float lit=mix(0.16,1.0,uGlow)*br; c*=mix(1.0,lit,m.b);
+  float zl=2.14; vec2 lu=onPlane(C,D,zl); float front=step(1.0/zl,h.w); vec2 v=(lu-PB.xy)*vec2(IA,1.0); vec2 d=normalize(PB.zw); float al=dot(v,d); float pp=abs(dot(v,vec2(-d.y,d.x))); float wd=PA.x+max(al,0.0)*PA.y; float cone=smoothstep(wd,wd*0.35,pp)*step(0.0,al)*smoothstep(PA.z,PA.z*0.25,al)*(1.0-front*0.7)*step(C.z,zl);
+  float smk=fbm(vec2(lu.x*IA*7.0+uTime*0.03,lu.y*9.0-uTime*0.045)); c+=vec3(1.0,0.97,0.92)*cone*(0.012+0.030*smk)*uGlow*br;
+  float du=0.0; for(int i=0;i<4;i++){ float k=float(i); float zz=1.35+k*0.45; vec2 a=onPlane(C,D,zz); vec2 g=vec2(a.x*IA,a.y)*(13.0+k*7.0); g+=vec2(sin(uTime*0.11+k*2.0)*0.8+uTime*0.030*(k-1.5),uTime*0.045*(0.6+0.3*k)); vec2 id=floor(g); vec2 r=hash22(id+k*53.0); vec2 f=fract(g)-0.5-(r-0.5)*0.7; float sz=0.014+0.045*r.x*r.x; du+=smoothstep(sz,sz*0.2,length(f))*(0.3+0.7*r.y)*step(0.45,hash2(id+k))*(0.6+0.4*sin(uTime*(0.6+r.y)+r.x*6.3))*step(C.z+0.05,zz); }
+  c+=vec3(1.0,0.97,0.93)*du*cone*0.80*uGlow; return c; }
+const vec2 FB=vec2(0.5,0.45); const vec2 SB=vec2(0.5,0.4); const float SDB=0.298; const float FGB=0.13; const float FTB=0.219; const vec2 FDB=vec2(0.62,0.96); const vec3 CB=vec3(0.5,0.4,0.5); const bool CABB=false; const bool UPB=true;
+vec3 imB(vec2 u){ if(UPB&&u.y<0.0) return texture(tAUXB,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return texture(tIMGB,mir(u)).rgb; }
+vec4 geoB(vec2 u){ if(UPB&&u.y<0.002) u.y=0.002; vec4 g=texture(tAUXB,tile(u,vec2(0.0))); g.r=mix(g.r,FQB,FLATB); return g; }
+vec3 plateB(vec2 u){ return texture(tAUXB,tile(u,vec2(0.5,0.0))).rgb; }
+vec4 mapB(vec2 u){ if(UPB&&u.y<0.0){ float l=lum(imB(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return texture(tAUXB,tile(u,vec2(0.0,0.5))); }
+vec3 softB(vec2 u){ return texture(tAUXB,tile(u,vec2(0.5,0.5))).rgb; }
+
+
+vec4 tracB(vec3 C,vec3 D){
+  float q0=1.0/max(C.z+0.05,0.99), q1=min(QD(FGB)-0.015,q0*0.9), qa=q0, qb=q1, ev=0.0; vec4 g=geoB(onPlane(C,D,1.0/q0)); float inn=step(0.5,g.b);
+  float go=step(FTB-0.012,max(onPlane(C,D,1.0/q0).y,onPlane(C,D,1.0/q1).y));
+  for(int i=1;i<=STEPS;i++){ if(ev<0.5&&go>0.5){ float q=mix(q0,q1,float(i)/float(STEPS)); g=geoB(onPlane(C,D,1.0/q)); float now=step(0.5,g.b); if(now>0.5&&q<=QD(g.r)){ ev=inn>0.5?1.0:2.0; qb=q; } else qa=q; inn=now; } }
+  if(ev>1.5){ float lo=qa,hi=qb; for(int i=0;i<6;i++){ float q=0.5*(lo+hi); if(geoB(onPlane(C,D,1.0/q)).b>0.5) hi=q; else lo=q; } g=geoB(onPlane(C,D,1.0/hi)); if(hi>QD(g.r)-0.004){ ev=1.0; qa=hi; } else ev=0.0; }
+  if(ev>0.5){ for(int i=0;i<6;i++){ float q=0.5*(qa+qb); if(q<=QD(geoB(onPlane(C,D,1.0/q)).r)) qb=q; else qa=q; } return vec4(onPlane(C,D,1.0/qb),1.0,qb); }
+  float q=ZN; float zc=1.0/(C.z+0.4); for(int i=0;i<5;i++) q=min(QD(geoB(onPlane(C,D,1.0/q)).g),zc); return vec4(onPlane(C,D,1.0/q),0.0,q); }
+vec4 traceB(vec3 C,vec3 D){ vec4 h=tracB(C,D); if(CABB) h=cabin(C,D,h); return h; }
+vec3 baseB(vec4 h){ vec3 a=imB(h.xy); if(h.z<0.5){ float o=smoothstep(0.02,0.12,geoB(h.xy).b); if(o>0.0) a=mix(a,plateB(h.xy),o); } return a; }
+
+vec3 lookB(vec3 C,vec3 D,vec2 p){
+  const vec4 PA=vec4(0.745,0.0,0.0,0.0), PB=vec4(0.4994,0.2865,0.35,0.0); vec4 h=traceB(C,D); vec2 u=h.xy; vec4 m=mapB(u); float g=m.g; float t=uTime; float pe=clamp((u.y-PA.x)/(1.0-PA.x),0.0,1.0);
+  vec2 f=vec2(u.x*IA*(15.0-9.0*pe),u.y*(64.0-40.0*pe)); vec3 c;
+  if(g>0.02){ vec2 w=vec2(vnoise(f+vec2(t*0.35,-t*0.55))+vnoise(f*2.1+vec2(-t*0.42,-t*0.38))-1.0,vnoise(f*1.3+vec2(9.0,-t*0.62))-0.5); float sw=sin(u.x*IA*5.0+t*0.45+vnoise(vec2(u.x*3.0,t*0.1))*4.0); h.xy+=(w*vec2(0.0075,0.0060)+vec2(0.0,sw*0.0042))*(0.35+pe)*g; }
+  c=baseB(h);
+  float zl=1.0/QD(0.298); vec2 lu=onPlane(C,D,zl); float ahead=step(C.z+0.02,zl); vec2 v=(lu-PB.xy)*vec2(IA,1.0); float th=t*PB.z; float cx=cos(th),sz=sin(th); float fogn=0.55+0.75*fbm(vec2(v.x*3.2-t*0.05,v.y*5.0+t*0.02)); float beam=0.0;
+  for(int i=0;i<2;i++){ float s=i==0?1.0:-1.0; vec2 d=normalize(vec2(cx*s,0.055*sz*s+0.012)); float al=dot(v,d); float pp=dot(v,vec2(-d.y,d.x)); float wd=0.007+max(al,0.0)*(0.060+0.13*max(sz*s,0.0)); beam+=exp(-pp*pp/(wd*wd))*step(0.0,al)*smoothstep(0.0,0.03,al)/(1.0+al*2.3)*abs(cx)*(0.60+0.55*max(sz*s,0.0)); }
+  float tower=h.z*smoothstep(PB.y-0.02,PB.y+0.02,u.y); c+=vec3(0.80,0.90,1.0)*beam*fogn*0.74*uGlow*(1.0-tower*0.85)*ahead;
+  float face=pow(max(sz,0.0),10.0); float r2=dot(v,v); c+=vec3(0.86,0.93,1.0)*(exp(-r2*900.0)*(0.35+1.2*face)+exp(-r2*22.0)*(0.05+0.26*face))*uGlow*fogn*ahead;
+  float gl=exp(-pow(v.x-cx*0.35,2.0)*7.0)*g*pow(vnoise(f*vec2(1.5,2.6)+t*0.6),3.0)*pe; c+=vec3(0.66,0.76,0.86)*gl*(0.10+0.42*max(sz,0.0))*uGlow;
+  vec2 mu=onPlane(C,D,4.0); float mist=fbm(vec2(mu.x*IA*2.4+t*0.030,mu.y*5.5))*smoothstep(PA.x-0.26,PA.x-0.02,u.y)*smoothstep(PA.x+0.13,PA.x-0.02,u.y); c+=vec3(0.32,0.37,0.42)*mist*0.20*(1.0-h.z*0.7);
+  return c; }
+const vec3 TINTA=vec3(0.33,0.35,0.38); const vec3 TINTB=vec3(0.24,0.28,0.32); const float PUSHA=0.7; const float BACKB=0.40; const float LIFTA=0.62; const float LIFTB=0.48;
+
+vec3 render(vec2 p,vec2 fc){
+  vec2 sa=frame(FA,1.12), sb=frame(FB,1.12); vec2 ca=center(FA,sa), cb=center(FB,sb); float in0=1.0-smoothstep(0.0,0.22,uP), in1=smoothstep(0.76,1.0,uP); float asp=uSize.x/uSize.y;
+  float ea=ease(uP/0.54), eb=ease((1.0-uP)/0.56); vec2 qa=vec2(0.605,0.326), qb=vec2(0.4994,0.2875); vec3 A=at3(qa,2.14), B=at3(qb,3.03); vec3 c; vec2 v=(p-0.5)*vec2(asp,1.0); float l=length(v);
+  float bl=exp(-pow((uP-0.50)/(uP<0.5?0.110:0.135),2.0)); float ang=atan(v.y,v.x); float rays=0.6+0.4*vnoise(vec2(ang*7.0,uTime*0.5))*vnoise(vec2(ang*17.0+3.0,uTime*0.3)+7.0);
+  if(uP<0.5){ float x=uP/0.5; float zo=exp(-1.0*smoothstep(0.45,1.0,x)); vec3 C=A*0.90*ea+idle()*in0; vec2 o=(see(vec3(idle().xy,0.0),at3(SA,1.0/QD(SDA)))-SA)*in0; c=lookA(C,ray((p-0.5)*sa*zo+mix(ca+o,qa,ease(uP/0.38))),p); }
+  else { float x=(1.0-uP)/0.5; float zo=exp(-0.9*smoothstep(0.45,1.0,x)); vec3 C=B*0.86*eb+idle()*in1; vec2 o=(see(vec3(idle().xy,0.0),at3(SB,1.0/QD(SDB)))-SB)*in1; c=lookB(C,ray((p-0.5)*sb*zo+mix(cb+o,qb,ease((1.0-uP)/0.42))),p); }
+  vec3 wh=mix(vec3(1.0,0.955,0.885),vec3(0.86,0.93,1.0),smoothstep(0.42,0.56,uP)); float R=0.02+bl*0.62; float g=exp(-l*l/(R*R)*1.7)*(0.25+0.65*bl)+exp(-l/(0.05+0.30*bl))*0.50*bl*rays; g*=smoothstep(0.16,0.40,uP)*(1.0-smoothstep(0.60,0.86,uP));
+  c=c*(1.0-min(g,1.0)*0.9)+wh*g; vec3 glow=wh*(0.10+0.80*exp(-l*l*7.5)+0.16*exp(-l*2.4)*rays); c=mix(c,glow,smoothstep(0.55,0.97,bl)); c=min(c,vec3(1.0));
+  return finish(c,p,fc,mix(FDA,FDB,step(0.5,uP)),1.0-0.95*smoothstep(0.0,0.2,uP)*(1.0-smoothstep(0.78,1.0,uP))); }
+
+void main(){ vec2 fc=FlutterFragCoord().xy; vec3 c=render(fc/uSize,fc); fragColor=vec4(c+(uTilt.x+uTilt.y+uTime+uP+uClose+uGlow+uExpo)*1.0e-9,1.0); }

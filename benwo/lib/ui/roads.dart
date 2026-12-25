@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../guard/guard.dart';
 import 'apps_picker.dart';
-import 'common.dart';
 
 const roadIds = ['tired', 'bored', 'avoid'];
 const roadNames = {'tired': '累', 'bored': '无聊', 'avoid': '躲事'};
@@ -54,70 +53,6 @@ Future<String> appLabel(String pkg) async {
   if (pkg.isEmpty) return '';
   final apps = await Guard.listApps();
   return apps.where((a) => a.pkg == pkg).firstOrNull?.label ?? pkg;
-}
-
-/// 一条路的卡片：里面就是那个地方，正在动
-class RoadCard extends StatelessWidget {
-  final String id, stage, todo;
-  final List<String> last;
-  final String note;
-  final bool live;
-  final VoidCallback onStart;
-  final VoidCallback? onTap;
-  const RoadCard({super.key, required this.id, this.stage = '', required this.todo, this.last = const [], this.note = '', this.live = true, required this.onStart, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Bw.of(context);
-    const shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(30)));
-    return Press(
-      onTap: onTap,
-      scale: 0.985,
-      child: DecoratedBox(
-        decoration: const ShapeDecoration(shape: shape, shadows: [BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 14))]),
-        position: DecorationPosition.background,
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: const ShapeDecoration(shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(30)), side: BorderSide(color: Color(0x33FFFFFF), width: 0.8))),
-          child: ClipPath(
-            clipper: const ShapeBorderClipper(shape: shape),
-            child: Stack(fit: StackFit.expand, children: [
-              Hero(tag: 'road-$id', child: SceneView(id, fit: SceneFit.card, play: live, focus: const {'tired': Offset(0.5, 0.34), 'bored': Offset(0.56, 0.50), 'avoid': Offset(0.5, 0.42)}[id])),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Text(roadNames[id] ?? '', style: Tx.title2.copyWith(color: t.ink, fontSize: 26, shadows: kOnScene)),
-                    const Spacer(),
-                    if (stage.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                        decoration: const ShapeDecoration(shape: StadiumBorder(), color: Color(0x66101215)),
-                        child: Text(stage, style: Tx.caption.copyWith(color: t.ink)),
-                      ),
-                  ]),
-                  const Spacer(),
-                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        if (note.isNotEmpty)
-                          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.footnote.copyWith(color: t.ink.withValues(alpha: 0.82), shadows: kOnScene)))
-                        else if (last.isNotEmpty)
-                          Padding(padding: const EdgeInsets.only(bottom: 9), child: ResultDots(last)),
-                        Text(todo, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.headline.copyWith(color: t.ink, shadows: kOnScene)),
-                      ]),
-                    ),
-                    const SizedBox(width: 10),
-                    PrimaryButton('开始', expand: false, height: 44, onPressed: onStart),
-                  ]),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// 最近的结果，最多 10 个：实心亮 = 自己走的，实心暗 = 走了新路或离开，空心圈 = 走了旧路

@@ -43,8 +43,14 @@ adb shell settings put global window_animation_scale 1
 adb shell am start -W -n $P/.MainActivity --esal dart_entrypoint_args --demo 2>&1 | tail -3 || true
 sleep 25; pic app_1
 sleep 3; pic app_2
-tap 我; sleep 6; pic app_mine
+tap 我; sleep 6; pic app_mine; tap 规律、工具和设置; sleep 6; pic app_mine2; adb shell input keyevent BACK; sleep 3
+tap 无聊; sleep 6; pic app_bored; tap 开始; sleep 8; pic app_read; adb shell input keyevent BACK; sleep 5
 still off
+# 镜头真的动起来（模拟器没有显卡，会很慢，只看有没有出错、画得对不对）
+adb shell am start -W -n $P/.MainActivity --esal dart_entrypoint_args --demo 2>&1 | tail -3 || true
+sleep 45; pic trip_0; adb shell input swipe 500 1500 500 500 250; for i in 1 2 3 4 5 6; do sleep 1; pic trip_1_$i; done
+adb logcat -d | grep -E '第一次画|画一帧' | tail -40 | tee shots/trip.txt
+adb shell am force-stop $P
 # 二、换路页：静水 → 推开 → 这条路
 for r in tired bored avoid; do
   adb shell am start -n $S --es mode gate --es road $r --es pkg com.ss.android.ugc.aweme --ez trial true

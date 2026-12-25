@@ -15,6 +15,46 @@ import 'apps_picker.dart';
 import 'common.dart';
 import 'library.dart';
 
+/// 开始一段专注。返回 false 表示没开始（去打开守护了）
+Future<bool> startFocus(BuildContext context, AppStore s, {required int minutes, String title = '', String taskId = '', List<String> allow = const [], bool strict = false, int rounds = 0}) async {
+  if (Guard.android) {
+    final st = await Guard.status();
+    if (st['accessibility'] != true && context.mounted) {
+      final go = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+                title: const Text('守护还没打开'),
+                content: const Text('没打开无障碍服务「本我守护」，专注时别的 App 不会被锁住。要先去打开吗？'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('先这样开始')),
+                  TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('去打开')),
+                ],
+              ));
+      if (go == true) {
+        await Guard.open('accessibility');
+        return false;
+      }
+    }
+  }
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
+  if (Guard.ios) await Guard.lockFor(total);
+  s.session = LockSession(
+      kind: 'focus',
+      title: title,
+      taskId: taskId,
+      who: Guard.ios ? 'autoShield' : '', // 到点系统自己解开，提前结束时这边解
+      start: now,
+      end: now + total * 60000,
+      allow: allow,
+      strict: strict,
+      work: rounds > 1 ? 25 : 0,
+      rest: rounds > 1 ? 5 : 0,
+      rounds: rounds > 1 ? rounds : 0);
+  await s.save();
+  return true;
+}
+
 /// 开始一次专注（可以带上今天的某个任务）
 class FocusPage extends StatefulWidget {
   final AppStore store;
@@ -50,46 +90,10 @@ class _FocusPageState extends State<FocusPage> {
   }
 
   Future<void> _start() async {
-    final s = widget.store;
-    if (Guard.android) {
-      final st = await Guard.status();
-      if (st['accessibility'] != true && mounted) {
-        final go = await showDialog<bool>(
-            context: context,
-            builder: (c) => AlertDialog(
-                  title: const Text('守护还没打开'),
-                  content: const Text('没打开无障碍服务「本我守护」，专注时别的 App 不会被锁住。要先去打开吗？'),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('先这样开始')),
-                    TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('去打开')),
-                  ],
-                ));
-        if (go == true) {
-          await Guard.open('accessibility');
-          return;
-        }
-      }
-    }
-    var who = '';
-    if (Guard.ios) who = 'autoShield'; // 到点系统自己解开，提前结束时这边解
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
-    if (Guard.ios) await Guard.lockFor(total);
-    s.session = LockSession(
-        kind: 'focus',
-        title: title.text.trim(),
-        taskId: widget.task?.id ?? '',
-        who: who,
-        start: now,
-        end: now + total * 60000,
-        allow: allow,
-        strict: strict,
-        work: rounds > 1 ? 25 : 0,
-        rest: rounds > 1 ? 5 : 0,
-        rounds: rounds > 1 ? rounds : 0);
-    await s.save();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => SessionPage(store: s)));
+    final nav = Navigator.of(context), behind = TripBehind.of(context);
+    if (!await startFocus(context, widget.store, minutes: minutes, title: title.text.trim(), taskId: widget.task?.id ?? '', allow: allow, strict: strict, rounds: rounds)) return;
+    final page = SessionPage(store: widget.store);
+    nav.pushReplacement(behind ? tripRoute(page) : MaterialPageRoute(builder: (_) => page));
   }
 
   @override

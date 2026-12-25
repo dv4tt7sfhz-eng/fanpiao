@@ -7,12 +7,14 @@ import 'kit/kit.dart';
 
 export 'kit/kit.dart';
 
-/// 页面切换：iOS 的左右滑（也能从左边缘右滑返回），每个页面都铺上自己的画布
+/// 页面切换：苹果保留左右滑（能从左边缘右滑返回）；安卓和电脑是镜头往前走。每个页面都铺上自己的画布
 class CanvasTransitions extends PageTransitionsBuilder {
   const CanvasTransitions();
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
-      const CupertinoPageTransitionsBuilder().buildTransitions(route, context, animation, secondaryAnimation, AppCanvas(child: child));
+      Theme.of(context).platform == TargetPlatform.iOS
+          ? const CupertinoPageTransitionsBuilder().buildTransitions(route, context, animation, secondaryAnimation, AppCanvas(child: child))
+          : DepthTransition(from: animation, over: secondaryAnimation, child: AppCanvas(child: child));
 }
 
 ThemeData buildTheme(Brightness ignored) {

@@ -1,8 +1,10 @@
 // 一条路的详情：新习惯、门有多紧、你的账、记录。
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
+import '../core/models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'common.dart';
@@ -127,6 +129,8 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
     );
   }
 
+  List<Note> get _wrote => widget.store.notes.where((n) => n.kind == 'write' && n.text.isNotEmpty).take(5).toList();
+
   List<Widget> _body(Map r) {
     final t = Bw.of(context);
     final habits = habitsOf(data, widget.road);
@@ -189,6 +193,30 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
       ),
       const SectionLabel('你的账'),
       Glass(child: Text(worth.isEmpty ? '还没有记录。' : worth, style: Tx.body.copyWith(color: t.ink))),
+      if (widget.road == 'avoid' && _wrote.isNotEmpty) ...[
+        const SectionLabel('写过的开头'),
+        Glass(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(children: [
+            for (final n in _wrote)
+              InkWell(
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: n.text));
+                  if (mounted) toast(context, '复制好了。');
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 11, 18, 11),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: Text(n.text, maxLines: 4, overflow: TextOverflow.ellipsis, style: Tx.callout.copyWith(color: t.ink))),
+                    const SizedBox(width: 10),
+                    Icon(CupertinoIcons.doc_on_doc, size: 15, color: t.ink3),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text('点一下复制。只存在这台设备里。', style: Tx.footnote.copyWith(color: t.ink3))),
+      ],
       const SectionLabel('记录'),
       if (hits.isEmpty)
         Glass(child: Text('还没有记录。', style: Tx.callout.copyWith(color: t.ink2)))

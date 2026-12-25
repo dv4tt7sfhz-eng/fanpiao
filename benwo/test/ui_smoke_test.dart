@@ -18,11 +18,11 @@ import 'package:benwo/ui/growth.dart';
 import 'package:benwo/ui/guard_page.dart';
 import 'package:benwo/ui/habits.dart';
 import 'package:benwo/ui/home.dart';
+import 'package:benwo/ui/journey.dart';
 import 'package:benwo/ui/library.dart';
 import 'package:benwo/ui/mine.dart';
 import 'package:benwo/ui/now.dart';
 import 'package:benwo/ui/road_page.dart';
-import 'package:benwo/ui/roads.dart' show RoadCard;
 import 'package:benwo/ui/scroll_apps.dart';
 import 'package:benwo/ui/settings.dart';
 import 'package:benwo/ui/setup.dart';
@@ -288,19 +288,14 @@ void phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// 三条路的卡片一张张翻过去，每张上都有这句话；看完翻回第一张
-Future<void> eachCard(WidgetTester tester, String text) async {
-  final deck = find.byType(PageView);
-  for (final id in ['累', '无聊', '躲事']) {
-    expect(find.descendant(of: find.ancestor(of: find.text(id), matching: find.byType(RoadCard)), matching: find.text(text)), findsOneWidget, reason: id);
-    if (id != '躲事') {
-      await tester.fling(deck, const Offset(-250, 0), 900);
-      await settle(tester, 6);
-    }
-  }
-  for (var i = 0; i < 2; i++) {
-    await tester.fling(deck, const Offset(250, 0), 900);
-    await settle(tester, 6);
+/// 三条路的地方都到一遍，每个地方都说了这句话
+Future<void> eachRoad(WidgetTester tester, String text) async {
+  final cam = tester.state<JourneyPageState>(find.byType(JourneyPage)).cam;
+  for (var i = 1; i <= 3; i++) {
+    cam.goTo(i);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(cam.place, i);
+    expect(find.text(text).hitTestable(), findsOneWidget);
   }
 }
 
@@ -352,7 +347,8 @@ void main() {
     final s = makeStore();
     final pages = <String, Widget>{
       '主框架': HomeShell(store: s),
-      '现在': Scaffold(body: NowPage(store: s)),
+      '一镜到底': Scaffold(body: JourneyPage(store: s)),
+      '今天': TodayPage(store: s),
       '我': Scaffold(body: MinePage(store: s)),
       '第一次设置': SetupPage(store: s),
       '累这条路': RoadPage(store: s, road: 'tired'),
@@ -426,9 +422,9 @@ void main() {
     await tap(tester, find.text('就这样'));
     expect(s.roadsReady, true);
     expect({for (final o in ops.where((o) => o['op'] == 'habit')) o['road']: o['k']}, {'tired': 'eyes', 'bored': 'app', 'avoid': 'start'});
-    expect(find.byType(NowPage), findsOneWidget);
+    expect(find.byType(JourneyPage), findsOneWidget);
     expect(s.goals, isEmpty);
-    await eachCard(tester, '只看不拦');
+    await eachRoad(tester, '只看不拦');
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -453,7 +449,7 @@ void main() {
       await tap(tester, find.text('下一步'));
     }
     await tap(tester, find.text('就这样'));
-    expect(find.byType(NowPage), findsOneWidget);
+    expect(find.byType(JourneyPage), findsOneWidget);
     final back = AppStore();
     await back.load();
     expect(back.roadsReady, true);
@@ -483,7 +479,7 @@ void main() {
     for (final e in states.entries) {
       debugPrint('状态：${e.key}');
       fakeRoadData = e.value;
-      for (final w in <Widget>[Scaffold(body: NowPage(store: s)), RoadPage(store: s, road: 'bored'), Scaffold(body: MinePage(store: s))]) {
+      for (final w in <Widget>[Scaffold(body: JourneyPage(store: s)), TodayPage(store: s), RoadPage(store: s, road: 'bored'), Scaffold(body: MinePage(store: s))]) {
         await show(tester, w, scale: 1.3);
         await scrollAll(tester);
       }
@@ -500,17 +496,17 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('「现在」页：开始、知道了、取消安心刷、放轻、守护没开', (tester) async {
+  testWidgets('首页和「今天」：换一个、知道了、取消安心刷、放轻、守护没开', (tester) async {
     phone(tester);
     final s = makeStore()..session = null;
     final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
     fakeRoadData = roadsFixture('swap', {'start': at, 'end': at + 3600000, 'on': false})..['notice'] = '门紧了一点。';
-    await show(tester, Scaffold(body: NowPage(store: s)));
-    await eachCard(tester, '这个好像不合适，换一个？');
-    await tap(tester, find.text('开始'));
-    expect(ops.last, {'op': 'start', 'road': 'tired'});
+    await show(tester, Scaffold(body: JourneyPage(store: s)));
     await tap(tester, find.text('知道了'));
     expect(ops.last['op'], 'seen');
+    expect(find.textContaining('下一件事：'), findsOneWidget);
+    await eachRoad(tester, '这个好像不合适，换一个？');
+    await show(tester, TodayPage(store: s));
     await tap(tester, find.text('取消'));
     expect(ops.last, {'op': 'calmCancel', 'start': at});
     await tap(tester, find.text('今天放轻'));
@@ -522,8 +518,8 @@ void main() {
     fakeRoadData = roadsFixture()
       ..['day'] = 3
       ..['stepsBefore'] = 0;
-    await show(tester, Scaffold(body: NowPage(store: s)));
-    await tester.scrollUntilVisible(find.text('这周你自己走了 3 次。它出手 9 次。'), 300, scrollable: find.byType(Scrollable).first);
+    await show(tester, TodayPage(store: s));
+    expect(find.text('这周你自己走了 3 次。它出手 9 次。', skipOffstage: false), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -599,7 +595,7 @@ void main() {
       ..goals = []
       ..habits = []
       ..bigFive = [];
-    for (final w in <Widget>[PlanPage(store: s), DayReviewPage(store: s), ReportPage(store: s), FocusPage(store: s), GrowthPage(store: s), HabitsPage(store: s), Scaffold(body: NowPage(store: s))]) {
+    for (final w in <Widget>[PlanPage(store: s), DayReviewPage(store: s), ReportPage(store: s), FocusPage(store: s), GrowthPage(store: s), HabitsPage(store: s), TodayPage(store: s), Scaffold(body: JourneyPage(store: s))]) {
       await show(tester, w);
       await scrollAll(tester);
     }
@@ -877,7 +873,8 @@ void main() {
     fakeRoadData = roadsFixture('empty');
     for (final w in <Widget>[
       HomeShell(store: s),
-      Scaffold(body: NowPage(store: s)),
+      Scaffold(body: JourneyPage(store: s)),
+      TodayPage(store: s),
       Scaffold(body: MinePage(store: s)),
       SetupPage(store: s),
       GuardPage(store: s),

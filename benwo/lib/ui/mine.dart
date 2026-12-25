@@ -113,7 +113,7 @@ class MinePageState extends State<MinePage> {
   Widget build(BuildContext context) {
     final s = widget.store;
     final p = s.profile;
-    return ScenePage(scene: 'mine', title: '我', line: rhythmFinding(rhythmOf(data['rhythm'])), root: true, children: [
+    return ScenePage(scene: 'mine', title: '我', line: rhythmFinding(rhythmOf(data['rhythm'])), children: [
       _chart(),
       const SectionLabel('工具箱'),
       GroupList(children: [

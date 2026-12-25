@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'scene.dart';
 import 'scene_page.dart';
 import 'tokens.dart';
+import 'trip.dart';
 
 /// 一根发光的细线：走到哪亮到哪，头上有一颗亮点
 class ThinLine extends StatelessWidget {
@@ -107,10 +108,18 @@ class StagePage extends StatelessWidget {
       return ScenePage(scene: scene, title: title, control: control, children: [if (center != null) Center(child: Padding(padding: const EdgeInsets.only(bottom: 26), child: center)), ...children]);
     }
     final can = ModalRoute.of(context)?.canPop ?? false;
+    final behind = TripBehind.of(context);
     return Scaffold(
-      backgroundColor: t.canvas,
+      backgroundColor: behind ? Colors.transparent : t.canvas,
       body: Stack(fit: StackFit.expand, children: [
-        SceneView(scene, control: control),
+        if (behind)
+          IgnorePointer(
+            child: DecoratedBox(
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: wide ? Alignment.centerLeft : Alignment.topCenter, end: wide ? Alignment.centerRight : Alignment.bottomCenter, stops: const [0.40, 0.78], colors: [t.canvas.withValues(alpha: 0), t.canvas.withValues(alpha: 0.82)]))),
+          )
+        else
+          SceneView(scene, control: control),
         Align(
           alignment: wide ? Alignment.centerRight : Alignment.topCenter,
           child: SizedBox(

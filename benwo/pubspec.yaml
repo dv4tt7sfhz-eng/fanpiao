@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 3.3.0+14
+version: 4.0.0+15
 
 environment:
   sdk: ^3.14.3
@@ -73,12 +73,56 @@ flutter:
     - shaders/scene_water.frag
     - shaders/scene_sea.frag
     - shaders/scene_lamp.frag
+    # 一镜到底（tool/trip/build.py 生成）：停在一处的、从一处到另一处的；_w 是宽屏
+    - shaders/place_now.frag
+    - shaders/place_tired.frag
+    - shaders/place_bored.frag
+    - shaders/place_avoid.frag
+    - shaders/place_focus.frag
+    - shaders/place_mine.frag
+    - shaders/trip_now_tired.frag
+    - shaders/trip_now_avoid.frag
+    - shaders/trip_tired_bored.frag
+    - shaders/trip_bored_avoid.frag
+    - shaders/trip_avoid_focus.frag
+    - shaders/trip_focus_mine.frag
+    - shaders/trip_mine_now.frag
+    - shaders/trip_now_bored.frag
+    - shaders/trip_now_focus.frag
+    - shaders/trip_tired_avoid.frag
+    - shaders/trip_tired_focus.frag
+    - shaders/trip_tired_mine.frag
+    - shaders/trip_bored_focus.frag
+    - shaders/trip_bored_mine.frag
+    - shaders/trip_avoid_mine.frag
+    - shaders/place_now_w.frag
+    - shaders/place_tired_w.frag
+    - shaders/place_bored_w.frag
+    - shaders/place_avoid_w.frag
+    - shaders/place_focus_w.frag
+    - shaders/place_mine_w.frag
+    - shaders/trip_now_tired_w.frag
+    - shaders/trip_now_avoid_w.frag
+    - shaders/trip_tired_bored_w.frag
+    - shaders/trip_bored_avoid_w.frag
+    - shaders/trip_avoid_focus_w.frag
+    - shaders/trip_focus_mine_w.frag
+    - shaders/trip_mine_now_w.frag
+    - shaders/trip_now_bored_w.frag
+    - shaders/trip_now_focus_w.frag
+    - shaders/trip_tired_avoid_w.frag
+    - shaders/trip_tired_focus_w.frag
+    - shaders/trip_tired_mine_w.frag
+    - shaders/trip_bored_focus_w.frag
+    - shaders/trip_bored_mine_w.frag
+    - shaders/trip_avoid_mine_w.frag
   assets:
     - assets/tips.json
     - assets/rulebook.json
     # 画面、说明图（远近/流动/灯光）、材质
     - assets/scene/
     - assets/scene/m/
+    - assets/trip/
     - assets/tex/
     # 三条路：安卓换路页的大图、为什么、读一页
     - assets/road/

@@ -192,6 +192,26 @@ object RoadStore {
             "start" -> {
                 if (road !in Roads.ALL) "没有这条路。" else { RoadActivity.self(ctx, road); "" }
             }
+            // 自己把新习惯做到最小的了：和换路页里「自己来走」记的一样
+            "did" -> if (road !in Roads.ALL) "没有这条路。" else edit(ctx) { Roads.record(it, road, Roads.SELF, "", now); Roads.advance(it, now); "" }
+            // 好点了吗：只记在 2 小时内、这条路最后那次走新路上
+            "feel" -> {
+                val v = (a.opt("v") as? Number)?.toInt() ?: -1
+                if (road in Roads.ALL && v in 0..2) edit(ctx) { s ->
+                    s.road(road).hits.lastOrNull()?.let { if ((it.r == Roads.SELF || it.r == Roads.NEW) && now - it.t in 0..2 * Roads.HOUR) it.feel = v }
+                }
+                ""
+            }
+            "page" -> try {
+                val p = Reader.page(ctx, Reader.open(ctx))
+                JSONObject().put("title", p.title).put("text", p.text).toString()
+            } catch (_: Throwable) { "" }
+            "turn" -> { try { Reader.next(ctx, Reader.open(ctx)) } catch (_: Throwable) {}; "" }
+            "first" -> {
+                val t = (a.opt("text") as? String ?: "").trim()
+                if (t.length >= 2) setOpt(ctx, "firstStep", t)
+                ""
+            }
             else -> "不认识这个操作。"
         }
     }

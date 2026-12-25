@@ -23,7 +23,7 @@ typedef Why = ({String title, String why, String ev, int index});
 
 class RoadStore {
   final KV kv;
-  RoadStore(this.kv, {this.onStart, this.onTry, this.activity, this.label});
+  RoadStore(this.kv, {this.onStart, this.onTry, this.activity, this.label, this.reads});
 
   /// 「现在」页点了某条路：打开换路页
   void Function(String road)? onStart;
@@ -34,6 +34,9 @@ class RoadStore {
 
   /// App 标识 → 显示的名字
   String Function(String app)? label;
+
+  /// 自带短文（assets/reads.json）
+  List Function()? reads;
 
   RoadState? _mem;
   Future<void> _saving = Future.value();
@@ -283,6 +286,36 @@ class RoadStore {
         if (!ok) return '没有这条路。';
         if (onStart == null) return '这台电脑还不支持。';
         onStart!(road);
+        return '';
+      // 自己把新习惯做到最小的了：和换路页里「自己来走」记的一样
+      case 'did':
+        if (!ok) return '没有这条路。';
+        record(road, Roads.SELF, '', now);
+        return '';
+      // 好点了吗：只记在 2 小时内、这条路最后那次走新路上
+      case 'feel':
+        final v = op['v'] is num ? num_('v') : -1;
+        if (ok && v >= 0 && v <= 2) {
+          final h = state.road(road).hits.lastOrNull;
+          if (h != null && (h.r == Roads.SELF || h.r == Roads.NEW) && ms - h.t >= 0 && ms - h.t <= 2 * Roads.HOUR) edit((_) => h.feel = v);
+        }
+        return '';
+      case 'page':
+        try {
+          final p = page(reads?.call() ?? const []);
+          return jsonEncode({'title': p.title, 'text': p.text});
+        } catch (_) {
+          return '';
+        }
+      case 'turn':
+        try {
+          page(reads?.call() ?? const []); // 先切好页，才知道翻的是自己的书还是短文
+          nextPage();
+        } catch (_) {}
+        return '';
+      case 'first':
+        final t = str('text').trim();
+        if (t.length >= 2) setOpt('firstStep', t);
         return '';
       default:
         return '不认识这个操作。';

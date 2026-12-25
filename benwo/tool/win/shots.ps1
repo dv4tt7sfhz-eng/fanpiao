@@ -40,7 +40,9 @@ taskkill /IM benwo.exe /F | Out-Null
 Start-Sleep 1
 # 3. 演示状态：设置已走完、三条路都在「建立」
 Start-Process $exe -ArgumentList '--demo'
-Start-Sleep 12; Shot '02-now'
+Start-Sleep 25; Shot '02-now'
+# 往前走三个地方，路上一直拍
+for ($k = 1; $k -le 3; $k++) { Key '{DOWN}'; for ($i = 0; $i -lt 6; $i++) { Start-Sleep -Milliseconds 400; Shot ("02-go$k-{0:d2}" -f $i) }; Start-Sleep 4; Shot "02-place$k" }
 Start-Process $exe; Start-Sleep 3; "再点一次图标，还是 $((Get-Process benwo).Count) 个"
 # 4. 打开一个标题像 B 站的网页
 '<!doctype html><meta charset=utf8><title>猫咪合集笑死我了_哔哩哔哩_bilibili</title><body style="background:#fff;font:40px sans-serif">假的 B 站页面</body>' | Set-Content -Encoding utf8 "$env:TEMP\b.html"

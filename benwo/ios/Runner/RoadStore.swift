@@ -279,6 +279,22 @@ final class RoadStore {
       if let j = try? JSONSerialization.data(withJSONObject: Array(l)) { setOpt("analyses", String(data: j, encoding: .utf8) ?? "") }
     case "book": Book.put(a["text"] as? String ?? "", a["title"] as? String ?? "")
     case "start": if ok { MainActor.assumeIsolated { RoadPresenter.show(Reach(mode: "self", road: road, app: "", label: "")) } } else { msg = "没有这条路。" }
+    // 自己把新习惯做到最小的了：和换路页里「自己来走」记的一样
+    case "did":
+      if ok { edit { Roads.record(&$0, road, Roads.selfGo, "", now); Roads.advance(&$0, now) } } else { msg = "没有这条路。" }
+    // 好点了吗：只记在 2 小时内、这条路最后那次走新路上
+    case "feel":
+      let v = (a["v"] as? NSNumber)?.intValue ?? -1
+      if ok, (0...2).contains(v), let h = state[road].hits.last, h.r == Roads.selfGo || h.r == Roads.new, now >= h.t, now - h.t <= 2 * Roads.hour {
+        edit { let i = $0[road].hits.count - 1; if i >= 0 { $0[road].hits[i].f = v } }
+      }
+    case "page":
+      let p = Book.page()
+      if let j = try? JSONSerialization.data(withJSONObject: ["title": p.0, "text": p.1]) { msg = String(data: j, encoding: .utf8) ?? "" }
+    case "turn": _ = Book.pages(); Book.next() // 先切好页，才知道翻的是自己的书还是短文
+    case "first":
+      let t = (a["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      if t.utf16.count >= 2 { setOpt("firstStep", t) }
     default: msg = "不认识这个操作。"
     }
     return msg
@@ -391,7 +407,9 @@ enum Book {
 
   private static var key: String { mine ? "at_book" : "at_short" }
   static func page() -> (String, String) {
-    let p = pages(), i = (Int(RoadStore.me.opt(key)) ?? 0) % p.count
+    let p = pages()
+    if p.isEmpty { return ("本我", "抬头看看窗外，找一样今天还没注意过的东西。") }
+    let i = (Int(RoadStore.me.opt(key)) ?? 0) % p.count
     return mine ? ("\(p[i].0)　\(i + 1)/\(p.count)", p[i].1) : p[i]
   }
   static func next() { RoadStore.me.setOpt(key, "\((Int(RoadStore.me.opt(key)) ?? 0) + 1)") }
