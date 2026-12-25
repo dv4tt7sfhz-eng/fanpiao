@@ -45,7 +45,7 @@ jobs:
             if (-not $p) { choco install innosetup -y --no-progress | Select-Object -Last 3; $p = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe","$env:ProgramFiles\Inno Setup*\ISCC.exe" | Select-Object -First 1 }
             $iscc = $p.FullName
           } else { $iscc = 'iscc' }
-          & $iscc "/DVer=$v" tool/win/benwo.iss | Select-Object -Last 8
+          & $iscc "/DBenwoVer=$v" tool/win/benwo.iss | Select-Object -Last 8
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Compress-Archive -Path "$rel/*" -DestinationPath "../benwo-win-$v.zip"
           Get-ChildItem .., ../out-win -Filter benwo-win* | Format-Table FullName, Length

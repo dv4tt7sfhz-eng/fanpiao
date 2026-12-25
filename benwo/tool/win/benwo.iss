@@ -3,7 +3,7 @@
 [Setup]
 AppId={{7C1E5E1C-2B8F-4C8E-9C63-6B656E776F01}
 AppName={#App}
-AppVersion={#Ver}
+AppVersion={#BenwoVer}
 AppPublisher=benwo
 DefaultDirName={localappdata}\Programs\Benwo
 DisableProgramGroupPage=yes
@@ -14,7 +14,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\..\out-win
-OutputBaseFilename=benwo-win-{#Ver}-setup
+OutputBaseFilename=benwo-win-{#BenwoVer}-setup
 SetupIconFile=..\..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\benwo.exe
 UninstallDisplayName={#App}
