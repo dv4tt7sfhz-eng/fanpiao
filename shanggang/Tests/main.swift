@@ -280,11 +280,14 @@ do {
 if CommandLine.arguments.count > 3, let net = RepNet(try? Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))), let raw = try? Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[3])) {
     let v = raw.withUnsafeBytes { p in (0..<(raw.count / 2)).map { Float(p.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) / 1000 } }
     // 手表怎么戴、左手右手，数出来都一样
-    for turn in 0..<4 { var c = RepCounter(net), sets: [RepCounter.Reps] = [], seen: [Int] = [], line = 0
+    let mn = MoveNet(try? Data(contentsOf: URL(fileURLWithPath: "Watch/moves.bin"))), arms = ["dbcurl", "lateral", "ohp", "bench", "dbrow", "pulldown"]
+    for turn in 0..<4 { var c = RepCounter(net), sets: [RepCounter.Reps] = [], seen: [Int] = [], line = 0, early: [String] = []
         for i in 0..<(v.count / 6) { var a = SIMD3(v[i * 6], v[i * 6 + 1], v[i * 6 + 2]), g = SIMD3(v[i * 6 + 3], v[i * 6 + 4], v[i * 6 + 5]); if turn & 1 == 1 { a = SIMD3(a.y, -a.x, a.z); g = SIMD3(g.y, -g.x, g.z) }; if turn & 2 == 2 { a = -a }
-            switch c.feed(Double(i) * 0.08 + 0.01, a, g) { case .count(let n): seen.append(n); line = max(line, c.now.line.count); case .done(let r): sets.append(r); default: break } }
+            switch c.feed(Double(i) * 0.08 + 0.01, a, g) { case .count(let n): seen.append(n); line = max(line, c.now.line.count); if turn == 0, [3, 5, 8].contains(n), let k = mn?.look(c.recent) { early.append(Knower().rank(k, mn!, among: arms)[0].id) }; case .done(let r): sets.append(r); default: break } }
         if case .done(let r) = c.finish() { sets.append(r) }
         check(sets.count == 1 && abs(sets[0].n - 10) <= 1, "数侧平举 \(turn) \(sets.map(\.n)) \(seen)"); check(seen == seen.sorted() && line > 20, "一边做一边数 \(seen)")
+        // 数完的这一段直接拿去认：是侧平举，做到第 3 次就看得出来
+        if turn == 0, let r = sets.first, let mn, let k = mn.look(r.rows) { let g = Knower().rank(k, mn, among: mn.ids); check(g[0].id == "lateral", "认出侧平举 \(g.prefix(3))"); check(!early.isEmpty && early.allSatisfy { $0 == "lateral" }, "做到一半就认出来 \(early)"); check(Knower().decide(k, mn, now: "dbcurl", others: arms) == .to("lateral") && Knower().decide(k, mn, now: "lateral", others: arms) == .same, "换过去"); print("认出", g.prefix(3).map { "\($0.id) \(Int($0.p * 100))%" }, "一半的时候", early) }
         if turn == 0, let r = sets.first { print("数到 \(r.n)，每一次", r.each.map { ($0 * 100).rounded() / 100 }); check(r.each.isEmpty || (r.each.count == r.n && r.each.allSatisfy { $0 > 0.5 && $0 < 8 }), "每一次几秒 \(r.each)"); check(r.tops.allSatisfy { r.wave.indices.contains($0) } && r.wave.allSatisfy { $0 >= 0 && $0 <= 1 }, "线") }
     }
 } else { check(false, "没有模型") }
