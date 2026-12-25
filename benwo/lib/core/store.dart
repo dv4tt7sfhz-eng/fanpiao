@@ -168,6 +168,10 @@ class AppStore extends ChangeNotifier {
     final now = DateTime.now().millisecondsSinceEpoch;
     final cur = _copy(guard.toJson());
     for (final p in pendingGuard.where((p) => p.at <= now)) {
+      if (p.path.startsWith('sched.')) {
+        _schedDue(p);
+        continue;
+      }
       Cooldown.put(snap, p.path, p.value);
       Cooldown.put(cur, p.path, p.value);
     }
@@ -191,6 +195,14 @@ class AppStore extends ChangeNotifier {
       justDelayed = d.length;
     }
     guard = GuardConfig.fromJson(cur);
+  }
+
+  /// 严格定时的改松到点了：value 是改后的那条，null 是删掉
+  void _schedDue(PendingChange p) {
+    final i = schedules.indexWhere((x) => p.path == 'sched.${x.id}');
+    if (i < 0) return;
+    final v = p.value;
+    v is Map ? schedules[i] = LockSchedule.fromJson(v) : schedules.removeAt(i);
   }
 
   /// 撤回一条还在冷静期里的改松
