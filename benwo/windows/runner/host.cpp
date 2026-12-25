@@ -469,6 +469,16 @@ std::optional<LRESULT> Host::Handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         return 0;
       }
       break;
+    case WM_DISPLAYCHANGE:
+      // 盖着的时候拔了屏幕、改了分辨率：按现在这块屏幕重新铺满
+      if (covering_) {
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
+        cover_ = mi.rcMonitor;
+        SetWindowPos(hwnd, HWND_TOPMOST, cover_.left, cover_.top, cover_.right - cover_.left, cover_.bottom - cover_.top, SWP_NOACTIVATE);
+      }
+      break;
     case WM_QUERYENDSESSION:
       Tell("save");
       return TRUE;

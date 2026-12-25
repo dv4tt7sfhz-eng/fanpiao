@@ -41,6 +41,8 @@ Duration skew = Duration.zero;
 final calls = <MethodCall>[];
 /// 读网址的这一会儿发生点什么
 void Function()? whileUrl;
+/// 读网址读到什么
+String urlReply = '';
 void Function(Timer)? _tickCb;
 late Directory base;
 
@@ -97,6 +99,7 @@ Future<void> boot(WidgetTester t, {bool observed = true, Map<String, Object> sav
   SharedPreferences.setMockInitialValues({'win.autostartAsked': true, ...saved});
   calls.clear();
   whileUrl = null;
+  urlReply = '';
   snap = wordWin;
   Win.me.onRoute = null;
   Win.me.onChange = null;
@@ -183,7 +186,8 @@ void main() {
       calls.add(c);
       if (c.method == 'url') whileUrl?.call();
       return switch (c.method) {
-        'url' || 'pick' || 'decode' => '',
+        'url' => urlReply,
+        'pick' || 'decode' => '',
         'open' || 'autostart' => true,
         'resolve' => <String, String>{},
         _ => null,
@@ -914,6 +918,80 @@ void main() {
     expect(hits(), isEmpty);
     expect(logFile(), isNull);
     expect(Win.me.conf['skipApps'], ['zhihu']);
+  });
+
+  // ---------------- 睡眠、改时间、读不到网址、存不进去 ----------------
+
+  scenario('听雨时电脑睡了两小时：醒来不能算听过了', (t) async {
+    await front(t, biliWin);
+    await t.tap(find.textContaining('· 改'));
+    await settle(t);
+    await t.tap(find.text(Roads.NAMES[Roads.TIRED]!));
+    await settle(t);
+    await t.tap(find.text('开始'));
+    await settle(t);
+    skew += const Duration(hours: 2);
+    await settle(t);
+    expect(find.text('听够了'), findsOneWidget);
+    expect(hits(), isEmpty);
+  });
+
+  scenario('浏览器头一次读不到网址：过一会儿再读', (t) async {
+    final w = web(130, '一个认不出的标题');
+    await front(t, w);
+    expect(Win.me.covering, isFalse);
+    urlReply = 'https://www.douyin.com/video/1';
+    await tick(t);
+    expect(Win.me.covering, isTrue);
+  });
+
+  scenario('网址一直读不到：读三次就不再问', (t) async {
+    await front(t, web(131, '另一个认不出的标题'));
+    for (var i = 0; i < 8; i++) {
+      await tick(t);
+    }
+    expect(named('url'), hasLength(3));
+  });
+
+  scenario('把时间往回拨：10 分钟的放行不会变长', (t) async {
+    await front(t, biliWin);
+    await t.tap(find.text('还是进去'));
+    await settle(t);
+    calls.clear();
+    skew -= const Duration(hours: 3);
+    await tick(t);
+    await front(t, wordWin);
+    await front(t, biliWin);
+    expect(Win.me.covering, isTrue);
+  });
+
+  scenario('「文档」里存不进去：字复制好，告诉一声', (t) async {
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') copied = (c.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    // 在本该建文件夹的位置放一个文件，就建不出来了
+    final dir = Directory('${base.path}/app\\本我');
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    final block = File(dir.path)..writeAsStringSync('x');
+    addTearDown(block.deleteSync);
+    await front(t, biliWin);
+    await t.tap(find.textContaining('· 改'));
+    await settle(t);
+    await t.tap(find.text(Roads.NAMES[Roads.AVOID]!));
+    await settle(t);
+    await t.tap(find.text('开始'));
+    await settle(t);
+    await t.enterText(find.byType(TextField), '这一句不能丢');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    for (var i = 0; i < 20; i++) {
+      await realWait(t, 20);
+      await settle(t, 1);
+    }
+    expect(copied, '这一句不能丢');
+    expect(notes(), contains('刚写的没存进文件'));
   });
 
 }

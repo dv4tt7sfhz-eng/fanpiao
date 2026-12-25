@@ -419,7 +419,11 @@ class RoadStore {
   // ---------------- 放行 ----------------
 
   void allow(String app, int minutes, DateTime now) => _put('allow_$app', '${now.millisecondsSinceEpoch + minutes * Roads.MIN}');
-  bool isAllowed(String app, DateTime now) => (int.tryParse(kv.get('allow_$app') ?? '') ?? 0) > now.millisecondsSinceEpoch;
+  bool isAllowed(String app, DateTime now) {
+    final left = (int.tryParse(kv.get('allow_$app') ?? '') ?? 0) - now.millisecondsSinceEpoch;
+    // 最长只给过 30 分钟：剩得更多，是系统时间被往回拨了
+    return left > 0 && left <= 30 * Roads.MIN;
+  }
 
   // ---------------- 伸手 ----------------
 

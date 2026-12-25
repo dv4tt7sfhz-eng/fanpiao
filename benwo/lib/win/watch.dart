@@ -83,6 +83,7 @@ class Win {
   String _coverApp = '';
   int _coverHwnd = 0, _grabs = 0;
   final _urls = <String, String>{};
+  final _urlMiss = <String, int>{}; // 这个分页读网址落空几次
   final _switches = <DateTime>[], _backs = <DateTime>[];
   int _screen = 0, _study = 0; // 连续用了几秒、连续学了几秒
   int _idle = 0, _ticks = 0, _ms = 0;
@@ -228,8 +229,8 @@ class Win {
   }
 
   Activity _activity(DateTime now) {
-    _switches.removeWhere((t) => now.difference(t).inMinutes >= 5);
-    _backs.removeWhere((t) => now.difference(t).inMinutes >= 30);
+    _switches.removeWhere((t) => now.difference(t).inMinutes.abs() >= 5);
+    _backs.removeWhere((t) => now.difference(t).inMinutes.abs() >= 30);
     return (screen: _screen ~/ 60, study: _study ~/ 60, switches5: _switches.length, pickups30: _backs.length);
   }
 
@@ -256,6 +257,9 @@ class Win {
       await _quitLock(now);
       // 过了很久的「放行到点」不再问
       if (_pass != null && now.difference(_pass!.until).inMinutes >= 10) _pass = null;
+      // 时间被往回拨：放行和「我来做事」不能跟着变长
+      if (_pass != null && _pass!.until.difference(now).inMinutes > Roads.PASS_MIN) _pass = null;
+      if (_work != null && _work!.until.difference(now).inMinutes > Roads.WORK_MIN) _work = null;
     }
     if (s.hwnd == 0) {
       seen = Seen.none;
@@ -300,8 +304,16 @@ class Win {
     var x = _look(s, url);
     if (x.ask && url.isEmpty && s.title.isNotEmpty) {
       url = await WinHost.url(s.hwnd);
-      if (_urls.length > 200) _urls.clear();
-      _urls[key] = url.isEmpty ? '-' : url;
+      if (_urls.length > 200 || _urlMiss.length > 200) {
+        _urls.clear();
+        _urlMiss.clear();
+      }
+      // 浏览器头一次被读常常什么都不给（它这时才打开辅助功能）：落空 3 次才认了
+      if (url.isNotEmpty) {
+        _urls[key] = url;
+      } else if ((_urlMiss[key] = (_urlMiss[key] ?? 0) + 1) >= 3) {
+        _urls[key] = '-';
+      }
       x = _look(s, url);
       // 读网址可能花一两秒：这中间你已经换了窗口或分页，就不能按刚才那个盖
       final n = await WinHost.snap();
@@ -381,10 +393,10 @@ class Win {
       if (r != null) return cover(r, s, x);
       return;
     }
-    if (roads.isAllowed(x.app, now) || now.isBefore(_quiet)) return;
+    if (roads.isAllowed(x.app, now) || now.isBefore(_quiet) && _quiet.difference(now).inSeconds <= 8) return;
     if (!changed && _pass?.app == x.app) return;
     // 一直停在上面的只在整分钟看一次（观察期刚结束、安心刷刚过）
-    if (!changed && !(now.second == 0 && now.difference(_since).inSeconds > 20)) return;
+    if (!changed && !(now.second == 0 && now.difference(_since).inSeconds.abs() > 20)) return;
     _since = now;
     final r = roads.reach(x.app, now, changed: changed);
     if (r != null) await cover(r, s, x);
@@ -740,6 +752,7 @@ class Win {
     _analyses = [];
     names.clear();
     _urls.clear();
+    _urlMiss.clear();
     _list = null;
     _switches.clear();
     _backs.clear();
