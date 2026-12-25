@@ -116,9 +116,12 @@ const _adultStrong = ['pornhub', 'xvideos', 'xhamster', 'xnxx', 'onlyfans', 'hen
 const _adultWeak = ['色情', '18禁', '无码', '福利姬', 'nsfw', 'porn', '成人内容', '约炮', '中文字幕 av', 'av在线'];
 const _study = [
   '学习', '课程', '教程', '讲解', '复习', '考试', '单词', '英语', '数学', '物理', '化学', '编程', '论文', '笔记', '网课', '知识点', '讲座', '习题', '考研', '四级', '六级', '高数', '线代', '微积分', '定理', '公式', '作业', '期末', '公开课', '第一讲', '章节', //
-  'c语言', 'python', '入门到精通', '零基础', '从零开始', '实验课', '雅思', '托福', '执照', '理论考', 'lecture', 'tutorial', 'course', 'vocabulary', 'grammar', 'lesson',
+  '代数', '概率论', '力学', '电路', '离散数学', '数据结构', '马原', '毛概', '近代史', '军事理论', '形势与政策', '导论', '期中', '真题', '精讲', '专升本', '计算机二级', '课件', 'c语言', 'python', '入门到精通', '零基础', '从零开始', '实验课', '雅思', '托福', '执照', '理论考', 'lecture', 'tutorial', 'course', 'vocabulary', 'grammar', 'lesson',
 ];
 const _fun = ['搞笑', '鬼畜', '直播', '抽奖', '八卦', '吃瓜', '综艺', '短剧', '整活', '名场面', '颜值', '热搜', '爆笑', '沙雕', '游戏实况', '变装', '舞蹈', '盘点'];
+
+/// 文档、搜索、邮箱的页面：标题开头常带网站名（「快手分析报告 - 腾讯文档」），不能凭标题认，看网址
+const _notByTitle = ['.doc', '.ppt', '.xls', '.pdf', '腾讯文档', '金山文档', '石墨文档', '飞书云文档', 'google 文档', 'google docs', '百度搜索', 'google 搜索', 'google search', '- 搜索', '- bing', '邮箱'];
 
 class Seen {
   final String app, label, cat;
@@ -167,7 +170,7 @@ Seen judge(String exe, String title, {String url = '', String desc = '', Map<Str
     if (name == 'javaw.exe' && title.contains('Minecraft')) return _fix(knownOf('minecraft')!, title);
     if (extra.containsKey(name)) return Seen('exe:$name', extra[name]!, 'other');
     // 装在游戏平台文件夹里的，按游戏算
-    if (path.contains(r'\steamapps\common\') || path.contains(r'\wegameapps\') || path.contains(r'\epic games\') && !path.contains('launcher') || path.contains(r'\riot games\') || path.contains(r'\mihoyo')) {
+    if (!path.contains(r'\wallpaper_engine\') && (path.contains(r'\steamapps\common\') || path.contains(r'\wegameapps\') || path.contains(r'\epic games\') && !path.contains('launcher') || path.contains(r'\riot games\') || path.contains(r'\mihoyo'))) {
       return Seen('exe:$name', _nice(desc, name), 'game');
     }
     if (systemExe.contains(name) || name.isEmpty) return Seen.none;
@@ -184,7 +187,7 @@ Seen judge(String exe, String title, {String url = '', String desc = '', Map<Str
     if (best != null) return _fix(best, title);
     return Seen('web', '浏览器', _hits(low, _study) >= 1 && _hits(low, _fun) == 0 ? 'study' : 'other');
   }
-  for (final t in pageTitles(title)) {
+  for (final t in _notByTitle.any(low.contains) ? const <String>[] : pageTitles(title)) {
     for (final k in knownApps) {
       if (k.title.any((x) => _tail(t, x))) return _fix(k, title);
     }

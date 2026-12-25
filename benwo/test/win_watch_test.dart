@@ -39,6 +39,8 @@ Map<String, Object?> snap = {};
 /// 表往前拨了多少
 Duration skew = Duration.zero;
 final calls = <MethodCall>[];
+/// 读网址的这一会儿发生点什么
+void Function()? whileUrl;
 void Function(Timer)? _tickCb;
 late Directory base;
 
@@ -87,6 +89,7 @@ Future<void> boot(WidgetTester t, {bool observed = true, Map<String, Object> sav
   addTearDown(t.view.reset);
   SharedPreferences.setMockInitialValues({'win.autostartAsked': true, ...saved});
   calls.clear();
+  whileUrl = null;
   snap = wordWin;
   Win.me.onRoute = null;
   Win.me.onChange = null;
@@ -171,6 +174,7 @@ void main() {
     binding.defaultBinaryMessenger.setMockMethodCallHandler(WinHost.ch, (c) async {
       if (c.method == 'snap') return snap;
       calls.add(c);
+      if (c.method == 'url') whileUrl?.call();
       return switch (c.method) {
         'url' || 'pick' || 'decode' => '',
         'open' || 'autostart' => true,
@@ -575,5 +579,144 @@ void main() {
     await settle(t);
     expect(Win.me.covering, isTrue);
     expect(find.byType(RoadFlowPage), findsOneWidget);
+  });
+
+  // ---------------- 电脑版这一轮修的 ----------------
+
+  scenario('读网址时你已经换到 Word：不能把换路页盖到 Word 上', (t) async {
+    await config({'packages': ['web']});
+    whileUrl = () => snap = wordWin;
+    await front(t, web(120, '一个认不出的网站'));
+    expect(named('url'), hasLength(1));
+    expect(named('cover'), isEmpty);
+  });
+
+  scenario('同一个分页从网课点到娱乐：马上出来，不用等到整分钟', (t) async {
+    await front(t, web(121, '高等数学 第一讲_哔哩哔哩_bilibili'));
+    expect(named('cover'), isEmpty);
+    await front(t, web(121, '猫咪合集笑死我了_哔哩哔哩_bilibili'));
+    expect(named('cover'), hasLength(1));
+  });
+
+  scenario('锁机页开着时按 Alt+F4：收掉', (t) async {
+    await config({'session': session(start: nowMs() - 1000, end: nowMs() + 3600000)});
+    await front(t, biliWin);
+    await native('close');
+    await settle(t);
+    expect(Win.me.covering, isFalse);
+  });
+
+  scenario('只用键盘：Tab 选到按钮，回车按它，不会被当成「开始」', (t) async {
+    await front(t, biliWin);
+    Future<void> tabTo(String label) async {
+      for (var i = 0; i < 20; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        final c = FocusManager.instance.primaryFocus?.context;
+        if (c != null && find.descendant(of: find.byElementPredicate((e) => e == c), matching: find.text(label)).evaluate().isNotEmpty) return;
+      }
+      fail('Tab 走不到「$label」');
+    }
+
+    await tabTo('还是进去');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(t);
+    expect(Win.me.covering, isFalse);
+    expect(hits().map((h) => h.r), ['old']);
+  });
+
+  scenario('只用键盘：好点了吗也按得到', (t) async {
+    await Win.me.call('roadsDo', jsonEncode({'op': 'habit', 'road': 'bored', 'k': 'photo'}));
+    await front(t, biliWin);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(t);
+    for (var i = 0; i < 2 && find.text('好点了吗？').evaluate().isEmpty; i++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(t);
+    }
+    expect(find.text('好点了吗？'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(t);
+    expect(Win.me.covering, isFalse);
+    expect(hits().single.feel, greaterThanOrEqualTo(0));
+  });
+
+  scenario('纸上写了字按 Esc：字要存下来', (t) async {
+    await Win.me.call('roadsDo', jsonEncode({'op': 'habit', 'road': 'bored', 'k': 'read'}));
+    await front(t, biliWin);
+    await t.tap(find.textContaining('· 改'));
+    await settle(t);
+    await t.tap(find.text(Roads.NAMES[Roads.AVOID]!));
+    await settle(t);
+    await t.tap(find.text('开始'));
+    await settle(t);
+    await t.enterText(find.byType(TextField), '第一句写在这里');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    for (var i = 0; i < 20; i++) {
+      await realWait(t, 20);
+      await settle(t, 1);
+    }
+    expect(Win.me.covering, isFalse);
+    final kept = base.listSync(recursive: true).whereType<File>().where((f) => f.path.contains('写的开头'));
+    expect(kept.map((f) => f.readAsStringSync()).join(), contains('第一句写在这里'));
+  });
+
+  scenario('选的学习软件是网站：用满 2 分钟要记上', (t) async {
+    await Win.me.call('roadsDo', jsonEncode({'op': 'app', 'pkg': 'zhihu', 'label': '知乎'}));
+    await Win.me.call('roadsDo', jsonEncode({'op': 'habit', 'road': 'bored', 'k': 'app'}));
+    await front(t, biliWin);
+    await t.tap(find.text('打开知乎'));
+    await settle(t);
+    expect((named('uncover').single.arguments as Map)['minimize'], 100, reason: '刚才的窗口要收起来，不能挡住刚打开的');
+    // 第一眼还是桌面后面的别的窗口
+    await tick(t);
+    await front(t, web(122, '某个回答 - 知乎'));
+    for (var i = 0; i < 121; i++) {
+      skew += const Duration(seconds: 1);
+      _tickCb!(_NoTimer());
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    expect(hits().map((h) => '${h.r}/${h.p}'), ['new/zhihu']);
+  });
+
+  scenario('电脑睡了一觉，「连续用了多久」从头算', (t) async {
+    for (var i = 0; i < 50; i++) {
+      skew += const Duration(seconds: 5);
+      await tick(t);
+    }
+    expect(Win.me.roads.sig(Win.clock()).screen, greaterThan(0));
+    skew += const Duration(hours: 2);
+    await tick(t);
+    expect(Win.me.roads.sig(Win.clock()).screen, 0);
+  });
+
+  scenario('自己放的书单独存文件，不进设置', (t) async {
+    final book = '很长的一本书。' * 40;
+    await Win.me.call('roadsDo', jsonEncode({'op': 'book', 'title': '书', 'text': book}));
+    await settle(t);
+    expect(Win.me.prefs.getString('win.book_text'), isNull);
+    expect(jsonDecode(await Win.me.call('roadsDo', jsonEncode({'op': 'page'})) as String)['text'], contains('很长的一本书'));
+    await Win.me.call('roadsDo', jsonEncode({'op': 'book', 'title': '', 'text': ''}));
+  });
+
+  scenario('演示时记日志也不写标题和网址', (t) async {
+    Win.me.demo = true;
+    addTearDown(() => Win.me.demo = false);
+    await front(t, web(123, '我的私密搜索词_哔哩哔哩_bilibili'));
+    final logs = base.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('log.txt'));
+    final text = logs.map((f) => f.readAsStringSync()).join();
+    expect(text, contains('bili'));
+    expect(text, isNot(contains('私密搜索词')));
+  });
+
+  scenario('1366×768 开 150% 缩放：换路页的「开始」在屏幕里', (t) async {
+    t.view.physicalSize = const Size(910, 512);
+    await front(t, biliWin);
+    final b = t.getRect(find.text('开始'));
+    expect(b.bottom, lessThanOrEqualTo(512));
+    expect(b.top, greaterThanOrEqualTo(0));
+    expect(t.takeException(), isNull);
   });
 }

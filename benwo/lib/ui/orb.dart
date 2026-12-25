@@ -15,10 +15,12 @@ import '../guard/guard.dart';
 import '../guard/voice.dart';
 import 'common.dart';
 import 'doing.dart';
+import 'goal_form.dart';
 import 'lock_pages.dart';
 import 'mine.dart';
 import 'now.dart';
 import 'practice.dart';
+import 'review.dart';
 import 'road_page.dart';
 import 'roads.dart';
 import 'tabs.dart';
@@ -378,9 +380,32 @@ class OrbPageState extends State<OrbPage> {
     Lamp.me.kick(0.9);
     switch (c.kind) {
       case CardKind.plan:
-        await addSmall(s, title: c.title, at: c.at, min: c.min, day: c.day);
+        await addSmall(s, title: c.title, at: c.at, min: c.min, day: c.day, cue: c.cue);
         _shut();
         _say('放进去了', c.title);
+      case CardKind.trim:
+        for (final k in sameName(s, c.title)) {
+          k.min = c.min;
+        }
+        await s.save();
+        _shut();
+        _say('改短了', '${c.title}，${c.min} 分钟');
+      case CardKind.goal:
+        _shut();
+        await _go(GoalFormPage(store: s, title: c.title));
+      case CardKind.habit:
+        final e = await Guard.roadsDo({'op': 'habit', 'road': c.road, 'k': c.key});
+        if (!mounted) return;
+        if (e.isNotEmpty) return toast(context, e);
+        _shut();
+        await refresh();
+        _say('换好了', c.title);
+      case CardKind.review:
+        _shut();
+        await _go(DayReviewPage(store: s));
+      case CardKind.record:
+        _shut();
+        go(2);
       case CardKind.log:
         final k = todoToday(s).where((x) => x.title == c.title).firstOrNull;
         if (k != null) {
@@ -923,7 +948,12 @@ class OrbPageState extends State<OrbPage> {
     final t = Bw.of(context);
     String day(String d) => planDays.contains(d) || d == '每天' ? d : dayWord(parseYmd(d), DateTime.now());
     final (small, title, more, yes) = switch (c.kind) {
-      CardKind.plan => ('放进计划', c.title, '${day(c.day)} ${c.at}，${c.min} 分钟', '放进去'),
+      CardKind.plan => ('放进计划', c.title, '${c.cue.isEmpty ? '' : '${c.cue}就做，'}${day(c.day)} ${c.at}，${c.min} 分钟', '放进去'),
+      CardKind.trim => ('改短一点', c.title, '以后每次 ${c.min} 分钟', '就这样'),
+      CardKind.goal => ('一个大目标', c.title, '拆成每天能做完的小事', '去拆开'),
+      CardKind.habit => ('${roadNames[c.road] ?? ''}的时候', c.title, '以后拦下来，先走这条', '换成它'),
+      CardKind.review => ('今天', '回头看看', '写两句就行', '去写'),
+      CardKind.record => ('这周的账', '一天里什么时候伸手', '', '去看看'),
       CardKind.log => ('做完了', c.title, '', '记上'),
       CardKind.start => ('现在开始', c.title, '${c.min} 分钟', '开始'),
       CardKind.focus => ('专注', c.title.isEmpty ? '只做这一件' : c.title, '${c.min} 分钟', '开始'),
