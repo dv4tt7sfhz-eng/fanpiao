@@ -74,9 +74,14 @@ U=$(adb shell stat -c %u /data/data/$P)
 adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><string name=\"o_try\">1</string></map>' > /data/data/$P/shared_prefs/benwo_roads.xml; chown -R $U:$U /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell pm grant com.google.android.youtube android.permission.POST_NOTIFICATIONS
-adb shell settings put secure enabled_accessibility_services $P/$P.GuardService
-adb shell settings put secure accessibility_enabled 1
-sleep 8
+# 「强行停止」会让系统把无障碍关掉，慢的机器上这一步来得晚：等它过去再开，没开上就再开一次
+sleep 6
+for i in 1 2 3; do
+  adb shell settings put secure enabled_accessibility_services $P/$P.GuardService
+  adb shell settings put secure accessibility_enabled 1
+  sleep 8
+  adb shell dumpsys accessibility | grep "Bound services" | grep -q 本我 && break
+done
 adb shell dumpsys accessibility | grep -E "Bound services|Enabled services|label=" | head -5 | tee shots/guard.txt
 top() { adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity:" | head -1; }
 adb shell am start -a android.settings.SETTINGS; sleep 6; echo "打开设置后最前面：$(top)" | tee -a shots/guard.txt; pic guard_settings
