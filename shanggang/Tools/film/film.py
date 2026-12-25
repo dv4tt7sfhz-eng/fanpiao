@@ -8,6 +8,8 @@ from fig import *
 SV=np.array([.074,-.0745,.016]);TV=np.array([.134,-.0745,.243]);DV=TV-SV
 if 'soleh_l' not in AI:
     both('soleh','foot',list(SV+DV*.06+[0,.006,0]));both('solet','toes',list(SV+DV*.93+[0,.010,0]))
+NEARARM={'bbcurl','dbcurl','hammer','closebench'}      # 两只手臂离得远，只看近的那一只
+YB={'bbcurl':(44,36,52)}
 LOOPS={'lunge':(.27,.27,0,.27,.5),'bwlunge':(.25,.25,0,.25,.5),'climber':(0,0,0,.25,.75),'burpee':(.15,.27,.34,.62,.97),'plank':(0,0,0,0,0),'sideplank':(0,0,0,0,0)}
 ONE={'dbrow','bulgarian','lunge','bwlunge','sideplank','onecalf'}
 def ease(x): x=np.clip(x,0,1);return x*x*x*(x*(6*x-15)+10)
@@ -17,7 +19,7 @@ def pos(k,t,a): return apos(*sc(k,fi(k,t))[2:4],a)
 FW,FH=2*np.tan(np.radians(15))*540/960,2*np.tan(np.radians(15))
 def fit(pts,yaw,pitch,wide=.62,high=.36,lo=1.35,hi=5.6):
     e=camdir(yaw,pitch);R=np.cross(-e,[0,1,0]);R/=np.linalg.norm(R);U=np.cross(R,-e);p=np.asarray(pts);w=np.ptp(p@R);h=np.ptp(p@U);c=(p.max(0)+p.min(0))/2;return float(np.clip(max(w/FW/wide,h/FH/high),lo,hi)),c
-FV_={'sumo':(38,8)}      # 自动挑的不好看，自己定：看那块肉的方向
+FV_={'sumo':(38,8),'incline':(24,26),'bbcurl':(40,8),'dbcurl':(74,8)}      # 自动挑的不好看，自己定：看那块肉的方向
 def build(k):
     x=TX[k];m=MV[k];near=1 if np.sin(np.radians(m.cam['yaw']))>=0 else -1;cy,cp=float(m.cam['yaw']),float(m.cam['pitch']);sgn=near
     a0=1. if k in START1 else 0.;down=(k in START1) or m.low>.5;L=LOOPS.get(k)
@@ -59,6 +61,7 @@ def build(k):
         foc=[[0,*m1['foc'],1],[T1,*m1['foc'],1],[T1+T2*.8,*m2['foc'],1]],heat=[[0,.15],[T1,.2],[T1+T2,.5]],marks=[dict(u=[.35,T1+.15],mk=m1['mk'],tag=m1['tag'],t=tA[0]),dict(u=[T1+T2*.75,T1+T2+T3-.25],mk=m2['mk'],tag=m2['tag'],t=tA[1])])
     # B
     mb=mark(x[6]);tb=float(x[7]);Yb=[sgn*62,sgn*78,sgn*48,sgn*92,sgn*34,sgn*110,sgn*125,sgn*18,sgn*145,sgn*165] if x[6][:4] in('line','tag ') else [side,sgn*74,sgn*100,sgn*60,sgn*115]
+    if k in YB: Yb=[sgn*v for v in YB[k]]
     b=look(tb,mb,Yb,(5,12,20));D=3.9
     add(ch='动作准备',title=x[4],sub=x[5],dur=D,cut=1,x=[[0,tb]],cam=[[0,*V(b[4],b[3]*1.05,b[1]-sgn*3,b[2])],[D,*V(b[4],b[3]*.96,b[1]+sgn*4,b[2]+1)]],foc=[[0,*mb['foc'],1]],heat=[[0,.35],[D,.55]],marks=[dict(u=[.45,D-.25],mk=mb['mk'],tag=mb['tag'],t=tb)])
     # P1、P2
@@ -93,6 +96,7 @@ def build(k):
     pk=PEAK.get(k);tf=(float(m.low) if pk else 1.-m.low) if not L else L[3]
     i=fi(k,tf);P,N,W,T,pr=sc(k,i);h=GH[g0]>.55
     if mu[0]==mu[1]: h&=P0[:,0]<0
+    elif k in NEARARM: h&=P0[:,0]*sgn>0;mu=(fr,fr)
     j=np.nonzero(h)[0][::6];pp,nn=P[j],N[j];ctr=(pp.max(0)+pp.min(0))/2;rad=np.linalg.norm(pp-ctr,axis=1).max();df=float(np.clip(rad*4.6+.45,1.35,3.0));b=None
     ts_=[tf] if still else ([q0,q1,(q0+q1)/2] if not L else [tf]);cand=[]
     for t_ in ts_:
@@ -104,6 +108,7 @@ def build(k):
     if k in FV_: b=(1,)+FV_[k]
     if not still and not L: # 会动的肉：取中间的位置看
         c_=np.concatenate([a_ for _,a_,_ in cand]);ctr=(c_.max(0)+c_.min(0))/2;rad=np.linalg.norm(c_-ctr,axis=1).max();df=float(np.clip(rad*4.0+.55,1.4,3.2))
+    if __import__("os").environ.get("DBG"): print(k,g0,sgn,mu,h.sum(),ctr,rad,df,b)
     yf,pf=b[1],b[2];yf=cy+((yf-cy+180)%360-180);DF=5.2
     osc=[[0,q1],[.5,q1],[1.9,q2],[3.2,q1],[4.9,q0]] if not L else [[0,tf]]
     add(ch='找发力',title=x[12],sub=x[13],dur=DF,cut=1,x=osc,cam=[[0,*V(ctr,df*1.08,yf-sgn*7,pf)],[DF,*V(ctr,df*.95,yf+sgn*7,pf)]],foc=[[0,mu[0],mu[1],min(.42,rad*.95+.08),1]],heat=[[0,.55],[1.0,1.],[2.2,.75],[3.3,1.],[DF,.85]],marks=[dict(u=[.6,3.6],mk=[],tag=[fr if vis(k,i,ctr,df,yf,pf,apos(W,T,fr)[None],None)>.2 else (mu[1] if mu[0]!=mu[1] else fr),lesson.ZH[g0]],t=tf)])
