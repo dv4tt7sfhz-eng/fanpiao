@@ -115,7 +115,7 @@ struct ExercisePage: View {
                             if e.custom { Button("删掉这个动作") { remove = true }.font(.system(size: 16)).foregroundStyle(Color(hex: 0xFF7A70)).frame(maxWidth: .infinity).frame(height: 56) }
                             Color.clear.frame(height: 34)
                         }
-                    }.scrollIndicators(.hidden).ignoresSafeArea(edges: .top).onScrollGeometryChange(for: Bool.self, of: { $0.contentOffset.y > hero - top - 70 }) { _, on in withAnimation(.easeOut(duration: 0.2)) { under = on } }
+                    }.scrollIndicators(.hidden).defaultScrollAnchor(arg("movebest") || arg("moveup") ? .bottom : .top).ignoresSafeArea(edges: .top).onScrollGeometryChange(for: Bool.self, of: { $0.contentOffset.y > hero - top - 70 }) { _, on in withAnimation(.easeOut(duration: 0.2)) { under = on } }
                     .confirmationDialog("加进哪一套", isPresented: $choose, titleVisibility: .visible) {
                         ForEach(store.data.templates.filter { t in !t.items.contains { $0.ex == id } }) { t in
                             Button(t.name) {
@@ -177,13 +177,19 @@ struct ExercisePage: View {
                 Text(d > 0 ? "比 \(ps.count) 次以前多了 \(Engine.num(d)) \(u)" : d < 0 ? "比 \(ps.count) 次以前少了 \(Engine.num(-d)) \(u)" : "最近 \(ps.count) 次都一样").font(.hei(24))
                 Text(heavy ? "每次最重的一组，公斤" : e.seconds ? "每次最久的一组，秒" : "每次做得最多的一组，次").font(.system(size: 15)).foregroundStyle(Color.mute)
                 CurveView(points: ps, now: store.clock()).frame(height: 190)
+                let m = Array(Engine.mosts(e, store.data.sessions).suffix(8)).map { Engine.Point(date: $0.date, v: ($0.v * 2).rounded() / 2) }
+                if m.count > 1 { Text("大约最多能举多重，公斤").font(.system(size: 15)).foregroundStyle(Color.mute).padding(.top, 18); CurveView(points: m, now: store.clock()).frame(height: 190) }
             }
         }
     }
     @ViewBuilder private func best(_ e: Exercise) -> some View {
         if logs.isEmpty { none("还没有成绩。练完一次就有了。") } else {
             let sets = logs.flatMap { x in x.l.done.map { (x.s.end, $0) } }, kg = sets.max { $0.1.kg < $1.1.kg }, reps = sets.max { $0.1.reps < $1.1.reps }, sum = logs.map { x in (x.s.end, x.l.done.reduce(0) { $0 + $1.kg * Double($1.reps) }) }.max { $0.1 < $1.1 }
+            let top = e.gear == .body || e.seconds ? nil : sets.compactMap { x in Engine.most(x.1).map { (x.0, x.1, $0) } }.max { $0.2 < $1.2 }
             VStack(spacing: 0) {
+                if let top, StrongRow.names.contains(e.id) { StrongRow(e: e, most: top.2) }
+                if let top { one("大约最多能举", Engine.num((top.2 * 2).rounded() / 2), "公斤", "按 \(Engine.num(top.1.kg)) 公斤做 \(top.1.reps) 次估的", top.0) }
+                if let w = store.weak(e.id) { one(w.side == 0 ? "左边弱一点" : "右边弱一点", Engine.num((w.gap * 10).rounded() / 10), "次", "平均比另一边少做，下次先做这边", nil) }
                 if let kg, kg.1.kg > 0 { one("最重的一组", Engine.num(kg.1.kg), "公斤", "做了 \(kg.1.reps) \(e.seconds ? "秒" : "次")", kg.0) }
                 if let reps { one(e.seconds ? "最久的一组" : "做得最多的一组", "\(reps.1.reps)", e.seconds ? "秒" : "次", reps.1.kg > 0 ? "\(Engine.num(reps.1.kg)) 公斤" : "", reps.0) }
                 if let sum, sum.1 > 0 { one("一天加起来最多", Engine.num(sum.1.rounded()), "公斤", "每组的重量乘次数，加在一起", sum.0) }

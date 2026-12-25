@@ -29,6 +29,7 @@ struct PlanPage: View {
                         Button("会变的课表", systemImage: "arrow.triangle.2.circlepath") { nav.path.append(.grow) }
                         Button("让 AI 排", systemImage: "sparkles") { nav.path.append(.aiPlan) }
                         Button("用豆包或 ChatGPT 排", systemImage: "bubble.left.and.text.bubble.right") { nav.path.append(.askWeek) }
+                        Button("轮着练，不看星期几", systemImage: "arrow.right.circle") { nav.path.append(.turn) }
                         Button("自己排", systemImage: "calendar") { nav.planTab = .week; NotificationCenter.default.post(name: .editWeek, object: nil) }
                     }
                     Section("做一套训练") {
@@ -95,11 +96,12 @@ struct WeekView: View {
                             if editing, off == 0 { Chip(title: "每周都这样", on: every) { every = true }; Chip(title: "只改这周", on: !every) { every = false } }
                             else { Text(editing ? "点一天，换成别的" : range(days)).font(.system(size: 14)).foregroundStyle(Color.mute) }
                             Spacer(minLength: 0)
-                            Button(editing ? "改好了" : "改安排") { withAnimation(.snappy) { editing.toggle() } }.font(.system(size: 15, weight: .semibold)).frame(height: 44)
+                            Button(store.turning ? "改顺序" : editing ? "改好了" : "改安排") { if store.turning { nav.path.append(.turn) } else { withAnimation(.snappy) { editing.toggle() } } }.font(.system(size: 15, weight: .semibold)).frame(height: 44)
                         }.padding(.top, 4) }
                         if let f = store.following { following(f).padding(.top, 4).padding(.bottom, 10) }
                         if off == 0 { today.padding(.top, 2) }
-                        if off == 0 { Group { if store.flow == nil { FlowInvite() } else { EnoughRow() } }.padding(.top, 11) }
+                        if off == 0, store.turning { TurnRow().padding(.top, 11) }
+                        else if off == 0 { Group { if store.flow == nil { FlowInvite() } else { EnoughRow() } }.padding(.top, 11) }
                         if let a = store.data.avoid {
                             HStack {
                                 Text("现在避开会压到\(a.rawValue)的动作").font(.system(size: 15)).foregroundStyle(Color.mute)
@@ -120,6 +122,7 @@ struct WeekView: View {
     }
     private func title(_ d: [Date]) -> String {
         if off < 0 { let n = d.filter { store.finished(on: $0) != nil }.count; return (off == -1 ? "上周" : "那周") + (n == 0 ? "没练" : "练了 \(n) 天") }
+        if store.turning { return off == 0 ? "轮着练" : off == 1 ? "下周" : "那周" }
         let n = off == 0 ? store.weekCount : d.filter { store.plan(on: $0) != nil }.count
         return (off == 0 ? "这周" : off == 1 ? "下周" : "那周") + (n == 0 ? "还没排" : "练 \(n) 天")
     }
@@ -176,13 +179,14 @@ struct WeekView: View {
     @ViewBuilder private func day(_ d: Date, _ pic: String?, _ w: CGFloat) -> some View {
         let away = Engine.days(store.clock(), d), now = away == 0, p = store.plan(on: d), done = away <= 0 ? store.finished(on: d) : nil
         let began = store.life.since.map { Engine.days($0, d) > 0 } ?? false, skip = away < 0 && p != nil && began      // 刚开始用的那几天不说「没练」
-        let name = editing && away >= 0 ? p?.name ?? "休息" : done?.name ?? (away < 0 ? (skip ? "没练" : began ? "休息" : "") : p?.name ?? "休息")
+        let free = store.turning && away > 0 && p == nil       // 轮着练：以后哪天来都行，不写休息
+        let name = free ? "" : editing && away >= 0 ? p?.name ?? "休息" : done?.name ?? (away < 0 ? (skip ? "没练" : began ? "休息" : "") : p?.name ?? "休息")
         let r = RoundedRectangle(cornerRadius: now ? 17 : 14)
         let label = VStack(spacing: 0) {
             Text(String(Engine.dayNames[Engine.weekday(d)].dropFirst())).font(.system(size: 13, weight: now ? .bold : .regular)).foregroundStyle(now ? Color.chalk : Color.mute).frame(height: 18)
             ZStack {
                 Color.white.opacity(0.05)
-                if away < 0 && done == nil || pic == nil { Text(away < 0 ? (skip ? "没练" : began ? "歇" : "") : "歇").font(.system(size: 13)).foregroundStyle(Color.mute.opacity(0.8)) }
+                if away < 0 && done == nil || pic == nil { Text(free ? "" : away < 0 ? (skip ? "没练" : began ? "歇" : "") : "歇").font(.system(size: 13)).foregroundStyle(Color.mute.opacity(0.8)) }
                 else if let pic {
                     if let e = store.ex(pic) { Image(exPhoto(e)).resizable().scaledToFill().frame(width: w, height: now ? 116 : 104) } else { Cover(name: pic) }
                     if done == nil, !now { Color.ink.opacity(0.4) }
@@ -351,7 +355,7 @@ struct ItemSheet: View {
                 if let next { Toggle(isOn: Binding(get: { item.link == true }, set: { v in set { $0.link = v ? true : nil } })) { VStack(alignment: .leading, spacing: 1) { Text("和\(next)连着做").font(.system(size: 17)).lineLimit(1); Text("一个做完马上做下一个，一轮完了再歇").font(.system(size: 13)).foregroundStyle(Color.mute) } }.tint(Color.on).frame(height: 60) }
             } else { Text("这是为了避开不舒服的地方换上来的动作，组数次数跟着原来的走。").font(.system(size: 15)).foregroundStyle(Color.mute) }
             if e.gear != .body || e.step > 0 {
-                StepRow(title: e.gear == .body ? "挂多重（公斤）" : e.gear == .dumbbell ? "每只多重（公斤）" : "下次多重（公斤）", value: Engine.num(store.kg(e.id)), minus: { store.setKg(e.id, store.kg(e.id) - k) }, plus: { store.setKg(e.id, store.kg(e.id) + k) })
+                StepRow(title: e.gear == .body ? "挂多重（公斤）" : e.gear == .dumbbell ? "每只多重（公斤）" : "下次多重（公斤）", value: Engine.num(store.kg(e.id)), minus: { store.setKg(e.id, store.data.weights(e) == nil ? store.kg(e.id) - k : store.nudge(store.kg(e.id), e, up: false)) }, plus: { store.setKg(e.id, store.data.weights(e) == nil ? store.kg(e.id) + k : store.nudge(store.kg(e.id), e, up: true)) })
             }
             Spacer(minLength: 8)
             BigButton(title: "好了", height: 56) { dismiss() }

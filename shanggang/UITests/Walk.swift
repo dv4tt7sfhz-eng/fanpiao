@@ -195,4 +195,16 @@ final class Walk: XCTestCase {
         app.launchArguments = ["-sgDemo", "-sgPage", "ainone"]; app.launch(); see("国内能直接用的"); press("豆包"); see("去它的网站拿一把密钥"); see("火山方舟"); snap("o1-连豆包"); tap("返回"); press("Claude"); see("要能上外网"); tap("返回"); press("不想弄密钥"); see("然后打开一个"); let f = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch; f.tap(); f.typeText("卧推不涨"); app.swipeUp(); snap("o2-整理成一段话")
         app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "ailinks"]; app.launch(); see("连好的"); see("谁干什么"); let m = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '排训练'")).firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 6)); m.tap(); app.buttons["豆包"].firstMatch.tap(); sleep(1); XCTAssertTrue(app.buttons["排训练，现在是豆包"].firstMatch.waitForExistence(timeout: 6)); snap("o3-谁干什么")
     }
+    // 1.11：器材、轮着练、改以前的、补记、减重量接着做、左右分开、存进计划、体重目标
+    func testQ_More() {
+        func page(_ p: String) { app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", p]; app.launch() }
+        func has(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
+        page("gyms"); see("你那里有什么"); XCTAssertTrue(has("学校健身房").waitForExistence(timeout: 8)); tap("改学校健身房"); see("杠铃片，有几对"); tap("25 公斤增加"); see("1 对"); snap("q1-器材"); tap("存下来"); XCTAssertTrue(has("杠铃最重").waitForExistence(timeout: 8))
+        page("turnset"); see("按顺序点一遍"); tap("改好了"); see("轮着练"); tap("跳过这套"); sleep(1); snap("q2-轮着练")
+        page("past"); tap("改这次训练"); see("存下来"); has("深蹲第 1 组").tap(); tap("第 1 组几次增加"); tap("好了"); tap("深蹲加一组"); XCTAssertTrue(has("深蹲第 5 组").waitForExistence(timeout: 6) || has("深蹲第 4 组").exists); snap("q3-改以前的"); tap("存下来"); see("深蹲")
+        page("records"); tap("记一笔"); tap("补记力量训练"); see("练的哪一套"); has("都不是").tap(); see("加一个动作"); snap("q4-补记")
+        page("drop"); see("减重量，接着做"); snap("q5-减重量"); page("sides"); see("左边"); snap("q6-左右")
+        page("drift"); XCTAssertTrue(app.buttons["存进计划"].waitForExistence(timeout: 10)); snap("q7-存进计划"); app.buttons["存进计划"].tap(); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '存好了'")).firstMatch.waitForExistence(timeout: 6))
+        page("goalset"); tap("就这个"); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '目标 '")).firstMatch.waitForExistence(timeout: 8)); snap("q8-目标"); page("memos"); see("座椅调到第 4 格，握宽一点"); snap("q9-备注")
+    }
 }

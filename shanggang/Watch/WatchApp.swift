@@ -43,6 +43,7 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
     var last: Last?                              // 刚记好的那组
     private(set) var half: [RepCounter.Reps] = []       // 一边做完了，等另一边
     @ObservationIgnored private var late: Task<Void, Never>?
+    @ObservationIgnored private var pair: [Int]?        // 刚做完那组，左右各几次
     @ObservationIgnored private var felt = false        // 这一组提醒过慢了
     func auto(_ l: WristData.Lift) -> Bool { d.hand != false && Arm.shared.able && !l.seconds && l.way != nil && l.way != "no" }
     var target: Int { guard let l = lift else { return 10 }; return max(1, Int(l.heat?.first?.last ?? Double(l.reps))) }
@@ -102,7 +103,8 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
     // 两边都做完了：次数取两边的平均
     func both() {
         guard let l = lift, let a = half.first else { return }
-        var x = half.last ?? a; x.n = Int((Double(half.reduce(0) { $0 + $1.n }) / Double(half.count)).rounded()); half = []; Arm.shared.again(); save(l, x)
+        // 左右各数各的：按少的那边算。划船手表只在一只手上，另一只手当成一样
+        var x = half.last ?? a; x.n = half.map(\.n).min() ?? a.n; pair = l.way == "sides" && half.count == 2 ? half.map { l.fixed($0.n) } : nil; half = []; Arm.shared.again(); save(l, x); pair = nil
     }
     private func save(_ l: WristData.Lift, _ r: RepCounter.Reps) {
         guard let i = d.lifts.firstIndex(where: { $0.id == l.id }) else { return }
@@ -114,7 +116,7 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
         moved = ""; let n = l.fixed(r.n); d.lifts[i].done += 1; if isLoose { d.lifts[i].sets = d.lifts[i].done + 1 }
         if knows, let m = mind { know.learn(l.id, m.look); keep() }
         last = Last(id: l.id, name: l.name, nth: d.lifts[i].done, raw: r.n, n: n, line: r.wave, slow: r.each.count >= 5 ? r.each.last! / max(0.3, (r.each[0] + r.each[1]) / 2) - 1 : nil)
-        var m = WristNews(kind: "set", id: l.id, a: l.kg, b: Double(n)); m.raw = r.n; m.each = r.each; m.line = r.wave; m.tops = r.tops; m.saw = knows ? saw : nil; if isLoose { m.text = "loose" }; tell(m); pause(l)
+        var m = WristNews(kind: "set", id: l.id, a: l.kg, b: Double(n)); m.raw = r.n; m.each = r.each; m.line = r.wave; m.tops = r.tops; m.saw = knows ? saw : nil; m.sides = pair; if isLoose { m.text = "loose" }; tell(m); pause(l)
     }
     private func pause(_ l: WristData.Lift) { if let r = l.rest { d.total = Double(max(15, r)) }; d.until = Date().addingTimeInterval(d.total) }
     // 数错了：转表冠改，停一下再告诉手机

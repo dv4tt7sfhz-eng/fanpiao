@@ -46,7 +46,7 @@ struct TemplatePage: View {
         .onAppear { if arg("flowsay") { saying = Saying(text: "今天只有半小时，膝盖有点酸") } }
         .sheet(isPresented: $adding) { PickSheet { xs in change { x in for e in xs { x.items.append(PlanItem(ex: e.id, sets: 3, reps: e.seconds ? 30 : 10, rest: 60)) } } } }
         .confirmationDialog("删掉「\(t.name)」？练过的记录还在。", isPresented: $remove, titleVisibility: .visible) {
-            Button("删掉", role: .destructive) { store.change { d in d.templates.removeAll { $0.id == id }; d.week = d.week.map { $0 == id ? nil : $0 }; d.dates = d.dates.filter { $0.value != id } }; dismiss() }
+            Button("删掉", role: .destructive) { store.change { d in d.templates.removeAll { $0.id == id }; d.week = d.week.map { $0 == id ? nil : $0 }; d.dates = d.dates.filter { $0.value != id }; d.turn?.removeAll { $0 == id }; if d.turn?.isEmpty == true { d.turn = nil } }; dismiss() }
         }
         .confirmationDialog("用哪张照片", isPresented: $swap, titleVisibility: .visible) {
             ForEach([("扛杠铃", "legs"), ("举哑铃", "push"), ("引体向上", "pull"), ("侧平举", "shoulder"), ("弯举", "arm"), ("俯卧撑", "pushup"), ("拉伸", "stretch"), ("跳绳", "rope")], id: \.1) { n, k in Button(n) { change { $0.look = k } } }

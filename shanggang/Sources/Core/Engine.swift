@@ -51,6 +51,7 @@ enum Engine {
                 let kg = log.top + e.step
                 return Step(kg: kg, fails: 0, note: "上次都做满了，这次可以挂 \(num(kg)) 公斤")
             }
+            if e.seconds, log.full, let low = log.done.map(\.reps).min(), low >= log.reps, low < 180 { return Step(kg: log.top, fails: 0, note: "上次都撑满 \(low) 秒，这次试试 \(low / 5 * 5 + 5) 秒") }
             return Step(kg: log.top, fails: 0, note: "上次最多一组 \(best) \(word)")
         }
         let w = log.top

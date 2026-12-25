@@ -29,6 +29,7 @@ struct WristNews: Codable, Equatable {
     var kind: String; var at = Date(); var id: String?; var text: String?; var a = 0.0; var b = 0.0; var hr: Double?
     var raw: Int?; var each: [Double]?; var line: [Float]?; var tops: [Int]?
     var saw: String?
+    var sides: [Int]?              // 左右各几次
 }
 // 正在数：只在手机开着的时候说，丢了也没关系
 struct WristLive: Codable, Equatable { var id: String; var n: Int; var line: [Float]; var side = 0 }

@@ -63,13 +63,13 @@ struct StreakTile: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
     var body: some View {
-        let d = store.clock(), n = store.streak
+        let d = store.clock(), n = store.moved
         Button { nav.tab = .plan; nav.planTab = .month } label: {
             VStack(spacing: 0) {
                 Text("\(Engine.cal.component(.month, from: d)) 月，\(Engine.dayNames[store.today])").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 36).background { Image("tex-rubber").resizable().scaledToFill() }.clipped()
                 Text("\(Engine.cal.component(.day, from: d))").font(.num(72)).foregroundStyle(Color(hex: 0x15181A)).frame(maxHeight: .infinity)
                 HStack(spacing: 5) { ForEach(store.week(0), id: \.self) { x in let on = store.finished(on: x) != nil; Circle().fill(on ? Color(hex: 0x15181A) : .clear).overlay(Circle().strokeBorder(Color(hex: 0x8B9297), lineWidth: 1)).frame(width: 9, height: 9) } }
-                Text(n == 0 ? "今天动一动吧" : "连着动了 \(n) 天").font(.system(size: 13, weight: .medium)).foregroundStyle(Color(hex: 0x4A5054)).padding(.vertical, 9)
+                Text(n == 0 ? "今天动一动吧" : "这周动了 \(n) 天").font(.system(size: 13, weight: .medium)).foregroundStyle(Color(hex: 0x4A5054)).padding(.vertical, 9)
             }.background { Image("tex-paper").resizable().scaledToFill() }.clipped()
         }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }

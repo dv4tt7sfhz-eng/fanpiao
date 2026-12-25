@@ -109,6 +109,8 @@ struct Knower: Codable, Equatable {
     func decide(_ x: (look: [Float], logp: [Float]), _ net: MoveNet, now: String, others: [String]) -> Say {
         let r = rank(x, net, among: [now] + others.filter { $0 != now }); guard let a = r.first, a.id != now else { return .same }
         let mine = r.first { $0.id == now }?.p ?? 0
+        // 两个动作你都练过，而且长得差不多：不直接换，问一句
+        if let m = self.mine[now], let o = self.mine[a.id], a.p >= 0.9, mine <= 0.05, (o.map { Self.near($0, x.look) }.max() ?? 0) - (m.map { Self.near($0, x.look) }.max() ?? 0) < 0.1 { return .ask([a.id]) }
         if a.p >= 0.9, mine <= 0.05, sure(a.id, net), solid(x, a.id, net) { return .to(a.id) }
         return mine <= 0.25 ? .ask(Array(([a.id] + (r.count > 1 && r[1].id != now ? [r[1].id] : [])).prefix(2))) : .same
     }

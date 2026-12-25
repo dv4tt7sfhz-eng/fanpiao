@@ -5,9 +5,10 @@ import PhotosUI
 struct RecordsHome: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
-    enum Sheet: String, Identifiable { case sleep, weigh, memo, run; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case sleep, weigh, memo, run, past; var id: String { rawValue } }
     @State private var sheet: Sheet?
     @State private var memo: Memo?
+    @State private var past: Session?
     @State private var days = 28
     @State private var pick: String?
     @State private var photoPick: PhotosPickerItem?
@@ -46,12 +47,14 @@ struct RecordsHome: View {
                 Button("拍照片", systemImage: "camera") { if UIImagePickerController.isSourceTypeAvailable(.camera) { camera = true } else { library = true } }
                 Button("从相册选照片", systemImage: "photo") { library = true }
                 Button("写手记", systemImage: "square.and.pencil") { sheet = .memo }
+                Button("补记力量训练", systemImage: "dumbbell") { sheet = .past }
                 Button("补记有氧", systemImage: "figure.run") { sheet = .run }
             } label: { Image(systemName: "plus").font(.system(size: 23, weight: .semibold)).foregroundStyle(Color.ink).frame(width: 58, height: 58).background(Color.chalk, in: Circle()).shadow(color: .black.opacity(0.5), radius: 12, y: 4) }
                 .accessibilityLabel("记一笔").padding(.trailing, 20).padding(.bottom, 10)
         }
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-        .sheet(item: $sheet) { s in switch s { case .sleep: SleepSheet(); case .weigh: WeighSheet(); case .memo: MemoSheet(memo: nil); case .run: RunSheet() } }
+        .sheet(item: $sheet) { s in switch s { case .sleep: SleepSheet(); case .weigh: WeighSheet(); case .memo: MemoSheet(memo: nil); case .run: RunSheet(); case .past: PastSheet { x in Task { try? await Task.sleep(for: .seconds(0.4)); past = x } } } }
+        .fullScreenCover(item: $past) { EditSession(fresh: true, s: $0) }
         .sheet(item: $memo) { MemoSheet(memo: $0) }
         .photosPicker(isPresented: $library, selection: $photoPick, matching: .images)
         .fullScreenCover(isPresented: $camera) { Camera { im in camera = false; if let im { Shots.add(im, store) } }.ignoresSafeArea() }
@@ -78,7 +81,8 @@ struct RecordsHome: View {
                         }
                     }.padding(.horizontal, 18)
                     if xs.count > 1 { Slope(points: xs.map { ($0.at, $0.kg) }, now: store.clock()).frame(height: 138) }
-                    else { Text("再称一次，这里就会连成一条线。").font(.system(size: 15)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 8) }
+                    if let g = store.goalWords { Text(g).font(.system(size: 15)).foregroundStyle(Color.soft).multilineTextAlignment(.leading).lineSpacing(3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 10) }
+                    if xs.count <= 1 { Text("再称一次，这里就会连成一条线。").font(.system(size: 15)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 8) }
                 }.contentShape(Rectangle())
             }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("体重 \(Engine.num(l.kg)) 公斤，\(store.weighWords)").accessibilityAddTraits(.isButton)
         } else {
@@ -193,7 +197,7 @@ struct RecordsHome: View {
     private var memos: some View {
         let xs = store.data.memos.sorted { $0.at > $1.at }
         return VStack(alignment: .leading, spacing: 9) {
-            head("手记", xs.count > 3 ? "全部" : nil) { nav.path.append(.memos) }
+            head("手记", store.said.count > min(3, xs.count) ? "全部" : nil) { nav.path.append(.memos) }
             Button { sheet = .memo } label: {
                 ZStack(alignment: .leading) {
                     Cover(name: "memo", y: 0.42).frame(height: 96); LinearGradient(colors: [Color.ink.opacity(0.9), Color.ink.opacity(0.35)], startPoint: .leading, endPoint: .trailing)
@@ -278,6 +282,7 @@ struct SessionPage: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var remove = false
+    @State private var fix: Session?
     @State private var seen: ExLog?
     var body: some View {
         ZStack(alignment: .top) {
@@ -311,6 +316,7 @@ struct SessionPage: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(e.name + (s.records.contains(e.id) ? "，新纪录" : "")).font(.system(size: 18, weight: .bold))
                                         Text(brief(l.done, e)).font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
+                                        if let m = l.memo { Text(m).font(.system(size: 14)).foregroundStyle(Color.soft) }
                                     }
                                     Spacer(minLength: 0)
                                     if l.done.contains(where: { $0.note != nil }) { Button { seen = l } label: { Text("每一次多快").font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(height: 36).background(Color.white.opacity(0.13), in: Capsule()) }.buttonStyle(Press()) }
@@ -321,17 +327,19 @@ struct SessionPage: View {
                     }.padding(.horizontal, 24)
                 }.scrollIndicators(.hidden)
             }
-            HStack { BackButton(); Spacer() }.padding(.horizontal, 12)
+            HStack { BackButton(); Spacer(); if let s = store.data.sessions.first(where: { $0.id == id }), s.run == nil { Button("改") { fix = s }.font(.system(size: 16, weight: .semibold)).padding(.horizontal, 19).frame(height: 44).glass(Capsule()).buttonStyle(Press()).accessibilityLabel("改这次训练") } }.padding(.horizontal, 12)
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+            .fullScreenCover(item: $fix) { EditSession(fresh: false, s: $0) }.onAppear { if arg("pastedit") || arg("editpick") { fix = store.data.sessions.first { $0.id == id } } }
             .sheet(item: $seen) { l in RepsPage(l: l, i: l.done.lastIndex { $0.note != nil } ?? 0) }
             .confirmationDialog("删掉这次记录？删了就找不回来。", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { dismiss(); store.removeSession(id) } }
     }
 }
 // 57.5 公斤：8、8、8、8 次
 func brief(_ d: [SetLog], _ e: Exercise) -> String {
-    var g: [(Double, [Int])] = []
-    for s in d { if let k = g.last?.0, k == s.kg { g[g.count - 1].1.append(s.reps) } else { g.append((s.kg, [s.reps])) } }
-    return g.map { ($0.0 == 0 ? "" : "\(Engine.num($0.0)) 公斤：") + $0.1.map(String.init).joined(separator: "、") + (e.seconds ? " 秒" : " 次") }.joined(separator: "\n")
+    var g: [(Double, [String])] = []
+    for s in d { let r = s.sides.map { "左 \($0[0]) 右 \($0[1])" } ?? "\(s.reps)"; if let k = g.last?.0, k == s.kg { g[g.count - 1].1.append(r) } else { g.append((s.kg, [r])) } }
+    let drops = d.compactMap(\.drops).flatMap { $0 }
+    return g.map { ($0.0 == 0 ? "" : "\(Engine.num($0.0)) 公斤：") + $0.1.joined(separator: "、") + (e.seconds ? " 秒" : " 次") }.joined(separator: "\n") + (drops.isEmpty ? "" : "\n减重接着做：" + drops.map { "\(Engine.num($0.kg)) 公斤 \($0.reps) 次" }.joined(separator: "，"))
 }
 struct RunSheet: View {
     @Environment(Store.self) private var store

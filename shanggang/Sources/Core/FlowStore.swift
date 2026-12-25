@@ -44,7 +44,7 @@ extension Store {
             d.dates = d.dates.filter { k, _ in Self.date(k).map { Engine.days(now, $0) < 0 } ?? false }
             d.templates.removeAll { Flow.isLesson($0.id) }; d.templates.insert(contentsOf: ls, at: 0)
             d.week = (0..<7).map { i in slots.firstIndex(of: i).map { ls[$0].id } }
-            d.program = nil; d.over = [:]; d.flow = f
+            d.program = nil; d.over = [:]; d.flow = f; d.turn = nil; d.turnAt = 0
         }
         roll()
     }
@@ -184,7 +184,7 @@ extension Store {
             let avg = last.flatMap { x in abs(x.top - l.top) < 0.01 ? Double(x.done.reduce(0) { $0 + $1.reps }) / Double(x.done.count) : nil }
             guard let c = Engine.climb(l, e, slip: f.slip[l.ex] ?? 0, last: avg, loose: loose, effort: effort, bar: d.settings.bar) else { continue }
             if c.kind == .down || c.slip > (f.slip[l.ex] ?? 0) { f.bad[l.ex] = key(s.end) } else if c.kind == .up || c.kind == .rep { f.bad[l.ex] = nil }
-            d.next[l.ex] = c.kg; d.note[l.ex] = c.note; d.fails[l.ex] = 0; f.aim[l.ex] = c.aim; f.slip[l.ex] = c.slip
+            let z = Engine.land(c.kg, from: l.top, d.weights(e)); d.next[l.ex] = z.kg; d.note[l.ex] = z.note ?? c.note; d.fails[l.ex] = 0; f.aim[l.ex] = c.aim; f.slip[l.ex] = c.slip
             for i in d.templates.indices where Flow.isLesson(d.templates[i].id) { for k in d.templates[i].items.indices where d.templates[i].items[k].ex == l.ex { d.templates[i].items[k].reps = c.aim } }
         }
         d.flow = f

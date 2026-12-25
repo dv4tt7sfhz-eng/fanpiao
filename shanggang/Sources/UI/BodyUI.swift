@@ -30,9 +30,10 @@ struct Moon: View {
 
 struct MemoRow: View {
     var m: Memo
+    var from: String?
     @Environment(Store.self) private var store
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) { Text(m.text).font(.system(size: 17)).lineSpacing(5).multilineTextAlignment(.leading).lineLimit(4); Text(dayText(m.at, now: store.clock())).font(.system(size: 14)).foregroundStyle(Color.mute) }
+        VStack(alignment: .leading, spacing: 5) { if let from { Text(from).font(.system(size: 14, weight: .bold)).foregroundStyle(Color.soft) }; Text(m.text).font(.system(size: 17)).lineSpacing(5).multilineTextAlignment(.leading).lineLimit(4); Text(dayText(m.at, now: store.clock())).font(.system(size: 14)).foregroundStyle(Color.mute) }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: 0x101417), in: RoundedRectangle(cornerRadius: 18))
     }
 }
@@ -56,11 +57,13 @@ struct MemoSheet: View {
 struct MemosPage: View {
     @Environment(Store.self) private var store
     @State private var memo: Memo?
+    @Environment(Nav.self) private var nav
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             BackButton().padding(.leading, -12)
             Text("手记").font(.hei(42)).padding(.vertical, 6)
-            ScrollView { VStack(spacing: 10) { ForEach(store.data.memos.sorted { $0.at > $1.at }) { m in Button { memo = m } label: { MemoRow(m: m) }.buttonStyle(Press()) } }.padding(.vertical, 10) }.scrollIndicators(.hidden)
+            Text("自己写的，和练的时候给动作写的备注，都在这里。").font(.system(size: 15)).foregroundStyle(Color.mute)
+            ScrollView { VStack(spacing: 10) { ForEach(store.said) { x in Button { if let s = x.session { nav.path.append(.session(s)) } else { memo = store.data.memos.first { $0.id == x.id } } } label: { MemoRow(m: Memo(id: x.id, at: x.at, text: x.text), from: x.from) }.buttonStyle(Press()) } }.padding(.vertical, 10) }.scrollIndicators(.hidden)
         }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(item: $memo) { MemoSheet(memo: $0) }
     }
 }
@@ -88,6 +91,7 @@ struct WeighSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var kg = 65.0
     @State private var day = Date()
+    @State private var was: Double?          // 和上次差太多，先问一句
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("记体重").font(.hei(30))
@@ -95,10 +99,12 @@ struct WeighSheet: View {
             HStack(spacing: 8) { ForEach([-5.0, -1, 1, 5], id: \.self) { d in Button { set(d) } label: { Text((d > 0 ? "+" : "−") + Engine.num(abs(d))).font(.num(22)).frame(maxWidth: .infinity).frame(height: 44).background(Color.slate, in: Capsule()) }.buttonStyle(Press()).accessibilityLabel(d > 0 ? "加 \(Engine.num(d)) 公斤" : "减 \(Engine.num(-d)) 公斤") } }
             DatePicker("哪天", selection: $day, in: ...store.clock(), displayedComponents: [.date]).font(.system(size: 17)).frame(height: 56).environment(\.locale, Locale(identifier: "zh_CN"))
             Spacer(minLength: 4)
-            BigButton(title: "记下来", height: 56) { store.weigh((kg * 10).rounded() / 10, on: Engine.cal.isDate(day, inSameDayAs: store.clock()) ? store.clock() : day); dismiss() }
+            BigButton(title: "记下来", height: 56) { if let o = store.odd(kg, on: day) { was = o } else { keep() } }
         }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(430)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
         .onAppear { kg = store.data.weighs.last?.kg ?? store.data.body?.kg ?? 65; day = store.clock() }
+        .confirmationDialog("上次是 \(Engine.num(was ?? 0)) 公斤，这次 \(Engine.num(kg)) 公斤，差得有点多。没写错吧？", isPresented: Binding(get: { was != nil }, set: { if !$0 { was = nil } }), titleVisibility: .visible) { Button("没错，记下来") { keep() }; Button("改一下", role: .cancel) {} }
     }
+    private func keep() { store.weigh((kg * 10).rounded() / 10, on: Engine.cal.isDate(day, inSameDayAs: store.clock()) ? store.clock() : day); dismiss() }
     private func set(_ d: Double) { withAnimation(.snappy) { kg = min(250, max(25, ((kg + d) * 10).rounded() / 10)) } }
     private func round(_ i: String, _ d: Double) -> some View { RoundButton(icon: i, label: d > 0 ? "多 0.1 公斤" : "少 0.1 公斤", w: 60, h: 60) { set(d) } }
 }
@@ -166,6 +172,7 @@ struct TrendPage: View {
     @Environment(Store.self) private var store
     @State private var days = 28
     @State private var weigh = false
+    @State private var goal = false
     var body: some View {
         let s = store.series(t, days: days), v = s.compactMap(\.v), avg = v.isEmpty ? 0 : v.reduce(0, +) / Double(v.count)
         VStack(alignment: .leading, spacing: 0) {
@@ -176,10 +183,14 @@ struct TrendPage: View {
                     ScrollViewReader { p in
                         ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Trend.allCases, id: \.self) { x in Chip(title: x.rawValue, on: x == t) { withAnimation(.snappy) { t = x } }.id(x) } }.padding(.horizontal, 24) }.scrollIndicators(.hidden).padding(.horizontal, -24).padding(.top, 16).onAppear { p.scrollTo(t, anchor: .center) }
                     }
-                    TrendChart(points: s, t: t, avg: avg, weekly: days > 31, now: store.clock()).id("\(t.rawValue)\(days)").frame(height: 236).padding(.top, 20)
+                    TrendChart(points: s, t: t, avg: avg, weekly: days > 31, now: store.clock(), goal: t == .kg ? store.data.goalKg : nil).id("\(t.rawValue)\(days)").frame(height: 236).padding(.top, 20)
                     HStack(spacing: 8) { ForEach([(28, "四周"), (84, "三个月"), (182, "半年")], id: \.0) { d in Chip(title: d.1, on: days == d.0) { withAnimation(.snappy) { days = d.0 } } } }.padding(.top, 16)
                     if days > 31 { Text(t == .train ? "一格是一周，加起来的分钟。" : "一格是一周，有记录的那几天的平均。").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 12) }
                     if t == .kg {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) { Text(store.data.goalKg.map { "目标 \(Engine.num($0)) 公斤" } ?? "还没有目标").font(.system(size: 17, weight: .bold)); Text(store.goalWords ?? "设一个，图上会画一条线，还能看一周变多少").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }; Spacer(minLength: 0)
+                            Button { goal = true } label: { Text(store.data.goalKg == nil ? "设目标" : "改").font(.system(size: 15, weight: .bold)).padding(.horizontal, 17).frame(height: 42).background(Color.white.opacity(0.13), in: Capsule()) }.buttonStyle(Press()).accessibilityLabel(store.data.goalKg == nil ? "设目标" : "改目标")
+                        }.padding(16).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20)).padding(.top, 18)
                         HStack { Text("每一次").font(.system(size: 20, weight: .bold)); Spacer(); Button("记体重") { weigh = true }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 44) }.padding(.top, 18)
                         ForEach(store.data.weighs.reversed().prefix(40)) { w in
                             HStack { Text(dayText(w.at, now: store.clock())).font(.system(size: 17)); Spacer(); Text(Engine.num(w.kg)).font(.num(26)); Text("公斤").font(.system(size: 14)).foregroundStyle(Color.mute); Button { withAnimation { store.unweigh(w.id) } } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.mute).frame(width: 40, height: 44) }.accessibilityLabel("删掉这次") }.frame(height: 48)
@@ -187,7 +198,7 @@ struct TrendPage: View {
                     }
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $weigh) { WeighSheet() }
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $weigh) { WeighSheet() }.sheet(isPresented: $goal) { GoalSheet() }.onAppear { if arg("goalset") { goal = true } }
     }
     private func words(_ v: [Double], _ avg: Double) -> String {
         let when = days == 28 ? "这四周" : days == 84 ? "这三个月" : "这半年"
@@ -209,9 +220,10 @@ struct TrendChart: View {
     var avg: Double
     var weekly: Bool
     var now: Date
+    var goal: Double?
     @State private var pick: Int?
     var body: some View {
-        let v = points.compactMap(\.v), hi = v.max() ?? 1, lo = t.line ? (v.min() ?? 0) : 0, span = max(hi - lo, t == .kg ? 1 : t == .mood ? 2 : max(hi * 0.05, 0.1)), base = t.line ? lo - span * 0.2 : 0, top = t.line ? hi + span * 0.15 : hi * 1.04
+        let v = points.compactMap(\.v), hi = max(v.max() ?? 1, goal ?? -1), lo = t.line ? min(v.min() ?? 0, goal ?? .infinity) : 0, span = max(hi - lo, t == .kg ? 1 : t == .mood ? 2 : max(hi * 0.05, 0.1)), base = t.line ? lo - span * 0.2 : 0, top = t.line ? hi + span * 0.15 : hi * 1.04
         let sel = pick ?? points.lastIndex { $0.v != nil }
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -223,6 +235,7 @@ struct TrendChart: View {
                 ZStack(alignment: .topLeading) {
                     Rectangle().fill(Color(hex: 0x343B40)).frame(height: 1).offset(y: h - 1)
                     if !v.isEmpty, t != .train || weekly { Line().stroke(Color.mute.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 4])).frame(height: 1).offset(y: y(avg)) }
+                    if let goal, !v.isEmpty { Line().stroke(Color.chalk.opacity(0.85), style: StrokeStyle(lineWidth: 1.5)).frame(height: 1).offset(y: y(goal)); Text("目标 \(Engine.num(goal))").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.chalk).fixedSize().offset(y: y(goal) + (goal < (v.last ?? goal) ? 5 : -21)) }
                     if t.line {
                         Path { p in var first = true; for i in points.indices { guard let x = points[i].v else { continue }; let c = CGPoint(x: (CGFloat(i) + 0.5) * step, y: y(x)); if first { p.move(to: c); first = false } else { p.addLine(to: c) } } }.stroke(Color.chalk, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                         ForEach(points.indices, id: \.self) { i in if let x = points[i].v { Circle().fill(i == sel ? Color.chalk : Color.ink).overlay(Circle().strokeBorder(Color.chalk, lineWidth: 2)).frame(width: i == sel ? 13 : 7, height: i == sel ? 13 : 7).position(x: (CGFloat(i) + 0.5) * step, y: y(x)) } }

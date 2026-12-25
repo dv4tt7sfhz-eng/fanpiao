@@ -23,7 +23,8 @@ struct SettingsPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("设置").font(.hei(42)).padding(.top, 6).padding(.bottom, 14)
-                    StepRow(title: "杆多重（公斤）", value: Engine.num(s.bar), minus: { set { $0.bar = max(5, $0.bar - 2.5) } }, plus: { set { $0.bar = min(30, $0.bar + 2.5) } })
+                    StepRow(title: "杆多重（公斤）", value: Engine.num(s.bar), minus: { bar(-2.5) }, plus: { bar(2.5) })
+                    Button { nav.path.append(.gyms) } label: { row("我这里有哪些器材", store.here.map { "现在按「\($0.name)」的来推荐重量" } ?? "填好杠铃片和哑铃，只推荐凑得出来的") }.buttonStyle(Press())
                     toggle("声音", "拍手、铁片、歇够了的提示", \.sound)
                     toggle("震动", "记一组、歇够了的时候", \.buzz)
                     toggle("说话提醒", "歇够了、有氧换段、每满一公里", \.voice)
@@ -56,6 +57,7 @@ struct SettingsPage: View {
             .confirmationDialog("全部清空？照片也会删掉，没有备份的话找不回来。", isPresented: $wipe, titleVisibility: .visible) { Button("清空", role: .destructive) { for x in store.data.shots { Shots.remove(x, store) }; store.wipe(); Notices.sync(store); say = "清空了" } }
     }
     private func set(_ f: (inout Settings) -> Void) { store.change { f(&$0.settings) } }
+    private func bar(_ d: Double) { store.change { x in x.settings.bar = min(30, max(5, x.settings.bar + d)); if let k = x.gyms.firstIndex(where: { $0.id == x.gym }) { x.gyms[k].bar = x.settings.bar } } }
     private func toggle(_ t: String, _ d: String, _ k: WritableKeyPath<Settings, Bool>) -> some View {
         Toggle(isOn: Binding(get: { store.data.settings[keyPath: k] }, set: { v in set { $0[keyPath: k] = v } })) {
             VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 17)); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute) }

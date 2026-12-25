@@ -69,7 +69,7 @@ struct DayFace: View {
             Text("\(c.component(.month, from: now)) 月，\(["周一", "周二", "周三", "周四", "周五", "周六", "周日"][wd])").font(.system(size: 13, weight: .bold)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 32).background(Look.c(0x15181A))
             Text("\(c.component(.day, from: now))").font(Look.num(62)).foregroundStyle(Look.c(0x15181A)).frame(maxHeight: .infinity)
             HStack(spacing: 5) { ForEach(0..<7, id: \.self) { i in Circle().fill(s.week[i] ? Look.c(0x15181A) : .clear).overlay(Circle().strokeBorder(Look.c(0x8B9297), lineWidth: 1)).frame(width: 8, height: 8) } }
-            Text(s.streak == 0 ? "今天动一动吧" : "连着动了 \(s.streak) 天").font(.system(size: 12, weight: .medium)).foregroundStyle(Look.c(0x4A5054)).padding(.top, 6).padding(.bottom, 10)
+            Text(s.streak == 0 ? "今天动一动吧" : "这周动了 \(s.streak) 天").font(.system(size: 12, weight: .medium)).foregroundStyle(Look.c(0x4A5054)).padding(.top, 6).padding(.bottom, 10)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

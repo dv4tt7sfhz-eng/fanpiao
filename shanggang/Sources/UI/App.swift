@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough, marks, aiLink(String), aiBrief }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough, marks, aiLink(String), aiBrief, gyms, turn }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
 enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录", me = "我的" }
 
@@ -93,6 +93,8 @@ struct Root: View {
                         case .grow: FlowSetup()
                         case .enough: EnoughPage()
                         case .marks: MarksPage()
+                        case .gyms: GymsPage()
+                        case .turn: TurnPage()
                         }
                     }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden()
                 }
@@ -211,6 +213,22 @@ struct Root: View {
             for k in 0..<(a[i + 1] == "counting" ? 2 : 3) { store.logSet(work: true); store.note("lateral", Demo18.note(k)); if k < 2 { store.endRest() } }
             if a[i + 1] == "counting" { let n = Demo18.note(2); Wrist.shared.pose(.init(id: "lateral", n: 6, line: n.line.prefix(n.line.count * 6 / 10).map { Float($0) / 100 })) } else { store.spare("lateral", 1) }
             nav.training = true
+        case "gyms", "gymedit": var g = Gym(); g.name = "学校健身房"; g.plates = ["20": 2, "15": 1, "10": 2, "5": 2, "2.5": 1]; g.bells = [2.5, 5, 7.5, 10, 12.5, 15, 20]; store.save(g); nav.path = [.gyms]
+        case "turnset": store.startTurn(["push", "pull", "legs"]); nav.path = [.turn]
+        case "turn", "turnhome": store.startTurn(["legs", "push", "pull"]); nav.tab = a[i + 1] == "turn" ? .plan : .today
+        case "drop", "dropped", "sides", "over", "versus":
+            store.change { $0.settings.count = false; $0.settings.warm = false }; store.start(t(a[i + 1] == "sides" ? "pull" : "legs")); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-754) }
+            if a[i + 1] == "sides" { if !store.active!.session.items.contains(where: { $0.ex == "dbrow" }) { store.addToActive(["dbrow"]) }; store.go(store.active!.session.items.firstIndex { $0.ex == "dbrow" }!); store.setRight(8); store.logSet(); store.endRest(); store.setRight(9) }
+            else { store.logSet(); if a[i + 1] != "versus" { store.endRest(); store.edit { $0.session.items[0].doing = 7 }; store.logSet() } else { store.endRest(); store.edit { $0.session.items[0].kg = 57.5; $0.session.items[0].doing = 9 }; store.logSet(); store.endRest(); store.edit { $0.session.items[0].doing = 6 }; store.logSet(); store.endRest() } }
+            if a[i + 1] == "drop" { store.startDrop() }; if a[i + 1] == "dropped" { store.startDrop(); store.logDrop() }; if a[i + 1] == "over" { store.endRest(); store.edit { $0.over = store.clock().addingTimeInterval(-73) } }
+            nav.training = true
+        case "drift":
+            store.change { $0.settings.count = false; $0.settings.warm = false }; store.start(t("push")); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-41 * 60) }; store.removeFromActive(store.active!.session.items.count - 1); store.addToActive(["facepull"])
+            for k in store.active!.session.items.indices { store.go(k); while !store.active!.session.items[k].full { store.logSet(work: true); store.endRest() } }; nav.finished = store.finish(); nav.training = true
+        case "past", "pastedit", "editpick": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]
+        case "goal": store.aim(66); nav.path = [.trend(.kg)]
+        case "goalset": nav.path = [.trend(.kg)]
+        case "memos": store.change { $0.sessions[$0.sessions.count - 2].items[0].memo = "座椅调到第 4 格，握宽一点" }; nav.path = [.memos]
         case "loosewatch": store.startLoose(); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-9) }; nav.training = true
         case "loose", "loosedone":
             store.startLoose(); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-19 * 60) }

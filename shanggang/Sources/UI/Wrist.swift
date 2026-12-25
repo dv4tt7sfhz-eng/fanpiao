@@ -61,11 +61,14 @@ import HealthKit
             if s.active == nil, m.text != "loose", case .t(let t)? = s.todayPlan { s.start(t) }
             if s.active == nil, m.text == "loose" { s.startLoose() }
             if s.isLoose, let id = m.id { withAnimation(.snappy) { s.addLoose(id) } }
+            // 手机上点了「减重量接着做」：手表数的这一段算进去
+            if let a = s.active, a.drop != nil, a.session.items.indices.contains(a.index), a.session.items[a.index].ex == m.id { withAnimation(.snappy) { live = nil; s.editDrop { $0.reps = max(1, Int(m.b)) }; s.logDrop() }; return }
             guard let a = s.active, let i = m.id.flatMap({ id in a.session.items.lastIndex { $0.ex == id && (!$0.full || s.isLoose) } ?? a.session.items.lastIndex { $0.ex == id } }) else { return }
             if a.index != i { s.go(i) }
             withAnimation(.snappy) { live = nil }; let plan = a.session.items[i].later?[a.session.items[i].done.count + 1] == nil ? a.session.items[i].doing : nil      // 下一组还是打算的次数，除非单独改过
             s.edit { $0.session.items[i].kg = m.a; $0.session.items[i].doing = max(1, Int(m.b)) }; s.logSet(work: true)
             if let r = m.raw, let id = m.id { let y = Counting.small(m.line ?? [], m.tops ?? []); s.note(id, RepNote(raw: r, said: Int(m.b), each: m.each ?? [], line: y.line, tops: y.tops, saw: m.saw)) }
+            if let q = m.sides, q.count == 2, q[0] != q[1], let k = s.active?.session.items[i].done.count { s.edit { $0.session.items[i].done[k - 1].sides = q; $0.session.items[i].done[k - 1].reps = max(1, min(q[0], q[1])) } }
             if let plan { s.edit { if $0.session.items.indices.contains(i) { $0.session.items[i].doing = plan } } }
         case "warm": if let i = m.id.flatMap({ id in s.active?.session.items.firstIndex { $0.ex == id } }), s.active?.session.items[i].warmNow != nil { if s.active?.index != i { s.go(i) }; withAnimation(.snappy) { live = nil }; s.logSet() }
         case "skip": if let i = m.id.flatMap({ id in s.active?.session.items.firstIndex { $0.ex == id } }) { if s.active?.index != i { s.go(i) }; s.skipWarm() }

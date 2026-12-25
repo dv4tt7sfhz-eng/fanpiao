@@ -66,7 +66,7 @@ struct TodayPage: View {
         } else if case .t(let t)? = store.todayPlan {
             let it = store.items(t)
             Button { nav.path.append(.template(t.id)) } label: { title(t.name) }.buttonStyle(Press()).accessibilityHint("看动作")
-            line("\(it.count) 个动作，大约 \(store.minutes(t)) 分钟")
+            line("\(it.count) 个动作，大约 \(store.minutes(t)) 分钟" + (store.turning ? "，轮到第 \(store.turnNow + 1) 套" : ""))
             if let m = moved(t) { line(m) } else if let f = it.first, let e = store.ex(f.ex) { line(firstLine(e)) }
             BigButton(title: "开始训练") { begin(t) }.padding(.top, 20)
         } else if case .c(let c)? = store.todayPlan {
@@ -106,7 +106,7 @@ struct TodayPage: View {
                 Text("接下来").font(.system(size: 15, weight: .medium)).foregroundStyle(Color(hex: 0xB4BBC0))
                 HStack(spacing: 8) {
                     ForEach(up, id: \.date) { u in
-                        Button { nav.path.append(u.p.route) } label: { NextCard(day: Engine.days(store.clock(), u.date) == 1 ? "明天" : Engine.dayNames[Engine.weekday(u.date)], name: u.p.name, look: u.p.look) }.buttonStyle(Press())
+                        Button { nav.path.append(u.p.route) } label: { NextCard(day: store.turning ? ["下次", "再下次", "第三次"][min(2, max(0, Engine.days(store.clock(), u.date) - 1))] : Engine.days(store.clock(), u.date) == 1 ? "明天" : Engine.dayNames[Engine.weekday(u.date)], name: u.p.name, look: u.p.look) }.buttonStyle(Press())
                     }
                 }
             }

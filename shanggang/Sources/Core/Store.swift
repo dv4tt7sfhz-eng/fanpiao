@@ -56,7 +56,7 @@ enum Planned: Hashable {
         return x.map(\.id) == mine.map(\.id) ? x : x.map { var i = $0; i.link = nil; return i }      // 换掉过动作，超级组就拆开
     }
     func minutes(_ t: Template) -> Int { mins(items(t)) }       // 算上热身
-    func kg(_ id: String) -> Double { data.next[id] ?? ex(id)?.start ?? 0 }
+    func kg(_ id: String) -> Double { let k = data.next[id] ?? ex(id)?.start ?? 0; return ex(id).map { Engine.fitDown(k, data.weights($0)) } ?? k }
     func setKg(_ id: String, _ v: Double) { change { $0.next[id] = max(0, v); $0.note[id] = nil } }
 
     var today: Int { Engine.weekday(clock()) }
@@ -70,6 +70,8 @@ enum Planned: Hashable {
     }
     func plan(on d: Date) -> Planned? {
         if let x = data.dates[Self.key(d)] { return planned(x) }
+        // 轮着练：只有今天说得准，以后哪天来都是练下一个
+        if turning { guard Engine.days(clock(), d) == 0 else { return nil }; if let s = data.sessions.last(where: { $0.run == nil && Engine.cal.isDate($0.end, inSameDayAs: d) && data.turn!.contains($0.template ?? "") }), let t = template(s.template) { return .t(t) }; return turnNext().map { .t($0) } }
         return planned(data.week[Engine.weekday(d)])
     }
     func changed(on d: Date) -> Bool { data.dates[Self.key(d)] != nil }
@@ -85,7 +87,7 @@ enum Planned: Hashable {
     func week(_ off: Int) -> [Date] { (0..<7).map { Engine.cal.date(byAdding: .day, value: $0 - today + off * 7, to: clock()) ?? clock() } }
 
     var todayPlan: Planned? { plan(on: clock()) }
-    var trainingDays: Int { week(0).filter { plan(on: $0) != nil }.count }
+    var trainingDays: Int { turning ? max(1, moved) : week(0).filter { plan(on: $0) != nil }.count }
     // 这一天练完了什么：先看力量，没有再看有氧
     func finished(on d: Date) -> Session? {
         let s = data.sessions.filter { Engine.cal.isDate($0.end, inSameDayAs: d) }
@@ -99,7 +101,8 @@ enum Planned: Hashable {
     }
     // 今天以后的几个训练日
     func upcoming(_ n: Int) -> [(date: Date, p: Planned)] {
-        (1...10).compactMap { k in Engine.cal.date(byAdding: .day, value: k, to: clock()).flatMap { d in plan(on: d).map { (d, $0) } } }.prefix(n).map { ($0.0, $0.1) }
+        if turning { let k = todayDone == nil ? 1 : 0; return (0..<min(n, data.turn!.count)).compactMap { i in Engine.cal.date(byAdding: .day, value: i + 1, to: clock()).flatMap { d in turnNext(k + i).map { (d, .t($0)) } } } }
+        return (1...10).compactMap { k in Engine.cal.date(byAdding: .day, value: k, to: clock()).flatMap { d in plan(on: d).map { (d, $0) } } }.prefix(n).map { ($0.0, $0.1) }
     }
     func dateOf(weekday d: Int) -> Date { Engine.cal.date(byAdding: .day, value: d - today, to: clock()) ?? clock() }
 
@@ -109,6 +112,8 @@ enum Planned: Hashable {
     func last(_ id: String) -> ExLog? { data.sessions.last { $0.items.contains { $0.ex == id && !$0.done.isEmpty } }?.items.last { $0.ex == id && !$0.done.isEmpty } }
     func fresh(_ id: String, sets: Int, reps: Int, rest: Int, link: Bool? = nil) -> ExLog {
         var l = ExLog(ex: id, sets: sets, reps: reps, rest: rest, kg: kg(id), doing: reps, link: link)
+        // 撑时间的动作：上次都撑满了，这次多 5 秒（会变的课表自己会加，不用管）
+        if data.flow == nil, ex(id)?.seconds == true, let o = last(id), o.full, let low = o.done.map(\.reps).min(), low >= reps, low < 180 { l.doing = low / 5 * 5 + 5 }
         if let e = ex(id), let w = Engine.wave(last(id), e, sets: sets, reps: reps) { l.kg = w[0].kg; l.doing = w[0].reps; l.later = Dictionary(uniqueKeysWithValues: w.enumerated().dropFirst().map { ($0.offset, $0.element) }) }
         return l
     }
@@ -116,7 +121,7 @@ enum Planned: Hashable {
     func start(_ t: Template, lead: [PlanItem] = []) {
         let now = clock()
         var logs = (lead + items(t)).map { fresh($0.ex, sets: $0.sets, reps: $0.reps, rest: $0.rest, link: $0.link) }
-        for i in logs.indices { logs[i].warm = warms(logs, i) }
+        for i in logs.indices { logs[i].warm = warms(logs, i); if i < lead.count { logs[i].lead = true } }
         change { $0.active = Active(session: Session(name: t.name, look: t.look, template: t.id, start: now, end: now, items: logs)) }
     }
     func edit(_ f: (inout Active) -> Void) { change { if $0.active != nil { f(&$0.active!) } } }
@@ -172,11 +177,14 @@ enum Planned: Hashable {
             return true
         }
         if a.session.items[a.index].warmNow != nil { skipWarm() }
+        if a.drop != nil { logDrop(); return true }
         keepOpen(); var rest = false
         edit { a in
             let i = a.index
             var l = a.session.items[i]
-            l.done.append(SetLog(kg: l.kg, reps: l.doing, at: now))
+            var one = SetLog(kg: l.kg, reps: l.doing, at: now)
+            if let r = a.right, r != l.doing, self.ex(l.ex)?.perSide == true { one.sides = [l.doing, r]; one.reps = max(1, min(l.doing, r)) }
+            l.done.append(one); a.right = nil; a.over = nil
             // 下一组单独改过，就换成那组的数
             if let n = l.later?[l.done.count] { l.kg = n.kg; l.doing = n.reps; l.later?[l.done.count] = nil }
             a.session.items[i] = l
@@ -191,6 +199,7 @@ enum Planned: Hashable {
     }
     // 歇完：超级组回到这一轮最少的那个；这个动作做满了就去下一个
     func afterRest() {
+        if let u = data.active?.restUntil, clock() >= u { edit { $0.over = u } }
         endRest()
         guard let a = data.active, a.session.items.indices.contains(a.index) else { return }
         let g = Self.group(a.session.items, a.index), left = g.filter { !a.session.items[$0].full }
@@ -205,6 +214,7 @@ enum Planned: Hashable {
     // 刚记的那组不算，撤回来
     @discardableResult func undoSet() -> Bool {
         func at(_ l: ExLog) -> Date? { [l.done.last?.at, l.warmed?.last].compactMap { $0 }.max() }
+        if data.active?.drop != nil { noDrop(); return true }
         guard let a = data.active, let i = a.session.items.indices.filter({ at(a.session.items[$0]) != nil }).max(by: { at(a.session.items[$0])! < at(a.session.items[$1])! }) else { return false }
         if a.session.items[i].done.isEmpty { edit { a in var w = a.session.items[i].warmed ?? []; w.removeLast(); a.session.items[i].warmed = w.isEmpty ? nil : w; a.index = i; a.restUntil = nil }; return true }
         edit { a in
@@ -245,8 +255,9 @@ enum Planned: Hashable {
             if let t = s.template { d.over[t] = nil }
             for l in s.items where !lesson {
                 guard let e = self.ex(l.ex), let p = Engine.progress(l, e, fails: d.fails[l.ex] ?? 0, bar: d.settings.bar) else { continue }
-                d.next[l.ex] = p.kg; d.fails[l.ex] = p.fails; d.note[l.ex] = p.note
+                let z = Engine.land(p.kg, from: l.top, d.weights(e)); d.next[l.ex] = z.kg; d.fails[l.ex] = p.fails; d.note[l.ex] = z.note ?? p.note
             }
+            if let t = d.turn, !t.isEmpty, t[self.turnNow] == s.template { d.turnAt = (self.turnNow + 1) % t.count }
             d.sessions.append(s); d.active = nil; d.forgot = nil
         }
         if lesson { roll() }
@@ -254,9 +265,9 @@ enum Planned: Hashable {
     }
     func addRun(km: Double, minutes: Double, on d: Date, kind: CardioKind = .run) {
         let look: [CardioKind: String] = [.run: "run", .walk: "longroad", .bike: "bike", .rope: "rope", .stairs: "stairs", .other: "morning"]
-        change { $0.sessions.append(Session(name: kind.rawValue + (km > 0 ? " \(Engine.num(km)) 公里" : ""), look: look[kind] ?? "run", start: d.addingTimeInterval(-minutes * 60), end: d, run: RunLog(km: km, minutes: minutes, kind: kind))) }
+        change { x in let r = Session(name: kind.rawValue + (km > 0 ? " \(Engine.num(km)) 公里" : ""), look: look[kind] ?? "run", start: d.addingTimeInterval(-minutes * 60), end: d, run: RunLog(km: km, minutes: minutes, kind: kind)); x.sessions.insert(r, at: x.sessions.firstIndex { $0.end > r.end } ?? x.sessions.count) }
     }
-    func removeSession(_ id: UUID) { change { x in if x.sessions.contains(where: { $0.id == id && $0.from != nil }) { x.gone.append(id) }; x.sessions.removeAll { $0.id == id } } }
+    func removeSession(_ id: UUID) { change { x in if x.sessions.contains(where: { $0.id == id && $0.from != nil }) { x.gone.append(id) }; x.sessions.removeAll { $0.id == id }; let r = Engine.records(x.sessions, self.ex); for i in x.sessions.indices where x.sessions[i].run == nil { x.sessions[i].records = r[x.sessions[i].id] ?? [] } } }
 
     // MARK: 恢复
     var recovery: [Muscle: Engine.Rest] { Engine.recovery(heal) }
@@ -283,7 +294,7 @@ enum Planned: Hashable {
             for id in Set(d.week.compactMap { $0 }) where !x.templates.contains(where: { $0.id == id }) {
                 if let t = Catalog.templates.first(where: { $0.id == id }) { x.templates.append(t) }
             }
-            x.week = d.week; x.avoid = avoid
+            x.week = d.week; x.avoid = avoid; x.turn = nil; x.turnAt = 0
             x.flow = nil; x.over = [:]; x.templates.removeAll { Flow.isLesson($0.id) }        // 换了别的排法，会变的课表就停了
             // 重新排了一周，以后单独改过的日子和正在跟的计划都不要了
             x.dates = x.dates.filter { k, _ in Self.date(k).map { Engine.days(self.clock(), $0) < 0 } ?? false }; x.program = nil
@@ -312,7 +323,7 @@ enum Planned: Hashable {
                 if let id, let s = Market.map[id], !d.templates.contains(where: { $0.id == id }) { d.templates.append(self.mine(s)) }
                 if let id, let t = Catalog.templates.first(where: { $0.id == id }), !d.templates.contains(where: { $0.id == id }) { d.templates.append(t) }
             } }
-            d.program = Joined(id: g.id, start: Engine.cal.startOfDay(for: start))
+            d.program = Joined(id: g.id, start: Engine.cal.startOfDay(for: start)); d.turn = nil; d.turnAt = 0
             d.flow = nil; d.over = [:]; d.templates.removeAll { Flow.isLesson($0.id) }; d.week = d.week.map { Flow.isLesson($0) ? nil : $0 }
         }
     }

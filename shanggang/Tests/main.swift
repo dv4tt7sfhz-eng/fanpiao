@@ -389,6 +389,87 @@ do {
         for l in [true, false] { for r in [true, false] { let w = WristWay(left: l, crownRight: r).turn(v); check(abs((w * w).sum() - (v * v).sum()) < 1e-4, "转了还是一样长") } }
     }
 }
+// 1.11 器材：只推荐凑得出来的
+do {
+    var g = Gym(); g.plates = ["10": 1, "5": 1, "2.5": 1]; g.bells = [5, 10, 15]
+    check(g.weights(.barbell) == [20, 25, 30, 35, 40, 45, 50, 55], "杠铃凑得出 \(g.weights(.barbell)!)"); check(g.weights(.machine) == nil && g.weights(.body) == nil, "器械不管")
+    let ws = g.weights(.barbell); check(Engine.fitDown(42.5, ws) == 40 && Engine.fitDown(5, ws) == 20 && Engine.fitDown(99, ws) == 55 && Engine.fitDown(33, nil) == 33, "往轻的凑")
+    check(Engine.land(42.5, from: 40, ws).kg == 45 && Engine.land(42.5, from: 40, ws).note != nil && Engine.land(57.5, from: 55, ws).kg == 55 && Engine.land(36, from: 40, ws).kg == 35 && Engine.land(45, from: 40, ws).note == nil, "加到下一个有的")
+    for w in ws! { let p = Engine.plates(w, bar: 20, stock: g); check(p.left == 0 && abs(20 + 2 * p.side.reduce(0) { $0 + $1.kg } - w) < 0.001, "片 \(w)"); for k in Engine.plateKinds { check(p.side.filter { $0.kg == k }.count <= g.pairs(k), "片够不够") } }
+    var h = Gym(); h.plates = ["15": 1, "10": 2]; check(Engine.plates(60, bar: 20, stock: h).side.map(\.kg) == [10, 10], "15 凑不出就换 10"); check(Engine.plates(57.5, bar: 20, stock: h).left > 0, "差多少"); check(Engine.plates(60, bar: 20, stock: nil).side.map(\.kg) == [20], "没填就当都有")
+    var big = Gym(); for k in Engine.plateKinds { big.plates[Engine.num(k)] = 10 }; let t0 = Date(); _ = big.weights(.barbell); _ = Engine.plates(498.75, bar: 20, stock: big); check(Date().timeIntervalSince(t0) < 0.4, "算得慢 \(Date().timeIntervalSince(t0))")
+    let s = Store(file: dir.appendingPathComponent("gym.json")); g.bar = 15; s.save(g); check(s.here?.id == g.id && s.data.settings.bar == 15, "第一家就用上"); s.change { $0.next["dbcurl"] = 12; $0.next["bench"] = 41 }
+    check(s.kg("dbcurl") == 10 && s.kg("bench") == 40, "推荐的重量 \(s.kg("dbcurl")) \(s.kg("bench"))"); check(s.nudge(10, s.ex("dbcurl")!, up: true) == 15 && s.nudge(15, s.ex("dbcurl")!, up: true) == 15 && s.nudge(5, s.ex("dbcurl")!, up: false) == 5, "一格一格")
+    let again = Store(file: dir.appendingPathComponent("gym.json")); check(again.here == s.here, "存得住"); s.go(gym: nil); check(s.kg("dbcurl") == 12, "不限制"); s.go(gym: g.id); s.remove(gym: g.id); check(s.here == nil && s.data.gyms.isEmpty, "删掉")
+    // 会变的课表：加重也只加到有的
+    let f = Store(file: dir.appendingPathComponent("gymflow.json")); var now = wed; f.clock = { now }; f.begin(days: 3, minutes: 45, place: .dumbbell, level: 1); g.bells = [4, 8, 12, 20]; f.save(g)
+    for _ in 0..<14 { if case .t(let t)? = f.todayPlan, f.todayDone == nil { f.start(t); while let i = f.data.active!.session.items.firstIndex(where: { !$0.full }) { f.go(i); f.skipWarm(); now += 60; f.logSet(work: true); f.endRest() }; f.finish(); for (k, v) in f.data.next where f.ex(k)?.gear == .dumbbell { check([4, 8, 12, 20].contains(v), "\(k) 推荐了没有的 \(v)") } }; now += 86400; f.roll() }
+    check(f.data.sessions.count >= 5, "练了 \(f.data.sessions.count) 次")
+}
+// 1.11 和上次比、最大重量、力量水平
+do {
+    let n = Date(); func s(_ k: Double, _ r: Int, _ p: Int? = nil) -> SetLog { var x = SetLog(kg: k, reps: r, at: n); x.spare = p; return x }
+    check(Engine.versus(s(60, 8), s(57.5, 10)) == 1 && Engine.versus(s(60, 8), s(60, 9)) == -1 && Engine.versus(s(0, 9), s(0, 9)) == 0, "和上次比")
+    check(abs(Engine.most(s(80, 8))! - 101.33) < 0.01 && Engine.most(s(100, 1)) == 100 && Engine.most(s(60, 12)) == nil && Engine.most(s(0, 5)) == nil && abs(Engine.most(s(60, 6, 2))! - 76) < 0.01 && Engine.most(s(60, 9, 2)) == nil, "最多举多重")
+    let a = Strong.spot("squat", most: 70, body: 70, male: true)!; check(a.beat == 0 && abs(a.next! - 122.5) < 0.01 && a.share < 0.3, "比最轻的一成还轻 \(a)"); let b = Strong.spot("bench", most: 109.2, body: 70, male: true)!; check(b.beat == 5 && b.share > 0.6, "中间 \(b)")
+    check(Strong.spot("squat", most: 300, body: 70, male: true)!.next == nil && Strong.spot("row", most: 60, body: 70, male: true) == nil, "顶上和没有数据的")
+    for t in [Strong.men, Strong.women] { for (k, v) in t { check(v.count == 9 && zip(v, v.dropFirst()).allSatisfy { $0 < $1 }, k); var was = -1.0; for x in stride(from: 5.0, through: 300, by: 1) { let q = Strong.spot(k, most: x, body: 60, male: t["bench"]![0] > 1)!.share; check(q >= was - 1e-9 && q <= 1, "往右走"); was = q } } }
+}
+// 1.11 左右分开、减重接着做、歇过头、一组一组改
+do {
+    let s = Store(file: dir.appendingPathComponent("sides.json")); var now = wed; s.clock = { now }
+    s.add(Template(id: "my-a", name: "左右", look: "pull", items: [PlanItem(ex: "dbrow", sets: 3, reps: 10, rest: 60), PlanItem(ex: "squat", sets: 2, reps: 8, rest: 90), PlanItem(ex: "pushup", sets: 2, reps: 12, rest: 60)])); s.change { $0.settings.warm = false }; let t = s.data.templates.last!; s.start(t)
+    s.setRight(8); s.logSet(); var l = s.data.active!.session.items[0]; check(l.done[0].sides == [10, 8] && l.done[0].reps == 8 && s.data.active!.right == nil, "右边少 \(l.done)")
+    now += 61; s.afterRest(); check(s.data.active!.over != nil, "歇过头"); s.logSet(); check(s.data.active!.over == nil && s.data.active!.session.items[0].done[1].sides == nil, "做了一组就不数了"); s.setSide(1, 1, 9); check(s.data.active!.session.items[0].done[1].sides == [10, 9] && s.data.active!.session.items[0].done[1].reps == 9, "改右边"); s.setSide(1, 1, 10); check(s.data.active!.session.items[0].done[1].sides == nil, "改回一样")
+    s.rest(for: 120); check(s.data.active!.restTotal == 120, "直接选"); s.afterRest(); check(s.data.active!.over == nil, "提前不歇不算")
+    // 减重接着做
+    s.go(1); s.edit { $0.session.items[1].kg = 60 }; s.logSet(); check(s.canDrop, "能减"); s.startDrop(); check(s.data.active!.drop == SetPlan(kg: 47.5, reps: 6) && s.data.active!.restUntil == nil, "减到 \(s.data.active!.drop as Any)"); check(s.logSet() && s.data.active!.drop == nil && s.data.active!.restUntil != nil, "接着歇")
+    l = s.data.active!.session.items[1]; check(l.done.count == 1 && l.done[0].drops == [SetPlan(kg: 47.5, reps: 6)], "算在那一组里"); s.startDrop(); check(s.data.active!.drop!.kg == 37.5, "再减一次"); s.undoSet(); check(s.data.active!.drop == nil && s.data.active!.session.items[1].done.count == 1, "不减了"); check(l.top == 60 && l.done[0].kg == 60, "最重的还是 60")
+    s.endRest(); s.againSet(0); check(s.data.active!.session.items[1].sets == 3, "再来一组"); s.removeSet(2); s.removeSet(0); check(s.data.active!.session.items[1].done.isEmpty && s.data.active!.session.items[1].sets == 1, "删掉"); s.removeSet(0); check(s.data.active!.session.items[1].sets == 1, "至少一组")
+    s.go(0); s.setRight(7); s.logSet(); s.go(1); s.edit { $0.session.items[1].sets = 2 }; s.logSet(); s.endRest(); s.logSet()
+    // 练完改计划：俯卧撑没做，多了侧平举
+    s.go(1); s.addToActive(["lateral"]); s.go(2); while !s.data.active!.session.items[2].full { s.logSet(); s.endRest() }; s.removeFromActive(3); let x = s.finish()!
+    let d = s.drift(x); check(d != nil && d!.lines == ["俯卧撑换成了哑铃侧平举"] && d!.items.map(\.ex) == ["dbrow", "squat", "lateral"], "改计划 \(d as Any)"); s.keep(d!); check(s.drift(x) == nil && s.template(t.id)!.items.count == 3, "存进去就不问了")
+    now += 86400 * 2; s.start(s.template(t.id)!); s.setRight(7); s.logSet(); s.endRest(); s.setRight(8); s.logSet(); let y = s.finish()!; check(s.weak("dbrow")?.side == 1 && s.weak("squat") == nil, "右边弱 \(s.weak("dbrow") as Any)"); check(s.drift(y) == nil, "没练完不算改计划")
+    // 撑时间、换更难
+    s.add(Template(id: "my-p", name: "撑", look: "pushup", items: [PlanItem(ex: "plank", sets: 2, reps: 60, rest: 30), PlanItem(ex: "airsquat", sets: 2, reps: 20, rest: 30)])); now += 86400; let p = s.data.templates.last!; s.start(p); for i in 0..<2 { s.go(i); for _ in 0..<2 { s.logSet(); s.endRest() } }; s.finish(); check(s.data.note["plank"] == "上次都撑满 60 秒，这次试试 65 秒", s.data.note["plank"] ?? "")
+    now += 86400; s.start(p); check(s.data.active!.session.items[0].doing == 65 && s.data.active!.session.items[0].reps == 60, "多撑 5 秒"); check(s.harder(s.data.active!.session.items[0])?.id == "sideplank" && s.harder(s.data.active!.session.items[1])?.id == "bwlunge", "换更难的"); s.cancel()
+    let again = Store(file: dir.appendingPathComponent("sides.json")); check(again.data.sessions.count == s.data.sessions.count && again.data.sessions[0].items[0].done[0].sides == [10, 8], "存得住")
+}
+// 1.11 改以前的、补忘了记的
+do {
+    let s = Store(file: dir.appendingPathComponent("past.json")); var now = wed; s.clock = { now }; s.change { $0.settings.warm = false; $0.settings.bar = 20 }
+    s.add(Template(id: "my-b", name: "推", look: "push", items: [PlanItem(ex: "bench", sets: 3, reps: 8, rest: 90)])); let t = s.data.templates.last!
+    for w in [40.0, 45, 42.5] { s.start(t); s.edit { $0.session.items[0].kg = w }; for _ in 0..<3 { now += 60; s.logSet(); s.endRest() }; s.finish(); now += 86400 * 3 }
+    check(s.data.sessions.map(\.records) == [[], ["bench"], []], "纪录 \(s.data.sessions.map(\.records))"); check(s.kg("bench") == 45, "下次 \(s.kg("bench"))")
+    var x = s.data.sessions[0]; for i in 0..<3 { x.items[0].done[i].kg = 50 }; s.keep(x); check(s.data.sessions.map(\.records) == [[], [], []] && s.kg("bench") == 45, "改了第一次，后面的纪录没了"); check(s.data.sessions.map(\.id).count == 3, "没有多出来")
+    var z = s.data.sessions[2]; z.items[0].done[2].reps = 5; s.keep(z); check(s.kg("bench") == 42.5, "最近一次没做满，下次不加 \(s.kg("bench"))"); z.items[0].done[2].reps = 8; s.keep(z); check(s.kg("bench") == 45, "改回来")
+    // 补记：夹在中间，重量按那天以前的
+    let mid = s.data.sessions[1].end.addingTimeInterval(86400), b = s.blank(t, on: mid); check(b.items[0].done.count == 3 && b.items[0].kg == 45 && b.end < now && b.minutes >= 20, "填好 \(b.items[0].kg) \(b.minutes)"); s.keep(b); check(s.data.sessions[2].id == b.id && s.data.sessions.count == 4 && s.kg("bench") == 45, "插在中间，下次的重量不变")
+    var e = b; e.items = []; s.keep(e); check(s.data.sessions.count == 4, "空的不存"); check(zip(s.data.sessions, s.data.sessions.dropFirst()).allSatisfy { $0.end <= $1.end }, "按时间排"); s.addRun(km: 3, minutes: 20, on: mid.addingTimeInterval(3600)); check(zip(s.data.sessions, s.data.sessions.dropFirst()).allSatisfy { $0.end <= $1.end }, "跑步也按时间插")
+    s.removeSession(s.data.sessions[0].id); check(s.data.sessions[0].records.isEmpty, "删了重新算")
+    // 会变的课表：改刚练完的那次
+    let f = Store(file: dir.appendingPathComponent("pastflow.json")); f.clock = { now }; f.begin(days: 3, minutes: 45, place: .gym, level: 1); for _ in 0..<7 { if case .t(let l)? = f.todayPlan { f.start(l); while let i = f.data.active!.session.items.firstIndex(where: { !$0.full }) { f.go(i); f.skipWarm(); now += 50; f.logSet(work: true); f.endRest() }; f.finish(); break }; now += 86400; f.roll() }
+    if var q = f.data.sessions.last { let id = q.items[0].ex, up = f.data.flow!.aim[id] ?? 0; for i in q.items[0].done.indices { q.items[0].done[i].reps = 4 }; f.keep(q); check((f.data.flow!.aim[id] ?? 0) <= up && f.data.sessions.last!.items[0].done[0].reps == 4, "课表跟着改过的算") } else { check(false, "没练") }
+    // 写过的话
+    s.change { $0.sessions[0].items[0].memo = "座椅第 4 格"; $0.memos = [Memo(at: now, text: "今天很顺")] }; check(s.said.count == 2 && s.said[0].text == "今天很顺" && s.said[1].from == "卧推" && s.said[1].session != nil, "手记放一起")
+}
+// 1.11 轮着练
+do {
+    let s = Store(file: dir.appendingPathComponent("turn.json")); var now = wed; s.clock = { now }; s.change { $0.settings.warm = false }
+    s.startTurn(["push", "没有的", "pull", "legs"]); check(s.data.turn == ["push", "pull", "legs"] && s.todayPlan?.id == "push", "从第一个开始"); check(s.upcoming(3).map(\.p.id) == ["pull", "legs", "push"], "后面的 \(s.upcoming(3).map(\.p.id))")
+    func train() { guard case .t(let t)? = s.todayPlan else { return }; s.start(t); s.logSet(); s.finish() }
+    train(); check(s.todayPlan?.id == "push" && s.todayDone != nil && s.upcoming(2).map(\.p.id) == ["pull", "legs"], "今天练完了 \(s.upcoming(2).map(\.p.id))"); now += 86400 * 4; check(s.todayPlan?.id == "pull" && s.todayDone == nil, "隔几天都行"); s.skipTurn(); check(s.todayPlan?.id == "legs", "跳过"); train(); now += 86400; check(s.todayPlan?.id == "push", "转一圈"); check(s.plan(on: now.addingTimeInterval(86400)) == nil && s.trainingDays >= 1, "明天不排死")
+    s.set("legs", on: now); check(s.todayPlan?.id == "legs", "单独改过听单独的"); let again = Store(file: dir.appendingPathComponent("turn.json")); check(again.data.turn == s.data.turn && again.data.turnAt == s.data.turnAt, "存得住"); s.stopTurn(); check(!s.turning, "停掉")
+    s.begin(days: 4, minutes: 45, place: .gym, level: 1); let ids = s.data.templates.filter { Flow.isLesson($0.id) }.map(\.id); s.startTurn(ids); check(s.data.flow == nil && s.turning && s.data.turn!.count == 4 && s.turnNext() != nil && !s.data.turn!.contains { Flow.isLesson($0) }, "课表的课也能轮着练"); s.begin(days: 3, minutes: 45, place: .gym, level: 1); check(!s.turning, "排了课表就不轮了")
+}
+// 1.11 体重
+do {
+    let s = Store(file: nil); let now = wed; s.clock = { now }; s.change { $0.body = BodyInfo(male: true, cm: 175, kg: 70, age: 20, move: 1, aim: 0) }
+    for (k, w) in [(21, 71.0), (14, 70.6), (7, 70.4), (0, 70.0)] { s.weigh(w, on: now.addingTimeInterval(Double(-k) * 86400)) }
+    check(s.odd(7, on: now) != nil && s.odd(68, on: now) == nil && s.odd(90, on: now.addingTimeInterval(86400)) == 70, "写错会问"); check(abs(s.pace! + 0.32) < 0.03, "一周 \(s.pace!)"); s.aim(40); check(s.data.goalKg == 57, "不能太低 \(s.data.goalKg!)"); s.aim(68); check(s.goalWords == "离 68 公斤还差 2，最近一周少 0.32，照这样大约还要 7 周", s.goalWords ?? ""); s.aim(75); check(s.goalWords!.hasSuffix("少 0.32"), "方向反了不算几周"); s.aim(70.1); check(s.goalWords == "到目标了，保持就好", "到了"); s.aim(nil); check(s.goalWords == nil, "不设")
+    s.weigh(68, on: now); s.aim(60); check(s.goalWords!.contains("掉得有点快"), s.goalWords!); check(s.moved == 0, "这周没动"); s.addRun(km: 2, minutes: 15, on: now); check(s.moved == 1, "动了一天")
+}
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")

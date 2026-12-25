@@ -6,7 +6,7 @@ struct Snap: Codable, Equatable {
     var at = Date()
     var days: [Day] = []           // 今天和以后六天
     var done: String?              // 今天练完了什么
-    var streak = 0
+    var streak = 0                 // 这周动了几天
     var week = [Bool](repeating: false, count: 7)
     var move = 0.0                 // 今天动了几分钟
     var sleep: Double?             // 昨晚睡了几小时
@@ -19,8 +19,7 @@ struct Snap: Codable, Equatable {
         guard Self.key(at) != Self.key(d) else { return self }
         var s = self; s.at = d; s.done = nil; s.p = 0; s.move = 0; s.sleep = nil
         let n = Self.cal.dateComponents([.day], from: Self.cal.startOfDay(for: at), to: Self.cal.startOfDay(for: d)).day ?? 0
-        if n > 1 { s.streak = 0 }
-        let wd = (Self.cal.component(.weekday, from: d) + 5) % 7; if n >= 7 || wd < n { s.week = [Bool](repeating: false, count: 7) }
+        let wd = (Self.cal.component(.weekday, from: d) + 5) % 7; if n >= 7 || wd < n { s.streak = 0; s.week = [Bool](repeating: false, count: 7) }
         return s
     }
     func day(_ d: Date) -> Day? { days.first { $0.key == Self.key(d) } }

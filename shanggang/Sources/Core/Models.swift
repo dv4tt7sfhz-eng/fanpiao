@@ -51,6 +51,8 @@ struct SetLog: Codable, Identifiable, Hashable {
     var at: Date
     var note: RepNote?         // 手表数的：每一次几秒
     var spare: Int?            // 最多还能做几次：0、1、2，3 是三次以上
+    var sides: [Int]?          // 左右做得不一样多：左几次、右几次。reps 是少的那边
+    var drops: [SetPlan]?      // 做完马上减重量接着做的
 }
 
 struct SetPlan: Codable, Hashable { var kg: Double; var reps: Int }
@@ -69,6 +71,7 @@ struct ExLog: Codable, Identifiable, Hashable {
     var memo: String?          // 备注
     var warm: [SetPlan]?       // 热身：几组轻的，不算成绩
     var warmed: [Date]?        // 热身做完了几组、什么时候
+    var lead: Bool?            // 上次没练到，今天先补上的
     // 第 i 组（从 0 数）打算做的
     func plan(_ i: Int) -> SetPlan { later?[i] ?? SetPlan(kg: kg, reps: doing) }
     var top: Double { done.map(\.kg).max() ?? 0 }
@@ -157,6 +160,9 @@ struct Active: Codable, Hashable {
     var pausedAt: Date?
     var awake: Date?           // 问「还在练吗」的时候点了接着练
     var loose: Bool?           // 随便练：做什么记什么
+    var over: Date?            // 歇够了是什么时候：还没开始就接着往上数
+    var right: Int?            // 左右分开做的：右边打算做几次，和左边一样就是空的
+    var drop: SetPlan?         // 正在做减重的那一段
     func elapsed(_ now: Date) -> Double { max(0, (pausedAt ?? now).timeIntervalSince(session.start) - (session.paused ?? 0)) }
 }
 
@@ -244,6 +250,11 @@ struct AppData: Codable {
     var leftSeen: UUID?                     // 哪次训练剩下的动作已经问过了
     var flow: Flow?                         // 会变的课表
     var over: [String: Over] = [:]          // 只改这一次的：训练编号 → 改成什么样
+    var gyms: [Gym] = []                    // 每家有哪些片、哑铃
+    var gym: UUID?                          // 现在在哪家，空的就当什么都有
+    var turn: [String]?                     // 轮着练：训练的顺序
+    var turnAt = 0                          // 轮到第几个
+    var goalKg: Double?                     // 目标体重
     static let allWidgets = ["coach", "streak", "muscle", "fanpiao", "sleep", "hours", "load", "rings"]
     init() {}
     // 以后加新东西，老版本存的数据也要读得出来：没有的就用默认值，有但是坏的才报错
@@ -287,6 +298,11 @@ struct AppData: Codable {
         leftSeen = try c.decodeIfPresent(UUID.self, forKey: .leftSeen)
         flow = try c.decodeIfPresent(Flow.self, forKey: .flow)
         over = try c.decodeIfPresent([String: Over].self, forKey: .over) ?? [:]
+        gyms = try c.decodeIfPresent([Gym].self, forKey: .gyms) ?? []
+        gym = try c.decodeIfPresent(UUID.self, forKey: .gym)
+        turn = try c.decodeIfPresent([String].self, forKey: .turn)
+        turnAt = try c.decodeIfPresent(Int.self, forKey: .turnAt) ?? 0
+        goalKg = try c.decodeIfPresent(Double.self, forKey: .goalKg)
         // 1.4 拿掉了吃喝的小组件：老数据里有的去掉，原来全是默认的就换成新的默认
         if widgets.contains(where: { ["left", "water", "caffeine", "receipt", "supp"].contains($0) }) {
             let keep = widgets.filter { !["left", "water", "caffeine", "receipt", "supp"].contains($0) }

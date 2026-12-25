@@ -25,13 +25,13 @@ extension Store {
         x.at = n
         x.days = (0..<7).compactMap { k in
             guard let d = Engine.cal.date(byAdding: .day, value: k, to: n) else { return nil }
-            switch plan(on: d) {
+            switch plan(on: d) ?? (turning && k > 0 ? turnNext().map { .t($0) } : nil) {
             case .t(let t)?: return .init(key: Self.key(d), name: t.name, line: "\(items(t).count) 个动作，大约 \(minutes(t)) 分钟", look: t.look)
             case .c(let c)?: return .init(key: Self.key(d), name: c.name, line: "\(c.minutes) 分钟，\(effortNames[c.effort - 1])", look: c.photo)
             case nil: return .init(key: Self.key(d), name: "休息", line: "让肌肉长一长", look: "rest", rest: true)
             }
         }
-        x.done = todayDone.map { "\($0.name)，用了 \($0.minutes) 分钟" }; x.streak = streak; x.week = week(0).map { finished(on: $0) != nil }
+        x.done = todayDone.map { "\($0.name)，用了 \($0.minutes) 分钟" }; x.streak = moved; x.week = week(0).map { finished(on: $0) != nil }
         if let e = eaten, !e.nonum { x.p = e.p; x.pGoal = e.pGoal }; x.sleep = slept(on: n)?.hours
         x.move = Double(data.sessions.filter { Engine.days($0.end, n) == 0 }.reduce(0) { $0 + $1.minutes })
         return x
