@@ -42,7 +42,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.store.addListener(_changed);
-    if (Guard.ios) Guard.onRefresh(_refresh);
+    if (Guard.ios) Guard.onRefresh(_told);
     if (Guard.win) {
       Win.me.onChange = () {
         // 窗口可能露出来了；换路页收回托盘后也会叫到这里，那时候还是看不见的
@@ -59,6 +59,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _refresh() {
     page.currentState?.refresh();
     if (widget.store.loaded) unawaited(Guard.roads().then(widget.store.takeFirstStep));
+  }
+
+  /// 原生说有变化。人就在本我里点了通知横幅也走这里：不会再「回到前台」，要自己去看有没有要打开的页面
+  void _told() {
+    _refresh();
+    if (widget.store.loaded && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) unawaited(_open());
   }
 
   /// 计划续到 3 天。没变化时也推一次：日子可能已经翻过去了
@@ -142,7 +148,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _refresh();
     goal = s.active?.id;
     unawaited(_keep());
-    // 下面要开页面：首页还没搭好就等它搭好（窗口没露面时就等到露面）
+    await _open();
+  }
+
+  /// 拦截页的「去处」、通知、小组件要打开哪一页
+  Future<void> _open() async {
+    final s = widget.store;
+    // 首页还没搭好就等它搭好（窗口没露面时就等到露面）
     if (s.roadsReady && page.currentState == null) await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     final r = await Guard.takeRoute();
@@ -156,6 +168,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       page.currentState?.home();
     }
 
+    // 到点提醒：打开说好的那一件；已经做完、删掉了，就打开下一件
+    if (r.startsWith('focus:')) {
+      home();
+      final id = r.substring(6), g = s.active, all = g == null ? const <TaskItem>[] : (s.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[]);
+      final left = all.where((k) => !k.done && !k.skip);
+      return _push(s.session != null ? SessionPage(store: s) : FocusPage(store: s, task: left.where((k) => k.id == id).firstOrNull ?? left.firstOrNull));
+    }
     switch (r) {
       case 'now':
         home();
