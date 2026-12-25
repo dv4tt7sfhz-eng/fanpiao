@@ -34,7 +34,7 @@ struct Fig: View {                      // 列表里的小图：动作库里那�
     var e: Exercise
     var h: CGFloat = 78
     var body: some View {
-        Image(Catalog.map[e.id] == nil ? exPhoto(e) : "f-" + e.id).resizable().scaledToFill().frame(width: h * 1.22, height: h).clipped()
+        Pic(Catalog.map[e.id] == nil ? exPhoto(e) : "f-" + e.id).scaledToFill().frame(width: h * 1.22, height: h).clipped()
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16), .init(color: .black, location: 0.84), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12), .init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)) }
             .accessibilityHidden(true)
@@ -45,9 +45,10 @@ struct BodyMap: View {
     var hits: [Flesh: Double]
     var h: CGFloat = 72
     var body: some View {
+        let marks = Flesh.allCases.filter { hits[$0] != nil }.map { ("bm-\($0.key)", hits[$0] ?? 0) }
         ZStack {
-            Image("bm-base").resizable().opacity(0.8)
-            ForEach(Flesh.allCases.filter { hits[$0] != nil }) { f in Image("bm-\(f.key)").resizable().opacity(hits[f] ?? 0) }
+            if SolidStore.url("bm-f") != nil, SolidGPU.shared != nil { HStack(spacing: 0) { SolidBody(name: "bm-f", paint: SolidPaint(base: "bm-base", half: 0, marks: marks)); SolidBody(name: "bm-b", paint: SolidPaint(base: "bm-base", half: 1, marks: marks)) }.opacity(0.88) }
+            else { Image("bm-base").resizable().opacity(0.8); ForEach(marks, id: \.0) { Image($0.0).resizable().opacity($0.1) } }
         }.aspectRatio(318.0 / 300, contentMode: .fit).frame(height: h)
             .accessibilityElement(children: .ignore).accessibilityLabel(hits.isEmpty ? "" : "练到" + hits.sorted { $0.value > $1.value }.prefix(3).map(\.key.name).joined(separator: "、"))
     }

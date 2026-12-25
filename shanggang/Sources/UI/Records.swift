@@ -247,7 +247,7 @@ struct HitCard: View {
                 if !few.isEmpty { Text((most.isEmpty ? "" : "顺带：") + few.prefix(5).joined(separator: "、")).font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(3) }
             }.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-        }.padding(.horizontal, 10).padding(.vertical, 12).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22)).accessibilityElement(children: .combine)
+        }.padding(.horizontal, 10).padding(.vertical, 12).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22)).contentShape(Rectangle()).turns().accessibilityElement(children: .combine)
     }
 }
 struct SessionRow: View {

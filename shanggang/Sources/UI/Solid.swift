@@ -8,6 +8,7 @@ import ImageIO
 // 文件在 Resources/Solid，怎么做出来的看 Tools/solid
 
 // MARK: 读文件
+struct SolidPaint: Equatable { var base: String, half: Int, marks: [(String, Double)]; var key: String { "\(half)" + marks.map { "\($0.0)\(Int($0.1 * 100))" }.joined() }; static func == (a: Self, b: Self) -> Bool { a.key == b.key } }
 final class SolidPack: @unchecked Sendable {
     struct Layer { var color: MTLTexture, depth: MTLTexture, alpha: MTLTexture?, hide: MTLTexture?; var r: SIMD4<Float>; var lo: Float, hi: Float, hard: Bool, gw: Int, gh: Int }
     private struct Head: Decodable {
@@ -16,7 +17,7 @@ final class SolidPack: @unchecked Sendable {
     }
     // 会动的图：每一格往哪边挪了多少（或者每一格有多远）
     struct Flow: Decodable { var b: [Int], w: Int, h: Int, n: Int, k: Float, depth: Bool }
-    let w: Float, h: Float, a: Float, b: Float, f: Float, p: Float, lo: Float, hi: Float, dust: Bool, layers: [Layer], flow: Flow?, field: MTLTexture?
+    let w: Float, h: Float, a: Float, b_: Float, f: Float, p: Float, lo: Float, hi: Float, dust: Bool, layers: [Layer], flow: Flow?, field: MTLTexture?
     init?(_ data: Data, _ dev: MTLDevice, px: Int) {
         guard data.count > 8, data.prefix(4) == Data("S3D1".utf8) else { return nil }
         let n = Int(data[4]) | Int(data[5]) << 8 | Int(data[6]) << 16 | Int(data[7]) << 24, at = 8 + n
@@ -31,7 +32,7 @@ final class SolidPack: @unchecked Sendable {
             ls.append(Layer(color: c, depth: d, alpha: m, hide: e, r: SIMD4(l.r[0], l.r[1], l.r[2], l.r[3]), lo: l.lo, hi: l.hi, hard: l.hard == 1, gw: l.g[0], gh: l.g[1]))
         }
         guard !ls.isEmpty else { return nil }
-        w = q.w; h = q.h; a = q.a; b = q.b; f = q.f; p = q.p; lo = q.lim[0]; hi = q.lim[1]; dust = q.dust; layers = ls
+        w = q.w; h = q.h; a = q.a; b_ = q.b; f = q.f; p = q.p; lo = q.lim[0]; hi = q.lim[1]; dust = q.dust; layers = ls
         if let x = q.flow, let z = cut(x.b), let raw = try? (z as NSData).decompressed(using: .zlib) as Data, raw.count == x.w * x.h * x.n * (x.depth ? 1 : 2) {
             let d = MTLTextureDescriptor(); d.textureType = .type2DArray; d.pixelFormat = x.depth ? .r8Unorm : .rg8Snorm; d.width = x.w; d.height = x.h; d.arrayLength = x.n; d.usage = .shaderRead; d.storageMode = .shared
             if let t = dev.makeTexture(descriptor: d) {
@@ -40,6 +41,16 @@ final class SolidPack: @unchecked Sendable {
                 field = t; flow = x
             } else { field = nil; flow = nil }
         } else { field = nil; flow = nil }
+    }
+    // 身体图：把练到的肉涂红，再贴回立体的人身上
+    init?(_ o: SolidPack, _ p: SolidPaint, _ dev: MTLDevice) {
+        guard let base = UIImage(named: p.base)?.cgImage, var l = o.layers.last else { return nil }
+        let w = base.width / 2, h = base.height; guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        c.setFillColor(red: 0.62, green: 0.65, blue: 0.68, alpha: 1); let box = CGRect(x: -w * p.half, y: 0, width: base.width, height: h)
+        c.fill(CGRect(x: 0, y: 0, width: w, height: h)); c.draw(base, in: box); for m in p.marks { if let i = UIImage(named: m.0)?.cgImage { c.setAlpha(m.1); c.draw(i, in: box) } }
+        let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false); t.usage = .shaderRead; t.storageMode = .shared
+        guard let x = dev.makeTexture(descriptor: t), let b = c.data else { return nil }; x.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: b, bytesPerRow: w * 4)
+        l.color = x; layers = [l]; self.w = o.w; self.h = o.h; a = o.a; b_ = o.b_; f = o.f; self.p = o.p; lo = o.lo; hi = o.hi; dust = false; flow = nil; field = nil
     }
     private static func texture(_ d: Data, _ dev: MTLDevice, _ k: CGFloat, gray: Bool) -> MTLTexture? {
         guard let s = CGImageSourceCreateWithData(d as CFData, [kCGImageSourceShouldCache: false] as CFDictionary), let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any], let pw = p[kCGImagePropertyPixelWidth] as? Int, let ph = p[kCGImagePropertyPixelHeight] as? Int else { return nil }
@@ -61,7 +72,11 @@ final class SolidPack: @unchecked Sendable {
     private static let queue = DispatchQueue(label: "solid", qos: .userInitiated, attributes: .concurrent)
     private static var wait: [String: [(SolidPack?) -> Void]] = [:]
     static func url(_ n: String) -> URL? { Bundle.main.url(forResource: n, withExtension: "s3d", subdirectory: "Solid") ?? Bundle.main.url(forResource: n, withExtension: "s3d") }
-    static func load(_ n: String, _ need: Int, _ done: @escaping (SolidPack?) -> Void) {
+    static func load(_ n: String, _ need: Int, _ paint: SolidPaint? = nil, _ done: @escaping (SolidPack?) -> Void) {
+        if let paint {
+            let k = "\(n)+\(paint.key)" as NSString; if let p = cache.object(forKey: k) { done(p); return }
+            load(n, need) { o in guard let o, let g = SolidGPU.shared, let p = SolidPack(o, paint, g.dev) else { done(nil); return }; cache.setObject(p, forKey: k, cost: 200_000); done(p) }; return
+        }
         let px = [260, 420, 680, 1050, 1600, 2400].first { $0 >= need } ?? 2400, k = "\(n)-\(px)"
         if let p = cache.object(forKey: k as NSString) { done(p); return }
         guard let g = SolidGPU.shared, let u = url(n) else { done(nil); return }
@@ -130,7 +145,7 @@ final class SolidPack: @unchecked Sendable {
         uint n = u.g.x + 1, x = i % n, y = i / n; float2 g = float2(x, y) / float2(u.g.xy), q = mix(u.r.xy, u.r.zw, g); float d = dep.sample(lin, g, level(0)).r;
         if (u.t.w > 0.5 && u.v.z > 0.5) { uint m = uint(u.t.z), a = min(uint(u.t.x), m - 1), b = min(a + 1, m - 1); d = mix(fl.sample(lin, q, a, level(0)).r, fl.sample(lin, q, b, level(0)).r, fract(u.t.x)); }
         d = mix(u.l.x, u.l.y, d); VO o; o.uv = g; bool back = u.l.w > 0.5;
-        float2 f = back ? float2(0) : flow(fl, q, u); o.q = q + f;
+        float2 f = back || u.l.z > 0.5 ? float2(0) : flow(fl, q, u); o.q = q + f;      // 架子、墙不跟着人动
         float2 e = back ? float2(x == 0 || x == u.g.x ? 2.6 : 1, y == 0 || y == u.g.y ? 2.6 : 1) : float2(1);     // 最外面一圈往外拉，边上不会空
         o.at = place(o.q, d, u, e); return o;
     }
@@ -145,7 +160,7 @@ final class SolidPack: @unchecked Sendable {
             // 视频里看得见的地方用视频；被人挡住的地方用补好的那张
             float seen = 1; float2 q = i.q;
             if (u.v.x > 0.5) seen = 1 - front.sample(lin, q - flow(fl, q, u)).r;
-            float2 b = smoothstep(float2(0), float2(0.02), q) * smoothstep(float2(0), float2(0.02), 1 - q); c = mix(c, vid.sample(lin, q).rgb, seen * b.x * b.y);
+            float2 b = u.t.w > 0.5 ? float2(1) : smoothstep(float2(0), float2(0.02), q) * smoothstep(float2(0), float2(0.02), 1 - q); c = mix(c, vid.sample(lin, q).rgb, seen * b.x * b.y);
         }
         return float4(c * a, a);
     }
@@ -234,7 +249,7 @@ extension View {
 final class SolidBox: UIView, SolidTicks {
     override class var layerClass: AnyClass { CAMetalLayer.self }
     private var metal: CAMetalLayer { layer as! CAMetalLayer }
-    var name = "", live = false, spin: Spin?, film: Film?, ready: (() -> Void)?
+    var name = "", live = false, clear = false, paint: SolidPaint?, spin: Spin?, film: Film?, ready: (() -> Void)?
     private var pack: SolidPack?, asked = "", zbuf: MTLTexture?, drawn = SIMD3<Double>(9, 9, 9), born = 0.0, shown = false
     override init(frame: CGRect) {
         super.init(frame: frame); isUserInteractionEnabled = false; isOpaque = false; backgroundColor = .clear; alpha = 0
@@ -248,10 +263,10 @@ final class SolidBox: UIView, SolidTicks {
         if metal.drawableSize != z { metal.drawableSize = z; zbuf = nil; drawn.x = 9 }
         fetch(Int(max(z.width, z.height)))
     }
-    func set(_ n: String) { guard n != name else { return }; name = n; pack = nil; asked = ""; alpha = 0; shown = false; setNeedsLayout() }
+    func set(_ n: String, _ p: SolidPaint? = nil) { guard n != name || p != paint else { return }; name = n; paint = p; clear = p != nil; metal.isOpaque = !clear; pack = nil; asked = ""; alpha = 0; shown = false; setNeedsLayout() }
     private func fetch(_ need: Int) {
         let k = "\(name)-\(need)"; guard k != asked, !name.isEmpty else { return }; asked = k; let n = name
-        SolidStore.load(n, need) { [weak self] p in guard let self, self.name == n, let p else { return }; self.pack = p; self.drawn.x = 9 }
+        let c = paint; SolidStore.load(n, need, c) { [weak self] p in guard let self, self.name == n, self.paint == c, let p else { return }; self.pack = p; self.drawn.x = 9 }
     }
     func tick(_ now: CFTimeInterval, _ tilt: SIMD2<Double>, _ calm: Bool) {
         guard let p = pack, let w = window, !isHidden, bounds.width > 2 else { return }
@@ -270,13 +285,20 @@ final class SolidBox: UIView, SolidTicks {
         guard let g = SolidGPU.shared, metal.drawableSize.width > 1, let cb = g.queue.makeCommandBuffer(), let d = metal.nextDrawable() else { return }
         let W = d.texture.width, H = d.texture.height
         if zbuf?.width != W || zbuf?.height != H { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: W, height: H, mipmapped: false); q.usage = .renderTarget; q.storageMode = .memoryless; zbuf = g.dev.makeTexture(descriptor: q) }
-        let r = MTLRenderPassDescriptor(); r.colorAttachments[0].texture = d.texture; r.colorAttachments[0].loadAction = .clear; r.colorAttachments[0].storeAction = .store; r.colorAttachments[0].clearColor = MTLClearColor(red: 5 / 255, green: 6 / 255, blue: 7 / 255, alpha: 1)
+        let r = MTLRenderPassDescriptor(); r.colorAttachments[0].texture = d.texture; r.colorAttachments[0].loadAction = .clear; r.colorAttachments[0].storeAction = .store; r.colorAttachments[0].clearColor = clear ? MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0) : MTLClearColor(red: 5 / 255, green: 6 / 255, blue: 7 / 255, alpha: 1)
         r.depthAttachment.texture = zbuf; r.depthAttachment.loadAction = .clear; r.depthAttachment.storeAction = .dontCare; r.depthAttachment.clearDepth = 1
         guard let e = cb.makeRenderCommandEncoder(descriptor: r) else { return }
         let ya = Float(x < 0 ? -x * Double(p.lo) : x * Double(p.hi)) * .pi / 180, pa = Float(y * 4.5) * .pi / 180
-        var u = SolidGPU.Uni(); u.rot = SIMD4(cos(ya), sin(ya), cos(pa), sin(pa)); u.m = SIMD4(p.a, p.b, p.p, p.h / p.w)
+        var u = SolidGPU.Uni(); u.rot = SIMD4(cos(ya), sin(ya), cos(pa), sin(pa)); u.m = SIMD4(p.a, p.b_, p.p, p.h / p.w)
         let shot = film?.texture, on = shot != nil && (p.flow != nil || film?.flat == true); if let f = p.flow { u.t = SIMD4(Float(film?.frame ?? 0), f.k, Float(f.n), f.depth ? 1 : 0) }
         e.setRenderPipelineState(g.pipe); e.setDepthStencilState(g.depth); e.setVertexTexture(p.field ?? g.still, index: 1); e.setFragmentTexture(shot ?? g.none, index: 2); e.setFragmentTexture(p.field ?? g.still, index: 4)
+        // 开场、练完、破纪录：整个画面都在动，一格一格都有自己的远近
+        if on, let f = p.flow, f.depth, let shot, let q = g.grid(76, 136), let l = p.layers.first {
+            let yb = ya * 0.6; u.rot = SIMD4(cos(yb), sin(yb), cos(pa), sin(pa)); u.k = SIMD4(p.f, 0.25, 60, 1); u.l = SIMD4(0, 1, 0, 1); u.r = SIMD4(0, 0, 1, 1); u.v = SIMD4(0, Float(t), 1, 0); u.g = SIMD4(76, 136, 0, 0)
+            e.setVertexBytes(&u, length: MemoryLayout<SolidGPU.Uni>.stride, index: 0); e.setFragmentBytes(&u, length: MemoryLayout<SolidGPU.Uni>.stride, index: 0); e.setVertexTexture(l.depth, index: 0); e.setFragmentTexture(shot, index: 0); e.setFragmentTexture(g.none, index: 1); e.setFragmentTexture(g.none, index: 3)
+            e.drawIndexedPrimitives(type: .triangle, indexCount: q.1, indexType: .uint32, indexBuffer: q.0, indexBufferOffset: 0)
+            e.endEncoding(); cb.present(d); cb.commit(); show(); return
+        }
         for l in p.layers {
             let back = l.alpha == nil, k = Float(l.color.width) / max(1, (l.r.z - l.r.x) * Float(W))
             u.k = SIMD4(p.f, 0.25, 60, k); u.l = SIMD4(l.lo, l.hi, l.hard ? 1 : 0, back ? 1 : 0); u.r = l.r; u.v = SIMD4(l.hide != nil ? 1 : 0, Float(t), on ? 1 : 0, 0)
@@ -290,8 +312,9 @@ final class SolidBox: UIView, SolidTicks {
             u.r = b.r; u.k.w = Float(W) / 390 * 1.5; e.setRenderPipelineState(g.dust); e.setDepthStencilState(g.free); e.setVertexBytes(&u, length: MemoryLayout<SolidGPU.Uni>.stride, index: 0); e.setVertexTexture(b.color, index: 0); e.drawPrimitives(type: .point, vertexStart: 0, vertexCount: 110)
         }
         e.endEncoding(); cb.present(d); cb.commit()
-        if !shown { shown = true; UIView.animate(withDuration: 0.18, delay: 0.02) { self.alpha = 1 }; ready?() }
+        show()
     }
+    private func show() { if !shown { shown = true; UIView.animate(withDuration: 0.18, delay: 0.02) { self.alpha = 1 }; ready?() } }
 }
 
 // MARK: 会动的图：视频贴在立体的人身上
@@ -339,6 +362,13 @@ struct SolidHost: UIViewRepresentable {
     }
     func updateUIView(_ v: SolidBox, context: Context) { v.live = live; v.spin = spin; v.set(name) }
     static func dismantleUIView(_ v: SolidBox, coordinator: ()) { v.film?.stop(); v.film = nil }
+}
+// 小身体图的一个人
+struct SolidBody: UIViewRepresentable {
+    var name: String, paint: SolidPaint
+    @Environment(\.spin) private var spin
+    func makeUIView(context: Context) -> SolidBox { let v = SolidBox(); v.spin = spin; v.set(name, paint); return v }
+    func updateUIView(_ v: SolidBox, context: Context) { v.spin = spin; v.set(name, paint) }
 }
 struct Pic: View {
     var name: String
