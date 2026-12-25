@@ -12,6 +12,11 @@ uniform float uExpo;
 uniform sampler2D tIMGA;
 uniform sampler2D tAUXA;
 out vec4 fragColor;
+#ifdef SKIA_GRAPHICS_BACKEND
+#define TX(t,u) texture(t,u)
+#else
+#define TX(t,u) textureLod(t,u,0.0)
+#endif
 const vec3 INK=vec3(0.043,0.047,0.055);
 #define STEPS 28
 
@@ -61,11 +66,11 @@ vec4 glassAt(vec2 p,float t){ vec4 a=slide(p,t,6.2,1.0); vec4 b=slide(p+vec2(3.3
 #define FLATA 0.0
 #define FQA 0.0
 const vec2 FA=vec2(0.5,0.5); const vec2 SA=vec2(0.5,0.42); const float SDA=0.10; const float FGA=0.30; const float FTA=0.82; const vec2 FDA=vec2(0.72,1.1); const vec3 CA=vec3(0.42,0.46,0.17); const bool CABA=false; const bool UPA=false;
-vec3 imA(vec2 u){ if(UPA&&u.y<0.0) return texture(tAUXA,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return texture(tIMGA,mir(u)).rgb; }
-vec4 geoA(vec2 u){ if(UPA&&u.y<0.002) u.y=0.002; vec4 g=texture(tAUXA,tile(u,vec2(0.0))); g.r=mix(g.r,FQA,FLATA); return g; }
-vec3 plateA(vec2 u){ return texture(tAUXA,tile(u,vec2(0.5,0.0))).rgb; }
-vec4 mapA(vec2 u){ if(UPA&&u.y<0.0){ float l=lum(imA(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return texture(tAUXA,tile(u,vec2(0.0,0.5))); }
-vec3 softA(vec2 u){ return texture(tAUXA,tile(u,vec2(0.5,0.5))).rgb; }
+vec3 imA(vec2 u){ if(UPA&&u.y<0.0) return TX(tAUXA,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return TX(tIMGA,mir(u)).rgb; }
+vec4 geoA(vec2 u){ if(UPA&&u.y<0.002) u.y=0.002; vec4 g=TX(tAUXA,tile(u,vec2(0.0))); g.r=mix(g.r,FQA,FLATA); return g; }
+vec3 plateA(vec2 u){ return TX(tAUXA,tile(u,vec2(0.5,0.0))).rgb; }
+vec4 mapA(vec2 u){ if(UPA&&u.y<0.0){ float l=lum(imA(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return TX(tAUXA,tile(u,vec2(0.0,0.5))); }
+vec3 softA(vec2 u){ return TX(tAUXA,tile(u,vec2(0.5,0.5))).rgb; }
 
 
 vec4 tracA(vec3 C,vec3 D){

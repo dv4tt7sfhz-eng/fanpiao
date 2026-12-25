@@ -29,6 +29,9 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool started = false;
+
+  /// 刚走完第一次设置：从书页那里飞回小屋
+  int from = 0;
   final page = GlobalKey<JourneyPageState>();
 
   @override
@@ -161,7 +164,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final s = widget.store;
     if (!s.loaded) return ColoredBox(color: Bw.of(context).canvas);
-    if (!s.roadsReady) return SetupPage(store: s);
-    return Scaffold(resizeToAvoidBottomInset: false, backgroundColor: Bw.of(context).canvas, body: JourneyPage(key: page, store: s));
+    if (!s.roadsReady) {
+      from = 2;
+      return SetupPage(store: s);
+    }
+    return Scaffold(resizeToAvoidBottomInset: false, backgroundColor: Bw.of(context).canvas, body: JourneyPage(key: page, store: s, from: from));
   }
 }

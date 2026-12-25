@@ -1,8 +1,7 @@
-// 电脑上的换路页：整屏盖住。先是静水里的月亮，呼一口气，涟漪推开，露出那条路的地方。
+// 电脑上的换路页：整屏盖住。先是雪山上的小屋，呼一口气，镜头推进窗户，到了那条路的地方。
 // 流程和手机上一样（RoadActivity.kt / RoadView.swift）：呼气 → 一句话一个按钮 → 走新路 → 好点了吗。
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/services.dart';
@@ -33,11 +32,9 @@ class RoadFlowPage extends StatefulWidget {
 
 class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   Reach get r => widget.reach;
-  final pool = SceneControl();
-  final lamp = SceneControl();
+  late final cam = TripCamera(r.mode == 'gate' ? 0 : tripPlaces.indexOf(r.road));
   final text = TextEditingController();
   final paper = FocusNode();
-  late final AnimationController wipe = AnimationController(vsync: this, duration: const Duration(milliseconds: 1900))..addListener(() => pool.set(mix: Curves.easeInOutSine.transform(wipe.value)));
   late final auto = AnimationController(vsync: this, duration: const Duration(milliseconds: Reach.autoStartMs));
   late final breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000));
   Timer? timer;
@@ -46,7 +43,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   Gate? gate;
   DateTime t0 = Win.clock(), shown = Win.clock();
   int secs = 0, turned = 0, pageNo = 0;
-  bool over = false, went = false, muted = false, arrived = false, closing = false, dim = false;
+  bool over = false, went = false, muted = false, closing = false, dim = false;
 
   DateTime get now => Win.clock();
   Win get win => Win.me;
@@ -59,23 +56,28 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
     switch (r.mode) {
       case 'self':
-        arrived = true;
         WidgetsBinding.instance.addPostFrameCallback((_) => start());
         screen = 'do';
       case 'worth' || 'calm':
-        arrived = true;
         screen = 'worth';
       default:
         screen = 'breathe';
         breath.forward();
         breath.addStatusListener((s) {
-          if (s == AnimationStatus.completed && screen == 'breathe' && r.breatheSeconds > 3 && !arrived && _round++ == 0) breath.forward(from: 0);
+          if (s == AnimationStatus.completed && screen == 'breathe' && r.breatheSeconds > 3 && _round++ == 0) breath.forward(from: 0);
         });
-        // 呼气的那一下，水面起一圈涟漪
-        for (var i = 0; i < r.breatheSeconds ~/ 3; i++) {
-          Timer(Duration(milliseconds: RoadFlowPage.fast ? 0 : 1100 + i * 3000), () => mounted ? pool.ripple(_moon, 1.0) : null);
+        if (RoadFlowPage.fast) {
+          cam.put(_at);
+          Timer(Duration.zero, _arrive);
+          break;
         }
-        Timer(Duration(milliseconds: RoadFlowPage.fast ? 0 : r.breatheSeconds * 1000), () {
+        // 最后一口气的时候，镜头已经开始往前走；气呼完了，刚好在路上
+        final last = (r.breatheSeconds - 3) * 1000;
+        Timer(Duration(milliseconds: last), () => mounted ? cam.goTo(tripPlaces.indexOf(r.road), seconds: 5.0) : null);
+        Timer(Duration(milliseconds: last + 3000), () {
+          if (mounted && screen == 'breathe') setState(() => quiet = true);
+        });
+        Timer(Duration(milliseconds: last + 4700), () {
           if (mounted && screen == 'breathe') _arrive();
         });
     }
@@ -85,33 +87,29 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   }
 
   int _round = 0;
-  static const _moon = Offset(0.5, 0.472);
+
+  /// 气呼完了，字先收掉，只剩镜头往前走
+  bool quiet = false;
+
+  /// 这条路是第几个地方
+  double get _at => tripPlaces.indexOf(r.road) * 1.0;
 
   @override
   void dispose() {
     if (RoadFlowPage.current == this) RoadFlowPage.current = null;
     timer?.cancel();
     if (_raining) win.play('off');
-    for (final d in [wipe, auto, breath]) {
+    for (final d in [auto, breath]) {
       d.dispose();
     }
-    pool.dispose();
-    lamp.dispose();
+    cam.dispose();
     text.dispose();
     paper.dispose();
     super.dispose();
   }
 
-  /// 涟漪推开水面，到了那条路的地方
-  void _arrive() {
-    pool.ripple(_moon, 1.6);
-    if (RoadFlowPage.fast || SceneView.still) {
-      setState(() => arrived = true);
-    } else {
-      wipe.forward().then((_) => mounted ? setState(() => arrived = true) : null);
-    }
-    r.unsure ? _go('which') : _ask();
-  }
+  /// 快到那条路的地方了
+  void _arrive() => r.unsure ? _go('which') : _ask();
 
   void _go(String s) => setState(() {
         auto.reset();
@@ -131,7 +129,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
 
   void _pick(String road) {
     r.correct(road, now);
-    setState(() => arrived = true);
+    cam.goTo(tripPlaces.indexOf(road), seconds: 2.4);
     _ask();
   }
 
@@ -209,7 +207,18 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
       }
       return;
     }
-    if (k == 'step') return _go('write');
+    if (k == 'step') {
+      cam.ride(_at - 0.47);
+      return _go('write');
+    }
+    // 读：推到白页占满；写：推到桌上的纸占满；别的走近一点
+    if (k == 'read') {
+      cam.ride(_at + 0.47);
+    } else if (_habit.k == 'start') {
+      cam.ride(_at - 0.47);
+    } else {
+      cam.nearer(true);
+    }
     if (k == 'sound') {
       _raining = true;
       unawaited(win.play('rain'));
@@ -288,6 +297,8 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
 
   void _after() {
     gate = r.mode == 'gate' ? r.gate(now) : null;
+    cam.nearer(true);
+    if (cam.s != _at) cam.ride(_at, seconds: 2.0);
     _go('after');
   }
 
@@ -314,6 +325,8 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   }
 
   // ======================= 画面 =======================
+
+  bool get _onPaper => screen == 'write' || (screen == 'do' && (_habit.kind == 'read' || _habit.k == 'start'));
 
   @override
   Widget build(BuildContext context) {
@@ -352,18 +365,9 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
         onHover: (e) => Tilt.pointer(e.position, size),
         child: Scaffold(
           backgroundColor: t.canvas,
-          body: Stack(fit: StackFit.expand, children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 900),
-              switchOutCurve: const Interval(0.55, 1),
-              layoutBuilder: (c, p) => Stack(fit: StackFit.expand, children: [...p, ?c]),
-              child: arrived
-                  ? SceneView(r.road, key: ValueKey(r.road), control: lamp, instant: r.mode == 'gate')
-                  : Listener(
-                      key: const ValueKey('water'),
-                      onPointerDown: (e) => pool.ripple(Offset(e.position.dx / size.width, e.position.dy / size.height), 0.8),
-                      child: SceneView('water', control: pool, next: r.road)),
-            ),
+          body: TripStage(
+            camera: cam,
+            child: Stack(fit: StackFit.expand, children: [
             // 听雨的时候屏幕自己暗下来
             IgnorePointer(child: AnimatedOpacity(opacity: dim && screen == 'do' ? 0.55 : 0, duration: const Duration(seconds: 4), child: const ColoredBox(color: Colors.black))),
             AnimatedSwitcher(
@@ -374,7 +378,9 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
               child: KeyedSubtree(
                 key: ValueKey('$screen${r.road}'),
                 child: screen == 'breathe'
-                    ? body
+                    ? AnimatedOpacity(opacity: quiet ? 0 : 1, duration: const Duration(milliseconds: 500), child: body)
+                    : _onPaper
+                    ? PaperFill(child: body)
                     : Align(
                         alignment: wide ? const Alignment(0.80, 0.06) : Alignment.bottomCenter,
                         child: ConstrainedBox(
@@ -413,7 +419,8 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
                 ),
               ),
             ),
-          ]),
+            ]),
+          ),
         ),
       ),
     );
@@ -527,80 +534,57 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     ]);
   }
 
-  /// 灯下的一张纸：只写 2 分钟
+  /// 桌上的那张纸：只写 2 分钟
   Widget _paper(Bw t) {
     final task = st.nextTask;
-    return _col([
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: Text(task.isEmpty ? '写差一点也行，先写第一句' : task, style: Tx.headline.copyWith(color: t.ink, fontSize: 18, shadows: kOnScene))),
-        const SizedBox(width: 14),
-        Text(_clock, style: Tx.number(38, color: t.ink, weight: FontWeight.w300).copyWith(shadows: kOnScene)),
-      ]),
-      const SizedBox(height: 14),
-      _Sheet(
-        child: SizedBox(
-          height: math.min(360, MediaQuery.sizeOf(context).height * 0.44),
-          child: TextField(
-            controller: text,
-            focusNode: paper,
-            maxLines: null,
-            expands: true,
-            textAlignVertical: TextAlignVertical.top,
-            cursorColor: const Color(0xFF3A4651),
-            style: Tx.body.copyWith(fontSize: 18, height: 1.8, color: const Color(0xFF23262A)),
-            decoration: const InputDecoration(
-              filled: false,
-              isCollapsed: true,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              hintText: '第一句……',
-              hintStyle: TextStyle(color: Color(0x8023262A), fontFamilyFallback: kFontFallback),
-            ),
-          ),
-        ),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(right: 40),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Expanded(child: Text(task.isEmpty ? '先写第一句' : task, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.title2.copyWith(color: kPaperInk))),
+          const SizedBox(width: 14),
+          Text(_clock, style: Tx.number(34, color: kPaperInk, weight: FontWeight.w300)),
+        ]),
       ),
       const SizedBox(height: 16),
-      ThinLine(secs / (_amount * 60)),
-      const SizedBox(height: 12),
-      if (over && !went) ...[
-        PrimaryButton('继续写', onPressed: () => setState(() => went = true)),
-        const SizedBox(height: 10),
-      ],
-      GlassButton(over || r.did ? '就写到这里' : '停在这里', color: t.ink, onPressed: _finish),
+      Expanded(
+        child: TextField(controller: text, focusNode: paper, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 19, height: 1.9, color: kPaperInk), decoration: paperField('写差一点也行')),
+      ),
+      const SizedBox(height: 14),
+      Row(spacing: 12, children: [
+        Expanded(child: InkButton(over || r.did ? '就写到这里' : '停在这里', _finish, solid: !(over && !went))),
+        if (over && !went) Expanded(child: InkButton('继续写', () => setState(() => went = true))),
+      ]),
     ]);
   }
 
   Widget _read(Bw t) {
     final p = st.page(win.reads);
-    final note = r.did ? (turned < _amount ? '读了 $turned 页' : '够了。想读就接着读') : '';
-    return _col([
-      _sub(t, p.title, 15),
-      const SizedBox(height: 14),
-      _Sheet(
+    final note = r.did ? (turned < _amount ? '读了 $turned 页' : '够了。想读就接着读') : ' ';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(p.title, style: Tx.title2.copyWith(color: kPaperInk, fontSize: 24)),
+      const SizedBox(height: 16),
+      Expanded(
         child: AnimatedSwitcher(
           duration: M.slow,
-          layoutBuilder: (c, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?c]),
-          child: Text(p.text, key: ValueKey(pageNo), style: Tx.body.copyWith(fontSize: 19, height: 1.95, color: const Color(0xFF23262A))),
+          layoutBuilder: (c, prev) => Stack(fit: StackFit.expand, children: [...prev, ?c]),
+          child: SingleChildScrollView(key: ValueKey(pageNo), child: Text(p.text, style: Tx.body.copyWith(fontSize: 19, height: 2.0, color: kPaperInk))),
         ),
       ),
-      SizedBox(height: 34, child: Center(child: _sub(t, note, 14))),
-      PrimaryButton('下一页', onPressed: _turn),
-      const SizedBox(height: 6),
-      Center(child: _low(t, '就读到这里', _stopReading)),
+      Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(note, textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: const Color(0xCC1A1C1F)))),
+      Row(spacing: 12, children: [Expanded(child: InkButton('就读到这里', _stopReading, solid: false)), Expanded(child: InkButton('下一页', _turn))]),
     ]);
   }
 
-  Widget _write(Bw t) => _col([
-        _title(t, '写下第一步', 38),
-        const SizedBox(height: 10),
-        _sub(t, st.nextTask.isEmpty ? '小到 2 分钟能做完，比如「打开文档」。' : st.nextTask),
-        const SizedBox(height: 20),
-        TextField(controller: text, autofocus: true, style: Tx.headline.copyWith(color: t.ink, fontWeight: FontWeight.w400), onSubmitted: (_) => _wrote(), decoration: const InputDecoration(hintText: '第一步是……')),
+  Widget _write(Bw t) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('写下第一步', style: Tx.title2.copyWith(color: kPaperInk, fontSize: 26)),
+        if (st.nextTask.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(st.nextTask, style: Tx.callout.copyWith(color: const Color(0xCC1A1C1F)))),
         const SizedBox(height: 16),
-        PrimaryButton('写好了', onPressed: _wrote),
-        const SizedBox(height: 6),
-        Center(child: _low(t, '先不写', leave)),
+        Expanded(
+          child: TextField(controller: text, autofocus: true, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 21, height: 1.8, color: kPaperInk), decoration: paperField('小到 2 分钟能做完，比如「打开文档」')),
+        ),
+        const SizedBox(height: 14),
+        Row(spacing: 12, children: [Expanded(child: InkButton('先不写', leave, solid: false)), Expanded(child: InkButton('写好了', _wrote))]),
       ]);
 
   Widget _three(Bw t, String title, String sub, List<(String, int)> l, void Function(int) tap, {required bool enter}) => _col([
@@ -618,20 +602,4 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
           }),
         if (enter) Center(child: _low(t, '还是进去', _enter)),
       ]);
-}
-
-/// 灯下的纸
-class _Sheet extends StatelessWidget {
-  final Widget child;
-  const _Sheet({required this.child});
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x99000000), blurRadius: 40, offset: Offset(0, 20))]),
-        child: Metal(
-          stuff: Stuff.paper,
-          lively: false,
-          shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
-          child: SizedBox(width: double.infinity, child: Padding(padding: const EdgeInsets.fromLTRB(28, 26, 28, 26), child: child)),
-        ),
-      );
 }

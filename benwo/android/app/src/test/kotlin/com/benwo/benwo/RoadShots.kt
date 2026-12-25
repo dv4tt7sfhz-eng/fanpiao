@@ -37,7 +37,11 @@ class RoadShots {
         // 测试环境里没有打包好的图，直接从项目里读
         val f = RoadActivity::class.java.getDeclaredField("art").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST") val art = f.get(null) as HashMap<String, Bitmap?>
-        for (r in Roads.ALL) { art["scene/$r"] = BitmapFactory.decodeFile("../../assets/scene/$r.webp") }
+        // 只解这一屏要的那张，缩一半，省内存
+        fun pictures(road: String, wide: Boolean) {
+            val n = road + if (wide) "_w" else ""
+            art["trip/$n"] = BitmapFactory.decodeFile("../../assets/trip/$n.webp", BitmapFactory.Options().apply { inSampleSize = 2 })
+        }
         for (t in listOf("titanium", "paper")) art["tex/$t"] = BitmapFactory.decodeFile("../../assets/tex/$t.webp")
         RoadActivity.fast = true
         fun set(stage: Int) = RoadStore.edit(ctx) { s ->
@@ -47,8 +51,11 @@ class RoadShots {
             s.road(Roads.BORED).hits.clear()
             repeat(3) { i -> s.road(Roads.BORED).hits.add(Roads.Hit(now - (9 - i) * Roads.HOUR, Roads.OLD, "x", if (i < 2) 0 else 2)) }
         }
-        fun shot(name: String, mode: String, road: String, stage: Int = Roads.BUILD, unsure: Boolean = false, wait: Long = 0, slow: Boolean = false, tap: List<String> = emptyList()) {
+        fun shot(name: String, mode: String, road: String, stage: Int = Roads.BUILD, unsure: Boolean = false, wait: Long = 0, slow: Boolean = false, tap: List<String> = emptyList(), land: Boolean = false) {
             set(stage)
+            RuntimeEnvironment.setQualifiers(if (land) "w1280dp-h800dp-land-mdpi" else "w400dp-h860dp-port-xhdpi")
+            val (w, hh) = if (land) 1280 to 800 else 800 to 1720
+            pictures(road, land)
             RoadActivity.fast = !slow
             org.robolectric.shadows.ShadowChoreographer.setPaused(slow)
             val c = Robolectric.buildActivity(RoadActivity::class.java, Intent(ctx, RoadActivity::class.java).putExtra("mode", mode).putExtra("road", road)
@@ -60,10 +67,13 @@ class RoadShots {
                 ShadowLooper.shadowMainLooper().idle()
             }
             if (wait > 0) ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(wait))
+            // 测试里没有显卡：垫上静止的图看排版
+            val st = RoadActivity::class.java.getDeclaredField("stage").apply { isAccessible = true }.get(a)
+            if (st != null) RoadActivity::class.java.declaredMethods.first { it.name == "still" }.apply { isAccessible = true }.invoke(a, st)
             val d = a.window.decorView
-            val b = Bitmap.createBitmap(800, 1720, Bitmap.Config.ARGB_8888)
-            d.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1720, View.MeasureSpec.EXACTLY))
-            d.layout(0, 0, 800, 1720)
+            val b = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)
+            d.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY))
+            d.layout(0, 0, w, hh)
             d.draw(Canvas(b))
             File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             if (!a.isDestroyed) c.pause().stop().destroy()
@@ -81,6 +91,11 @@ class RoadShots {
         shot("b_after", "gate", Roads.BORED, tap = listOf("开始", "下一页", "就读到这里"))
         shot("c_worth", "worth", Roads.BORED)
         shot("d_why", "gate", Roads.BORED, tap = listOf("为什么"))
+        shot("e_land_breathe", "gate", Roads.BORED, slow = true, wait = 900, land = true)
+        shot("f_land_ask", "gate", Roads.BORED, land = true)
+        shot("g_land_rain", "self", Roads.TIRED, wait = 3000, land = true)
+        shot("h_land_read", "self", Roads.BORED, land = true)
+        shot("i_land_start", "self", Roads.AVOID, wait = 3000, land = true)
         RoadActivity.fast = false
     }
 }

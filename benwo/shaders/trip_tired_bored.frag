@@ -15,6 +15,11 @@ uniform sampler2D tIMGB;
 uniform sampler2D tAUXB;
 uniform sampler2D tCLOUD;
 out vec4 fragColor;
+#ifdef SKIA_GRAPHICS_BACKEND
+#define TX(t,u) texture(t,u)
+#else
+#define TX(t,u) textureLod(t,u,0.0)
+#endif
 const vec3 INK=vec3(0.043,0.047,0.055);
 #define STEPS 28
 
@@ -66,11 +71,11 @@ vec4 glassAt(vec2 p,float t){ vec4 a=slide(p,t,6.2,1.0); vec4 b=slide(p+vec2(3.3
 #define FLATB 0.0
 #define FQB 0.0
 const vec2 FA=vec2(0.5,0.5); const vec2 SA=vec2(0.5,0.42); const float SDA=0.10; const float FGA=0.30; const float FTA=0.0; const vec2 FDA=vec2(0.6,0.96); const vec3 CA=vec3(0.5,0.44,0.17); const bool CABA=false; const bool UPA=false;
-vec3 imA(vec2 u){ if(UPA&&u.y<0.0) return texture(tAUXA,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return texture(tIMGA,mir(u)).rgb; }
-vec4 geoA(vec2 u){ if(UPA&&u.y<0.002) u.y=0.002; vec4 g=texture(tAUXA,tile(u,vec2(0.0))); g.r=mix(g.r,FQA,FLATA); return g; }
-vec3 plateA(vec2 u){ return texture(tAUXA,tile(u,vec2(0.5,0.0))).rgb; }
-vec4 mapA(vec2 u){ if(UPA&&u.y<0.0){ float l=lum(imA(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return texture(tAUXA,tile(u,vec2(0.0,0.5))); }
-vec3 softA(vec2 u){ return texture(tAUXA,tile(u,vec2(0.5,0.5))).rgb; }
+vec3 imA(vec2 u){ if(UPA&&u.y<0.0) return TX(tAUXA,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return TX(tIMGA,mir(u)).rgb; }
+vec4 geoA(vec2 u){ if(UPA&&u.y<0.002) u.y=0.002; vec4 g=TX(tAUXA,tile(u,vec2(0.0))); g.r=mix(g.r,FQA,FLATA); return g; }
+vec3 plateA(vec2 u){ return TX(tAUXA,tile(u,vec2(0.5,0.0))).rgb; }
+vec4 mapA(vec2 u){ if(UPA&&u.y<0.0){ float l=lum(imA(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return TX(tAUXA,tile(u,vec2(0.0,0.5))); }
+vec3 softA(vec2 u){ return TX(tAUXA,tile(u,vec2(0.5,0.5))).rgb; }
 
 
 vec4 tracA(vec3 C,vec3 D){
@@ -93,11 +98,11 @@ vec3 lookA(vec3 C,vec3 D,vec2 p){
   float k=floor(uTime/17.0); float lt=fract(uTime/17.0)*17.0; float fl=(exp(-lt*7.0)+0.6*exp(-abs(lt-0.22)*16.0))*step(0.55,hash1(k)); c+=vec3(0.50,0.60,0.78)*fl*0.085*(1.0-h.z)*smoothstep(0.55,0.05,u.y);
   return c; }
 const vec2 FB=vec2(0.58,0.555); const vec2 SB=vec2(0.56,0.68); const float SDB=0.60; const float FGB=0.17; const float FTB=0.231; const vec2 FDB=vec2(0.6,0.92); const vec3 CB=vec3(0.56,0.665,0.42); const bool CABB=false; const bool UPB=false;
-vec3 imB(vec2 u){ if(UPB&&u.y<0.0) return texture(tAUXB,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return texture(tIMGB,mir(u)).rgb; }
-vec4 geoB(vec2 u){ if(UPB&&u.y<0.002) u.y=0.002; vec4 g=texture(tAUXB,tile(u,vec2(0.0))); g.r=mix(g.r,FQB,FLATB); return g; }
-vec3 plateB(vec2 u){ return texture(tAUXB,tile(u,vec2(0.5,0.0))).rgb; }
-vec4 mapB(vec2 u){ if(UPB&&u.y<0.0){ float l=lum(imB(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return texture(tAUXB,tile(u,vec2(0.0,0.5))); }
-vec3 softB(vec2 u){ return texture(tAUXB,tile(u,vec2(0.5,0.5))).rgb; }
+vec3 imB(vec2 u){ if(UPB&&u.y<0.0) return TX(tAUXB,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return TX(tIMGB,mir(u)).rgb; }
+vec4 geoB(vec2 u){ if(UPB&&u.y<0.002) u.y=0.002; vec4 g=TX(tAUXB,tile(u,vec2(0.0))); g.r=mix(g.r,FQB,FLATB); return g; }
+vec3 plateB(vec2 u){ return TX(tAUXB,tile(u,vec2(0.5,0.0))).rgb; }
+vec4 mapB(vec2 u){ if(UPB&&u.y<0.0){ float l=lum(imB(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return TX(tAUXB,tile(u,vec2(0.0,0.5))); }
+vec3 softB(vec2 u){ return TX(tAUXB,tile(u,vec2(0.5,0.5))).rgb; }
 
 
 vec4 tracB(vec3 C,vec3 D){
@@ -129,8 +134,8 @@ vec3 lookB(vec3 C,vec3 D,vec2 p){
 const vec3 TINTA=vec3(0.30,0.36,0.42); const vec3 TINTB=vec3(0.55,0.62,0.72); const float PUSHA=2.9; const float BACKB=0.40; const float LIFTA=0.62; const float LIFTB=0.48;
 
 vec2 cuv(vec2 u){ return clamp(mir(u),0.001,0.999); }
-float cq(vec2 u){ return 0.10+0.62*texture(tCLOUD,cuv(u)).g; }
-vec4 canyon(vec3 C,vec3 D){ float q0=min(1.0/(C.z+0.10),0.74),q1=0.095,qa=q0,qb=q1,ev=0.0; if(C.z<-0.09) q0=0.74; qa=q0; for(int i=1;i<=16;i++){ if(ev<0.5){ float q=mix(q0,q1,float(i)/16.0); if(q<=cq(onPlane(C,D,1.0/q))){ ev=1.0; qb=q; } else qa=q; } } for(int i=0;i<5;i++){ float q=0.5*(qa+qb); if(q<=cq(onPlane(C,D,1.0/q))) qb=q; else qa=q; } vec4 t=texture(tCLOUD,cuv(onPlane(C,D,1.0/qb))); return vec4(t.b,t.g,t.r,qb); }
+float cq(vec2 u){ return 0.10+0.62*TX(tCLOUD,cuv(u)).g; }
+vec4 canyon(vec3 C,vec3 D){ float q0=min(1.0/(C.z+0.10),0.74),q1=0.095,qa=q0,qb=q1,ev=0.0; if(C.z<-0.09) q0=0.74; qa=q0; for(int i=1;i<=16;i++){ if(ev<0.5){ float q=mix(q0,q1,float(i)/16.0); if(q<=cq(onPlane(C,D,1.0/q))){ ev=1.0; qb=q; } else qa=q; } } for(int i=0;i<5;i++){ float q=0.5*(qa+qb); if(q<=cq(onPlane(C,D,1.0/q))) qb=q; else qa=q; } vec4 t=TX(tCLOUD,cuv(onPlane(C,D,1.0/qb))); return vec4(t.b,t.g,t.r,qb); }
 
 vec3 render(vec2 p,vec2 fc){
   vec2 sa=frame(FA,1.12), sb=frame(FB,1.12); vec2 ca=center(FA,sa), cb=center(FB,sb); float in0=1.0-smoothstep(0.0,0.22,uP), in1=smoothstep(0.78,1.0,uP); float ka=smoothstep(0.14,0.34,uP), kb=smoothstep(0.64,0.86,uP);

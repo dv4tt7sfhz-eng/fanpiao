@@ -1,5 +1,6 @@
 import CoreMotion
 import Flutter
+import ImageIO
 import MetalKit
 import SwiftUI
 
@@ -45,21 +46,6 @@ final class Tilt: NSObject, FlutterStreamHandler {
   }
 }
 
-/// 从外面控制一个画面：水面起涟漪、涟漪推开到下一个地方
-@MainActor
-final class SceneControl: ObservableObject {
-  fileprivate var rings: [(CGPoint, Double, Float)] = []
-  fileprivate var wipeAt: Double?
-  fileprivate var done: (() -> Void)?
-  var glow: Float = 1
-
-  func ripple(_ at: CGPoint = CGPoint(x: 0.5, y: 0.47), _ power: Float = 1) {
-    rings.insert((at, SceneClock.t, power), at: 0)
-    if rings.count > 4 { rings.removeLast() }
-  }
-  func wipe(_ then: @escaping () -> Void) { wipeAt = SceneClock.t; done = then }
-}
-
 enum SceneClock {
   private static let t0 = CACurrentMediaTime()
   static var t: Double { 9 + CACurrentMediaTime() - t0 }
@@ -67,13 +53,11 @@ enum SceneClock {
 
 struct SceneView: UIViewRepresentable {
   let name: String
-  var next: String?
-  var control: SceneControl?
   /// 开始暗、全暗、多暗、右边从哪开始暗。不给就用表里的（整屏）
   var fade: [Float]?
 
   func makeUIView(context: Context) -> SceneCanvas { SceneCanvas() }
-  func updateUIView(_ v: SceneCanvas, context: Context) { v.show(name, next: next, control: control, fade: fade) }
+  func updateUIView(_ v: SceneCanvas, context: Context) { v.show(name, fade: fade) }
   static func dismantleUIView(_ v: SceneCanvas, coordinator: ()) { v.stop() }
 }
 
@@ -90,7 +74,20 @@ enum Gpu {
 
   static func texture(_ p: String) -> MTLTexture? {
     if let t = cache.object(forKey: p as NSString) as? MTLTexture { return t }
-    guard let g = dev, let c = picture(p)?.cgImage else { return nil }
+    guard let c = picture(p)?.cgImage, let t = upload(c) else { return nil }
+    cache.setObject(t, forKey: p as NSString, cost: c.width * c.height * 4)
+    return t
+  }
+
+  /// 读一张图原样传给显卡，不进缓存（换路页自己管，关掉就放掉）
+  static func load(_ url: URL) -> MTLTexture? {
+    guard let s = CGImageSourceCreateWithURL(url as CFURL, nil), let c = CGImageSourceCreateImageAtIndex(s, 0, nil) else { return nil }
+    return upload(c)
+  }
+
+  /// 按图自己的色彩空间画进内存，字节不做任何颜色换算（说明图里存的是数）
+  private static func upload(_ c: CGImage) -> MTLTexture? {
+    guard let g = dev else { return nil }
     let w = c.width, h = c.height
     let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: false)
     d.usage = .shaderRead
@@ -103,20 +100,28 @@ enum Gpu {
     }
     guard ok else { return nil }
     px.withUnsafeBytes { t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: w * 4) }
-    cache.setObject(t, forKey: p as NSString, cost: w * h * 4)
     return t
   }
 
-  static func pipe(_ fx: String) -> MTLRenderPipelineState? {
-    lock.lock(); defer { lock.unlock() }
-    if let p = pipes[fx] { return p }
+  static func pipe(_ fx: String) -> MTLRenderPipelineState? { make("scene_v", "scene_\(fx)") }
+  /// 换路页的镜头（Trip.metal）
+  static func trip(_ fx: String) -> MTLRenderPipelineState? { make("trip_v", "f_\(fx)") }
+
+  /// 编的时候不占着锁：后台编大的着色器时，主线程拿别的不用等
+  private static func make(_ vertex: String, _ fragment: String) -> MTLRenderPipelineState? {
+    lock.lock()
+    let old = pipes[fragment]
+    lock.unlock()
+    if let old { return old }
     guard let g = dev, let l = lib else { return nil }
     let d = MTLRenderPipelineDescriptor()
-    d.vertexFunction = l.makeFunction(name: "scene_v")
-    d.fragmentFunction = l.makeFunction(name: "scene_\(fx)")
+    d.vertexFunction = l.makeFunction(name: vertex)
+    d.fragmentFunction = l.makeFunction(name: fragment)
     d.colorAttachments[0].pixelFormat = .bgra8Unorm
-    let p = try? g.makeRenderPipelineState(descriptor: d)
-    pipes[fx] = p
+    guard d.vertexFunction != nil, d.fragmentFunction != nil, let p = try? g.makeRenderPipelineState(descriptor: d) else { return nil }
+    lock.lock()
+    pipes[fragment] = p
+    lock.unlock()
     return p
   }
 
@@ -128,7 +133,6 @@ final class SceneCanvas: UIView, MTKViewDelegate {
   private var key = ""
   private var def: SceneDef?
   private var tex: [MTLTexture] = []
-  private weak var control: SceneControl?
   private var fade: [Float] = []
   private var born = SceneClock.t
   private var tilt = CGPoint.zero
@@ -167,16 +171,15 @@ final class SceneCanvas: UIView, MTKViewDelegate {
   }
   func stop() { mtk?.isPaused = true; if live { live = false; Tilt.me.use(false) } }
 
-  func show(_ name: String, next: String?, control: SceneControl?, fade: [Float]?) {
-    self.control = control
+  func show(_ name: String, fade: [Float]?) {
     guard let d = SceneTable.all[name] else { return }
     self.fade = fade ?? Array(d.v[2..<6])
-    let k = "\(name)|\(next ?? "")"
+    let k = name
     if k == key { return }
     key = k
     def = d
     born = SceneClock.t
-    let two = d.fx == "water" ? (next.flatMap { SceneTable.all[$0]?.im } ?? d.im) : (d.im2.isEmpty ? d.im : (d.im2.hasSuffix("_blur") ? "m/" + d.im2 : d.im2))
+    let two = d.im2.isEmpty ? d.im : (d.im2.hasSuffix("_blur") ? "m/" + d.im2 : d.im2)
     let names = [d.im, two, "m/" + d.map]
     guard mtk != nil else { still.image = Gpu.picture(d.im); return }
     DispatchQueue.global(qos: .userInitiated).async {
@@ -200,25 +203,15 @@ final class SceneCanvas: UIView, MTKViewDelegate {
   func draw(in view: MTKView) {
     guard tex.count == 3, let d = def, let p = Gpu.pipe(d.fx), let r = view.currentRenderPassDescriptor, let b = Gpu.queue?.makeCommandBuffer(),
           let e = b.makeRenderCommandEncoder(descriptor: r) else { return }
-    let t = SceneClock.t, c = control
+    let t = SceneClock.t
     let goal = Tilt.me.now
     tilt.x += (goal.x - tilt.x) * 0.06; tilt.y += (goal.y - tilt.y) * 0.06
-    var mix: Float = 0
-    if let w = c?.wipeAt {
-      let k = min(1, (t - w) / 1.9)
-      mix = Float(0.5 - 0.5 * cos(k * .pi))
-      if k >= 1, let f = c?.done { c?.done = nil; DispatchQueue.main.async(execute: f) }
-    }
     let s = view.drawableSize, open = Float(min(1, (t - born) / 0.8))
-    var u: [Float] = [Float(s.width), Float(s.height), Float(t), mix, Float(tilt.x), Float(tilt.y), d.v[0], d.v[1], Float(tex[0].width), Float(tex[0].height), 1 - (1 - open) * (1 - open), c?.glow ?? 1]
+    var u: [Float] = [Float(s.width), Float(s.height), Float(t), 0, Float(tilt.x), Float(tilt.y), d.v[0], d.v[1], Float(tex[0].width), Float(tex[0].height), 1 - (1 - open) * (1 - open), 1]
     u += fade
     u += [0.043, 0.047, 0.055, 0.5 + 0.5 * sin(Float(t) * 0.21)]
     u += d.v[6..<18]
-    if d.fx == "water" {
-      for i in 0..<4 {
-        if let g = c?.rings, i < g.count, t - g[i].1 < 9 { u += [Float(g[i].0.x), Float(g[i].0.y), Float(t - g[i].1), g[i].2] } else { u += [0, 0, -1, 0] }
-      }
-    } else { u += d.v[18..<26]; u += [0, 0, -1, 0, 0, 0, -1, 0] }
+    u += d.v[18..<26]; u += [0, 0, -1, 0, 0, 0, -1, 0]
     e.setRenderPipelineState(p)
     e.setFragmentBytes(u, length: u.count * 4, index: 0)
     for i in 0..<3 { e.setFragmentTexture(tex[i], index: i) }
@@ -234,7 +227,6 @@ final class SceneCanvas: UIView, MTKViewDelegate {
 enum Tex {
   static let titanium = Asset.url("assets/tex/titanium.webp").flatMap { UIImage(contentsOfFile: $0.path) }
   static let dark = Asset.url("assets/tex/dark.webp").flatMap { UIImage(contentsOfFile: $0.path) }
-  static let paper = Asset.url("assets/tex/paper.webp").flatMap { UIImage(contentsOfFile: $0.path) }
 }
 
 /// 图铺满给它的那块地方，多出来的裁掉。直接 scaledToFill 会把外面撑大，盖住别的字

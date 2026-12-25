@@ -14,6 +14,11 @@ uniform sampler2D tAUXA;
 uniform sampler2D tIMGB;
 uniform sampler2D tAUXB;
 out vec4 fragColor;
+#ifdef SKIA_GRAPHICS_BACKEND
+#define TX(t,u) texture(t,u)
+#else
+#define TX(t,u) textureLod(t,u,0.0)
+#endif
 const vec3 INK=vec3(0.043,0.047,0.055);
 #define STEPS 28
 
@@ -53,11 +58,11 @@ vec4 cabin(vec3 C,vec3 D,vec4 h){ vec4 r=wall(C,D,WRA,WRB); if(r.x>CX&&r.x<CE&&r
 #define FLATB (1.0-smoothstep(0.66,0.9,uP))
 #define FQB 0.59528
 const vec2 FA=vec2(0.4,0.5); const vec2 SA=vec2(0.27,0.72); const float SDA=0.62; const float FGA=0.17; const float FTA=0.215; const vec2 FDA=vec2(0.76,1.1); const vec3 CA=vec3(0.28,0.7,0.42); const bool CABA=false; const bool UPA=false;
-vec3 imA(vec2 u){ if(UPA&&u.y<0.0) return texture(tAUXA,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return texture(tIMGA,mir(u)).rgb; }
-vec4 geoA(vec2 u){ if(UPA&&u.y<0.002) u.y=0.002; vec4 g=texture(tAUXA,tile(u,vec2(0.0))); g.r=mix(g.r,FQA,FLATA); return g; }
-vec3 plateA(vec2 u){ return texture(tAUXA,tile(u,vec2(0.5,0.0))).rgb; }
-vec4 mapA(vec2 u){ if(UPA&&u.y<0.0){ float l=lum(imA(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return texture(tAUXA,tile(u,vec2(0.0,0.5))); }
-vec3 softA(vec2 u){ return texture(tAUXA,tile(u,vec2(0.5,0.5))).rgb; }
+vec3 imA(vec2 u){ if(UPA&&u.y<0.0) return TX(tAUXA,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return TX(tIMGA,mir(u)).rgb; }
+vec4 geoA(vec2 u){ if(UPA&&u.y<0.002) u.y=0.002; vec4 g=TX(tAUXA,tile(u,vec2(0.0))); g.r=mix(g.r,FQA,FLATA); return g; }
+vec3 plateA(vec2 u){ return TX(tAUXA,tile(u,vec2(0.5,0.0))).rgb; }
+vec4 mapA(vec2 u){ if(UPA&&u.y<0.0){ float l=lum(imA(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return TX(tAUXA,tile(u,vec2(0.0,0.5))); }
+vec3 softA(vec2 u){ return TX(tAUXA,tile(u,vec2(0.5,0.5))).rgb; }
 
 
 vec4 tracA(vec3 C,vec3 D){
@@ -87,11 +92,11 @@ vec3 lookA(vec3 C,vec3 D,vec2 p){
   if(PC.y>0.0){ vec2 q=onPlane(C,D,5.0); q=vec2(q.x*2.2*IA,q.y*4.6); float f=fbm(q+vec2(uTime*0.035,-uTime*0.008)+fbm(q*1.7-uTime*0.02)*0.8); float band=smoothstep(PB.z-0.24,PB.z,u.y)*smoothstep(PB.z+0.26,PB.z,u.y); c=mix(c,vec3(lum(c)*0.5+0.36)*vec3(0.93,0.97,1.0)*PC.z,smoothstep(0.42,0.95,f)*band*PC.y*back); }
   return c; }
 const vec2 FB=vec2(0.5,0.5); const vec2 SB=vec2(0.33,0.5); const float SDB=0.44; const float FGB=0.26; const float FTB=0.245; const vec2 FDB=vec2(0.82,1.15); const vec3 CB=vec3(0.3,0.72,0.3); const bool CABB=false; const bool UPB=false;
-vec3 imB(vec2 u){ if(UPB&&u.y<0.0) return texture(tAUXB,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return texture(tIMGB,mir(u)).rgb; }
-vec4 geoB(vec2 u){ if(UPB&&u.y<0.002) u.y=0.002; vec4 g=texture(tAUXB,tile(u,vec2(0.0))); g.r=mix(g.r,FQB,FLATB); return g; }
-vec3 plateB(vec2 u){ return texture(tAUXB,tile(u,vec2(0.5,0.0))).rgb; }
-vec4 mapB(vec2 u){ if(UPB&&u.y<0.0){ float l=lum(imB(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return texture(tAUXB,tile(u,vec2(0.0,0.5))); }
-vec3 softB(vec2 u){ return texture(tAUXB,tile(u,vec2(0.5,0.5))).rgb; }
+vec3 imB(vec2 u){ if(UPB&&u.y<0.0) return TX(tAUXB,tile(vec2(u.x,min(u.y+1.0,0.9985)),vec2(0.5,0.5))).rgb; return TX(tIMGB,mir(u)).rgb; }
+vec4 geoB(vec2 u){ if(UPB&&u.y<0.002) u.y=0.002; vec4 g=TX(tAUXB,tile(u,vec2(0.0))); g.r=mix(g.r,FQB,FLATB); return g; }
+vec3 plateB(vec2 u){ return TX(tAUXB,tile(u,vec2(0.5,0.0))).rgb; }
+vec4 mapB(vec2 u){ if(UPB&&u.y<0.0){ float l=lum(imB(u)); return vec4(0.0,0.0,smoothstep(0.28,0.6,l),1.0); } return TX(tAUXB,tile(u,vec2(0.0,0.5))); }
+vec3 softB(vec2 u){ return TX(tAUXB,tile(u,vec2(0.5,0.5))).rgb; }
 
 
 vec4 tracB(vec3 C,vec3 D){
@@ -112,7 +117,7 @@ vec3 lookB(vec3 C,vec3 D,vec2 p){
   c+=vec3(1.0,0.97,0.93)*du*cone*0.80*uGlow; return c; }
 const vec3 TINTA=vec3(0.55,0.62,0.72); const vec3 TINTB=vec3(0.33,0.35,0.38); const float PUSHA=0.7; const float BACKB=0.40; const float LIFTA=0.72; const float LIFTB=0.62;
 
-float grain(vec2 p,float z){ vec2 a=(p-0.5)*vec2(uSize.x/uSize.y,1.0)*z; vec2 b=mat2(0.82,0.57,-0.57,0.82)*a, d=mat2(-0.33,0.94,-0.94,-0.33)*a; return (vnoise(b*vec2(260.0,520.0)+3.0)+vnoise(d*vec2(610.0,330.0)+9.0)+vnoise(b.yx*930.0)+0.8*vnoise(d*140.0))/3.8-0.5; }
+float grain(vec2 p,float z){ vec2 a=(p-0.5)*vec2(uSize.x/uSize.y,1.0)*z; vec2 b=mat2(vec2(0.82,0.57),vec2(-0.57,0.82))*a, d=mat2(vec2(-0.33,0.94),vec2(-0.94,-0.33))*a; return (vnoise(b*vec2(260.0,520.0)+3.0)+vnoise(d*vec2(610.0,330.0)+9.0)+vnoise(b.yx*930.0)+0.8*vnoise(d*140.0))/3.8-0.5; }
 vec3 render(vec2 p,vec2 fc){
   vec2 sa=frame(FA,1.12), sb=frame(FB,1.12); vec2 ca=center(FA,sa), cb=center(FB,sb); float in0=1.0-smoothstep(0.0,0.22,uP), in1=smoothstep(0.78,1.0,uP);
   vec2 qa=vec2(0.29,0.722), qb=vec2(0.222,0.806); vec3 A=at3(qa,1.66), B=at3(qb,1.63); vec3 c; float x=uP<0.5?uP/0.5:(1.0-uP)/0.5; float g=ease(x*0.94); float zo=exp(-2.35*smoothstep(0.30,1.0,x)*x); float w=smoothstep(0.74,0.95,x);

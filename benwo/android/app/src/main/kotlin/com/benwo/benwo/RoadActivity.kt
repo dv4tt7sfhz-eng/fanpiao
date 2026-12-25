@@ -157,6 +157,10 @@ class RoadActivity : Activity() {
     private val ink = Color.parseColor("#F1F3F5")
     private val dim = Color.parseColor("#B4BAC1")
     private val dark = Color.parseColor("#0B0C0E")
+    /** 纸上的字 */
+    private val pen = Color.parseColor("#1A1C1F")
+    /** 镜头推不到纸上时，字垫的纸色 */
+    private val sheet = Color.parseColor("#E4E6E5")
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -234,7 +238,7 @@ class RoadActivity : Activity() {
         if (raining) Noise.stop()
         Hush.off(this, turn)
         super.onDestroy()
-        if (!showing) SceneGL.forget()
+        if (!showing) art.keys.removeAll { it.startsWith("trip/") }
     }
 
     @Deprecated("返回键 = 回桌面，也算没走旧路")
@@ -310,6 +314,8 @@ class RoadActivity : Activity() {
         setTextColor(color)
         if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         setLineSpacing(0f, 1.2f)
+        // 字压在画面上：带一点影子
+        setShadowLayer(dp(8).toFloat(), 0f, dp(1).toFloat(), Color.parseColor("#99000000"))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
     }
 
@@ -396,32 +402,61 @@ class RoadActivity : Activity() {
         }
     }
 
+    /** 纸上的按钮：实心墨色是主要的，另一个描边 */
+    private fun inked(s: String, solid: Boolean = true, onClick: () -> Unit) = TextView(this).apply {
+        text = s
+        textSize = 17f
+        gravity = Gravity.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        setTextColor(if (solid) Color.parseColor("#EEF0F2") else pen)
+        background = if (solid) pill(28, intArrayOf(pen, pen)) else pill(28, intArrayOf(Color.parseColor("#141A1C1F"), Color.parseColor("#141A1C1F")), Color.parseColor("#661A1C1F"))
+        isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun inks(vararg items: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        items.forEachIndexed { i, v -> addView(v, LinearLayout.LayoutParams(0, dp(56), 1f).apply { if (i > 0) leftMargin = dp(10) }) }
+    }
+
+    /** 纸上的字：深色，不带影子 */
+    private fun penned(s: String, size: Float, color: Int = pen, top: Int = 0) = text(s, size, color, false, top).apply { setShadowLayer(0f, 0f, 0f, 0) }
+
+    /** 画面和字之间一层很淡的暗：横屏压右边，竖屏压下边 */
+    private class Shade(ctx: Context) : View(ctx) {
+        private val p = Paint()
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; alpha = 0f }
+        private fun dark(a: Int) = Color.argb(a, 11, 12, 14)
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            p.shader = if (Trip.wide(width, height))
+                android.graphics.LinearGradient(0f, 0f, w, 0f, intArrayOf(dark(0), dark(0), dark(40), dark(105), dark(160), dark(185)), floatArrayOf(0f, 0.30f, 0.44f, 0.58f, 0.72f, 1f), Shader.TileMode.CLAMP)
+            else android.graphics.LinearGradient(0f, 0f, 0f, h, intArrayOf(dark(0), dark(0), dark(120), dark(180), dark(200)), floatArrayOf(0f, 0.28f, 0.52f, 0.72f, 1f), Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w, h, p)
+        }
+    }
+
     /** 底下的画面和上面的内容分开：换一屏只换内容，画面一直在动，不会闪 */
     private class Stage(ctx: Context) : FrameLayout(ctx) {
-        var gl: SceneGL? = null
-        var scene = ""
+        var gl: TripGL? = null
+        val shade = Shade(ctx)
+        /** 静止的图现在是哪个地方 */
+        var still = ""
     }
     private var stage: Stage? = null
 
-    /** 铺好画面。water：先是静水，走新路时推开水面露出这条路 */
-    private fun stage(water: Boolean): Stage {
-        val st = stage ?: Stage(this).also { s ->
-            s.setBackgroundColor(dark)
-            val gl = SceneGL(this)
-            gl.failed = { still(s) }
-            s.gl = gl
-            s.addView(gl, FrameLayout.LayoutParams(-1, -1))
-            stage = s
-            setContentView(s)
-        }
-        val want = if (water) "water" else road
-        if (st.scene != want) {
-            // 从静水换过来时两张画已经接上了，不用再从黑里亮起来
-            st.gl?.show(want, if (water) road else "", now = st.scene == "water" && !water)
-            st.scene = want
-            if (st.gl == null) still(st)
-        }
-        return st
+    /** 铺好画面。gate 从小屋开始，别的直接站在这条路的地方 */
+    private fun stage(): Stage = stage ?: Stage(this).also { s ->
+        s.setBackgroundColor(dark)
+        s.addView(s.shade, FrameLayout.LayoutParams(-1, -1))
+        val gl = TripGL(this, if (mode == "gate") "now" else road)
+        gl.failed = { still(s) }
+        s.gl = gl
+        s.addView(gl, 0, FrameLayout.LayoutParams(-1, -1))
+        stage = s
+        setContentView(s)
     }
 
     /** 手机画不了会动的画面：换成一张不动的 */
@@ -429,8 +464,12 @@ class RoadActivity : Activity() {
         st.gl?.let { st.removeView(it) }
         st.gl = null
         st.findViewWithTag<View>("still")?.let { st.removeView(it) }
+        st.still = road
         val box = FrameLayout(this).apply { tag = "still" }
-        picture(this, "scene/$road")?.let { bmp ->
+        val wide = resources.configuration.let { it.screenWidthDp > it.screenHeightDp * 1.1 }
+        val c = java.util.Calendar.getInstance()
+        val sky = Trip.sky(c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60.0)
+        picture(this, "trip/${Trip.file(road, sky, wide)}")?.let { bmp ->
             box.addView(ImageView(this).apply { setImageBitmap(bmp); scaleType = ImageView.ScaleType.CENTER_CROP }, FrameLayout.LayoutParams(-1, -1))
             box.addView(View(this).apply {
                 background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.parseColor("#CC0B0C0E"), dark))
@@ -438,28 +477,55 @@ class RoadActivity : Activity() {
         }
         box.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         st.addView(box, 0, FrameLayout.LayoutParams(-1, -1))
+        // 正在纸上：没有纸了，垫一张纸色，字才看得见
+        (st.findViewWithTag<View>("content") as? Sheet)?.let { if (it.paper) it.setBackgroundColor(sheet) }
     }
 
     /**
-     * 一屏：底下是会动的画面，内容靠下。corner 是左上角的小按钮。
-     * 内容放在能滚动的框里，字调大了也不会被切掉。
+     * 一屏的内容放哪：竖屏靠下居中，横屏（平板）放在右边。纸上的字从上往下排。
+     * 放在能滚动的框里，字调大了也不会被切掉。
      */
-    private fun show(name: String, corner: TextView? = null, center: Boolean = false, water: Boolean = false, build: LinearLayout.() -> Unit) {
-        screen = name
-        val st = stage(water)
-        val root = FrameLayout(this)
-        var top: View? = null
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = if (center) Gravity.CENTER else Gravity.BOTTOM
-            setPadding(dp(24), dp(96), dp(24), dp(28))
-            build()
-        }
-        root.addView(ScrollView(this).apply {
+    private inner class Sheet(val paper: Boolean, private val middle: Boolean, private val center: Boolean) : FrameLayout(this@RoadActivity) {
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        private val scroll = ScrollView(context).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             addView(col, ViewGroup.LayoutParams(-1, -1))
-        }, FrameLayout.LayoutParams(-1, -1))
+        }
+        var barTop = 0
+        var barBottom = 0
+        init { addView(scroll, LayoutParams(-1, -1)) }
+
+        override fun onMeasure(ws: Int, hs: Int) {
+            val w = View.MeasureSpec.getSize(ws)
+            val wide = Trip.wide(w, View.MeasureSpec.getSize(hs))
+            val side = wide && !paper && !middle
+            val lp = scroll.layoutParams as LayoutParams
+            lp.width = minOf(w, if (paper) dp(680) else if (side) dp(500) else dp(520))
+            lp.gravity = if (side) Gravity.END else Gravity.CENTER_HORIZONTAL
+            lp.marginEnd = if (side) minOf((w * 0.06f).toInt(), w - lp.width) else 0
+            col.gravity = when { paper -> Gravity.TOP; wide || center -> Gravity.CENTER_VERTICAL; else -> Gravity.BOTTOM }
+            val x = dp(if (paper) 30 else 24)
+            if (paper) col.setPadding(x, barTop + dp(if (wide) 40 else 28), x, barBottom + dp(22))
+            else col.setPadding(x, if (wide) barTop + dp(56) else dp(96), x, dp(28) + barBottom)
+            super.onMeasure(ws, hs)
+        }
+    }
+
+    /**
+     * 一屏：底下是会动的画面，内容见 [Sheet]。corner 是左上角的小按钮。
+     * paper：字直接印在画面的纸上；arrived = 镜头真的到纸上了。fade：淡入多少毫秒
+     */
+    private fun show(name: String, corner: TextView? = null, center: Boolean = false, middle: Boolean = false, paper: Boolean = false, arrived: Boolean = false,
+                     fade: Long = 420, build: LinearLayout.() -> Unit) {
+        screen = name
+        val st = stage()
+        // 静止的图跟着改过的路换
+        if (st.gl == null && st.still != road) still(st)
+        val root = Sheet(paper, middle, center)
+        root.col.build()
+        if (paper && (!arrived || st.gl == null)) root.setBackgroundColor(sheet)
+        var top: View? = null
         corner?.let {
             it.background = pill(22, intArrayOf(Color.parseColor("#990B0C0E"), Color.parseColor("#990B0C0E")), Color.parseColor("#40FFFFFF"))
             it.setPadding(dp(18), 0, dp(18), 0)
@@ -469,26 +535,53 @@ class RoadActivity : Activity() {
         // 让开状态栏、底部的三个键和键盘
         root.setOnApplyWindowInsetsListener { _, i ->
             val (t, b) = bars(i)
-            col.setPadding(dp(24), dp(96), dp(24), dp(28) + b)
+            root.barTop = t
+            root.barBottom = b
+            root.requestLayout()
             top?.let { v -> v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { topMargin = maxOf(dp(48), t + dp(12)) } }
             i
         }
-        st.gl?.words = !center
+        val shade = if (paper || root.col.childCount == 0) 0f else if (middle) 0.3f else 1f
+        if (fast) st.shade.alpha = shade else st.shade.animate().alpha(shade).setDuration(500).start()
         val old = st.findViewWithTag<View>("content")
         root.tag = "content"
         st.addView(root, FrameLayout.LayoutParams(-1, -1))
         if (old != null) {
             st.removeView(old)
-            if (!fast && !(name == "do" && screenBefore == "do")) {
+            if (!fast && !(name == "do" && screenBefore == "do" && fade == 420L)) {
                 root.alpha = 0f
-                root.translationY = dp(14).toFloat()
-                root.animate().alpha(1f).translationY(0f).setDuration(420).setInterpolator(DecelerateInterpolator(1.6f)).start()
+                if (!paper) root.translationY = dp(14).toFloat()
+                root.animate().alpha(1f).translationY(0f).setDuration(fade).setInterpolator(DecelerateInterpolator(1.6f)).start()
             }
         }
         screenBefore = name
         root.requestApplyInsets()
     }
     private var screenBefore = ""
+
+    /** 镜头推到纸上，到了再叫 then(true)；手机画不了、等太久就 then(false)，字自己垫纸色 */
+    private fun toPaper(name: String, p: Double, then: (Boolean) -> Unit) {
+        val st = stage()
+        val gl = st.gl
+        if (gl == null || fast) { then(false); return }
+        // 路上先只留画面
+        show(name) {}
+        var done = false
+        fun go(ok: Boolean) {
+            if (done || st !== stage || screen != name || isFinishing) return
+            done = true
+            then(ok)
+        }
+        gl.go(Trip.Spot("bored_avoid", p), Trip.PAPER) { go(true) }
+        h.postDelayed({ go(false) }, (Trip.PAPER * 1000).toLong() + 3000)
+    }
+
+    /** 这条路做事时要推到纸上的话，是纸上哪里（提前备好） */
+    private fun paperSpot(): Trip.Spot? = when (habitNow().first.kind) {
+        "read" -> Trip.Spot("bored_avoid", Trip.READ_P)
+        "step" -> Trip.Spot("bored_avoid", Trip.WRITE_P)
+        else -> null
+    }
 
     /** 呼吸的环：一圈抛光的钛，跟着手机倾斜换高光 */
     private class Ring(ctx: Context) : View(ctx) {
@@ -518,7 +611,7 @@ class RoadActivity : Activity() {
     private fun breathe(unsure: Boolean) {
         val times = if (road == Roads.AVOID) 2 else 1
         val ms = 3000L
-        show("breathe", center = true, water = true) {
+        show("breathe", center = true, middle = true) {
             val ring = Ring(this@RoadActivity).apply { scaleX = 0.72f; scaleY = 0.72f }
             addView(ring, LinearLayout.LayoutParams(dp(172), dp(172)).apply { gravity = Gravity.CENTER_HORIZONTAL })
             addView(text("呼一口气", 17f, ink, false, 36).apply { gravity = Gravity.CENTER })
@@ -530,19 +623,20 @@ class RoadActivity : Activity() {
                 start()
             }
         }
-        val gl = stage?.gl
-        // 每呼一口，水面起一圈
-        for (i in 0 until times) h.postDelayed({ gl?.ripple(0.5f, 0.44f, 1f) }, ms * i + ms / 2 - 400)
-        val then = { if (unsure) which() else ask() }
+        val st = stage()
+        // 先备小屋，再备这段镜头、走到的地方、做事要用的
+        st.gl?.want(*listOfNotNull(Trip.Spot("now_$road"), Trip.Spot(road), paperSpot()).toTypedArray())
+        val next = { if (st === stage && screen == "breathe" && !isFinishing) { if (unsure) which() else ask() } }
+        if (fast) { h.post { next() }; return }
+        val total = ms * times
+        // 最后一口气开始往这条路走，快到了下一屏出来
+        h.postDelayed({ st.gl?.go(Trip.Spot(road), Trip.RIDE, Trip.EARLY) { next() } }, Trip.rideStart(total))
         h.postDelayed({
-            if (fast || gl == null || stage?.gl == null) then()
-            else {
-                // 水面推开，露出这条路
-                stage?.findViewWithTag<View>("content")?.animate()?.alpha(0f)?.setDuration(500)?.start()
-                gl.ripple(0.5f, 0.44f, 1.6f)
-                gl.wipe { if (screen == "breathe" && !isFinishing) then() }
-            }
-        }, if (fast) 0L else ms * times)
+            if (st.gl == null) next()
+            else st.findViewWithTag<View>("content")?.animate()?.alpha(0f)?.setDuration(500)?.start()
+        }, total)
+        // 图迟迟备不好：不让人干等
+        h.postDelayed({ next() }, Trip.nextAt(total) + 2500)
     }
 
     // ======================= 二、一句话，一个大按钮 =======================
@@ -567,6 +661,12 @@ class RoadActivity : Activity() {
             text = "我来做事"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(ink); setOnClickListener { work() }
         }
         var fill: View? = null
+        // 改了路：镜头接着走过去
+        stage().gl?.let { gl ->
+            gl.close(false)
+            gl.go(Trip.Spot(road), Trip.CHANGE)
+            gl.want(*listOfNotNull(paperSpot()).toTypedArray())
+        }
         show("ask", corner) {
             addView(text(line.ifEmpty { g.habit.say(g.amount) }, 34f, ink, true))
             val sub = when {
@@ -697,6 +797,7 @@ class RoadActivity : Activity() {
             setOnClickListener { on = !on; text = if (on) "静音" else "开声音"; if (on) Noise.start("rain", 0.55f) else Noise.stop() }
         }
         play(on)
+        stage().gl?.close(true)
         show("do", mute, center = true) {
             addView(big)
             addView(sub)
@@ -722,6 +823,7 @@ class RoadActivity : Activity() {
             else -> "写差一点也行，先写第一句。"
         }, 16f, dim, false, 12)
         lateinit var col: LinearLayout
+        stage().gl?.close(true)
         show("do") {
             col = this
             if (hb.k == "start" && task.isNotEmpty()) addView(text(task, 20f, ink, true))
@@ -749,30 +851,27 @@ class RoadActivity : Activity() {
         val book = Reader.open(this)
         var turned = 0
         var shown = 0L
-        fun draw() {
+        var there = false
+        fun draw(fade: Long = 420) {
             val p = Reader.page(this, book)
             shown = SystemClock.elapsedRealtime()
-            show("do") {
-                addView(text(p.title, 15f, dim))
-                addView(text(p.text, 18f, Color.parseColor("#1C1F23"), false, 12).apply {
-                    setLineSpacing(0f, 1.55f)
-                    background = tex("paper", 22, "#66FFFFFF", intArrayOf(Color.parseColor("#F1F3F5"), Color.parseColor("#E4E8EB")))
-                    setPadding(dp(22), dp(20), dp(22), dp(20))
-                })
-                if (did) addView(text(if (turned < pages) "读了 $turned 页" else "够了。想读就接着读", 14f, dim, false, 10).apply { gravity = Gravity.CENTER })
-                addView(cta("下一页") {
+            show("do", paper = true, arrived = there, fade = fade) {
+                addView(penned(p.title, 22f))
+                addView(penned(p.text, 18f, pen, 14).apply { setLineSpacing(0f, 1.7f) })
+                addView(View(this@RoadActivity), LinearLayout.LayoutParams(-1, 0, 1f))
+                if (did) addView(penned(if (turned < pages) "读了 $turned 页" else "够了。想读就接着读", 14f, Color.parseColor("#CC1A1C1F"), 10).apply { gravity = Gravity.CENTER })
+                addView(inks(inked("就读到这里", false) {
+                    if (!did && SystemClock.elapsedRealtime() - shown >= 8000L) { turned++; achieved() }
+                    if (did) after() else leave()
+                }, inked("下一页") {
                     // 太快翻过去的不算读
                     if (SystemClock.elapsedRealtime() - shown >= (if (fast) 0L else 4000L)) { turned++; achieved() }
                     Reader.next(this@RoadActivity, book)
                     draw()
-                })
-                addView(low("就读到这里") {
-                    if (!did && SystemClock.elapsedRealtime() - shown >= 8000L) { turned++; achieved() }
-                    if (did) after() else leave()
-                })
+                }))
             }
         }
-        draw()
+        toPaper("do", Trip.READ_P) { there = it; draw(700) }
     }
 
     private fun camera(n: Int) {
@@ -815,27 +914,29 @@ class RoadActivity : Activity() {
         Hush.off(this)
         val task = GuardStore(this).goal().optString("nextTask")
         val box = EditText(this).apply {
-            hint = "第一步是……"
-            textSize = 18f
-            setTextColor(ink)
-            setHintTextColor(Color.parseColor("#6B7178"))
-            background = pill(20, intArrayOf(Color.parseColor("#15171A"), Color.parseColor("#15171A")), Color.parseColor("#2B2E33"))
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) }
+            hint = "小到 2 分钟能做完，比如「打开文档」"
+            textSize = 19f
+            setTextColor(pen)
+            setHintTextColor(Color.parseColor("#991A1C1F"))
+            background = null
+            setPadding(0, 0, 0, 0)
+            gravity = Gravity.TOP or Gravity.START
+            minLines = 3
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(14) }
         }
-        show("write") {
-            addView(text("写下第一步", 32f, ink, true))
-            addView(text(if (task.isEmpty()) "小到 2 分钟能做完，比如「打开文档」。" else task, 16f, dim, false, 8))
-            addView(box)
-            addView(cta("写好了") {
-                val s = box.text.toString().trim()
-                if (s.length < 2) toast("写几个字就行。") else {
-                    RoadStore.setOpt(this@RoadActivity, "firstStep", s)
-                    achieved()
-                    after()
-                }
-            })
-            addView(low("先不写") { leave() })
+        toPaper("write", Trip.WRITE_P) { there ->
+            show("write", paper = true, arrived = there, fade = 700) {
+                addView(penned(task.ifEmpty { "写下第一步" }, 24f))
+                addView(box)
+                addView(inks(inked("先不写", false) { leave() }, inked("写好了") {
+                    val s = box.text.toString().trim()
+                    if (s.length < 2) toast("写几个字就行。") else {
+                        RoadStore.setOpt(this@RoadActivity, "firstStep", s)
+                        achieved()
+                        after()
+                    }
+                }))
+            }
         }
     }
 
@@ -847,7 +948,13 @@ class RoadActivity : Activity() {
         dimScreen(-1f)
         if (raining) { Noise.stop(); raining = false }
         val g = if (mode == "gate") gateNow() else null
-        show("after") {
+        // 从纸上退回这个地方，问题跟着浮出来；问的时候镜头近一点
+        stage().gl?.let { gl ->
+            gl.want()
+            gl.close(true)
+            gl.go(Trip.Spot(road), Trip.BACK)
+        }
+        show("after", fade = 1200) {
             addView(text("好点了吗？", 32f, ink, true))
             addView(text("按一下就行。", 15f, dim, false, 8))
             addView(three(listOf("好一点" to { feel(2) }, "一样" to { feel(1) }, "更差" to { feel(0) })))

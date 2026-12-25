@@ -1,6 +1,5 @@
-// 第一次打开：五步，一屏一件事。不需要先写目标。每一步换一个地方看。
+// 第一次打开：五步，一屏一件事。不需要先写目标。一步走一个地方：灯塔 → 抬头看星 → 小屋 → 推窗看雨 → 穿过云到书页。
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
@@ -28,25 +27,22 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   final chosen = <String, String>{};
   String studyApp = '', studyLabel = '';
   bool saving = false;
-  final pool = SceneControl();
-  Timer? drop;
+
+  /// 从灯塔出发，一步走到下一个地方
+  static const _from = 4;
+  final cam = TripCamera(_from);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // 头一屏的水面：隔几秒落一滴
-    if (!SceneView.still) {
-      drop = Timer.periodic(const Duration(milliseconds: 4200), (_) => step == 0 ? pool.ripple(const Offset(0.5, 0.468), 0.9) : null);
-    }
     _load();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    drop?.cancel();
-    pool.dispose();
+    cam.dispose();
     super.dispose();
   }
 
@@ -98,7 +94,14 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     setState(() => chosen[road] = k);
   }
 
+  void _to(int n) {
+    if (cam.travelling) return;
+    setState(() => step = n);
+    cam.goTo((_from + n) % 6, seconds: 2.4);
+  }
+
   Future<void> _next() async {
+    if (cam.travelling) return;
     if (step == 1) {
       final s = widget.store;
       final p = s.profile ??= Profile();
@@ -107,7 +110,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       await s.save();
     }
     if (step < steps - 1) {
-      if (mounted) setState(() => step++);
+      if (mounted) _to(step + 1);
       _load();
       return;
     }
@@ -130,9 +133,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       3 => _peaks(t),
       _ => _three(t),
     };
-    const scenes = ['water', 'now', 'guard', 'mine', 'bored'];
     final wide = isWide(context);
-    final pad = MediaQuery.paddingOf(context), size = MediaQuery.sizeOf(context);
+    final pad = MediaQuery.paddingOf(context);
     final dots = Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < steps; i++)
         AnimatedContainer(
@@ -148,31 +150,48 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
       PrimaryButton(step == 0 ? '开始' : (step == steps - 1 ? '就这样' : '下一步'), onPressed: _next),
       if (step == steps - 1) Padding(padding: const EdgeInsets.only(top: 10), child: Text('头 3 天只看不拦。', style: Tx.footnote.copyWith(color: t.ink2))),
     ]);
-    final scene = Listener(
-      onPointerDown: (e) => pool.ripple(Offset(e.localPosition.dx / math.max(1, wide ? size.width * 0.5 : size.width), e.localPosition.dy / size.height), 0.7),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 900),
-        layoutBuilder: (c, prev) => Stack(fit: StackFit.expand, children: [...prev, ?c]),
-        child: SceneView(scenes[step], key: ValueKey(step), control: step == 0 ? pool : null, fit: wide ? SceneFit.side : SceneFit.full, fade: wide ? null : const [[0.50, 0.94, 1.0, 1.0], [0.66, 1.0, 1.0, 1.0], [0.10, 0.66, 0.94, 1.0], [0.70, 1.0, 1.0, 1.0], [0.10, 0.66, 0.94, 1.0]][step]),
+    // 字从远处过来：镜头快到了才出现
+    final page = AnimatedSwitcher(
+      duration: Duration(milliseconds: SceneView.still ? 0 : 2300),
+      reverseDuration: Duration(milliseconds: SceneView.still ? 0 : 380),
+      layoutBuilder: (c, prev) => Stack(alignment: Alignment.center, children: [...prev, ?c]),
+      transitionBuilder: (c, a) => FadeTransition(
+        opacity: a.drive(CurveTween(curve: const Interval(0.62, 1, curve: Curves.easeOut))),
+        child: ScaleTransition(scale: a.drive(Tween(begin: 0.72, end: 1.0).chain(CurveTween(curve: const Interval(0.45, 1, curve: Curves.easeOutCubic)))), child: c),
+      ),
+      child: ListView(
+        key: ValueKey(step),
+        padding: EdgeInsets.fromLTRB(24, wide ? 0 : pad.top + 72, 24, 24),
+        shrinkWrap: wide,
+        children: body,
       ),
     );
-    final page = ListView(
-      key: ValueKey(step),
-      padding: EdgeInsets.fromLTRB(24, wide ? 0 : pad.top + 72, 24, 24),
-      shrinkWrap: wide,
-      children: body,
+    // 有卡片的几步，后面的画面压暗一点
+    final shade = IgnorePointer(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 1600),
+        decoration: BoxDecoration(
+            gradient: LinearGradient(begin: wide ? Alignment.centerLeft : Alignment.topCenter, end: wide ? Alignment.centerRight : Alignment.bottomCenter, stops: wide ? const [0.30, 0.62] : const [0.0, 0.5], colors: [
+          t.canvas.withValues(alpha: wide || step == 0 ? 0 : 0.42),
+          t.canvas.withValues(alpha: step == 0 ? (wide ? 0.45 : 0.10) : 0.62),
+        ])),
+      ),
     );
-    final back = step > 0 ? RoundGlass(CupertinoIcons.back, tip: '返回', onTap: () => setState(() => step--)) : const SizedBox(width: 44, height: 44);
+    final back = step > 0 ? RoundGlass(CupertinoIcons.back, tip: '返回', onTap: () => _to(step - 1)) : const SizedBox(width: 44, height: 44);
     return PopScope(
       canPop: step == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && step > 0) setState(() => step--);
+        if (!didPop && step > 0) _to(step - 1);
       },
       child: Scaffold(
         backgroundColor: t.canvas,
-        body: wide
-            ? Row(children: [
-                Expanded(child: scene),
+        body: TripStage(
+          camera: cam,
+          child: Stack(fit: StackFit.expand, children: [
+            shade,
+            if (wide)
+              Row(children: [
+                const Spacer(),
                 Expanded(
                   child: Stack(children: [
                     Center(
@@ -184,19 +203,26 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    Positioned(left: 24, top: 24, child: back),
                     Positioned(left: 0, right: 0, bottom: 36, child: Center(child: dots)),
                   ]),
                 ),
               ])
-            : Stack(fit: StackFit.expand, children: [
-                scene,
-                Column(children: [
-                  Expanded(child: page),
-                  Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 18 + pad.bottom), child: foot),
-                ]),
-                Positioned(top: pad.top + 6, left: 14, right: 14, child: Row(children: [back, Expanded(child: Center(child: dots)), const SizedBox(width: 44)])),
+            else ...[
+              Column(children: [
+                // 长的那一步往下滚：碰到按钮之前先淡掉
+                Expanded(
+                  child: ShaderMask(
+                    shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.93, 1], colors: [Colors.white, Color(0x00FFFFFF)]).createShader(r),
+                    child: page,
+                  ),
+                ),
+                Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 18 + pad.bottom), child: foot),
               ]),
+              Positioned(top: pad.top + 6, left: 14, right: 14, child: Row(children: [back, Expanded(child: Center(child: dots)), const SizedBox(width: 44)])),
+            ],
+            if (wide) Positioned(left: 24, top: 24, child: back),
+          ]),
+        ),
       ),
     );
   }
@@ -204,8 +230,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   Widget _title(Bw t, String s) => Padding(padding: const EdgeInsets.only(bottom: 20), child: Text(s, style: Tx.largeTitle.copyWith(color: t.ink, shadows: kOnScene)));
 
   List<Widget> _hello(Bw t) => [
-        // 手机上文字放在月亮下面
-        if (!isWide(context)) SizedBox(height: MediaQuery.sizeOf(context).height * 0.44),
+        // 手机上文字放在灯塔下面
+        if (!isWide(context)) SizedBox(height: MediaQuery.sizeOf(context).height * 0.46),
         _title(t, '手伸过去的那一秒'),
         Text('你${Guard.win ? '点开视频网站' : '刷手机'}，常常是因为身体在要一样东西：休息、投入，或者好受一点。本我会在那一秒，带你去真的有的地方。',
             style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.82), fontSize: 17, height: 1.8)),

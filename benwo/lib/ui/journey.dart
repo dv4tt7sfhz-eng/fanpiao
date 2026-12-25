@@ -26,13 +26,16 @@ enum Doing { none, sound, timer, write, step, read, ask }
 
 class JourneyPage extends StatefulWidget {
   final AppStore store;
-  const JourneyPage({super.key, required this.store});
+
+  /// 从哪个地方飞到小屋（刚走完第一次设置时）
+  final int from;
+  const JourneyPage({super.key, required this.store, this.from = 0});
   @override
   State<JourneyPage> createState() => JourneyPageState();
 }
 
 class JourneyPageState extends State<JourneyPage> {
-  final cam = TripCamera();
+  late final cam = TripCamera(widget.from);
   Map<String, dynamic> data = {};
   bool loaded = false, guardOff = false, sheetOpen = false, hint = true, covered = false;
   Timer? clock, hush, ticking;
@@ -53,6 +56,7 @@ class JourneyPageState extends State<JourneyPage> {
   void initState() {
     super.initState();
     cam.addListener(_moved);
+    if (widget.from != 0) WidgetsBinding.instance.addPostFrameCallback((_) => cam.goTo(0, seconds: 3));
     refresh();
     clock = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted && doing == Doing.none) setState(() {});
@@ -582,8 +586,8 @@ class JourneyPageState extends State<JourneyPage> {
             : KeyedSubtree(
                 key: ValueKey(doing),
                 child: switch (doing) {
-                  Doing.read => _paper(size, wide, _reading()),
-                  Doing.write || Doing.step => _paper(size, wide, _writing()),
+                  Doing.read => PaperFill(child: _reading()),
+                  Doing.write || Doing.step => PaperFill(child: _writing()),
                   Doing.ask => _side3(size, wide, [
                       Text('好点了吗？', textAlign: wide ? TextAlign.left : TextAlign.center, style: Tx.title1.copyWith(color: Colors.white, fontSize: 32, shadows: kOnScene)),
                       const SizedBox(height: 24),
@@ -624,32 +628,20 @@ class JourneyPageState extends State<JourneyPage> {
     ];
   }
 
-  /// 纸占满了整个屏幕：深色的字直接印在上面
-  static const _ink = Color(0xFF1A1C1F);
-  Widget _paper(Size size, bool wide, Widget child) {
-    final pad = MediaQuery.paddingOf(context), keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: Padding(padding: EdgeInsets.fromLTRB(30, pad.top + (wide ? 56 : 28), 30, math.max(pad.bottom + 26, keyboard + 14)), child: child),
-      ),
-    );
-  }
-
   Widget _reading() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(page.title, style: Tx.title2.copyWith(color: _ink, fontSize: 24)),
+        Text(page.title, style: Tx.title2.copyWith(color: kPaperInk, fontSize: 24)),
         const SizedBox(height: 14),
         Expanded(
           child: AnimatedSwitcher(
             duration: M.slow,
             layoutBuilder: (c, p) => Stack(fit: StackFit.expand, children: [...p, ?c]),
-            child: SingleChildScrollView(key: ValueKey(page.text), child: Text(page.text, style: Tx.body.copyWith(fontSize: 18, height: 1.95, color: _ink))),
+            child: SingleChildScrollView(key: ValueKey(page.text), child: Text(page.text, style: Tx.body.copyWith(fontSize: 18, height: 1.95, color: kPaperInk))),
           ),
         ),
         Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(did ? (turned < amount ? '读了 $turned 页' : '够了。想读就接着读') : ' ', textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: const Color(0xCC1A1C1F)))),
         Row(spacing: 10, children: [
-          Expanded(child: _InkButton('就读到这里', _finish, solid: false)),
-          Expanded(child: _InkButton('下一页', _turn)),
+          Expanded(child: InkButton('就读到这里', _finish, solid: false)),
+          Expanded(child: InkButton('下一页', _turn)),
         ]),
       ]);
 
@@ -657,8 +649,8 @@ class JourneyPageState extends State<JourneyPage> {
     final step = doing == Doing.step, task = _next?.title ?? '';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-        Expanded(child: Text(task.isEmpty ? (step ? '写下第一步' : '先写第一句') : task, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.title2.copyWith(color: _ink))),
-        if (!step) Padding(padding: const EdgeInsets.only(left: 14), child: Text(_left, style: Tx.number(30, color: _ink, weight: FontWeight.w300))),
+        Expanded(child: Text(task.isEmpty ? (step ? '写下第一步' : '先写第一句') : task, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.title2.copyWith(color: kPaperInk))),
+        if (!step) Padding(padding: const EdgeInsets.only(left: 14), child: Text(_left, style: Tx.number(30, color: kPaperInk, weight: FontWeight.w300))),
       ]),
       const SizedBox(height: 12),
       Expanded(
@@ -668,32 +660,23 @@ class JourneyPageState extends State<JourneyPage> {
           maxLines: null,
           expands: true,
           textAlignVertical: TextAlignVertical.top,
-          cursorColor: _ink,
-          style: Tx.body.copyWith(fontSize: 19, height: 1.9, color: _ink),
-          decoration: InputDecoration(
-            filled: false,
-            isCollapsed: true,
-            contentPadding: EdgeInsets.zero,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            hintText: step ? '小到 2 分钟能做完，比如「打开文档」' : '写差一点也行',
-            hintStyle: const TextStyle(color: Color(0x991A1C1F), fontFamilyFallback: kFontFallback),
-          ),
+          cursorColor: kPaperInk,
+          style: Tx.body.copyWith(fontSize: 19, height: 1.9, color: kPaperInk),
+          decoration: paperField(step ? '小到 2 分钟能做完，比如「打开文档」' : '写差一点也行'),
         ),
       ),
       const SizedBox(height: 12),
       Row(spacing: 10, children: [
         if (!step)
           Expanded(
-            child: _InkButton('复制', () async {
+            child: InkButton('复制', () async {
               final s = note.text.trim();
               if (s.isEmpty) return toast(context, '还没有写。');
               await Clipboard.setData(ClipboardData(text: s));
               if (mounted) toast(context, '复制好了，可以贴到你的文档里接着写。');
             }, solid: false),
           ),
-        Expanded(child: _InkButton(step ? '写好了' : (did ? '就写到这里' : '停在这里'), _finish)),
+        Expanded(child: InkButton(step ? '写好了' : (did ? '就写到这里' : '停在这里'), _finish)),
       ]),
     ]);
   }
@@ -756,22 +739,6 @@ class _Choice extends StatelessWidget {
             decoration: ShapeDecoration(color: on ? const Color(0x2EFFFFFF) : const Color(0x8015181C), shape: StadiumBorder(side: BorderSide(color: on ? const Color(0xCCDFF1FB) : const Color(0x29FFFFFF)))),
             child: SizedBox(height: 44, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: Tx.callout.copyWith(color: on ? Colors.white : const Color(0xFFC9CFD6)))))),
           ),
-        ),
-      );
-}
-
-/// 纸上的按钮：墨色
-class _InkButton extends StatelessWidget {
-  final String text;
-  final VoidCallback onTap;
-  final bool solid;
-  const _InkButton(this.text, this.onTap, {this.solid = true});
-  @override
-  Widget build(BuildContext context) => Press(
-        onTap: onTap,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(color: solid ? const Color(0xFF1A1C1F) : const Color(0x141A1C1F), shape: StadiumBorder(side: BorderSide(color: solid ? const Color(0xFF1A1C1F) : const Color(0x661A1C1F)))),
-          child: SizedBox(height: 54, child: Center(child: Text(text, style: Tx.headline.copyWith(color: solid ? const Color(0xFFEEF0F2) : const Color(0xFF1A1C1F))))),
         ),
       );
 }

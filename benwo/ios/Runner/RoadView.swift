@@ -49,8 +49,13 @@ enum RoadPresenter {
 final class RoadFlow: ObservableObject {
   let mode: String, app: String, label: String, trial: Bool
   let guessed: String
-  @Published var road: String
-  @Published var screen = ""
+  @Published var road: String { didSet { aim() } }
+  @Published var screen = "" { didSet { aim() } }
+  @Published var landed = false     // 镜头推到纸上了：字可以出来
+  @Published var breathOver = false // 气呼完了：那三个字收起来
+  private(set) var fromPaper = false
+  let cam: RoadCamera
+  private var heading = false       // 镜头从小屋出发了
   @Published var fill = 0.0
   @Published var secs = 0
   @Published var over = false
@@ -76,7 +81,10 @@ final class RoadFlow: ObservableObject {
 
   init(_ r: RoadStore.Reach) {
     mode = r.mode; app = r.app; label = r.label; trial = r.trial; unsure = r.unsure
-    road = r.road; guessed = r.road
+    _road = Published(wrappedValue: r.road); guessed = r.road
+    cam = RoadCamera(at: .place(r.mode == "gate" ? "now" : r.road), fast: Self.fast)
+    cam.near = { [weak self] s in self?.near(s) }
+    cam.landed = { [weak self] s in self?.land(s) }
     timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
     switch mode {
     case "self": start()
@@ -87,11 +95,72 @@ final class RoadFlow: ObservableObject {
     default:
       Rain.hush()
       screen = "breathe"
-      DispatchQueue.main.asyncAfter(deadline: .now() + (Self.fast ? 0 : (road == Roads.avoid ? 6 : 3))) { [weak self] in
+      let breath: Double = Self.fast ? 0 : (road == Roads.avoid ? 6 : 3)
+      // 最后 3 秒那口气，镜头开始走；气呼完 2.4 秒到。不走路时等呼完再换过去
+      if !cam.instant {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (breath - 3)) { [weak self] in
+          guard let self, self.screen == "breathe" else { return }
+          self.heading = true
+          self.aim()
+        }
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + breath) { [weak self] in
         guard let self, self.screen == "breathe" else { return }
-        self.unsure ? self.go("which") : self.ask()
+        self.breathOver = true
+        self.heading = true
+        self.aim()
+        if self.cam.instant || self.cam.failed { self.next(); return }
+        // 一般是快到的时候（near）换页；图备得太慢也不让人一直干等
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.next() }
       }
     }
+    aim()
+  }
+
+  // ---------------- 镜头 ----------------
+
+  /// 这一页镜头该在哪
+  private func aim() {
+    if screen.isEmpty { return }
+    let k = hb.kind
+    var to = TripPath.Spot.place(road), nearer = false
+    var then: [TripPath.Spot] = []
+    switch screen {
+    case "breathe":
+      if !heading { to = .place("now"); then = [.place(road)] }
+    case "do":
+      if k == "read" { to = .paper("bored") } else if k == "sound" || k == "timer" { nearer = true }
+    case "write": to = .paper("avoid")
+    case "after": nearer = k == "sound" || k == "timer" || k == "read" || k == "step"
+    default: break
+    }
+    // 做事要用的那一段先备好
+    if ["breathe", "ask", "which", "why"].contains(screen) {
+      if k == "read" { then.append(.paper("bored")) }
+      if k == "step" { then.append(.paper("avoid")) }
+    }
+    var wasPaper = false
+    if case .paper = cam.goal { wasPaper = true }
+    fromPaper = wasPaper && to != cam.goal
+    if to != cam.goal { landed = false }
+    cam.head(to, close: nearer, then: then)
+  }
+
+  private func next() {
+    guard screen == "breathe" else { return }
+    unsure ? go("which") : ask()
+  }
+
+  /// 快到那条路的地方了
+  private func near(_ s: TripPath.Spot) {
+    if breathOver && s == .place(road) { next() }
+  }
+
+  /// 推到纸上了：翻页的时间从现在算
+  private func land(_ s: TripPath.Spot) {
+    guard case .paper = s, s == cam.goal, !landed else { return }
+    shown = Date()
+    landed = true
   }
 
   func go(_ s: String) { autoAt = nil; fill = 0; screen = s }
@@ -294,6 +363,8 @@ enum Ink {
   static let ink = Color(red: 0.945, green: 0.953, blue: 0.961)
   static let dim = Color(red: 0.706, green: 0.729, blue: 0.757)
   static let ice = Color(red: 0.875, green: 0.945, blue: 0.984)
+  static let paper = Color(red: 0.102, green: 0.110, blue: 0.122)   // 纸上的墨 #1A1C1F
+  static let onPaper = Color(red: 0.933, green: 0.941, blue: 0.949) // 墨色按钮上的字 #EEF0F2
 }
 
 /// 喷砂钛的大按钮；fill 是「什么都不按就开始」的进度
@@ -313,6 +384,31 @@ struct SilverButton: View {
         .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .white.opacity(0.2), .black.opacity(0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
         .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
     }.buttonStyle(PressStyle())
+  }
+}
+
+/// 印在纸上的按钮：实心墨色是主要的那个，另一个只描边
+struct InkButton: View {
+  let title: String
+  var solid = true
+  let tap: () -> Void
+  var body: some View {
+    Button(action: tap) {
+      Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(solid ? Ink.onPaper : Ink.paper)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(solid ? Ink.paper : Ink.paper.opacity(0.08), in: Capsule())
+        .overlay(Capsule().strokeBorder(Ink.paper.opacity(solid ? 0 : 0.4), lineWidth: 1))
+        .contentShape(Capsule())
+    }.buttonStyle(PressStyle())
+  }
+}
+
+/// 过一会儿才浮出来（镜头还在从纸上退回来时，白字先等一等）
+struct Late: ViewModifier {
+  let wait: Double
+  @State private var on = false
+  func body(content: Content) -> some View {
+    content.opacity(on ? 1 : 0).onAppear { withAnimation(.easeIn(duration: 0.8).delay(wait)) { on = true } }
   }
 }
 
@@ -343,8 +439,6 @@ struct GlassPill: View {
 
 struct RoadView: View {
   @ObservedObject var f: RoadFlow
-  @StateObject private var pool = SceneControl()
-  @State private var arrived = false
   @State private var breath = 0.0
   @FocusState private var typing: Bool
 
@@ -364,40 +458,30 @@ struct RoadView: View {
     }
     .animation(.easeInOut(duration: 0.35), value: f.screen)
     .animation(.easeInOut(duration: 0.25), value: f.toast)
-    .statusBarHidden(f.screen == "do" && f.hb.kind == "sound")
+    .animation(.easeInOut(duration: 0.7), value: f.landed)
+    .statusBarHidden((f.screen == "do" && f.hb.kind == "sound") || f.landed)
     .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in f.away() }
   }
 
-  /// 先是静水里的月亮；呼完气，涟漪推开，露出那条路的地方
+  /// 写字、读书：镜头推到纸占满
+  private var onSheet: Bool { f.screen == "write" || (f.screen == "do" && f.hb.kind == "read") }
+
+  /// 一镜到底的画面，上面按需要垫一层很淡的明暗让字看得清
   private var picture: some View {
     ZStack {
-      if arrived || f.mode != "gate" {
-        SceneView(name: f.road, fade: [0.48, 0.82, 1, 1]).id(f.road).transition(.opacity)
-      } else {
-        SceneView(name: "water", next: f.road, control: pool)
-          .contentShape(Rectangle())
-          .onTapGesture(coordinateSpace: .local) { p in
-            let s = UIScreen.main.bounds.size
-            pool.ripple(CGPoint(x: p.x / s.width, y: p.y / s.height), 0.8)
-          }
-      }
-      // 字多的时候把画面压暗一点
-      LinearGradient(colors: [.clear, Ink.dark.opacity(["why", "write"].contains(f.screen) || (f.screen == "do" && f.hb.kind == "read") ? 0.62 : 0)], startPoint: .top, endPoint: .center)
+      RoadScene(cam: f.cam)
+      // 字在下半截：书页、灯下的纸比较亮，垫暗一点
+      LinearGradient(stops: [.init(color: .clear, location: 0.34), .init(color: Ink.dark.opacity(0.48), location: 0.66), .init(color: Ink.dark.opacity(0.6), location: 1)], startPoint: .top, endPoint: .bottom)
+        .opacity(onSheet ? 0 : (f.screen == "breathe" ? 0.5 : 1))
+      // 「为什么」字多，整个再压暗一点
+      LinearGradient(colors: [.clear, Ink.dark.opacity(f.screen == "why" ? 0.62 : 0)], startPoint: .top, endPoint: .center)
+      // 纸上的墨字：纸的边角偏灰，蒙一层淡白
+      LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.14), .white.opacity(0.3)], startPoint: .top, endPoint: .bottom)
+        .opacity(f.landed ? 1 : 0)
       Ink.dark.opacity(f.screen == "do" && f.hb.kind == "sound" && f.secs > 8 ? 0.45 : 0).animation(.easeInOut(duration: 4), value: f.secs > 8)
     }
-    .animation(.easeInOut(duration: 1.2), value: f.road)
     .ignoresSafeArea()
     .accessibilityHidden(true)
-    .onAppear {
-      guard f.mode == "gate" else { return }
-      for i in 0..<(f.road == Roads.avoid ? 2 : 1) { DispatchQueue.main.asyncAfter(deadline: .now() + 1.1 + Double(i) * 3) { pool.ripple(CGPoint(x: 0.5, y: 0.47), 1) } }
-    }
-    .onChange(of: f.screen) { s in
-      if s != "breathe" && !arrived && f.mode == "gate" {
-        pool.ripple(CGPoint(x: 0.5, y: 0.47), 1.6)
-        pool.wipe { arrived = true }
-      }
-    }
   }
 
   @ViewBuilder private var content: some View {
@@ -407,10 +491,10 @@ struct RoadView: View {
     case "which": which
     case "why": whyPage
     case "do", "out": doing
-    case "write": write
-    case "after": three("好点了吗？", "按一下就行。", [("好一点", 2), ("一样", 1), ("更差", 0)], f.feel, enter: f.mode == "gate" && f.gate?.enter == 1)
+    case "write": if f.landed { write.transition(.opacity) } else { Color.clear }
+    case "after": three("好点了吗？", "按一下就行。", [("好一点", 2), ("一样", 1), ("更差", 0)], f.feel, enter: f.mode == "gate" && f.gate?.enter == 1).modifier(Late(wait: f.fromPaper ? 0.9 : 0))
     case "worth": three(f.mode == "calm" ? "这段值吗？" : "刚才值吗？", "照实说，它只记账。", [("值", 2), ("一般", 1), ("不值", 0)], f.price, enter: false)
-    case "bye": bye
+    case "bye": bye.modifier(Late(wait: f.fromPaper ? 0.9 : 0))
     default: EmptyView()
     }
   }
@@ -436,11 +520,24 @@ struct RoadView: View {
     }
   }
 
-  /// 月亮下面三个字，跟着这口气亮起来、淡下去
+  /// 印在纸上的东西：从上往下排，长了能滚
+  private func printed<V: View>(@ViewBuilder _ v: @escaping () -> V) -> some View {
+    GeometryReader { g in
+      ScrollView(showsIndicators: false) {
+        VStack(alignment: .leading, spacing: 14) { v() }
+          .padding(.horizontal, 28).padding(.top, 36).padding(.bottom, 20)
+          .frame(maxWidth: 520, minHeight: g.size.height, alignment: .topLeading)
+          .frame(maxWidth: .infinity)
+      }
+    }
+  }
+
+  /// 三个字，跟着这口气亮起来、淡下去
   private var breathe: some View {
     GeometryReader { g in
       Text("呼一口气").font(.system(size: 22, weight: .regular)).kerning(6 + 5 * breath).foregroundStyle(Ink.ink).opacity(0.3 + 0.7 * breath)
         .shadow(color: .black.opacity(0.6), radius: 12)
+        .opacity(f.breathOver ? 0 : 1).animation(.easeOut(duration: 0.8), value: f.breathOver)
         .frame(maxWidth: .infinity).position(x: g.size.width / 2, y: g.size.height * 0.74)
         .onAppear {
           withAnimation(.easeInOut(duration: 1.1)) { breath = 1 }
@@ -507,7 +604,7 @@ struct RoadView: View {
         Button { f.sound() } label: { Text(Rain.me.on ? "静音" : "开声音").font(.system(size: 15)).foregroundStyle(Ink.ink).padding(.horizontal, 18).frame(height: 44) }
           .glassPill().padding(.leading, 20).padding(.top, 8)
       }
-    case "read": read
+    case "read": if f.landed { read.transition(.opacity) } else { Color.clear }
     case "camera":
       bottom {
         title("去拍 \(f.amount) 张照片", 32)
@@ -530,29 +627,30 @@ struct RoadView: View {
   private func big(_ s: String) -> some View { Text(s).font(.system(size: 76, weight: .thin)).monospacedDigit().foregroundStyle(Ink.ink).shadow(color: .black.opacity(0.5), radius: 16).contentTransition(.numericText()) }
 
   private var read: some View {
-    bottom {
+    printed {
       let p = Book.page()
-      sub(p.0, 15)
-      Text(p.1).font(.system(size: 18)).foregroundStyle(Color(red: 0.145, green: 0.133, blue: 0.114)).lineSpacing(9)
-        .frame(maxWidth: .infinity, alignment: .leading).padding(22)
-        .background { ZStack { Color(red: 0.90, green: 0.91, blue: 0.92); Fill(image: Tex.paper) }.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
-        .shadow(color: .black.opacity(0.55), radius: 30, y: 16)
-        .id(f.pageNo).transition(.opacity)
-      if !f.readNote.isEmpty { sub(f.readNote, 14).frame(maxWidth: .infinity) }
-      SilverButton(title: "下一页") { withAnimation { f.turn() } }
-      low("就读到这里") { f.stopReading() }
+      Text(p.0).font(.system(size: 22, weight: .semibold)).foregroundStyle(Ink.paper).fixedSize(horizontal: false, vertical: true)
+      Text(p.1).font(.system(size: 18)).foregroundStyle(Ink.paper).lineSpacing(12).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 16)
+      if !f.readNote.isEmpty { Text(f.readNote).font(.system(size: 14)).foregroundStyle(Ink.paper).frame(maxWidth: .infinity) }
+      HStack(spacing: 10) {
+        InkButton(title: "就读到这里", solid: false) { f.stopReading() }
+        InkButton(title: "下一页") { withAnimation { f.turn() } }
+      }
     }
+    .id(f.pageNo).transition(.opacity) // 翻页：淡过去，回到最上面
   }
 
   private var write: some View {
-    bottom {
-      title("写下第一步", 32)
-      sub(f.task.isEmpty ? "小到 2 分钟能做完，比如「打开文档」。" : f.task)
-      TextField("", text: $f.text, prompt: Text("第一步是……").foregroundColor(Color(red: 0.42, green: 0.44, blue: 0.47))).font(.system(size: 18)).foregroundStyle(Ink.ink).focused($typing)
-        .padding(18).background(Ink.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ink.line))
+    printed {
+      Text("写下第一步").font(.system(size: 30, weight: .bold)).foregroundStyle(Ink.paper)
+      Text(f.task.isEmpty ? "小到 2 分钟能做完，比如「打开文档」。" : f.task).font(.system(size: 16)).foregroundStyle(Ink.paper).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+      TextField("", text: $f.text, prompt: Text("第一步是……").foregroundColor(Ink.paper.opacity(0.65))).font(.system(size: 19)).foregroundStyle(Ink.paper).tint(Ink.paper).focused($typing)
+        .padding(.vertical, 16)
+        .overlay(alignment: .bottom) { Rectangle().fill(Ink.paper.opacity(0.4)).frame(height: 1) }
         .onAppear { typing = true }
-      SilverButton(title: "写好了") { f.wrote() }
-      low("先不写") { f.leave() }
+      InkButton(title: "写好了") { f.wrote() }.padding(.top, 8)
+      InkButton(title: "先不写", solid: false) { f.leave() }
     }
   }
 

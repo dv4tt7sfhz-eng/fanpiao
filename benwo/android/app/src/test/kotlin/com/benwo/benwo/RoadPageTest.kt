@@ -309,4 +309,53 @@ class RoadPageTest {
         }
         for (s in seen) for (w in listOf("别", "不要", "又")) assertFalse("「$s」里有「$w」", s.contains(w))
     }
+
+    /** 不跳过呼吸：呼完、镜头快到了才出下一屏（测试里没有画面，靠保底的时间） */
+    @Test
+    fun breathComesFirstThenTheQuestion() {
+        for ((road, ms) in listOf(Roads.BORED to 3000L, Roads.AVOID to 6000L)) {
+            RoadActivity.fast = false
+            // 动画不许自己快进时间
+            org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+            val a = open("gate", road)
+            assertTrue(texts(a).contains("呼一口气"))
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(ms))
+            assertTrue("镜头还在走", texts(a).contains("呼一口气"))
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(5000))
+            assertTrue("${texts(a)}", texts(a).contains("开始"))
+            c!!.pause().stop().destroy()
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false)
+        }
+    }
+
+    /** 读和写：字印在纸上，做完问「好点了吗」 */
+    @Test
+    fun writingTheFirstStepOnPaper() {
+        RoadStore.edit(ctx) { Roads.setHabit(it, Roads.AVOID, "step") }
+        val a = open("gate", Roads.AVOID)
+        tap(a, "开始")
+        val box = views(a.window.decorView).filterIsInstance<android.widget.EditText>().single()
+        box.setText("打开文档")
+        tap(a, "写好了")
+        assertEquals("打开文档", RoadStore.opt(ctx, "firstStep"))
+        assertTrue(texts(a).contains("好点了吗？"))
+    }
+
+    /** 平板横着拿：字在右边一栏，最宽 500dp（左右各留 24） */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun wordsSitOnTheRightInLandscape() {
+        val a = open("gate", Roads.BORED)
+        fun column(): View {
+            val d = a.window.decorView
+            d.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY))
+            d.layout(0, 0, 1280, 800)
+            return views(d).filterIsInstance<android.widget.ScrollView>().single()
+        }
+        val s = column()
+        assertEquals(500, s.width)
+        assertTrue("左边三分之一留给画面：${s.left}", s.left > 1280 / 2)
+        tap(a, "开始")
+        assertEquals("纸上的字放中间", 680, column().width)
+    }
 }

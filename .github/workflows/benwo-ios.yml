@@ -24,7 +24,7 @@ jobs:
       - name: 规则、识别、看守的测试
         working-directory: benwo
         run: |
-          swiftc -O -swift-version 5 -o /tmp/t ios/Shared/Roads.swift ios/Shared/ScreenSense.swift ios/Shared/Watcher.swift ios/Shared/TabReader.swift tool/ios_logic_test/main.swift
+          swiftc -O -swift-version 5 -o /tmp/t ios/Shared/Roads.swift ios/Shared/ScreenSense.swift ios/Shared/Watcher.swift ios/Shared/TabReader.swift ios/Runner/TripPath.swift tool/ios_logic_test/main.swift
           swiftc -O -swift-version 5 -suppress-warnings -o /tmp/m tool/ios_logic_test/mem.swift
           for w in none full3 full2 strip3 strip2 cpu3 fast; do /tmp/m $w || true; done
           TZ=Asia/Shanghai /tmp/t

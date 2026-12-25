@@ -1,6 +1,7 @@
 // 一镜到底：六个地方连成一个镜头。镜头的位置是一个数 s（0 到 6 绕一圈），手指、按钮、刻度都只是在改 s。
 // 每个地方是真的立体模型（前景 + 后面补出来的景），着色器和表由 tool/trip/ 生成。
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -29,6 +30,7 @@ class TripArt {
   static final _img0 = <String, Future<void>>{};
   static final _fx = <String, ui.FragmentShader>{};
   static final _fx0 = <String, Future<void>>{};
+  static final _bad = <String>{};
   static final loaded = ValueNotifier(0);
 
   /// 打包机器上查快慢用
@@ -36,6 +38,9 @@ class TripArt {
 
   static ui.Image? image(String n) => _img[n];
   static ui.FragmentShader? shader(String n) => _fx[n];
+
+  /// 这台设备上用不了的那段，不用等它
+  static bool bad(String n) => _bad.contains(n);
 
   static Future<void> load(String n, {int? width}) => _img0[n] ??= () async {
         try {
@@ -50,14 +55,36 @@ class TripArt {
         }
       }();
 
+  /// 着色器。编译完才算有：Windows 和安卓在后台线程编译，提前拿去画会把整个画面卡住
   static Future<void> fx(String n) => _fx0[n] ??= () async {
         try {
-          _fx[n] = (await ui.FragmentProgram.fromAsset('shaders/$n.frag')).fragmentShader();
+          final t = Stopwatch()..start(), sh = (await ui.FragmentProgram.fromAsset('shaders/$n.frag')).fragmentShader();
+          if (Platform.isWindows || Platform.isAndroid) await _compiled();
+          note?.call('编译 $n：${t.elapsedMilliseconds} 毫秒');
+          _fx[n] = sh;
           loaded.value++;
         } catch (e) {
           debugPrint('镜头 $n 用不了：$e');
+          _bad.add(n);
         }
       }();
+
+  /// 等后台编译做完：先让画图线程把活交出去，再在后台线程后面排一张 1×1 的小图，它好了，前面的就都好了
+  static Future<void> _compiled() async {
+    final rec = ui.PictureRecorder();
+    Canvas(rec).drawRect(const Rect.fromLTWH(0, 0, 1, 1), Paint());
+    final pic = rec.endRecording();
+    try {
+      (await pic.toImage(1, 1)).dispose();
+      final c = await ui.instantiateImageCodec(_dot);
+      (await c.getNextFrame()).image.dispose();
+      c.dispose();
+    } finally {
+      pic.dispose();
+    }
+  }
+
+  static final _dot = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 }
 
 /// 走近以后停在哪：读和写是把镜头推到纸占满
@@ -110,6 +137,16 @@ class TripCamera extends ChangeNotifier {
     if (j != null) return TripWhere(j.a, j.b, j.p);
     final i = (s + 1e-6).floor(), f = s - i;
     return TripWhere(_mod(i), _mod(i + 1), f < 1e-4 ? 0 : f);
+  }
+
+  /// 接下来要走哪一段
+  (int, int)? get ahead {
+    final j = _jump;
+    if (j != null) return (j.a, j.b);
+    final to = _ride?.to ?? _aim;
+    if (to == null || (to - s).abs() < 1e-6) return null;
+    final i = to > s ? (s + 1e-6).floor() : (s - 1e-6).ceil() - 1;
+    return (_mod(i), _mod(i + 1));
   }
 
   /// 直接站到一个地方（截图、第一次打开）
@@ -269,7 +306,8 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
   late final Ticker ticker = createTicker((_) => _tick());
   final frame = ValueNotifier(0);
   Timer? beat;
-  double last = -1, born = -1;
+  double last = -1, born = -1, live = -1;
+  bool photo = false;
   bool wide = false;
   int? cut;
   String times = '';
@@ -359,14 +397,48 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
     final now = SceneClock.t, dt = last < 0 ? 0.0 : (now - last).clamp(0.0, 0.05);
     last = now;
     Tilt.step();
-    cam.step(dt);
+    // 那一段还在准备：镜头在原地等一下再出发，不半路卡住
+    final q = cam.ahead;
+    if (q == null || _ready(q.$1, q.$2)) {
+      _held = -1;
+    } else if (_held < 0) {
+      _held = now;
+      unawaited(_hurry(q.$1, q.$2));
+    }
+    cam.step(_held >= 0 && now - _held < 2.5 ? 0 : dt);
     frame.value++;
     final n = now * 30 ~/ 1;
     if (n != Art.pulse.value) Art.pulse.value = n;
     if (cam.moving != ticker.isActive) _wake();
   }
 
+  double _held = -1;
+  static String _shot(int a, int b) {
+    final x = '${tripPlaces[a]}_${tripPlaces[b]}';
+    return tripShots.contains(x) ? x : '${tripPlaces[b]}_${tripPlaces[a]}';
+  }
+
+  bool _ready(int a, int b) {
+    final n = 'trip_${_shot(a, b)}${wide ? '_w' : ''}';
+    return TripArt.bad(n) || (TripArt.shader(n) != null && TripArt.image(file(tripPlaces[a])) != null && TripArt.image(file(tripPlaces[b])) != null);
+  }
+
+  Future<void> _hurry(int a, int b) async {
+    for (final i in [a, b]) {
+      final n = file(tripPlaces[i]);
+      unawaited(TripArt.load(n, width: cut));
+      unawaited(TripArt.load('${n}_aux'));
+    }
+    if (tripClouds.contains(_shot(a, b))) unawaited(TripArt.load('cloud'));
+    await TripArt.fx('trip_${_shot(a, b)}${wide ? '_w' : ''}');
+  }
+
   void _timing(List<ui.FrameTiming> l) {
+    if (TripArt.note != null) {
+      for (final t in l) {
+        if (t.rasterDuration.inMilliseconds > 90) TripArt.note!('卡了一帧 ${t.rasterDuration.inMilliseconds} 毫秒');
+      }
+    }
     if (!ticker.isActive) return;
     for (final t in l) {
       seen++;
@@ -438,7 +510,7 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
     }
   }
 
-  /// 先备眼前的，再备两边的，最后备远的
+  /// 先备眼前的，再备从这儿一步能走到的，最后备远的。一段一段来，手在动的时候等一等
   Future<void> _load() async {
     final key = '$wide$times';
     if (_busyLoading || key == _loadedFor || !mounted) return;
@@ -446,37 +518,35 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
     _loadedFor = key;
     final w = wide ? '_w' : '', here = cam.place, k = cut;
     Future<void> place(int i) async {
-      final n = file(tripPlaces[_mod(i)]);
-      final at = tripPlaces[_mod(i)];
-      await Future.wait([TripArt.load(n, width: k), TripArt.load('${n}_aux'), TripArt.fx('place_$at$w')]);
+      final at = tripPlaces[_mod(i)], n = file(at);
+      await Future.wait([TripArt.load(n, width: k), TripArt.load('${n}_aux')]);
+      if (i != here) await _rest();
+      await TripArt.fx('place_$at$w');
       if (i != here) await _rest();
       await warm('place_$at$w', at);
     }
 
     Future<void> shot(int a, int b) async {
-      final x = '${tripPlaces[_mod(a)]}_${tripPlaces[_mod(b)]}';
-      if (!tripShots.contains(x)) return;
+      final x = _shot(_mod(a), _mod(b)), q = x.split('_');
+      if (!mounted) return;
+      if (tripClouds.contains(x)) await TripArt.load('cloud');
+      await _rest();
       await TripArt.fx('trip_$x$w');
       await _rest();
-      await warm('trip_$x$w', tripPlaces[_mod(a)], tripPlaces[_mod(b)]);
+      await warm('trip_$x$w', q[0], q[1]);
     }
 
     await place(here);
     _poke();
-    for (var d = 1; d <= 3 && mounted; d++) {
-      for (final i in d == 3 ? [here + 3] : [here + d, here - d]) {
-        await place(i);
-        await shot(i - 1, i);
-        await shot(i, i + 1);
-      }
-      if (d == 1) await TripArt.load('cloud');
+    for (final d in const [1, 2, 3, -1, -2]) {
+      if (!mounted) break;
+      await place(here + d);
+      await shot(here, here + d);
     }
     for (final x in tripShots) {
       if (!mounted) break;
-      await _rest();
-      await TripArt.fx('trip_$x$w');
       final q = x.split('_');
-      await warm('trip_$x$w', q[0], q[1]);
+      await shot(tripPlaces.indexOf(q[0]), tripPlaces.indexOf(q[1]));
     }
     _busyLoading = false;
     if (mounted) unawaited(_load());
@@ -545,11 +615,12 @@ class _TripPainter extends CustomPainter {
       final at = q.p < 0.5 ? a : b;
       sh = TripArt.shader('place_$at$suf');
       ok = sh != null && s.feed(sh, at, null, w, h, close: q.p > 0 ? 0 : s.cam.close, expo: intro * (q.p > 0 ? math.pow((2 * q.p - 1).abs(), 1.4).toDouble() : 1));
-      if (!ok) return _plain(canvas, size, TripArt.image(s.file(at)));
+      if (!ok) return _plain(canvas, size, at, intro);
     }
+    if (s.live < 0) s.live = SceneClock.t;
     if (!small) {
       canvas.drawRect(all, Paint()..shader = sh);
-      return;
+      return _melt(canvas, size, a, q.p);
     }
     final rec = ui.PictureRecorder();
     Canvas(rec).drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..shader = sh);
@@ -557,14 +628,33 @@ class _TripPainter extends CustomPainter {
     canvas.drawImageRect(im, Rect.fromLTWH(0, 0, w, h), all, Paint()..filterQuality = FilterQuality.low);
     pic.dispose();
     im.dispose();
+    _melt(canvas, size, a, q.p);
   }
 
-  /// 着色器用不了：静止的照片，下面慢慢暗下去
-  void _plain(Canvas canvas, Size size, ui.Image? a) {
+  /// 照片化开，变成能走进去的
+  void _melt(Canvas canvas, Size size, String at, double p) {
+    final k = SceneView.still || !s.photo ? 1.0 : (SceneClock.t - s.live) / 0.7;
+    if (k < 1 && p == 0) _plain(canvas, size, at, 1, 1 - _smooth(0, 1, k));
+  }
+
+  /// 着色器还没好（或者用不了）：静止的照片，取景跟镜头一样，下面慢慢暗下去
+  void _plain(Canvas canvas, Size size, String at, double light, [double alpha = 1]) {
+    final a = TripArt.image(s.file(at));
     if (a == null) return;
-    final iw = a.width * 1.0, ih = a.height * 1.0, k = math.max(size.width / iw, size.height / ih), sw = size.width / k, shh = size.height / k;
-    canvas.drawImageRect(a, Rect.fromLTWH((iw - sw) * 0.6, (ih - shh) / 2, sw, shh), Offset.zero & size, Paint()..filterQuality = FilterQuality.medium);
-    canvas.drawRect(Offset.zero & size, Paint()..shader = ui.Gradient.linear(Offset(0, size.height * 0.56), Offset(0, size.height * 0.92), [ink.withValues(alpha: 0), ink]));
+    if (alpha == 1) s.photo = true;
+    final f = tripAim[s.wide ? '${at}_w' : at]!, iw = a.width * 1.0, ih = a.height * 1.0, sa = size.width / size.height, ia = iw / ih;
+    final fw = (sa > ia ? 1.0 : sa / ia) / 1.12, fh = (sa > ia ? ia / sa : 1.0) / 1.12;
+    final cx = f.$1.clamp(fw / 2, 1 - fw / 2), cy = f.$2.clamp(fh / 2, 1 - fh / 2);
+    final all = Offset.zero & size, v = (light * 255).round();
+    canvas.drawImageRect(
+        a,
+        Rect.fromCenter(center: Offset(cx * iw, cy * ih), width: fw * iw, height: fh * ih),
+        all,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(255, 255, 255, alpha)
+          ..colorFilter = v < 255 ? ColorFilter.mode(Color.fromARGB(255, v, v, v), BlendMode.modulate) : null);
+    canvas.drawRect(all, Paint()..shader = ui.Gradient.linear(Offset(0, size.height * f.$3), Offset(0, size.height * f.$4), [ink.withValues(alpha: 0), ink.withValues(alpha: alpha)]));
   }
 
   @override

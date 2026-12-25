@@ -242,5 +242,33 @@ do {
   var g = [UInt8](); for _ in 0..<(720 * 204) { g.append(UInt8.random(in: 0...255)) }
   ok(Reader.read(r.read(g, 720, 204, top: 0.87)).app.isEmpty, "乱七八糟的画面不会认错")
 }
+// ---------------- 换路页的镜头 ----------------
+do {
+  typealias P = TripPath
+  let home = P.Spot.place("now"), book = P.Spot.place("bored"), lamp = P.Spot.place("avoid"), rain = P.Spot.place("tired")
+  ok(P.next(home, rain) == .ride(shot: "trip_now_tired", from: 0, to: 1, seconds: 5.4), "从小屋推窗过去")
+  ok(P.next(book, lamp) == .ride(shot: P.page, from: 0, to: 1, seconds: 2.7), "书和纸之间正着走")
+  ok(P.next(lamp, book) == .ride(shot: P.page, from: 1, to: 0, seconds: 2.7), "倒着走")
+  ok(P.next(rain, lamp) == .dip(to: "avoid", seconds: 0.7), "没有直接的镜头就暗一下")
+  ok(P.next(book, .paper("bored")) == .ride(shot: P.page, from: 0, to: 0.47, seconds: 2.3), "读书推到书页占满")
+  ok(P.next(lamp, .paper("avoid")) == .ride(shot: P.page, from: 1, to: 1 - 0.47, seconds: 2.3), "写字推到纸占满")
+  ok(P.next(.paper("bored"), book) == .ride(shot: P.page, from: 0.47, to: 0, seconds: 2), "读完退回来")
+  ok(P.next(home, home) == nil && P.next(.paper("avoid"), .paper("avoid")) == nil, "到了就不走")
+  for g in [rain, book, lamp, .paper("bored"), .paper("avoid")] {
+    for a in [home, rain, book, lamp, .paper("bored"), .paper("avoid")] {
+      var s = a, n = 0
+      while let m = P.next(s, g), n < 5 { s = P.end(m); n += 1 }
+      ok(s == g, "走得到", "\(a) → \(g)")
+    }
+  }
+  ok(P.art("trip_now_bored") == ["now", "now_aux", "bored", "bored_aux", "cloud"] && P.art("place_tired") == ["tired", "tired_aux"], "贴图顺序")
+  ok(P.needs(from: home, to: rain).contains(.fx("place_tired")), "目的地也先备好")
+  ok(P.smooth(0) == 0 && P.smooth(0.5) == 0.5 && P.smooth(2) == 1 && P.dipExpo(0, 0.7) == 1 && P.dipExpo(0.35, 0.7) == 0, "快慢")
+  ok([3.0, 6, 12, 18, 22].map(P.sky) == ["now", "now_dawn", "now_day", "now_dusk", "now"], "小屋按钟点换")
+  ok(P.scale(pixels: 1_000_000, quality: 1) == 1, "小屏画满")
+  ok(abs(P.scale(pixels: 6_400_000, quality: 1) - 0.5) < 1e-9, "大屏约 160 万像素")
+  ok(P.scale(pixels: 6_400_000, quality: 0.3) == 0.4, "最小 0.4")
+}
+
 print(bad == 0 ? "✅ \(total) 项全过" : "\(bad)/\(total) 项没过")
 exit(bad == 0 ? 0 : 1)

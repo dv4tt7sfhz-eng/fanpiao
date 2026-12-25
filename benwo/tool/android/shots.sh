@@ -49,14 +49,12 @@ still off
 # 镜头真的动起来（模拟器没有显卡，会很慢，只看有没有出错、画得对不对）
 adb shell am start -W -n $P/.MainActivity --esal dart_entrypoint_args --demo 2>&1 | tail -3 || true
 sleep 45; pic trip_0; adb shell input swipe 500 1500 500 500 250; for i in 1 2 3 4 5 6; do sleep 1; pic trip_1_$i; done
-adb logcat -d | grep -E '第一次画|画一帧' | tail -40 | tee shots/trip.txt
+adb logcat -d | grep -E '编译 |第一次画|画一帧|卡了一帧' | tail -60 | tee shots/trip.txt
 adb shell am force-stop $P
-# 二、换路页：静水 → 推开 → 这条路
+# 二、换路页：小屋里呼一口气 → 镜头飞过去 → 这条路
 for r in tired bored avoid; do
   adb shell am start -n $S --es mode gate --es road $r --es pkg com.ss.android.ugc.aweme --ez trial true
-  sleep 1.2; pic road_${r}_1水; sleep 1.2; pic road_${r}_2水
-  sleep 2; pic road_${r}_3推开; sleep 1; pic road_${r}_4
-  sleep 2; pic road_${r}_5
+  for i in 1 2 3 4 5 6 7; do sleep 1.6; pic road_${r}_$i; done
   adb shell input keyevent HOME; sleep 1
 done
 adb shell screenrecord --time-limit 14 --bit-rate 8000000 /sdcard/r.mp4 & sleep 1
@@ -64,7 +62,7 @@ adb shell am start -n $S --es mode gate --es road tired --es pkg com.ss.android.
 sleep 15; adb pull /sdcard/r.mp4 shots/换路页.mp4
 pic road_auto_rain
 adb shell input keyevent HOME; sleep 1
-adb shell am start -n $S --es mode self --es road bored; sleep 4; pic self_read
+adb shell am start -n $S --es mode self --es road bored; sleep 3; pic self_read0; sleep 7; pic self_read
 tap 下一页; sleep 1; pic self_read2
 adb shell input keyevent HOME; sleep 1
 adb shell am start -n $S --es mode worth --es road bored --es pkg com.ss.android.ugc.aweme; sleep 3; pic worth
@@ -120,6 +118,7 @@ adb shell dumpsys meminfo $P > shots/mem.txt; adb shell top -b -n 1 -o PID,%CPU,
 adb shell input keyevent HOME; sleep 1
 adb shell dumpsys meminfo $P > shots/mem_after.txt
 adb logcat -d > shots/log.txt
+grep -E '第一次画|换路页第一帧' shots/log.txt | tail -30
 grep -E "画面画不出来|FATAL EXCEPTION|着色器|E/flutter" -A6 shots/log.txt | head -60
 if grep -q "FATAL EXCEPTION" shots/log.txt; then exit 1; fi
 if grep -q "画面画不出来" shots/log.txt; then exit 1; fi

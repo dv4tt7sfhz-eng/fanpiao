@@ -42,14 +42,31 @@ strip=lambda b:re.sub(r'[ \t]*//.*','',b)
 def webgl(name,steps=28):
     u='uniform vec2 uSize,uTilt;uniform float uTime,uP,uClose,uGlow,uExpo;\nuniform sampler2D '+','.join(used(name))+';\n'
     return '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'+u+'#define TEX(t,u) textureLod(t,u,0.0)\n'+body(name,steps)+'\nuniform float uH;out vec4 o;void main(){vec2 fc=vec2(gl_FragCoord.x,uH-gl_FragCoord.y);o=vec4(render(fc/uSize,fc),1.0);}\n'
+# TX：图没有缩小版，直接取原图。Windows 的编译器看到循环里的 texture() 会把循环整个摊开，编译慢一倍
 def flutter(name,steps=28):   # 九个数：uSize2 uTilt2 uTime uP uClose uGlow uExpo
     s='#version 460 core\n#include <flutter/runtime_effect.glsl>\nprecision highp float;\n// 由 tool/trip/build.py 生成\nuniform vec2 uSize;\nuniform vec2 uTilt;\nuniform float uTime;\nuniform float uP;\nuniform float uClose;\nuniform float uGlow;\nuniform float uExpo;\n'
-    s+=''.join(f'uniform sampler2D t{x};\n' for x in used(name))+'out vec4 fragColor;\n'+tex(strip(body(name,steps)),r'texture(t\1,')
+    s+=''.join(f'uniform sampler2D t{x};\n' for x in used(name))+'out vec4 fragColor;\n#ifdef SKIA_GRAPHICS_BACKEND\n#define TX(t,u) texture(t,u)\n#else\n#define TX(t,u) textureLod(t,u,0.0)\n#endif\n'+tex(strip(body(name,steps)),r'TX(t\1,')
     return s+'\nvoid main(){ vec2 fc=FlutterFragCoord().xy; vec3 c=render(fc/uSize,fc); fragColor=vec4(c+(uTilt.x+uTilt.y+uTime+uP+uClose+uGlow+uExpo)*1.0e-9,1.0); }\n'
+# 原生换路页只用这几段：小屋 → 推窗/穿云 → 三个地方，书页 → 纸
+ROAD=['place_now','place_tired','place_bored','place_avoid','trip_now_tired','trip_now_bored','trip_now_avoid','trip_bored_avoid']
+def metal(names,steps=28):   # 苹果原生换路页：每段一个结构体，数和图当成员
+    o='// 由 tool/trip/build.py 生成，改 tool/trip/*.glsl\n#include <metal_stdlib>\nusing namespace metal;\nconstexpr sampler tripSm(filter::linear, address::clamp_to_edge);\n// uSize2 uTilt2 uTime uP uClose uGlow uExpo\nstruct TripU { float v[9]; };\nstruct TripV { float4 pos [[position]]; };\nvertex TripV trip_v(uint i [[vertex_id]]){ float2 p=float2((i<<1)&2,i&2); TripV o; o.pos=float4(p*2.0-1.0,0.0,1.0); return o; }\n'
+    for n in names:
+        t=used(n); b=tex(strip(body(n,steps)),r't\1.sample(tripSm,'); d=re.findall(r'^#define (\w+)',b,re.M)
+        b=re.sub(r'\bvec([234])\b',r'float\1',b); b=re.sub(r'\bmat2\b','float2x2',b); b=re.sub(r'\bmod\(','fmod(',b); b=re.sub(r'\batan\(','atan2(',b); b=re.sub(r'^\s*precision .*$','',b,flags=re.M)
+        b=b.replace('max(abs(q)-1.0,0.0)','max(abs(q)-1.0,float2(0.0))')   # Metal 里向量和数放一起容易认不出是哪个 max
+        o+=f'struct T_{n} {{\n  float2 uSize; float2 uTilt; float uTime; float uP; float uClose; float uGlow; float uExpo;\n  '+' '.join(f'texture2d<float> t{x};' for x in t)+f'\n{b}\n}};\n'+''.join(f'#undef {x}\n' for x in d)
+        o+=f'fragment float4 f_{n}(TripV in [[stage_in]],constant TripU& u [[buffer(0)]],'+','.join(f'texture2d<float> a{i} [[texture({i})]]' for i in range(len(t)))+f'){{\n  T_{n} s; s.uSize=float2(u.v[0],u.v[1]); s.uTilt=float2(u.v[2],u.v[3]); s.uTime=u.v[4]; s.uP=u.v[5]; s.uClose=u.v[6]; s.uGlow=u.v[7]; s.uExpo=u.v[8];\n  '+' '.join(f's.t{x}=a{i};' for i,x in enumerate(t))+' float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }\n'
+    return o
 if __name__=='__main__':
     A=H+'../../'; W=os.environ.get('WEB','')
     for n in NAMES: open(A+f'shaders/{n}.frag','w',encoding='utf-8').write(flutter(n))
-    open(A+'lib/ui/kit/trip_table.dart','w',encoding='utf-8').write('// 由 tool/trip/build.py 生成\n/// 有哪几段镜头（从哪_到哪）。反过来走就是倒着放\nconst tripShots = {\n'+''.join(f"  '{a}_{b}',\n" for a,b in T)+'};\n\n/// 穿云的那几段，要多一张云\nconst tripClouds = {\n'+''.join(f"  '{a}_{b}',\n" for (a,b),k in T.items() if k=='FOG')+'};\n')
+    open(A+'lib/ui/kit/trip_table.dart','w',encoding='utf-8').write('// 由 tool/trip/build.py 生成\n/// 有哪几段镜头（从哪_到哪）。反过来走就是倒着放\nconst tripShots = {\n'+''.join(f"  '{a}_{b}',\n" for a,b in T)+'};\n\n/// 穿云的那几段，要多一张云\nconst tripClouds = {\n'+''.join(f"  '{a}_{b}',\n" for (a,b),k in T.items() if k=='FOG')+'};\n\n/// 每个地方的取景：中心，下面从哪暗到哪\nconst tripAim = {\n'+''.join(f"  '{n}{w}': ({','.join(g(v) for v in (*Q[n]['f'],*Q[n]['fade'])).replace(',',', ')}),\n" for w,Q in (('',P),('_w',PW)) for n in P)+'};\n')
+    K=A+'android/app/src/main/assets/trip'
+    os.makedirs(K,exist_ok=True)
+    for n in ROAD:
+        for w in('','_w'): open(f'{K}/{n}{w}.frag','w',encoding='utf-8').write(webgl(n+w,24))
+    open(A+'ios/Runner/Trip.metal','w',encoding='utf-8').write(metal(ROAD))
     if W:
         os.makedirs(W,exist_ok=True)
         for n in NAMES: open(f'{W}/{n}.frag','w',encoding='utf-8').write(webgl(n))
