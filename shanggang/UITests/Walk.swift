@@ -217,5 +217,10 @@ final class Walk: XCTestCase {
         page("plan"); sleep(3); drag(0.3, 0.75, 0.3); snap("r3-计划"); app.swipeUp(velocity: .slow); sleep(1); snap("r4-计划往下翻")
         page("records"); sleep(3); drag(0.3, 0.75, 0.3); snap("r5-记录"); page("recovery"); sleep(3); drag(0.45, 0.75, 0.3); snap("r6-肌肉人")
         page("sleep"); sleep(3); drag(0.3, 0.75, 0.3); snap("r7-月亮")
+        // 在卡片上拖：转一下，不能点进去；点一下才进去
+        page("plan"); let k = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '胸肩三头'")).firstMatch; XCTAssertTrue(k.waitForExistence(timeout: 12)); if k.frame.midY > app.frame.height * 0.8 { app.swipeUp(velocity: .slow); sleep(1) }
+        let c = k.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)); c.press(forDuration: 0.05, thenDragTo: k.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.4)), withVelocity: .slow, thenHoldForDuration: 0.1); snap("r8-卡片上拖"); sleep(1)
+        XCTAssertTrue(app.staticTexts["计划"].firstMatch.exists || app.buttons["计划"].firstMatch.exists); XCTAssertTrue(k.exists && k.isHittable, "拖一下就点进去了")
+        k.tap(); sleep(2); snap("r9-点进去"); XCTAssertFalse(k.exists && k.isHittable, "点不进去")
     }
 }

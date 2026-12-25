@@ -199,11 +199,16 @@ extension EnvironmentValues { var spin: Spin? { get { self[SpinKey.self] } set {
 struct TurnPan: UIGestureRecognizerRepresentable {
     var spin: Spin
     var limit: CGFloat = 0
+    var moving: Binding<Bool>
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { let c = Coordinator(); c.limit = limit; return c }
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer { let p = UIPanGestureRecognizer(); p.maximumNumberOfTouches = 1; p.delegate = context.coordinator; return p }
     func handleUIGestureRecognizerAction(_ p: UIPanGestureRecognizer, context: Context) {
         let w = p.view?.bounds.width ?? 390
-        switch p.state { case .changed: spin.move(p.translation(in: p.view).x, w); case .ended: spin.end(p.velocity(in: p.view).x, w); case .cancelled, .failed: spin.end(0, w); default: break }
+        switch p.state {
+        case .began: moving.wrappedValue = true
+        case .changed: spin.move(p.translation(in: p.view).x, w)
+        case .ended, .cancelled, .failed: spin.end(p.state == .ended ? p.velocity(in: p.view).x : 0, w); let m = moving; DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { m.wrappedValue = false }
+        default: break }
     }
     func updateUIGestureRecognizer(_ p: UIPanGestureRecognizer, context: Context) { context.coordinator.limit = limit }
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
@@ -212,7 +217,13 @@ struct TurnPan: UIGestureRecognizerRepresentable {
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRequireFailureOf o: UIGestureRecognizer) -> Bool { if let s = o.view as? UIScrollView, o === s.panGestureRecognizer { return s.contentSize.width > s.bounds.width + 1 }; return false }
     }
 }
-private struct Turns: ViewModifier { var limit: CGFloat; var free: Bool; @State private var spin = Spin(); func body(content: Content) -> some View { spin.free = free; return content.environment(\.spin, spin).gesture(TurnPan(spin: spin, limit: limit)) } }
+private struct Turns: ViewModifier {
+    var limit: CGFloat, free: Bool
+    @State private var spin = Spin()
+    @State private var moving = false
+    // 正在拖着转的时候，下面的按钮先不算数：松手不会误点进去
+    func body(content: Content) -> some View { spin.free = free; return content.environment(\.spin, spin).disabled(moving).gesture(TurnPan(spin: spin, limit: limit, moving: $moving)) }
+}
 extension View {
     // limit：从屏幕最上面往下多少以内开始拖才算（下面有别的能滑的东西）；不写就整块都算
     func turns(_ limit: CGFloat = 0, free: Bool = false) -> some View { modifier(Turns(limit: limit, free: free)) }
