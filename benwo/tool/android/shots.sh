@@ -35,6 +35,7 @@ still() {
   fi
 }
 still on
+adb shell settings put global window_animation_scale 1
 # 一、App 自己的页面
 adb shell am start -W -n $P/.MainActivity --esal dart_entrypoint_args --demo 2>&1 | tail -3 || true
 sleep 25; pic app_1
@@ -59,7 +60,24 @@ tap 下一页; sleep 1; pic self_read2
 adb shell input keyevent HOME; sleep 1
 adb shell am start -n $S --es mode worth --es road bored --es pkg com.ss.android.ugc.aweme; sleep 3; pic worth
 adb shell input keyevent HOME
-# 三、耗多少：换路页开着时的内存和处理器
+# 三、守护真的拦不拦得住：打开无障碍，点「试一次」，再打开 YouTube（模拟器里有的「刷的 App」）
+adb shell am force-stop com.google.android.apps.nexuslauncher
+adb shell am force-stop $P
+U=$(adb shell stat -c %u /data/data/$P)
+adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><string name=\"o_try\">1</string></map>' > /data/data/$P/shared_prefs/benwo_roads.xml; chown -R $U:$U /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+adb shell settings put secure enabled_accessibility_services $P/$P.GuardService
+adb shell settings put secure accessibility_enabled 1
+sleep 8
+adb shell dumpsys accessibility | grep -E "Bound services|Enabled services|label=" | head -5 | tee shots/guard.txt
+top() { adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity:" | head -1; }
+adb shell am start -a android.settings.SETTINGS; sleep 6; echo "打开设置后最前面：$(top)" | tee -a shots/guard.txt; pic guard_settings
+adb shell monkey -p com.google.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+for i in 1 2 3 4 5 6; do sleep 1.5; echo "打开 YouTube $i：$(top)" | tee -a shots/guard.txt; done
+pic guard_youtube; sleep 5; pic guard_youtube2
+adb shell input keyevent BACK; sleep 3; echo "按返回后：$(top)" | tee -a shots/guard.txt; pic guard_back
+adb shell cat /data/data/$P/shared_prefs/benwo_roads.xml | head -c 1500 >> shots/guard.txt
+# 四、耗多少：换路页开着时的内存和处理器
 adb shell am start -n $S --es mode self --es road tired; sleep 6; pic self_rain
 adb shell dumpsys meminfo $P > shots/mem.txt; adb shell top -b -n 1 -o PID,%CPU,RES,ARGS | head -15 > shots/top.txt
 adb shell input keyevent HOME; sleep 1
