@@ -911,7 +911,7 @@ float3 render(float2 p,float2 fc){
   if(w<0.999){ if(uP<0.5){ float3 C=A*0.74*g+idle()*in0; float2 o=(see(float3(idle().xy,0.0),at3(SA,1.0/QD(SDA)))-SA)*in0; c=lookA(C,ray((p-0.5)*sa*zo+mix(ca+o,qa,ease(x*1.18))),p); }
     else { float3 C=B*0.74*g+idle()*in1; float2 o=(see(float3(idle().xy,0.0),at3(SB,1.0/QD(SDB)))-SB)*in1; c=lookB(C,ray((p-0.5)*sb*zo+mix(cb+o,qb,ease(x*1.18))),p); } c=mix(c,pp,w); } else c=pp;
   c*=1.0+grain(p,0.55+1.1*zo)*0.11*smoothstep(0.55,0.90,x); c*=mix(1.0,0.86-0.55*dot(p-float2(0.42,0.36),p-float2(0.42,0.36)),smoothstep(0.55,0.95,x)); float3 done=finish(c,p,fc,mix(FDA,FDB,step(0.5,uP)),1.0-0.95*smoothstep(0.0,0.2,uP)*(1.0-smoothstep(0.80,1.0,uP)));
-  // 纸占满时是中性的冷灰白 #E4E6E5（和安卓一样），只留一点纸纹；照片上取来的纸色偏棕。改 tool/trip 重新生成时要一起带上
+
   float3 sheet=float3(0.894,0.902,0.898)*(1.0+grain(p,0.55+1.1*zo)*0.05)*(1.0-0.08*dot(p-0.5,p-0.5))*min(uExpo,1.0);
   return mix(done,sheet,w); }
 
