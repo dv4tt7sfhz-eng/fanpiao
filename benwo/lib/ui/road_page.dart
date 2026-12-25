@@ -155,7 +155,7 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
           ]),
           if (current?['kind'] == 'read') ...[
             const SizedBox(height: 12),
-            Text('${data['book'] ?? ''}'.isEmpty ? '现在读：自带的 48 篇短文' : '现在读：${data['book']}', style: Tx.footnote.copyWith(color: t.ink2)),
+            Text('${data['book'] ?? ''}'.isEmpty ? '现在读：自带的 100 篇短文' : '现在读：${data['book']}', style: Tx.footnote.copyWith(color: t.ink2)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               GlassButton('放进自己的书', expand: false, height: 44, onPressed: _pickBook),
