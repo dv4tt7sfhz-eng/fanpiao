@@ -2,6 +2,7 @@
 // 首页时它在四块钛板中间，别的时候浮在夜里的湖上。画面都是照片，在显卡里叠（shaders/lamp.frag）。
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -33,24 +34,30 @@ class LampArt {
     return i;
   }
 
-  /// 几张灰的照片分别放进红、绿、蓝：一次就能取到
+  /// 几张灰的照片分别放进红、绿、蓝：一次就能取到。自己一个点一个点拼：用画布叠，Windows 上只剩最后一张
   static Future<ui.Image> _pack(List<String> names) async {
-    final l = await Future.wait(names.map(_read)), w = l.first.width, h = l.first.height, rec = ui.PictureRecorder(), c = Canvas(rec);
-    c.drawRect(Rect.fromLTWH(0, 0, w * 1.0, h * 1.0), Paint()..color = const Color(0xFF000000));
-    for (var i = 0; i < l.length; i++) {
-      c.drawImage(
-          l[i],
-          Offset.zero,
-          Paint()
-            ..blendMode = BlendMode.plus
-            ..colorFilter = ColorFilter.matrix([for (var k = 0; k < 3; k++) ...[k == i ? 1.0 : 0.0, 0, 0, 0, 0], 0, 0, 0, 1, 0]));
-    }
-    final p = rec.endRecording(), out = await p.toImage(w, h);
-    p.dispose();
+    final l = await Future.wait(names.map(_read)), w = l.first.width, h = l.first.height;
+    final b = [for (final i in l) (await i.toByteData())!.buffer.asUint8List()];
     for (final i in l) {
       i.dispose();
     }
-    return out;
+    final d = await Isolate.run(() => mix(b, w * h)), c = Completer<ui.Image>();
+    ui.decodeImageFromPixels(d, w, h, ui.PixelFormat.rgba8888, c.complete);
+    return c.future;
+  }
+
+  static Uint8List mix(List<Uint8List> b, int n) {
+    final d = Uint8List(n * 4);
+    for (var k = 0; k < b.length; k++) {
+      final s = b[k];
+      for (var i = 0; i < n * 4; i += 4) {
+        d[i + k] = s[i];
+      }
+    }
+    for (var i = 3; i < n * 4; i += 4) {
+      d[i] = 255;
+    }
+    return d;
   }
 
   /// 喷砂的颗粒：朝着灯的那面亮。四边多留一圈，接起来没有缝
@@ -582,6 +589,15 @@ class LampSpot extends StatefulWidget {
 class _LampSpotState extends State<LampSpot> with RouteAware {
   ModalRoute<dynamic>? route;
 
+  /// 现在开着的都在这：一页被直接拿掉（不是返回）时，由露出来的那一页把灯球接回去
+  static final _on = <_LampSpotState>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _on.add(this);
+  }
+
   void _go() {
     if (mounted && LampStage.of(context) && (route?.isCurrent ?? true)) Lamp.me.go(widget.spot);
   }
@@ -610,6 +626,8 @@ class _LampSpotState extends State<LampSpot> with RouteAware {
   @override
   void dispose() {
     Lamp.routes.unsubscribe(this);
+    _on.remove(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _on.where((x) => x.mounted && (x.route?.isCurrent ?? false)).lastOrNull?._go());
     super.dispose();
   }
 

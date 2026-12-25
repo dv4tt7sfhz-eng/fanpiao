@@ -18,7 +18,7 @@ import re,sys,subprocess
 s=open('/tmp/u.xml',encoding='utf-8').read()
 for m in re.finditer(r'<node [^>]*>',s):
     n=m.group(0)
-    if f'text="{sys.argv[1]}"' in n or f'content-desc="{sys.argv[1]}"' in n:
+    if any(f'{k}="{sys.argv[1]}{e}' in n for k in('text','content-desc') for e in('"','，')):
         a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()))
         subprocess.run(['adb','shell','input','tap',str((a[0]+a[2])//2),str((a[1]+a[3])//2)]); print('点了',sys.argv[1]); break
 else: print('没找到',sys.argv[1], re.findall(r'(?:text|content-desc)="([^"]+)"',s)[:20])
@@ -42,6 +42,7 @@ sleep 3; pic app_2
 for x in 计划 记录 自己 主页 拦截; do tap $x; sleep 6; pic app_$x; done
 tap 无聊; sleep 8; pic app_read; adb shell input keyevent BACK; sleep 5
 # 点中间的光球，打一句话
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
 adb shell input tap $(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | awk -Fx '{print int($1/2), int($2*0.47)}'); sleep 8; pic app_talk
 adb shell input text 'ok'; sleep 2; adb shell input keyevent ENTER; sleep 10; pic app_answer; adb shell input keyevent BACK; sleep 3
 still off

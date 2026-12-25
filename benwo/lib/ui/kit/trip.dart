@@ -560,7 +560,7 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
   static final _warm = <String>{};
   Future<void> warm(String name, String a, [String? b]) async {
     final sh = TripArt.shader(name);
-    if (still || sh == null || !mounted || !_warm.add(name)) return;
+    if (!mounted || still || sh == null || !_warm.add(name)) return;
     if (!feed(sh, a, b, 16, 16, p: b == null ? 0 : 0.5, cloud: b != null && tripClouds.contains('${a}_$b'))) {
       _warm.remove(name);
       return;
