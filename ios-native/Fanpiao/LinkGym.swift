@@ -19,7 +19,7 @@ extension AppModel {
         o.kcal = h.eaten.kcal.rounded(); o.kcalGoal = h.T.kcal.rounded(); o.p = h.eaten.p.rounded(); o.pGoal = h.T.protein.rounded()
         o.ml = h.x?.water.ml ?? 0; o.mlGoal = h.x?.water.goal ?? 0; o.nonum = h.nonum
         let s = widgetSnap(h)
-        if !s.slot.isEmpty { o.next = s.name + (s.items.isEmpty ? "" : "：" + s.items.prefix(3).joined(separator: "、")) }
+        if !s.slot.isEmpty { o.next = s.name + (s.items.isEmpty ? "" : "：" + s.items.prefix(3).joined(separator: "、")); if s.cost > 0 { o.nextYuan = s.cost.rounded() } }
         if let m = try? engine.callSync("linkOut", [.raw(state), .str(h.date)], as: LinkMaps.self) { o.kg = m.kg; o.mood = m.mood }
         return o
     }

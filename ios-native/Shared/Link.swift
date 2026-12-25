@@ -20,6 +20,7 @@ struct FromFanpiao: Codable, Equatable {
     var day = ""
     var kcal = 0.0, kcalGoal = 0.0, p = 0.0, pGoal = 0.0, ml = 0.0, mlGoal = 0.0
     var next: String?              // 下一顿：「晚餐：鸡胸肉、米饭」
+    var nextYuan: Double?          // 下一顿大约多少钱（6.37.1 起；上杠 1.10 练完那一页会写）
     var nonum = false              // 饭票里开了「不看数字」
     var kg: [String: LinkValue] = [:]
     var mood: [String: LinkValue] = [:]
