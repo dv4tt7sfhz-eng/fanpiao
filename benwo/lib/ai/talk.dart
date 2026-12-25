@@ -175,6 +175,10 @@ calm：提前定一段可以刷的时间。day 写日期，像 ${addDays(t, 1)}�
     if (RegExp('拖|不想写|不想做|躲').hasMatch(q)) return const TalkTurn('先开个头，只写 2 分钟，写差一点也行。', card: TalkCard(CardKind.write));
     if (RegExp('专注|写作业|学习|复习|自习').hasMatch(q)) return const TalkTurn('好，先来 25 分钟，只做这一件。', card: TalkCard(CardKind.focus, min: 25));
     if (RegExp('今天|干嘛|做什么|干什么').hasMatch(q) && n != null) return TalkTurn('先做最近的一件：${n.title}。', card: TalkCard(CardKind.start, title: n.title, min: n.min));
+    // 听着不像一件想做的事：不硬塞进计划
+    if (!RegExp('想|要|得|打算|每天|计划|目标|学|背|练|跑|写|读|看书|考|早起|早睡|锻炼|健身|运动').hasMatch(q)) {
+      return const TalkTurn('说一件你想做的事，比如：每天背 10 个单词。我帮你放进计划。');
+    }
     final t = _cut(q.replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)'), '').replaceAll(RegExp('[。！，,.!?？]'), ''), 12);
     return TalkTurn('先从小的开始，一天 10 分钟，放在晚上 7 点半。', card: TalkCard(CardKind.plan, title: t.isEmpty ? '最想做的那件事' : t, at: '19:30', day: '每天', min: 10));
   }

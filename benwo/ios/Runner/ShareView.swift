@@ -70,7 +70,7 @@ struct ShareView: View {
       ZStack {
         Text(s.on ? "停止共享" : "开始共享屏幕").font(.system(size: 18, weight: .semibold)).foregroundStyle(s.on ? Ink.ink : Color(red: 0.05, green: 0.06, blue: 0.07))
           .frame(maxWidth: .infinity, minHeight: 60)
-          .background { if s.on { Capsule().fill(Ink.card).overlay(Capsule().strokeBorder(Ink.line)) } else { Titanium().clipShape(Capsule()) } }
+          .background { if s.on { Capsule().fill(Ink.card).overlay(Capsule().strokeBorder(Ink.line)) } else { Slab(stuff: .steel) } }
         // 真正能按的是系统的按钮，透明地盖在上面：苹果规定必须由你自己点
         Picker().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel(s.on ? "停止共享" : "开始共享屏幕")
       }.padding(.top, 8)

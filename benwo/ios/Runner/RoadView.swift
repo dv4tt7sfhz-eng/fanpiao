@@ -377,11 +377,10 @@ struct SilverButton: View {
       Text(title).font(.system(size: 18, weight: .semibold)).foregroundStyle(Color(red: 0.05, green: 0.06, blue: 0.07))
         .frame(maxWidth: .infinity, minHeight: 60)
         .background(alignment: .leading) {
-          GeometryReader { g in Color(red: 0.24, green: 0.33, blue: 0.39).opacity(0.30).frame(width: g.size.width * fill) }
+          GeometryReader { g in Color(red: 0.063, green: 0.078, blue: 0.094).opacity(0.32).frame(width: g.size.width * fill) }
         }
-        .background(Titanium())
         .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .white.opacity(0.2), .black.opacity(0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .background(Slab(stuff: .steel))
         .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
     }.buttonStyle(PressStyle())
   }
@@ -419,12 +418,8 @@ struct PressStyle: ButtonStyle {
 }
 
 extension View {
-  /// iOS 26 用系统的液态玻璃，旧系统用半透明描边
-  @ViewBuilder func glassPill() -> some View {
-    if #available(iOS 26.0, *) { self.glassEffect(.regular.interactive(), in: .capsule) } else {
-      self.background(.white.opacity(0.09), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
-    }
-  }
+  /// 暗的金属小按钮
+  func glassPill() -> some View { background(Slab(stuff: .pill)) }
 }
 
 struct GlassPill: View {

@@ -28,13 +28,13 @@ jobs:
           swiftc -O -swift-version 5 -suppress-warnings -o /tmp/m tool/ios_logic_test/mem.swift
           for w in none full3 full2 strip3 strip2 cpu3 fast; do /tmp/m $w || true; done
           TZ=Asia/Shanghai /tmp/t
-  # macos-26（苹果芯片）更快，但忙的时候 15 分钟分不到机器就会失败，那时换 macos-15-intel
+  # macos-26（苹果芯片）更快，但忙的时候 15 分钟分不到机器就会失败；Intel 那台只管编译，它的模拟器慢到打不开页面
   app:
     if: ${{ !contains(github.event.head_commit.message, '[win only]') }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel]
+        os: [macos-15-intel, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
@@ -91,6 +91,7 @@ jobs:
           path: benwo-ios-*.ipa
           retention-days: 30
       - name: 模拟器截图
+        if: ${{ !contains(matrix.os, 'intel') }}
         timeout-minutes: 35
         working-directory: benwo
         run: |
@@ -98,7 +99,7 @@ jobs:
           flutter build ios --simulator --debug 2>&1 | tail -15
           bash tool/ios_shots.sh
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && !contains(matrix.os, 'intel') }}
         with:
           name: benwo-ios-shots-${{ matrix.os }}
           path: benwo/shots

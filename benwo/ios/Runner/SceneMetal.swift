@@ -232,8 +232,28 @@ final class SceneCanvas: UIView, MTKViewDelegate {
 // ======================= 材质 =======================
 
 enum Tex {
-  static let titanium = Asset.url("assets/tex/titanium.webp").flatMap { UIImage(contentsOfFile: $0.path) }
   static let dark = Asset.url("assets/tex/dark.webp").flatMap { UIImage(contentsOfFile: $0.path) }
+}
+
+/// 照片里的那块金属：两头按照片原样，中间拉长（和 metal.dart 的 Slab 一样）。steel 亮的拉丝，pill 暗的喷砂
+struct Slab: View {
+  enum Stuff { case steel, pill }
+  let stuff: Stuff
+  private static let steel = Asset.url("assets/lamp/steel.webp").flatMap { UIImage(contentsOfFile: $0.path) }?.cgImage
+  private static let pill = Asset.url("assets/lamp/pill.webp").flatMap { UIImage(contentsOfFile: $0.path) }?.cgImage
+  var body: some View {
+    let bright = stuff == .steel, g = bright ? Self.steel : Self.pill
+    GeometryReader { box in
+      if let g, box.size.height > 1 {
+        let k = CGFloat(g.height) / box.size.height, l: CGFloat = bright ? 101 : 80, r = CGFloat(g.width) - (bright ? 361 : 380), half = max(1, box.size.width / 2 - 0.5)
+        Image(uiImage: UIImage(cgImage: g, scale: k, orientation: .up))
+          .resizable(capInsets: EdgeInsets(top: 0, leading: min(l / k, half), bottom: 0, trailing: min(r / k, half)), resizingMode: .stretch)
+          .colorMultiply(bright ? .white : Color(white: 0.62))
+      } else {
+        Capsule().fill(Color(white: bright ? 0.72 : 0.16)).overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+      }
+    }.allowsHitTesting(false)
+  }
 }
 
 /// 图铺满给它的那块地方，多出来的裁掉。直接 scaledToFill 会把外面撑大，盖住别的字
@@ -241,21 +261,6 @@ struct Fill: View {
   let image: UIImage?
   var body: some View {
     Color.clear.overlay { if let i = image { Image(uiImage: i).resizable().scaledToFill() } }.clipped().allowsHitTesting(false)
-  }
-}
-
-/// 喷砂钛：真的贴图，上亮下暗，一道跟着倾斜走的反光
-struct Titanium: View {
-  var body: some View {
-    TimelineView(.animation(minimumInterval: 1 / 30, paused: UIAccessibility.isReduceMotionEnabled)) { _ in
-      let x = 0.5 + Tilt.me.now.x * 0.55 + sin(SceneClock.t * 0.23) * 0.42
-      ZStack {
-        LinearGradient(colors: [Color(red: 0.957, green: 0.965, blue: 0.973), Color(red: 0.75, green: 0.773, blue: 0.796)], startPoint: .top, endPoint: .bottom)
-        Fill(image: Tex.titanium)
-        LinearGradient(stops: [.init(color: .white.opacity(0.45), location: 0), .init(color: .white.opacity(0.12), location: 0.32), .init(color: .clear, location: 0.55), .init(color: Color(red: 0.04, green: 0.055, blue: 0.07).opacity(0.17), location: 1)], startPoint: .top, endPoint: .bottom)
-        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white.opacity(0.42), location: 0.5), .init(color: .clear, location: 1)], startPoint: .init(x: x - 0.22, y: 0), endPoint: .init(x: x + 0.22, y: 1))
-      }
-    }
   }
 }
 

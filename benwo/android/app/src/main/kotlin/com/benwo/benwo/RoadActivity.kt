@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.BitmapShader
 import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Outline
@@ -185,6 +184,11 @@ class RoadActivity : Activity() {
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        // 上一页刚要关、又伸手了：这一页已经收不回来，重新开一页，不漏过去
+        if (isFinishing) {
+            try { applicationContext.startActivity(Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+            return
+        }
         // 正在走新路的时候，不重新开始
         if (showing && i.getStringExtra("mode") == "gate" && screen in setOf("do", "after", "write")) return
         // 去拍照以后没回来，又伸手了：上一次算直接离开
@@ -315,30 +319,38 @@ class RoadActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
     }
 
-    /** 真材质的底：图铺满，圆角，边上一圈很细的亮线 */
-    private class Tex(private val bmp: Bitmap, private val r: Float, private val edge: Int, private val lw: Float) : Drawable() {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val e = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = lw; color = edge }
-        private val box = RectF()
-        override fun onBoundsChange(b: Rect) {
-            box.set(b)
-            val k = maxOf(b.width() / bmp.width.toFloat(), b.height() / bmp.height.toFloat())
-            p.shader = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                setLocalMatrix(Matrix().apply { setScale(k, k); postTranslate(b.left + (b.width() - bmp.width * k) / 2, b.top + (b.height() - bmp.height * k) / 2) })
-            }
+    /** 照片里的那块金属：两头按照片原样，中间拉长（和 metal.dart 的 Slab 一样）。light 是压暗多少 */
+    private class Slab(private val bmp: Bitmap, private val left: Int, private val right: Int, light: Float) : Drawable() {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
+            val v = (light * 255).toInt()
+            if (v < 255) colorFilter = android.graphics.PorterDuffColorFilter(Color.rgb(v, v, v), android.graphics.PorterDuff.Mode.MULTIPLY)
         }
+        private val from = Rect()
+        private val to = RectF()
         override fun draw(c: Canvas) {
-            c.drawRoundRect(box, r, r, p)
-            c.drawRoundRect(RectF(box).apply { inset(lw / 2, lw / 2) }, r, r, e)
+            val b = bounds
+            val k = b.height() / bmp.height.toFloat()
+            val l = b.left + left * k
+            val r = maxOf(l, b.right - (bmp.width - right) * k)
+            fun part(a: Int, z: Int, x: Float, y: Float) {
+                from.set(a, 0, z, bmp.height)
+                to.set(x, b.top.toFloat(), y, b.bottom.toFloat())
+                c.drawBitmap(bmp, from, to, p)
+            }
+            part(0, left, b.left.toFloat(), l)
+            part(left, right, l, r)
+            part(right, bmp.width, r, b.right.toFloat())
         }
-        override fun getOutline(o: Outline) = o.setRoundRect(bounds, r)
+        override fun getOutline(o: Outline) = o.setRoundRect(bounds, bounds.height() / 2f)
         override fun setAlpha(a: Int) { p.alpha = a }
         override fun setColorFilter(f: ColorFilter?) { p.colorFilter = f }
         @Deprecated("") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    private fun tex(file: String, radius: Int, edge: String, fallback: IntArray): Drawable =
-        picture(this, "tex/$file")?.let { Tex(it, dp(radius).toFloat(), Color.parseColor(edge), resources.displayMetrics.density) } ?: pill(radius, fallback)
+    /** 亮的拉丝（主按钮） */
+    private fun steel(): Drawable = picture(this, "lamp/steel")?.let { Slab(it, 101, 361, 1f) } ?: pill(30, intArrayOf(Color.parseColor("#C8CCD0"), Color.parseColor("#A9AEB3")))
+    /** 暗的喷砂（别的按钮） */
+    private fun iron(): Drawable = picture(this, "lamp/pill")?.let { Slab(it, 80, 380, 0.62f) } ?: pill(30, intArrayOf(Color.parseColor("#33363A"), Color.parseColor("#1E2023")), Color.parseColor("#40FFFFFF"))
 
     private fun pill(radius: Int, fill: IntArray, stroke: Int = 0) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fill).apply {
         cornerRadius = dp(radius).toFloat()
@@ -355,11 +367,11 @@ class RoadActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
         return FrameLayout(this).apply {
-            background = tex("titanium", 30, "#99FFFFFF", intArrayOf(Color.WHITE, Color.parseColor("#D4D9DE")))
+            background = steel()
             clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             layoutParams = LinearLayout.LayoutParams(-1, dp(60)).apply { topMargin = dp(20) }
-            addView(View(this@RoadActivity).apply { tag = "fill"; setBackgroundColor(Color.parseColor("#668FB6CC")); scaleX = 0f; pivotX = 0f }, FrameLayout.LayoutParams(-1, -1))
+            addView(View(this@RoadActivity).apply { tag = "fill"; setBackgroundColor(Color.parseColor("#52101418")); scaleX = 0f; pivotX = 0f }, FrameLayout.LayoutParams(-1, -1))
             addView(label, FrameLayout.LayoutParams(-1, -1))
             contentDescription = s
             isClickable = true
@@ -373,7 +385,7 @@ class RoadActivity : Activity() {
         textSize = 16f
         gravity = Gravity.CENTER
         setTextColor(ink)
-        background = pill(26, intArrayOf(Color.parseColor("#1AFFFFFF"), Color.parseColor("#14FFFFFF")), Color.parseColor("#40FFFFFF"))
+        background = iron()
         layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) }
         isClickable = true
         setOnClickListener { onClick() }
@@ -523,7 +535,7 @@ class RoadActivity : Activity() {
         if (paper && (!arrived || st.gl == null)) root.setBackgroundColor(sheet)
         var top: View? = null
         corner?.let {
-            it.background = pill(22, intArrayOf(Color.parseColor("#990B0C0E"), Color.parseColor("#990B0C0E")), Color.parseColor("#40FFFFFF"))
+            it.background = iron()
             it.setPadding(dp(18), 0, dp(18), 0)
             root.addView(it, FrameLayout.LayoutParams(-2, dp(44), Gravity.TOP or Gravity.START).apply { topMargin = dp(48); leftMargin = dp(20) })
             top = it

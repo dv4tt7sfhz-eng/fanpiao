@@ -29,6 +29,8 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.getStringExtra("route")?.let { route = it }
+        // 接了键盘时，系统会给整个画面描一圈绿框：不要
+        if (Build.VERSION.SDK_INT >= 26) findViewById<android.view.View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false
     }
 
     override fun onNewIntent(intent: Intent) {

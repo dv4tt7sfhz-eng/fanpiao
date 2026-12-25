@@ -106,8 +106,12 @@ void main() {
       expect(Talk.guess(s, '听力做完了').card!.title, contains('听力'));
       final p = Talk.guess(s, '我想考过四级！').card!;
       expect((p.title, p.at, p.day, p.min), ('考过四级', '19:30', '每天', 10));
-      expect(Talk.guess(s, '。').card!.title, '最想做的那件事');
-      expect(Talk.guess(empty(), '做完了').card!.kind, CardKind.plan, reason: '今天没有事，记不了');
+      expect(Talk.guess(s, '我想').card!.title, '最想做的那件事');
+      for (final q in const ['。', 'hello', '你好呀']) {
+        expect(Talk.guess(s, q).card, isNull, reason: '听着不像一件想做的事，不塞进计划：$q');
+        expect(Talk.guess(s, q).say, contains('说一件你想做的事'));
+      }
+      expect(Talk.guess(empty(), '做完了').card, isNull, reason: '今天没有事，记不了');
     });
   });
 
