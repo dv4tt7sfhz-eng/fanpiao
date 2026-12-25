@@ -59,7 +59,7 @@ object RoadStore {
     fun sig(st: GuardStore, now: Long, switches5: Int = 0): Roads.Sig {
         val prof = st.profile()
         val c = Calendar.getInstance().apply { timeInMillis = now }
-        val g = st.goal()
+        val g = st.goal(now)
         return Roads.Sig(
             minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE),
             sleep = RuleEngine.parseHm(prof.optString("sleep")) ?: (23 * 60),

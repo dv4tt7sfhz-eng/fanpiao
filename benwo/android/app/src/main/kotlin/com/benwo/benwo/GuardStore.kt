@@ -34,30 +34,49 @@ class GuardStore(ctx: Context) {
     fun sampleOn() = config().optBoolean("sample", true)
     fun nsfwImage() = config().optBoolean("nsfwImage", true)
     fun sensitivity(): String = config().optString("sensitivity", "mid")
+    /** 计划里的一件事。at 是 "19:30"，没定时间就是空的 */
+    class Task(val id: String, val title: String, val at: String, val min: Int, val cue: String, val done: Boolean)
+
+    /**
+     * 某一天的任务，按时间排（没定时间的在后面，跳过的不带）。null = 这份设置里没有任务清单。
+     * App 推来的 days 是今天起 3 天，按现在的日期取；5.0 存下的老设置只有推的那一天。
+     */
+    fun tasks(date: String = today()): List<Task>? {
+        val g = config().optJSONObject("goal") ?: return null
+        val days = g.optJSONArray("days")
+        val old = days == null
+        val list: JSONArray = if (days != null) {
+            (0 until days.length()).mapNotNull { days.optJSONObject(it) }.firstOrNull { it.optString("date") == date }?.optJSONArray("tasks") ?: JSONArray()
+        } else {
+            val t = g.optJSONArray("tasks") ?: return null
+            if (g.optString("date") == date) t else JSONArray()
+        }
+        return (0 until list.length()).mapNotNull { list.optJSONObject(it) }.mapNotNull { k ->
+            val title = k.optString(if (old) "title" else "t").trim()
+            if (title.isEmpty() || k.optBoolean("skip")) return@mapNotNull null
+            val m = RuleEngine.parseHm(k.optString(if (old) "time" else "at"))
+            val at = if (m == null) "" else "%02d:%02d".format(Locale.US, m / 60, m % 60)
+            Task(k.optString("id").ifEmpty { title }, title, at, k.optInt("min"), k.optString("cue").trim(), k.optBoolean("done"))
+        }.sortedBy { it.at.ifEmpty { "99:99" } }
+    }
+
     /**
      * 目标和今天的进度。App 推过来的是那一刻的样子，这里按现在的时间重新算：
-     * 有没有任务过了时间还没做、下一个任务是什么；过了半夜，昨天的任务就不算了。
+     * 有没有任务过了时间还没做、下一个任务是什么。
      */
-    fun goal(): JSONObject {
+    fun goal(now: Long = System.currentTimeMillis()): JSONObject {
         val g = config().optJSONObject("goal") ?: return JSONObject()
-        val tasks = g.optJSONArray("tasks") ?: return g
-        if (g.optString("date") != today()) {
-            return g.put("todayTotal", 0).put("todayDone", 0).put("behind", false).put("nextTask", "")
-        }
-        val now = SimpleDateFormat("HH:mm", Locale.US).format(Date())
-        var done = 0
-        var behind = false
-        var next = ""
-        for (i in 0 until tasks.length()) {
-            val t = tasks.optJSONObject(i) ?: continue
-            if (t.optBoolean("done")) { done++; continue }
-            if (t.optBoolean("skip")) continue
-            val time = t.optString("time")
-            if (time.length == 5 && time < now) behind = true
-            if (next.isEmpty()) next = "$time ${t.optString("title")}"
-        }
-        return g.put("todayTotal", tasks.length()).put("todayDone", done).put("behind", behind).put("nextTask", next)
+        val l = tasks(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))) ?: return g
+        val hm = SimpleDateFormat("HH:mm", Locale.US).format(Date(now))
+        val next = l.firstOrNull { !it.done }
+        return g.put("todayTotal", l.size).put("todayDone", l.count { it.done })
+            .put("behind", l.any { !it.done && it.at.isNotEmpty() && it.at < hm })
+            .put("nextTask", if (next == null) "" else "${next.at} ${next.title}".trim())
     }
+
+    /** 下一件没做的事，写成「19:30 背 10 个单词」；没有就是空的 */
+    fun next(): String = goal().optString("nextTask")
+
     fun llm(): JSONObject = config().optJSONObject("llm") ?: JSONObject()
     fun brain(): JSONObject = config().optJSONObject("brain") ?: JSONObject()
     fun remind(): JSONObject = config().optJSONObject("remind") ?: JSONObject()

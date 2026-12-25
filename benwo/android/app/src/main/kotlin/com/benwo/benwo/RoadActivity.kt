@@ -690,7 +690,7 @@ class RoadActivity : Activity() {
         val now = System.currentTimeMillis()
         val minute = RoadStore.sig(GuardStore(this), now).minute
         val works = RoadStore.read(this) { Roads.oftenWorks(it, pkg, minute) }
-        val task = GuardStore(this).goal().optString("nextTask")
+        val task = GuardStore(this).next()
         val worth = RoadStore.read(this) { Roads.worthLine(it.road(road)) }
         val app = g.habit.kind == "app"
         if (app && RoadStore.opt(this, "app").isEmpty()) { RoadStore.edit(this) { Roads.setHabit(it, road, "read") }; ask(); return }
@@ -851,7 +851,7 @@ class RoadActivity : Activity() {
     private fun timer(hb: Roads.Habit, minutes: Int) {
         Hush.off(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val task = GuardStore(this).goal().optString("nextTask")
+        val task = GuardStore(this).next()
         val big = text("", 60f).apply { typeface = Typeface.create("sans-serif-light", Typeface.NORMAL) }
         val sub = text(when (hb.k) {
             "eyes" -> "闭上眼睛，到了会轻轻震一下。"
@@ -950,7 +950,7 @@ class RoadActivity : Activity() {
 
     private fun step() {
         Hush.off(this)
-        val task = GuardStore(this).goal().optString("nextTask")
+        val task = GuardStore(this).next()
         val box = EditText(this).apply {
             hint = "小到 2 分钟能做完，比如「打开文档」"
             textSize = 19f
