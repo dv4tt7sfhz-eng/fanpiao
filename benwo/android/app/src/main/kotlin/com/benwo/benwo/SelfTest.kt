@@ -47,6 +47,12 @@ object SelfTest {
         }
     }
 
+    /** 换路页被手机拦住了：去哪打开 */
+    fun popFix(brand: String): String = popTip(brand).ifEmpty { "打开本我，看看「显示在其他应用上层」是不是开着。" }
+
+    /** 安卓 13 起，自己下载安装的 App 打开无障碍前要先放行一次 */
+    private fun sideload() = if (Build.VERSION.SDK_INT >= 33) "。开关是灰的：长按本我的图标 → 应用信息 → 右上角三个点 → 允许受限制的设置" else ""
+
     /** info：守护服务的 selfInfo()（要在主线程里拿好再传进来；服务没在跑就是 null） */
     fun run(ctx: Context, info: JSONObject?): JSONObject {
         val out = JSONArray()
@@ -55,7 +61,7 @@ object SelfTest {
         val acc = GuardService.enabled(ctx)
         val svc = GuardService.instance
         out.put(item("accessibility", "无障碍服务「本我守护」", acc && svc != null,
-            when { !acc -> "没打开，换路页和识别都不会生效"; svc == null -> "打开了，但没在运行（可能被手机清理掉了）：关掉再打开一次"; else -> "在运行" },
+            when { !acc -> "没打开，换路页和识别都不会生效${sideload()}"; svc == null -> "打开了，但没在运行（可能被手机清理掉了）：关掉再打开一次"; else -> "在运行" },
             "accessibility"))
         out.put(item("overlay", "显示在其他应用上层", Settings.canDrawOverlays(ctx), (if (Settings.canDrawOverlays(ctx)) "已允许" else "没允许，换路页可能出不来") + popTip(Build.BRAND).let { if (it.isEmpty()) "" else "。$it" }, "overlay"))
         val bat = pm.isIgnoringBatteryOptimizations(ctx.packageName)
@@ -83,8 +89,9 @@ object SelfTest {
         out.put(item("roads", "三条路", tips.size == 1000 && short == 0,
             if (short == 0) "1000 条知识在，每条路每个阶段都有依据" else "有 $short 格没有找到依据"))
         val ms = RoadStore.opt(ctx, "gateMs").split(',').mapNotNull { it.toIntOrNull() }.sorted()
-        out.put(item("gate", "换路页出来得快不快", if (ms.isEmpty()) null else ms[ms.size / 2] <= 500,
-            if (ms.isEmpty()) "还没出来过" else "最近 ${ms.size} 次，一般 ${ms[ms.size / 2]} 毫秒，最慢 ${ms.last()} 毫秒（目标是 500 以内）"))
+        val stuck = RoadStore.opt(ctx, "stuck").isNotEmpty()
+        out.put(item("gate", "换路页出来得快不快", if (stuck) false else if (ms.isEmpty()) null else ms[ms.size / 2] <= 500,
+            if (stuck) "上一次叫了它，手机没让它出来。${popFix(Build.BRAND)}" else if (ms.isEmpty()) "还没出来过" else "最近 ${ms.size} 次，一般 ${ms[ms.size / 2]} 毫秒，最慢 ${ms.last()} 毫秒（目标是 500 以内）"))
         val bs = Brain.status(ctx)
         val brainOn = bs.optBoolean("enabled")
         out.put(item("brain", "本地大脑", if (!brainOn) null else bs.optBoolean("ready"),

@@ -123,7 +123,8 @@ object UsageReader {
         return JSONObject().put("granted", true).put("peaks", out)
     }
 
-    private val labels = HashMap<String, String>()
+    // 界面和后台线程都会来问
+    private val labels = java.util.concurrent.ConcurrentHashMap<String, String>()
     fun appLabel(ctx: Context, p: String): String = labels.getOrPut(p) {
         try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(p, 0)).toString() } catch (_: Exception) { p }
     }

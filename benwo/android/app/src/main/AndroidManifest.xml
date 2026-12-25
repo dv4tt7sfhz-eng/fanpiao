@@ -12,8 +12,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- 点光球说话时听你说；声音不保存 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- 记录和 API Key 只留在手机里：不让系统自动备份到云端；换手机时面对面传过去可以 -->
     <application
         android:label="本我"
+        android:dataExtractionRules="@xml/backup"
+        android:fullBackupContent="@xml/backup_old"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <!-- 本地大脑用手机显卡（GPU）计算时需要的系统库；没有也能用 CPU -->
@@ -84,15 +87,17 @@
             android:theme="@style/RoadTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale"
             android:windowSoftInputMode="adjustResize"/>
-        <!-- 拦截页（色情内容、锁机）：不进最近任务，返回键回桌面 -->
+        <!-- 拦截页（色情内容、锁机）：不进最近任务，返回键回桌面。转屏不重开，等着的倒计时和写了一半的字都留着 -->
         <activity
             android:name=".InterceptActivity"
             android:enableOnBackInvokedCallback="false"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
+            android:screenOrientation="fullUser"
             android:taskAffinity="com.benwo.benwo.intercept"
             android:theme="@style/RoadTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale"
             android:windowSoftInputMode="adjustResize"/>
         <!-- 防冲动卸载（可选的设备管理，不用任何管理能力） -->
         <receiver

@@ -217,6 +217,184 @@ class RoadPageTest {
         i.destroy()
     }
 
+    /** 决定要走的那一刻就不算「正在显示」：系统收页面有时要好几秒 */
+    @Test
+    fun leavingCountsAtOnce() {
+        val a = open("gate", Roads.BORED)
+        c!!.userLeaving()
+        assertTrue(a.isFinishing)
+        assertFalse(RoadActivity.showing)
+        assertTrue("刚走的半秒里还算在收", RoadActivity.coming)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        assertFalse(RoadActivity.coming)
+    }
+
+    private fun power() = Shadows.shadowOf(ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+
+    /** 换路页开着就把手机放下了：第二天早上解锁，看到的不该还是昨晚那一页 */
+    @Test
+    fun pageLeftOverNightGoesHome() {
+        val a = open("gate", Roads.BORED)
+        power().setIsInteractive(false)
+        c!!.pause().stop()
+        assertFalse("只是关了屏幕，先留着", a.isFinishing)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(20))
+        power().setIsInteractive(true)
+        c!!.restart().resume()
+        assertFalse("一会儿就回来了：接着", a.isFinishing)
+        power().setIsInteractive(false)
+        c!!.pause().stop()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofHours(8))
+        power().setIsInteractive(true)
+        c!!.restart().resume()
+        assertTrue(a.isFinishing)
+        assertEquals(listOf(Roads.LEFT), hits(Roads.BORED))
+        assertTrue(Shadows.shadowOf(a).nextStartedActivity.hasCategory(Intent.CATEGORY_HOME))
+    }
+
+    /** 静音以后再开：也要拿着声音焦点，来电话才会停 */
+    @Test
+    fun rainTurnedBackOnStillStopsForACall() {
+        val a = open("self", Roads.TIRED)
+        tap(a, "静音")
+        assertFalse(Hush.got)
+        tap(a, "开声音")
+        assertTrue(Hush.got)
+        assertEquals("rain", Noise.type)
+        val am = Shadows.shadowOf(ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager)
+        val r = am.lastAudioFocusRequest.audioFocusRequest
+        val l = r.javaClass.getDeclaredMethod("getOnAudioFocusChangeListener").apply { isAccessible = true }.invoke(r) as android.media.AudioManager.OnAudioFocusChangeListener
+        l.onAudioFocusChange(android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertEquals("off", Noise.type)
+        assertTrue(texts(a).contains("开声音"))
+    }
+
+    /** 安卓 15 起后台服务抢不到声音焦点：页面自己再抢一次 */
+    @Test
+    fun pageTakesTheSoundWhenTheServiceCouldNot() {
+        val am = Shadows.shadowOf(ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager)
+        am.setNextFocusRequestResponse(android.media.AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        Hush.on(ctx)
+        assertFalse(Hush.got)
+        am.setNextFocusRequestResponse(android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        open("gate", Roads.BORED)
+        assertTrue(Hush.got)
+        c!!.pause().stop().destroy()
+        assertFalse("走了要还", Hush.got)
+    }
+
+    /** 听雨时调暗的屏幕，不能带到下一页去 */
+    @Test
+    fun dimmedScreenDoesNotLeakIntoTheNextPage() {
+        val a = open("self", Roads.TIRED)
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(7))
+        assertEquals(0.04f, a.window.attributes.screenBrightness, 1e-6f)
+        c!!.newIntent(Intent(ctx, RoadActivity::class.java).putExtra("mode", "worth").putExtra("road", Roads.BORED))
+        assertEquals(-1f, a.window.attributes.screenBrightness, 0f)
+        assertEquals("off", Noise.type)
+    }
+
+    @Test
+    fun noCameraAppDoesNotTrapThePage() {
+        RoadStore.edit(ctx) { Roads.setHabit(it, Roads.BORED, "photo") }
+        val a = open("gate", Roads.BORED)
+        tap(a, "开始")
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+        tap(a, "打开相机")
+        c!!.userLeaving()
+        assertTrue("没打开相机，按主页键就是走了", a.isFinishing)
+    }
+
+    private fun stageOf(a: RoadActivity) = RoadActivity::class.java.getDeclaredField("stage").apply { isAccessible = true }.get(a)
+
+    /** 画面坏了：这口气照样呼完，呼完马上出下一屏，不干等镜头 */
+    @Test
+    fun brokenPictureStillBreathesThenGoesOn() {
+        for (at in listOf(1000L, 3500L)) {
+            RoadActivity.fast = false
+            org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+            val a = open("gate", Roads.BORED)
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(at))
+            val st = stageOf(a)
+            val gl = st.javaClass.getDeclaredField("gl").apply { isAccessible = true }.get(st) as TripGL
+            gl.failed!!.invoke()
+            ShadowLooper.shadowMainLooper().idle()
+            if (at < 3000) {
+                assertTrue("还没呼完", texts(a).contains("呼一口气"))
+                ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(2100))
+            }
+            assertTrue("${texts(a)}", texts(a).contains("开始"))
+            c!!.pause().stop().destroy()
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false)
+        }
+    }
+
+    /** 「呼一口气」在光球和倒影下面，平板横竖、转屏以后都在画面里 */
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-mdpi")
+    fun breathWordStaysLowAfterRotation() {
+        RoadActivity.fast = false
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        val a = open("gate", Roads.BORED)
+        val d = a.window.decorView
+        for ((w, hh) in listOf(800 to 1280, 1280 to 800, 800 to 360)) {
+            d.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY))
+            d.layout(0, 0, w, hh)
+            val v = views(d).filterIsInstance<TextView>().single { it.text == "呼一口气" }
+            val at = intArrayOf(0, 0)
+            var p: View? = v
+            while (p != null && p !== d) { at[0] += p.left; at[1] += p.top; p = p.parent as? View }
+            // 光球最大时下边在 0.4 + 0.17 × 1.075 = 0.583 屏高
+            assertTrue("$w×$hh：上边 ${at[1]}", at[1] > hh * 0.7)
+            assertTrue("$w×$hh：下边 ${at[1] + v.height}", at[1] + v.height <= hh)
+            assertEquals("左右居中", w / 2f, at[0] + v.width / 2f, 2f)
+        }
+        org.robolectric.shadows.ShadowChoreographer.setPaused(false)
+    }
+
+    /** 锁机页：同一个 App 又报一次窗口变化，倒计时不重来；换了 App 才重来 */
+    @Test
+    fun lockPageKeepsCountingWhenTheSameAppReportsAgain() {
+        val lock = JSONObject().put("id", "a").put("kind", "focus").put("until", System.currentTimeMillis() + 600_000L)
+        fun i(p: String) = Intent(ctx, InterceptActivity::class.java).putExtra("pkg", p).putExtra("kind", "lock").putExtra("lock", lock.toString())
+        val x = Robolectric.buildActivity(InterceptActivity::class.java, i(dy)).setup()
+        fun wait() = views(x.get().window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.first { it.startsWith("再等") }
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofSeconds(3))
+        assertEquals("再等 7 秒", wait())
+        x.newIntent(i(dy))
+        assertEquals("再等 7 秒", wait())
+        x.newIntent(i("com.tencent.mm"))
+        assertEquals("再等 10 秒", wait())
+        x.pause().stop().destroy()
+    }
+
+    /** 小组件：最适合现在的那条是亮的；拉矮了少一行字；守护被手机关掉时说出来 */
+    @Test
+    fun widgetSaysWhenTheGuardIsOff() {
+        val m = android.appwidget.AppWidgetManager.getInstance(ctx)
+        val id = Shadows.shadowOf(m).createWidget(BenwoWidget::class.java, R.layout.benwo_widget)
+        fun said() = views(Shadows.shadowOf(m).getViewFor(id)).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
+        BenwoWidget.refresh(ctx)
+        assertEquals("守护关着，点这里打开", said().first())
+        android.provider.Settings.Secure.putString(ctx.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "com.benwo.benwo/.GuardService")
+        BenwoWidget.refresh(ctx)
+        assertNotEquals("守护关着，点这里打开", said().first())
+        assertTrue("${said()}", said().containsAll(listOf("点一下就开始", "听雨声", "读书", "只写开头")))
+        m.updateAppWidgetOptions(id, android.os.Bundle().apply { putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 100) })
+        BenwoWidget.refresh(ctx)
+        assertFalse(said().contains("点一下就开始"))
+    }
+
+    /** 自己的书是空的：读自带的，不会一直卡在翻书 */
+    @Test
+    fun unreadableBookFallsBack() {
+        java.io.File(ctx.filesDir, "book.txt").writeText(" ".repeat(400_000))
+        Reader.forget()
+        assertEquals("short", Reader.open(ctx).key)
+        java.io.File(ctx.filesDir, "book.txt").delete()
+        Reader.forget()
+    }
+
     /** 选的学习 App 被卸载了：以前会一直转圈直到崩溃 */
     @Test
     fun missingStudyAppFallsBackToReading() {

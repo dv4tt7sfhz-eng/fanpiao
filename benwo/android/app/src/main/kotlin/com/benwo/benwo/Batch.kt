@@ -158,6 +158,11 @@ class BatchService : NotificationListenerService() {
         }
     }
 
+    /** 系统有时自己断开（进程被清过）：请它接回来，不然通知就不再攒了 */
+    override fun onListenerDisconnected() {
+        try { requestRebind(ComponentName(this, BatchService::class.java)) } catch (_: Throwable) {}
+    }
+
     /** 和系统分开，方便测试 */
     fun handle(sbn: StatusBarNotification, now: Long, snooze: (String, Long) -> Unit) {
         val st = GuardStore(this)

@@ -12,25 +12,31 @@ import kotlin.random.Random
 object Noise {
     @Volatile var type = "off"
         private set
-    @Volatile private var running = false
+    /** 每放一次一个：上一条线程停得慢时，不会被下一次重新叫醒 */
+    private class Turn { @Volatile var on = true }
+    private var turn: Turn? = null
     private var thread: Thread? = null
 
     fun start(t: String, volume: Float = 0.35f) {
         stop()
         if (t !in setOf("rain", "white", "pink", "brown")) return
         type = t
-        running = true
-        thread = Thread({ loop(t, volume.coerceIn(0.05f, 1f)) }, "benwo-noise").apply { isDaemon = true; start() }
+        val me = Turn().also { turn = it }
+        thread = Thread({
+            // 开不出声音通道、换耳机时断了：再试两次，还不行就安静，不能让整个 App 崩掉
+            for (i in 0..2) if (me.on) try { if (i > 0) Thread.sleep(300); loop(t, volume.coerceIn(0.05f, 1f), me) } catch (_: Throwable) {}
+            if (me.on) type = "off"
+        }, "benwo-noise").apply { isDaemon = true; start() }
     }
 
     fun stop() {
-        running = false
+        turn?.on = false
         thread?.join(500)
         thread = null
         type = "off"
     }
 
-    private fun loop(t: String, volume: Float) {
+    private fun loop(t: String, volume: Float, me: Turn) {
         val rate = 44100
         val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val track = AudioTrack.Builder()
@@ -48,7 +54,7 @@ object Noise {
         val rain = if (t == "rain") Rain(rate, rnd) else null
         try {
             track.play()
-            while (running) {
+            while (me.on) {
                 for (i in buf.indices) {
                     val w = rnd.nextDouble() * 2 - 1
                     val v = when (t) {
@@ -68,7 +74,8 @@ object Noise {
                     if (fade < 1.0) fade += 1.0 / (rate * 2) // 两秒慢慢变响，不吓人
                     buf[i] = (v.coerceIn(-1.0, 1.0) * volume * fade * Short.MAX_VALUE).toInt().toShort()
                 }
-                track.write(buf, 0, buf.size)
+                // 声音通道坏了：不空转，出去重开
+                if (track.write(buf, 0, buf.size) < 0) break
             }
         } catch (_: Throwable) {
         } finally {

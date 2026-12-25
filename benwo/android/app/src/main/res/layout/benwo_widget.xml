@@ -1,87 +1,111 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 桌面小组件：底下是最适合现在的那条路的画面，上面三条路，点一下就开始（没等拦，自己走的） -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 桌面小组件：一块喷砂钛板，左上角一颗光球，下面三条路，点一下就开始（没等拦，自己走的）。
+     按钮高 44dp 是照片定的，改了两头的圆会变形。拉矮的时候光球自己缩小，字少一行（见 BenwoWidget） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg">
+    android:background="@drawable/plate"
+    android:orientation="vertical"
+    android:padding="12dp">
 
-    <ImageView
-        android:id="@+id/w_pic"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY" />
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingEnd="6dp">
 
-    <LinearLayout android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="bottom"
-        android:orientation="vertical"
-        android:padding="16dp">
-
-        <TextView
-            android:id="@+id/w_line"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textColor="#F1F3F5"
-            android:shadowColor="#B3000000"
-            android:shadowRadius="6"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/w_week"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#D9E1E6EA"
-            android:textSize="13sp" />
+        <ImageView
+            android:layout_width="68dp"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/orb" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal">
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
-                android:id="@+id/w_tired"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="@drawable/widget_btn"
-                android:gravity="center"
+                android:id="@+id/w_line"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="#0D0F11"
-                android:textSize="14sp"
+                android:text="本我"
+                android:textColor="#F1F3F5"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/w_bored"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:background="@drawable/widget_btn2"
-                android:gravity="center"
+                android:id="@+id/w_week"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="#F1F3F5"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/w_avoid"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:background="@drawable/widget_btn2"
-                android:gravity="center"
-                android:maxLines="1"
-                android:textColor="#F1F3F5"
-                android:textSize="14sp" />
+                android:text="点一下就开始"
+                android:textColor="#B4BAC1"
+                android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
-</FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/w_tired"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/iron"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="听雨声"
+            android:textColor="#F1F3F5"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/w_bored"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/steel"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="读书"
+            android:textColor="#0D0F11"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/w_avoid"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/iron"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="只写开头"
+            android:textColor="#F1F3F5"
+            android:textSize="14sp" />
+    </LinearLayout>
+</LinearLayout>

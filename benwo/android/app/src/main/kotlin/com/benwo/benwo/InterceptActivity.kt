@@ -30,7 +30,10 @@ import java.util.Locale
  */
 class InterceptActivity : Activity() {
     companion object {
-        @Volatile var showing = false
+        internal val cover = Cover()
+        var showing: Boolean
+            get() = cover.on
+            set(v) { cover.on = v }
 
         fun start(ctx: Context, pkg: String, kind: String, say: String = "", rule: String = "") {
             ctx.startActivity(
@@ -68,9 +71,11 @@ class InterceptActivity : Activity() {
     private var reason: EditText? = null
     private var clock: TextView? = null
     private var tipShift = 0
+    /** 现在这一页是为哪个 App、哪一次锁开的 */
+    private var about = ""
     private val ink = Color.parseColor("#F1F3F5")
     private val mute = Color.parseColor("#A4AAB2")
-    private val ice = Color.parseColor("#DFF1FB")
+    private val pale = Color.parseColor("#D9DDE1")
     private val back = Color.parseColor("#0B0C0E")
 
     override fun onCreate(b: Bundle?) {
@@ -80,17 +85,27 @@ class InterceptActivity : Activity() {
     }
 
     // 「正在显示」跟着看不看得见走。按主页键离开就收掉：留在后台的话，守护会以为它还开着
-    override fun onStart() { super.onStart(); showing = true }
+    override fun onStart() { super.onStart(); cover.show(this) }
+
+    // 一决定要走就算走了，系统收页面的那几秒里重新点开也接得住
+    override fun finish() { cover.hide(this); super.finish() }
 
     override fun onStop() {
         super.onStop()
-        showing = false
+        cover.hide(this)
         val on = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
         if (on && !isFinishing && !isChangingConfigurations) finish()
     }
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        // 这一页正在关：收不回来了，重新开一页
+        if (isFinishing) {
+            try { applicationContext.startActivity(Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+            return
+        }
+        // 同一个 App 又报了一次窗口变化（分屏时会一直报）：倒计时、写了一半的字都留着
+        if (showing && what(i) == about) return
         setIntent(i)
         load(i)
     }
@@ -103,7 +118,13 @@ class InterceptActivity : Activity() {
     @Deprecated("返回键 = 回到桌面，不回到被拦的 App")
     override fun onBackPressed() = goHome()
 
+    private fun what(i: Intent): String {
+        val l = i.getStringExtra("lock")?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+        return "${i.getStringExtra("kind")} ${i.getStringExtra("pkg")} ${l?.optString("id")} ${l?.optLong("until")}"
+    }
+
     private fun load(i: Intent) {
+        about = what(i)
         pkg = i.getStringExtra("pkg") ?: ""
         kind = i.getStringExtra("kind") ?: "open"
         say = i.getStringExtra("say") ?: ""
@@ -130,7 +151,7 @@ class InterceptActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
     }
 
-    /** 主按钮：银色胶囊；次按钮：描边胶囊（和换路页一样） */
+    /** 主按钮是亮的拉丝，次按钮是暗的喷砂（和换路页同一套照片） */
     private fun button(s: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
         text = s
         textSize = 17f
@@ -138,25 +159,26 @@ class InterceptActivity : Activity() {
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(if (primary) Color.parseColor("#0D0F11") else ink)
         stateListAnimator = null
-        background = if (primary) {
-            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.WHITE, Color.parseColor("#D4D9DE"))).apply { cornerRadius = dp(28).toFloat() }
-        } else {
-            GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(Color.parseColor("#14FFFFFF")); setStroke(dp(1), Color.parseColor("#40FFFFFF")) }
-        }
+        background = if (primary) RoadActivity.steel(context) else RoadActivity.iron(context)
         minHeight = dp(54)
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
         setOnClickListener { onClick() }
     }
 
-    private fun column() = LinearLayout(this).apply {
+    /** 一栏最宽 560：平板横过来时字和按钮不会拉满整屏 */
+    private inner class Column : LinearLayout(this) {
+        override fun onMeasure(ws: Int, hs: Int) = super.onMeasure(MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(ws), dp(560)), MeasureSpec.EXACTLY), hs)
+    }
+
+    private fun column() = Column().apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(22), dp(28), dp(22), dp(36))
     }
 
     private fun card(top: Int = 16) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
+        setBackgroundResource(R.drawable.plate)
         setPadding(dp(18), dp(16), dp(18), dp(14))
-        background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Color.parseColor("#15171A")); setStroke(dp(1), Color.parseColor("#2B2E33")) }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
     }
 
@@ -173,9 +195,11 @@ class InterceptActivity : Activity() {
         val v = ScrollView(this).apply {
             setBackgroundColor(back)
             isFillViewport = true
-            addView(col)
-            setOnApplyWindowInsetsListener { _, i ->
+            addView(col, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
+            setOnApplyWindowInsetsListener { v, i ->
                 val (t, b) = bars(i)
+                val (l, r) = sides(i)
+                v.setPadding(l, 0, r, 0)
                 col.setPadding(dp(22), dp(28) + t, dp(22), dp(36) + b)
                 i
             }
@@ -190,7 +214,7 @@ class InterceptActivity : Activity() {
     /** 一条相关的知识 */
     private fun tipCard(col: LinearLayout, ruleId: String) {
         val box = card(18)
-        val head = text("", 13f, ice, true, 0)
+        val head = text("", 13f, pale, true, 0)
         val title = text("", 18f, ink, true, 4)
         val why = text("", 15f, ink, false, 6)
         val how = text("", 15f, ink, true, 6)
@@ -211,7 +235,7 @@ class InterceptActivity : Activity() {
             text = "换一条"
             isAllCaps = false
             textSize = 14f
-            setTextColor(ice)
+            setTextColor(pale)
             background = null
             layoutParams = LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END }
             setOnClickListener { tipShift++; fill() }
@@ -316,7 +340,6 @@ class InterceptActivity : Activity() {
         }
         col.addView(text("电话、短信、闹钟随时都能用。", 14f, mute, false, 10))
         col.addView(button("回到本我", true) { openApp(if (l.optString("kind") == "meet") "meet" else "focus") })
-        
 
         if (kind == "lock") {
             col.addView(text("提前结束", 20f, ink, true, 28))
@@ -326,7 +349,7 @@ class InterceptActivity : Activity() {
                 col.addView(reason)
                 wait = 10
                 val b = button("再等 10 秒", false) { endLock(l) }
-                        col.addView(b)
+                col.addView(b)
                 lockCountdown(b, "提前结束")
             } else {
                 col.addView(text("这是严格模式，原则上不能提前结束。真的遇到紧急情况：等 60 秒，再输入「我确定要提前结束」。", 14f, mute))
@@ -334,7 +357,7 @@ class InterceptActivity : Activity() {
                 col.addView(reason)
                 wait = 60
                 val b = button("再等 60 秒", false) { endLock(l) }
-                        col.addView(b)
+                col.addView(b)
                 lockCountdown(b, "紧急结束")
             }
         }

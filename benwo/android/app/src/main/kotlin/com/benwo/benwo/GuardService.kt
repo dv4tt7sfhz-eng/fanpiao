@@ -14,6 +14,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -23,7 +24,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * 无障碍服务「本我守护」：
@@ -37,7 +40,12 @@ import java.util.concurrent.Executors
  */
 class GuardService : AccessibilityService() {
     private val h = Handler(Looper.getMainLooper())
-    private val shotExec = Executors.newSingleThreadExecutor()
+    private val shotPool = Executors.newSingleThreadExecutor()
+    /** 守护刚关掉、截图才回来：丢掉就好 */
+    private val shotExec = Executor { r -> try { shotPool.execute(r) } catch (_: RejectedExecutionException) {} }
+    /** 在听亮屏、关屏 */
+    private var listening = false
+    private var widgetAt = 0L
     private var fg = ""
     private var prevApp = ""
     private var lastDecidedPkg = ""
@@ -87,6 +95,8 @@ class GuardService : AccessibilityService() {
                 Intent.ACTION_SCREEN_ON -> {
                     try { GuardStore(c).addPickup() } catch (_: Throwable) {}
                     planScan(800)
+                    // 屏幕关着时不更新小组件，亮了再补
+                    if (System.currentTimeMillis() - widgetAt > 5 * 60_000L) h.post { widget() }
                 }
                 Intent.ACTION_SCREEN_OFF -> {
                     h.removeCallbacks(scanRun)
@@ -158,9 +168,12 @@ class GuardService : AccessibilityService() {
         instance = this
         h.removeCallbacks(tick)
         h.postDelayed(tick, 30_000L)
-        try {
+        // 又打开了：把「守护关掉了」那条通知收走
+        Notifier.clear(this, 105)
+        if (!listening) try {
             val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) }
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenRx, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(screenRx, f)
+            listening = true
         } catch (_: Throwable) {}
     }
 
@@ -194,6 +207,10 @@ class GuardService : AccessibilityService() {
     private fun imePackage(): String =
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/') ?: ""
 
+    private fun lit() = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+
+    private fun widget() { widgetAt = System.currentTimeMillis(); BenwoWidget.refresh(this) }
+
     private fun current(): String = try { rootInActiveWindow?.packageName?.toString() ?: fg } catch (_: Throwable) { fg }
 
     /** 这个 App 现在算什么类别：本地大脑 5 分钟内判断过就用大脑的，否则用规则 */
@@ -202,8 +219,12 @@ class GuardService : AccessibilityService() {
         return Classifier.categoryOf(p)
     }
 
+    // 这里崩一次，整个守护就停了，崩多了系统还会把它关掉：看错一次只丢这一次
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
-        if (e == null) return
+        try { event(e ?: return) } catch (t: Throwable) { Log.w("benwo", "这次没看成", t) }
+    }
+
+    private fun event(e: AccessibilityEvent) {
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             onScroll(e.packageName?.toString())
             return
@@ -214,6 +235,11 @@ class GuardService : AccessibilityService() {
         if (p == packageName) { fg = p; return }
         val changed = p != fg
         fg = p
+        look(p, changed, e.eventTime)
+    }
+
+    /** 屏幕上换成了 p：该拦的拦下。at 是系统说的那一刻（不知道就是 0） */
+    private fun look(p: String, changed: Boolean, at: Long) {
         val now = System.currentTimeMillis()
         val st = GuardStore(this)
         val l = st.activeLock()
@@ -234,11 +260,13 @@ class GuardService : AccessibilityService() {
             risk = riskOf(p, cat, cfg())
             planScan(350)
         }
-        if (st.blockedUntil(p) > now && !InterceptActivity.showing) {
+        // 上一页正在收：等它收完再看一眼，不然「走开以后马上又点开」会漏过去
+        if (RoadActivity.coming || InterceptActivity.cover.near) again(p)
+        if (st.blockedUntil(p) > now && !InterceptActivity.cover.near) {
             InterceptActivity.start(this, p, "adult", "刚才在这里识别到了成人内容。", rule = "adult")
             return
         }
-        openedAt = e.eventTime
+        openedAt = at
         val gated = roadGate(st, p, changed)
         openedAt = 0L
         if (gated) return
@@ -247,6 +275,39 @@ class GuardService : AccessibilityService() {
             val text = collectText(it, 3000)
             if (pageHit(st, p, text) || incognitoHit(st, p, text)) return
         }
+    }
+
+    private var againFor = ""
+    private var againLeft = 0
+    private val againRun = object : Runnable {
+        override fun run() {
+            val p = againFor
+            // 最前面不是它了（多半是换路页盖着，或者人已经走开）
+            if (fg != p || current() != p) return
+            if (RoadActivity.coming || InterceptActivity.cover.near) { if (--againLeft > 0) h.postDelayed(this, 400); return }
+            // 叫过一直没露面：是手机拦住了，再叫也没用（见 checkPop）
+            if (!RoadActivity.stuck) look(p, true, 0L)
+        }
+    }
+    private fun again(p: String) {
+        h.removeCallbacks(againRun)
+        againFor = p
+        againLeft = 6
+        h.postDelayed(againRun, 400)
+    }
+
+    /** 叫了换路页，4 秒还没露面、人还在那个 App 里：手机不让后台弹出。说一声去哪打开，一天一次 */
+    private fun checkPop(p: String) {
+        val mark = RoadActivity.called
+        h.postDelayed({
+            if (RoadActivity.called != mark || !RoadActivity.stuck || !lit() || current() != p) return@postDelayed
+            Hush.off(this)
+            RoadStore.setOpt(this, "stuck", "1")
+            val st = GuardStore(this)
+            if (st.notifiedToday("stuck")) return@postDelayed
+            st.markNotified("stuck")
+            Notifier.show(this, 106, "换路页被手机拦住了", SelfTest.popFix(Build.BRAND), "now")
+        }, 4000)
     }
 
     // ======================= 三条路：伸手的那一秒 =======================
@@ -292,7 +353,7 @@ class GuardService : AccessibilityService() {
 
     /** 你伸手了：认出原因，把换路页递过去。出手了返回 true */
     private fun roadGate(st: GuardStore, p: String, changed: Boolean, line: String = ""): Boolean {
-        if (RoadActivity.coming || InterceptActivity.showing) return false
+        if (RoadActivity.coming || InterceptActivity.cover.near || !lit()) return false
         // 离开了那个 App：大脑看到你在做事，或者没怎么划，才算真的做了事
         work?.let { if (it.pkg != p && changed) endWork(if (it.seen || it.swipes < 15) false else null) }
         if (!st.scrolls(p, cfg().conf) || st.isAllowed(p)) return false
@@ -328,6 +389,7 @@ class GuardService : AccessibilityService() {
         RoadStore.edit(this) { it.guesses++ }
         st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "road").put("road", g.road).put("reason", g.why))
         RoadActivity.gate(this, g.road, p, g.unsure, line, if (openedAt > 0) openedAt else SystemClock.uptimeMillis(), trial)
+        checkPop(p)
         return true
     }
 
@@ -347,7 +409,7 @@ class GuardService : AccessibilityService() {
 
     /** 你往下划了一下：放行的时间到了，就在这一下出来（不在看到一半的时候打断） */
     private fun roadSwipe(p: String) {
-        if (RoadActivity.coming || InterceptActivity.showing) return
+        if (RoadActivity.coming || InterceptActivity.cover.near) return
         val now = System.currentTimeMillis()
         val st = GuardStore(this)
         val calm = Roads.calmNow(RoadStore.read(this) { it }, now) != null
@@ -510,7 +572,7 @@ class GuardService : AccessibilityService() {
         if (Build.VERSION.SDK_INT < 30) return
         val c = cfg()
         if (!c.nsfw && !c.incognito) return
-        if (!(getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive) return
+        if (!lit()) return
         if (scanning || InterceptActivity.showing) { planScan(1500); return }
         val p = current()
         if (p.isEmpty() || p == packageName || p in ignore || p == imePackage() || p in Essentials.of(this)) return
@@ -536,11 +598,11 @@ class GuardService : AccessibilityService() {
                     var dark = 0f
                     var jpg: ByteArray? = null
                     try {
-                        val hb = res.hardwareBuffer
-                        val hw = Bitmap.wrapHardwareBuffer(hb, res.colorSpace)
-                        val bmp = hw?.copy(Bitmap.Config.ARGB_8888, false)
-                        hw?.recycle()
-                        hb.close()
+                        // 内存不够时 copy 会抛错：截图那块显存也要还掉
+                        val bmp = res.hardwareBuffer.use { hb ->
+                            val hw = Bitmap.wrapHardwareBuffer(hb, res.colorSpace)
+                            try { hw?.copy(Bitmap.Config.ARGB_8888, false) } finally { hw?.recycle() }
+                        }
                         if (bmp != null) {
                             if (c.nsfw) score = Vision.nsfwScore(this@GuardService, bmp)
                             dark = Vision.darkRatio(bmp)
@@ -689,11 +751,10 @@ class GuardService : AccessibilityService() {
             lastMinute = now / 60_000L
             try { Notifier.tick(this) } catch (_: Throwable) {}
             lockEndNotice(st, now)
-            if (lastMinute % 5 == 0L) BenwoWidget.refresh(this)
+            if (lastMinute % 5 == 0L && lit()) widget()
             cycleNotice(st, now)
         }
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (!pm.isInteractive) {
+        if (!lit()) {
             Brain.unloadIfIdle(5 * 60_000L)
             return
         }
@@ -857,7 +918,7 @@ class GuardService : AccessibilityService() {
         st.mark("lockend_$id")
         Noise.stop()
         val meet = s.optString("kind") == "meet"
-        Notifier.show(this, 103, if (meet) "见面时间到了" else "专注结束了", if (meet) "回到本我，花 30 秒记下今天聊了什么。" else "辛苦了！回到本我记一下完成情况，然后起来走一走。", "focus")
+        Notifier.show(this, 103, if (meet) "见面时间到了" else "专注结束了", if (meet) "回到本我，花 30 秒记下今天聊了什么。" else "回到本我记一下做完了什么，然后起来走一走。", "focus")
     }
 
     /** 收集屏幕上能看到的文字（最多 maxChars 个字，最多看 400 个控件），只在内存里用 */
@@ -881,7 +942,10 @@ class GuardService : AccessibilityService() {
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
         try { unregisterReceiver(screenRx) } catch (_: Throwable) {}
-        instance = null
+        listening = false
+        shotPool.shutdown()
+        // 有的手机先开新的、再关旧的：别把新的那个抹掉
+        if (instance === this) instance = null
         super.onDestroy()
     }
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 一块喷砂钛板：照片拉开，上面铺一层细颗粒（往里缩 8dp，圆角外面不会露出来） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/plate_photo" />
+    <item android:bottom="8dp" android:left="8dp" android:right="8dp" android:top="8dp">
+        <bitmap android:src="@drawable/grain" android:tileMode="repeat" />
+    </item>
+</layer-list>

@@ -56,6 +56,9 @@ object Hush {
     private var old: AudioManager.OnAudioFocusChangeListener? = null
     @Volatile var turn = 0
         private set
+    /** 真的抢到了没有 */
+    @Volatile var got = false
+        private set
 
     fun on(ctx: Context, long: Boolean = false, lost: () -> Unit = {}): Int {
         val am = ctx.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -70,10 +73,10 @@ object Hush {
                 val r = AudioFocusRequest.Builder(gain)
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                     .setOnAudioFocusChangeListener(l, Handler(Looper.getMainLooper())).build()
-                am.requestAudioFocus(r)
+                got = am.requestAudioFocus(r) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                 req = r
             } else {
-                @Suppress("DEPRECATION") am.requestAudioFocus(l, AudioManager.STREAM_MUSIC, gain)
+                @Suppress("DEPRECATION") run { got = am.requestAudioFocus(l, AudioManager.STREAM_MUSIC, gain) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED }
                 old = l
             }
         } catch (_: Throwable) {}
@@ -90,7 +93,23 @@ object Hush {
         } catch (_: Throwable) {}
         req = null
         old = null
+        got = false
     }
+}
+
+/** 一页是不是正盖在上面。新的一页常常比旧的先开、旧的后收，所以只听最后露面的那一页的 */
+internal class Cover {
+    @Volatile var on = false
+    /** 最近一次露面、最近一次走开的时刻 */
+    @Volatile var since = -10_000L
+    @Volatile var left = -10_000L
+    private var who = 0
+
+    fun show(a: Any) { who = System.identityHashCode(a); on = true; since = SystemClock.elapsedRealtime() }
+    fun hide(a: Any) { if (on && who == System.identityHashCode(a)) { on = false; left = SystemClock.elapsedRealtime() } }
+
+    /** 盖着，或者刚收：收页面的半秒里底下的 App 会冒一下头，不算又伸手 */
+    val near get() = on || SystemClock.elapsedRealtime() - left in 0 until 600L
 }
 
 /**
@@ -100,13 +119,18 @@ object Hush {
  */
 class RoadActivity : Activity() {
     companion object {
-        @Volatile var showing = false
+        internal val cover = Cover()
+        var showing: Boolean
+            get() = cover.on
+            set(v) { cover.on = v }
         /** 测试用：不等呼吸 */
         @Volatile var fast = false
 
         /** 刚叫过一次：系统一秒里会报好几次「窗口变了」，只弹一次 */
         @Volatile internal var called = -10_000L
-        val coming get() = showing || SystemClock.elapsedRealtime() - called in 0 until 1500L
+        val coming get() = cover.near || SystemClock.elapsedRealtime() - called in 0 until 1500L
+        /** 叫过，可一直没露面（有的手机不让后台弹出页面） */
+        internal val stuck get() = cover.since < called
 
         private fun go(ctx: Context, mode: String, road: String, pkg: String = "", unsure: Boolean = false, line: String = "", at: Long = SystemClock.uptimeMillis(), trial: Boolean = false) {
             called = SystemClock.elapsedRealtime()
@@ -128,8 +152,15 @@ class RoadActivity : Activity() {
         private val art = HashMap<String, Bitmap?>()
         /** 不动的图：手机画不了会动的画面时用；材质（tex/）也从这里拿 */
         private fun picture(ctx: Context, file: String): Bitmap? = art.getOrPut(file) {
-            try { ctx.assets.open("flutter_assets/assets/$file.webp").use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
+            try { ctx.assets.open("flutter_assets/assets/$file.webp").use { BitmapFactory.decodeStream(it) } } catch (_: Throwable) { null } // 内存不够也算读不出来
         }
+
+        /** 亮的拉丝（主按钮） */
+        internal fun steel(ctx: Context): Drawable = picture(ctx, "lamp/steel")?.let { Slab(it, 101, 361, 1f) } ?: flat(ctx, "#B8B8B8")
+        /** 暗的喷砂（别的按钮） */
+        internal fun iron(ctx: Context): Drawable = picture(ctx, "lamp/pill")?.let { Slab(it, 80, 380, 0.62f) } ?: flat(ctx, "#2E2E2E")
+        /** 照片读不出来：一块平的 */
+        private fun flat(ctx: Context, c: String) = GradientDrawable().apply { cornerRadius = 30 * ctx.resources.displayMetrics.density; setColor(Color.parseColor(c)) }
     }
 
     private val h = Handler(Looper.getMainLooper())
@@ -146,6 +177,10 @@ class RoadActivity : Activity() {
     private var screen = ""
     private var raining = false
     private var guessed = Roads.BORED
+    /** 屏幕关着、这一页留在下面，是从什么时候开始的 */
+    private var dozed = 0L
+    /** 画面半路坏了，等着镜头的那一步不用再等 */
+    private var broken: (() -> Unit)? = null
     /** 这一页拿着的声音焦点是第几号 */
     private var turn = 0
 
@@ -166,14 +201,37 @@ class RoadActivity : Activity() {
     // 「正在显示」跟着看不看得见走：按了主页键、来了电话，页面就收掉，下次伸手才能再出来
     override fun onStart() {
         super.onStart()
-        showing = true
+        cover.show(this)
         // 从相机回来了
         if (screen == "out") screen = "do"
+        // 屏幕关了好一会儿才回来：那次伸手早过去了，回桌面，再点开时重新认
+        val old = dozed > 0 && SystemClock.elapsedRealtime() - dozed > 3 * 60_000L && screen !in setOf("do", "write")
+        dozed = 0L
+        if (old) { settleLeft(); home() }
+    }
+
+    // 安卓 15 起，后台的服务抢不到声音焦点：页面到了最前面再抢一次，放着的声音才会停
+    override fun onResume() {
+        super.onResume()
+        if (!Hush.got && mode != "self" && !isFinishing && screen in setOf("breathe", "ask", "which", "why", "worth")) turn = Hush.on(this)
+    }
+
+    // 一决定要走就算走了：系统收页面有时要好几秒，这几秒里重新点开也要接得住
+    override fun finish() {
+        cover.hide(this)
+        super.finish()
+    }
+
+    /** 转了屏：不动的图换成合适的那张（会动的画面自己会换） */
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        stage?.let { if (it.gl == null) still(it) }
     }
 
     override fun onStop() {
         super.onStop()
-        showing = false
+        cover.hide(this)
+        if (!lit()) dozed = SystemClock.elapsedRealtime()
         // 屏幕关了：雨声接着放，这一页留着。去拍照了：等你回来
         if (isFinishing || isChangingConfigurations || screen == "out" || !lit()) return
         settleLeft()
@@ -201,6 +259,11 @@ class RoadActivity : Activity() {
     private fun load(i: Intent) {
         h.removeCallbacksAndMessages(null)
         stage = null
+        broken = null
+        dozed = 0L
+        // 上一页听雨时把屏幕调暗了、计时时不让屏幕关：新的一页从头来
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        dimScreen(-1f)
         mode = i.getStringExtra("mode") ?: "gate"
         road = i.getStringExtra("road")?.takeIf { it in Roads.ALL } ?: Roads.BORED
         guessed = road
@@ -225,6 +288,7 @@ class RoadActivity : Activity() {
 
     /** 从你点开 App，到这一页真的画出来，用了多少毫秒。留最近 20 次 */
     private fun measure(at: Long) {
+        if (RoadStore.opt(this, "stuck").isNotEmpty()) RoadStore.setOpt(this, "stuck", "")
         if (at <= 0) return
         val c = Choreographer.getInstance()
         c.postFrameCallback { c.postFrameCallback {
@@ -319,39 +383,6 @@ class RoadActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
     }
 
-    /** 照片里的那块金属：两头按照片原样，中间拉长（和 metal.dart 的 Slab 一样）。light 是压暗多少 */
-    private class Slab(private val bmp: Bitmap, private val left: Int, private val right: Int, light: Float) : Drawable() {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
-            val v = (light * 255).toInt()
-            if (v < 255) colorFilter = android.graphics.PorterDuffColorFilter(Color.rgb(v, v, v), android.graphics.PorterDuff.Mode.MULTIPLY)
-        }
-        private val from = Rect()
-        private val to = RectF()
-        override fun draw(c: Canvas) {
-            val b = bounds
-            val k = b.height() / bmp.height.toFloat()
-            val l = b.left + left * k
-            val r = maxOf(l, b.right - (bmp.width - right) * k)
-            fun part(a: Int, z: Int, x: Float, y: Float) {
-                from.set(a, 0, z, bmp.height)
-                to.set(x, b.top.toFloat(), y, b.bottom.toFloat())
-                c.drawBitmap(bmp, from, to, p)
-            }
-            part(0, left, b.left.toFloat(), l)
-            part(left, right, l, r)
-            part(right, bmp.width, r, b.right.toFloat())
-        }
-        override fun getOutline(o: Outline) = o.setRoundRect(bounds, bounds.height() / 2f)
-        override fun setAlpha(a: Int) { p.alpha = a }
-        override fun setColorFilter(f: ColorFilter?) { p.colorFilter = f }
-        @Deprecated("") override fun getOpacity() = PixelFormat.TRANSLUCENT
-    }
-
-    /** 亮的拉丝（主按钮） */
-    private fun steel(): Drawable = picture(this, "lamp/steel")?.let { Slab(it, 101, 361, 1f) } ?: pill(30, intArrayOf(Color.parseColor("#C8CCD0"), Color.parseColor("#A9AEB3")))
-    /** 暗的喷砂（别的按钮） */
-    private fun iron(): Drawable = picture(this, "lamp/pill")?.let { Slab(it, 80, 380, 0.62f) } ?: pill(30, intArrayOf(Color.parseColor("#33363A"), Color.parseColor("#1E2023")), Color.parseColor("#40FFFFFF"))
-
     private fun pill(radius: Int, fill: IntArray, stroke: Int = 0) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fill).apply {
         cornerRadius = dp(radius).toFloat()
         if (stroke != 0) setStroke(dp(1), stroke)
@@ -367,7 +398,7 @@ class RoadActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
         return FrameLayout(this).apply {
-            background = steel()
+            background = steel(context)
             clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             layoutParams = LinearLayout.LayoutParams(-1, dp(60)).apply { topMargin = dp(20) }
@@ -385,7 +416,7 @@ class RoadActivity : Activity() {
         textSize = 16f
         gravity = Gravity.CENTER
         setTextColor(ink)
-        background = iron()
+        background = iron(context)
         layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) }
         isClickable = true
         setOnClickListener { onClick() }
@@ -460,7 +491,7 @@ class RoadActivity : Activity() {
         s.setBackgroundColor(dark)
         s.addView(s.shade, FrameLayout.LayoutParams(-1, -1))
         val gl = TripGL(this, if (mode == "gate") "now" else road, mode == "gate")
-        gl.failed = { still(s) }
+        gl.failed = { still(s); if (s === stage) broken?.invoke() }
         s.gl = gl
         s.addView(gl, 0, FrameLayout.LayoutParams(-1, -1))
         stage = s
@@ -493,7 +524,7 @@ class RoadActivity : Activity() {
      * 一屏的内容放哪：竖屏靠下居中，横屏（平板）放在右边。纸上的字从上往下排。
      * 放在能滚动的框里，字调大了也不会被切掉。
      */
-    private inner class Sheet(val paper: Boolean, private val middle: Boolean, private val center: Boolean) : FrameLayout(this@RoadActivity) {
+    private inner class Sheet(val paper: Boolean, private val middle: Boolean, private val center: Boolean, private val drop: Float) : FrameLayout(this@RoadActivity) {
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         private val scroll = ScrollView(context).apply {
             isFillViewport = true
@@ -505,16 +536,19 @@ class RoadActivity : Activity() {
         init { addView(scroll, LayoutParams(-1, -1)) }
 
         override fun onMeasure(ws: Int, hs: Int) {
-            val w = View.MeasureSpec.getSize(ws)
-            val wide = Trip.wide(w, View.MeasureSpec.getSize(hs))
+            val h = View.MeasureSpec.getSize(hs)
+            val wide = Trip.wide(View.MeasureSpec.getSize(ws), h)
+            val w = View.MeasureSpec.getSize(ws) - paddingLeft - paddingRight
             val side = wide && !paper && !middle
             val lp = scroll.layoutParams as LayoutParams
             lp.width = minOf(w, if (paper) dp(680) else if (side) dp(500) else dp(520))
             lp.gravity = if (side) Gravity.END else Gravity.CENTER_HORIZONTAL
             lp.marginEnd = if (side) minOf((w * 0.06f).toInt(), w - lp.width) else 0
-            col.gravity = when { paper -> Gravity.TOP; wide || center -> Gravity.CENTER_VERTICAL; else -> Gravity.BOTTOM }
+            col.gravity = when { paper || drop > 0 -> Gravity.TOP; wide || center -> Gravity.CENTER_VERTICAL; else -> Gravity.BOTTOM }
             val x = dp(if (paper) 30 else 24)
-            if (paper) col.setPadding(x, barTop + dp(if (wide) 40 else 28), x, barBottom + dp(22))
+            // 按这一刻的高度算，转了屏也对；底下的三个键再高也压不到
+            if (drop > 0) col.setPadding(x, minOf((h * drop).toInt(), h - barBottom - dp(52)), x, 0)
+            else if (paper) col.setPadding(x, barTop + dp(if (wide) 40 else 28), x, barBottom + dp(22))
             else col.setPadding(x, if (wide) barTop + dp(56) else dp(96), x, dp(28) + barBottom)
             super.onMeasure(ws, hs)
         }
@@ -522,20 +556,20 @@ class RoadActivity : Activity() {
 
     /**
      * 一屏：底下是会动的画面，内容见 [Sheet]。corner 是左上角的小按钮。
-     * paper：字直接印在画面的纸上；arrived = 镜头真的到纸上了。fade：淡入多少毫秒
+     * paper：字直接印在画面的纸上；arrived = 镜头真的到纸上了。fade：淡入多少毫秒。drop：从屏幕这么高的地方开始排
      */
     private fun show(name: String, corner: TextView? = null, center: Boolean = false, middle: Boolean = false, paper: Boolean = false, arrived: Boolean = false,
-                     fade: Long = 420, build: LinearLayout.() -> Unit) {
+                     fade: Long = 420, drop: Float = 0f, build: LinearLayout.() -> Unit) {
         screen = name
         val st = stage()
         // 静止的图跟着改过的路换
         if (st.gl == null && st.still != road) still(st)
-        val root = Sheet(paper, middle, center)
+        val root = Sheet(paper, middle, center, drop)
         root.col.build()
         if (paper && (!arrived || st.gl == null)) root.setBackgroundColor(sheet)
         var top: View? = null
         corner?.let {
-            it.background = iron()
+            it.background = iron(this)
             it.setPadding(dp(18), 0, dp(18), 0)
             root.addView(it, FrameLayout.LayoutParams(-2, dp(44), Gravity.TOP or Gravity.START).apply { topMargin = dp(48); leftMargin = dp(20) })
             top = it
@@ -543,8 +577,11 @@ class RoadActivity : Activity() {
         // 让开状态栏、底部的三个键和键盘
         root.setOnApplyWindowInsetsListener { _, i ->
             val (t, b) = bars(i)
+            val (l, r) = sides(i)
             root.barTop = t
             root.barBottom = b
+            // 手机横过来，摄像头那个洞、三个键在左右两边
+            root.setPadding(l, 0, r, 0)
             root.requestLayout()
             top?.let { v -> v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { topMargin = maxOf(dp(48), t + dp(12)) } }
             i
@@ -580,6 +617,7 @@ class RoadActivity : Activity() {
             done = true
             then(ok)
         }
+        broken = { go(false) }
         gl.go(Trip.Spot("bored_avoid", p), Trip.PAPER) { go(true) }
         h.postDelayed({ go(false) }, (Trip.PAPER * 1000).toLong() + 3000)
     }
@@ -597,8 +635,8 @@ class RoadActivity : Activity() {
         val times = if (road == Roads.AVOID) 2 else 1
         val ms = 3000L
         // 吸气的时候光球胀大，呼气的时候它飞进小屋；字跟着这口气亮起来、淡下去
-        show("breathe", center = true, middle = true) {
-            addView(View(context), LinearLayout.LayoutParams(1, (resources.displayMetrics.heightPixels * 0.5f).toInt()))
+        // 字放在水面倒影的尾巴下面，光球和最亮的那几道光都不压着它
+        show("breathe", center = true, middle = true, drop = 0.84f) {
             val word = text("呼一口气", 21f, ink, false).apply { gravity = Gravity.CENTER; alpha = 0.3f; setShadowLayer(dp(10).toFloat(), 0f, 0f, Color.parseColor("#CC000000")) }
             addView(word)
             ValueAnimator.ofFloat(0f, 1f).apply {
@@ -617,9 +655,17 @@ class RoadActivity : Activity() {
         val st = stage()
         // 先备小屋，再备这段镜头、走到的地方、做事要用的
         st.gl?.want(*listOfNotNull(Trip.Spot("now_$road"), Trip.Spot(road), paperSpot()).toTypedArray())
-        val next = { if (st === stage && screen == "breathe" && !isFinishing) { if (unsure) which() else ask() } }
-        if (fast) { h.post { next() }; return }
         val total = ms * times
+        val began = SystemClock.uptimeMillis()
+        fun next() {
+            if (st !== stage || screen != "breathe" || isFinishing) return
+            // 画面不动的手机，镜头一下就到了：这口气还是要呼完
+            val left = began + total - SystemClock.uptimeMillis()
+            if (left > 0 && !fast) h.postDelayed({ next() }, left) else if (unsure) which() else ask()
+        }
+        if (fast) { h.post { next() }; return }
+        // 画面半路坏了：呼完就走，不等镜头
+        broken = { next() }
         // 最后一口气开始往这条路走，快到了下一屏出来
         h.postDelayed({ st.gl?.go(Trip.Spot(road), Trip.RIDE, Trip.EARLY) { next() } }, Trip.rideStart(total))
         h.postDelayed({
@@ -785,7 +831,7 @@ class RoadActivity : Activity() {
         val sub = text(if (on) "把手机放下就好" else "手机是静音的，先不出声。闭眼歇一会儿", 16f, dim, false, 14).apply { gravity = Gravity.CENTER }
         mute = TextView(this).apply {
             textSize = 15f; gravity = Gravity.CENTER; setTextColor(ink)
-            setOnClickListener { on = !on; text = if (on) "静音" else "开声音"; if (on) Noise.start("rain", 0.55f) else Noise.stop() }
+            setOnClickListener { play(!on) } // 和刚进来时一样要拿着声音焦点，来电话才会停
         }
         play(on)
         stage().gl?.close(true)
@@ -834,9 +880,10 @@ class RoadActivity : Activity() {
 
     private fun read(pages: Int) {
         Hush.off(this)
+        val st = stage()
         if (Reader.heavy(this)) {
             show("do") { addView(text("正在翻开你的书…", 17f, dim)) }
-            Thread { try { Reader.open(applicationContext) } catch (_: Throwable) {}; h.post { if (!isFinishing) read(pages) } }.start()
+            Thread { try { Reader.open(applicationContext) } catch (_: Throwable) {}; h.post { if (!isFinishing && st === stage && screen == "do") read(pages) } }.start()
             return
         }
         val book = Reader.open(this)
@@ -872,7 +919,7 @@ class RoadActivity : Activity() {
             addView(text("看看周围，找一样平时没注意的东西。拍完回来按一下。", 16f, dim, false, 10))
             addView(cta("打开相机") {
                 screen = "out"
-                try { startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) } catch (_: Exception) { toast("没找到相机") }
+                try { startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) } catch (_: Exception) { screen = "do"; toast("没找到相机") }
             })
             addView(outline("拍好了") { achieved(); after() })
             addView(low("先不拍") { leave() })
@@ -897,7 +944,7 @@ class RoadActivity : Activity() {
         GuardService.instance?.watchApp(road, p, 2, mode == "self") ?: achieved()
         settled = true
         toast("去学 $minutes 分钟。用满 2 分钟就记上。")
-        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { toast("那个 App 打不开。") }
         finish()
     }
 
@@ -942,6 +989,7 @@ class RoadActivity : Activity() {
         // 从纸上退回这个地方，问题跟着浮出来；问的时候镜头近一点
         stage().gl?.let { gl ->
             gl.want()
+            gl.slow = false
             gl.close(true)
             gl.go(Trip.Spot(road), Trip.BACK)
         }
@@ -1009,6 +1057,35 @@ class RoadActivity : Activity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 }
 
+/** 照片里的那块金属：两头按照片原样，中间拉长（和 metal.dart 的 Slab 一样）。light 是压暗多少 */
+internal class Slab(private val bmp: Bitmap, private val left: Int, private val right: Int, light: Float) : Drawable() {
+    private val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
+        val v = (light * 255).toInt()
+        if (v < 255) colorFilter = android.graphics.PorterDuffColorFilter(Color.rgb(v, v, v), android.graphics.PorterDuff.Mode.MULTIPLY)
+    }
+    private val from = Rect()
+    private val to = RectF()
+    override fun draw(c: Canvas) {
+        val b = bounds
+        val k = b.height() / bmp.height.toFloat()
+        // 接缝落在整像素上，不然拉宽了会露出两道竖线
+        val l = Math.round(b.left + left * k).toFloat()
+        val r = maxOf(l, Math.round(b.right - (bmp.width - right) * k).toFloat())
+        fun part(a: Int, z: Int, x: Float, y: Float) {
+            from.set(a, 0, z, bmp.height)
+            to.set(x, b.top.toFloat(), y, b.bottom.toFloat())
+            c.drawBitmap(bmp, from, to, p)
+        }
+        part(0, left, b.left.toFloat(), l)
+        part(left, right, l, r)
+        part(right, bmp.width, r, b.right.toFloat())
+    }
+    override fun getOutline(o: Outline) = o.setRoundRect(bounds, bounds.height() / 2f)
+    override fun setAlpha(a: Int) { p.alpha = a }
+    override fun setColorFilter(f: ColorFilter?) { p.colorFilter = f }
+    @Deprecated("") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
 /** 内容铺到屏幕边上（安卓 15 起系统强制这样），自己让开系统栏 */
 internal fun edge(w: android.view.Window) {
     @Suppress("DEPRECATION")
@@ -1032,6 +1109,13 @@ internal fun bars(i: android.view.WindowInsets): Pair<Int, Int> =
         b.top to b.bottom
     } else @Suppress("DEPRECATION") (i.systemWindowInsetTop to i.systemWindowInsetBottom)
 
+/** 左边、右边要让开多少：横着拿时的摄像头和三个键 */
+internal fun sides(i: android.view.WindowInsets): Pair<Int, Int> =
+    if (Build.VERSION.SDK_INT >= 30) {
+        val b = i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+        b.left to b.right
+    } else @Suppress("DEPRECATION") (i.systemWindowInsetLeft to i.systemWindowInsetRight)
+
 /** 「读 1 页」：先读你自己放进来的书（txt），没有就读自带的短文 */
 object Reader {
     class Book(val pages: List<Pair<String, String>>, val key: String)
@@ -1046,8 +1130,11 @@ object Reader {
     fun open(ctx: Context): Book {
         built?.let { return it }
         val f = java.io.File(ctx.filesDir, "book.txt")
-        val b = if (f.exists() && f.length() > 50) Book(split(f.readText()).map { (RoadStore.opt(ctx, "book").ifEmpty { "我的书" }) to it }, "book")
-        else Book(shorts(ctx), "short")
+        val own = try {
+            if (f.length() > 50) split(f.readText()).map { (RoadStore.opt(ctx, "book").ifEmpty { "我的书" }) to it } else emptyList()
+        } catch (_: Throwable) { emptyList() }
+        // 自己的书读不出来（太大、是空的）：先读自带的短文
+        val b = if (own.isNotEmpty()) Book(own, "book") else Book(shorts(ctx), "short")
         built = b
         return b
     }

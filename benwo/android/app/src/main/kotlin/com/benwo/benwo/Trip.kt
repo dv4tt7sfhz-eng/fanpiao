@@ -68,6 +68,9 @@ object Trip {
         return maxOf(min(cap, 0.4), cap * slow)
     }
 
+    /** 已经画到最小（k），一帧还要 60 毫秒以上：带不动 */
+    fun weak(ms: Double, k: Double) = ms > 60 && k <= 0.4 + 1e-9
+
     /** 停着的位置：name 是地方（"bored"），或者镜头（"bored_avoid"）加走到哪 p */
     data class Spot(val name: String, val p: Double = 0.0) { val onShot get() = '_' in name }
 
