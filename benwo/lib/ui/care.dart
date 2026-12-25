@@ -8,7 +8,7 @@ import 'common.dart';
 Future<void> showCare(BuildContext context, String say) async {
   final ok = await showDialog<bool>(
     context: context,
-    builder: (c) => AlertDialog(
+    builder: (c) => MetalDialog(
       title: const Text('先停一下'),
       content: Text(say),
       actions: [

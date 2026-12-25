@@ -1032,9 +1032,9 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
     return !moodSeen && lowMood(s.reviews, DateTime.now()) ? '这两周你写下的心情都不太好。找朋友、老师，或者学校的心理中心聊聊，会比一个软件有用。' : '';
   }
 
-  /// 有话要跟你说的时候：一张卡片盖在下面，看过就收走。横的屏幕矮，摊成一条，不压住下面两块板
+  /// 有话要跟你说的时候：一张卡片盖在下面，看过就收走。宽的屏幕摊成一条，不压住下面两块板
   Widget _notice(Size size, double foot, double up) {
-    final n = '${data['notice'] ?? ''}', text = _news, flat = size.width > size.height && size.width > 620;
+    final n = '${data['notice'] ?? ''}', text = _news, flat = size.width > 620;
     if (text.isEmpty) return const SizedBox.shrink();
     final say = Text(text, style: Tx.callout.copyWith(color: Bw.of(context).ink));
     final got = GlassButton('知道了', expand: false, height: flat ? 36 : 40, onPressed: () async {

@@ -51,7 +51,7 @@ class MinePageState extends State<MinePage> {
   Future<bool> _confirm(String title, String body, String yes, {bool danger = false}) async =>
       await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
+        builder: (c) => MetalDialog(
           title: Text(title),
           content: Text(body),
           actions: [

@@ -23,7 +23,7 @@ Future<bool> startFocus(BuildContext context, AppStore s, {required int minutes,
     if (st['accessibility'] != true && context.mounted) {
       final go = await showDialog<bool>(
           context: context,
-          builder: (c) => AlertDialog(
+          builder: (c) => MetalDialog(
                 title: const Text('守护还没打开'),
                 content: const Text('先打开无障碍服务「本我守护」，专注时才能锁住其他 App。'),
                 actions: [
@@ -275,7 +275,7 @@ Future<String?> _confirm(BuildContext context, {required String title, required 
         if (wait > 0 && c.mounted) set(() => wait--);
       });
       final can = wait <= 0 && (need.isEmpty ? ctl.text.trim().length >= 4 : ctl.text.trim() == need);
-      return AlertDialog(
+      return MetalDialog(
         scrollable: true,
         title: Text(title),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [

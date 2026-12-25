@@ -23,7 +23,7 @@ class PeoplePage extends StatelessWidget {
     final note = TextEditingController(text: p?.note ?? '');
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => MetalDialog(
         title: Text(p == null ? '添加一个人' : '修改'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: name, decoration: const InputDecoration(labelText: '名字或称呼')),

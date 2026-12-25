@@ -32,7 +32,7 @@ class BackupPage extends StatelessWidget {
   Future<bool> _confirm(BuildContext context) async =>
       await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
+        builder: (c) => MetalDialog(
           title: const Text('用备份覆盖现在的数据？'),
           content: const Text('现在的目标、计划、打卡会换成备份里的，不能撤销。'),
           actions: [

@@ -213,7 +213,7 @@ class WatchPageState extends State<WatchPage> with WidgetsBindingObserver {
   Future<void> _askSoft() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => MetalDialog(
         title: const Text('今天放轻？'),
         content: const Text('今天每条路只做最小的。'),
         actions: [

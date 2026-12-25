@@ -277,7 +277,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
     final word = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => MetalDialog(
         scrollable: true,
         title: Text('屏蔽「$label」里的页面'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [

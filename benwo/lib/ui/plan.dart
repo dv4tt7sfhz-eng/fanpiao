@@ -141,7 +141,7 @@ class _PlanPageState extends State<PlanPage> {
     final s = widget.store;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => MetalDialog(
         title: const Text('删除这个目标？'),
         content: Text('「${g.title}」的计划和打卡记录都会删掉，不能恢复。'),
         actions: [
