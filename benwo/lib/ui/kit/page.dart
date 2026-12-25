@@ -29,7 +29,7 @@ class SectionLabel extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: top, bottom: 10, left: 4, right: 2),
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: Text(text, style: Tx.title3.copyWith(color: t.ink, fontWeight: FontWeight.w700))),
+        Expanded(child: Text(text, style: Tx.footnote.copyWith(color: t.ink2, fontWeight: FontWeight.w600, letterSpacing: 1.2))),
         if (action != null)
           Press(
             onTap: onAction,
@@ -53,7 +53,7 @@ class GroupList extends StatelessWidget {
     final t = Bw.of(context);
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) rows.add(Padding(padding: const EdgeInsets.only(left: 62), child: Divider(height: 1, thickness: 0.6, color: t.hairline)));
+      if (i > 0) rows.add(Padding(padding: const EdgeInsets.only(left: 18, right: 18), child: Divider(height: 1, thickness: 0.6, color: t.hairline)));
       rows.add(children[i]);
     }
     return Glass(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: rows));
@@ -99,72 +99,76 @@ class TabItem {
   const TabItem(this.label, this.icon, this.active);
 }
 
-/// 悬浮的玻璃标签栏（像 iOS 26）：选中的那一格有一块玻璃「镜片」弹过去
+/// 悬浮的玻璃标签栏：手机横在底下，宽屏竖在左边。选中的那一格有一块亮面滑过去
 class FloatingTabBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
   final List<TabItem> items;
-  const FloatingTabBar({super.key, required this.index, required this.onTap, required this.items});
+  final bool vertical;
+  const FloatingTabBar({super.key, required this.index, required this.onTap, required this.items, this.vertical = false});
 
   @override
   Widget build(BuildContext context) {
     final t = Bw.of(context);
+    Widget cell(int i) => Semantics(
+          selected: i == index,
+          button: true,
+          label: items[i].label,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                if (i != index) HapticFeedback.selectionClick();
+                onTap(i);
+              },
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(i == index ? items[i].active : items[i].icon, size: 23, color: i == index ? kAccent : t.ink2),
+                const SizedBox(height: 3),
+                Text(items[i].label,
+                    style: TextStyle(fontSize: 11, height: 1.1, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500, color: i == index ? kAccent : t.ink2, fontFamilyFallback: kFontFallback)),
+              ]),
+            ),
+          ),
+        );
+    const lens = DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(side: BorderSide(color: Color(0x26FFFFFF), width: 0.8)),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x2EFFFFFF), Color(0x12FFFFFF)]),
+      ),
+    );
+    if (vertical) {
+      const h = 66.0;
+      return LiquidGlass(
+        radius: 34,
+        padding: const EdgeInsets.all(5),
+        child: SizedBox(
+          width: 62,
+          height: h * items.length,
+          child: Stack(children: [
+            AnimatedPositioned(duration: M.normal, curve: M.curve, top: index * h, height: h, left: 0, right: 0, child: lens),
+            Column(children: [for (var i = 0; i < items.length; i++) SizedBox(height: h, width: 62, child: cell(i))]),
+          ]),
+        ),
+      );
+    }
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: LiquidGlass(
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        LiquidGlass(
           radius: 34,
           padding: const EdgeInsets.all(5),
           child: SizedBox(
-            height: 58,
-            child: LayoutBuilder(builder: (context, box) {
-              final w = box.maxWidth / items.length;
-              return Stack(children: [
-                AnimatedPositioned(
-                  duration: M.normal,
-                  curve: M.curve,
-                  left: index * w,
-                  width: w,
-                  top: 0,
-                  bottom: 0,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: const StadiumBorder(),
-                      color: kAccent.withValues(alpha: 0.12),
-                    ),
-                  ),
-                ),
-                Row(children: [
-                  for (var i = 0; i < items.length; i++)
-                    Expanded(
-                      child: Semantics(
-                        selected: i == index,
-                        button: true,
-                        label: items[i].label,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            if (i != index) HapticFeedback.selectionClick();
-                            onTap(i);
-                          },
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Icon(i == index ? items[i].active : items[i].icon, size: 23, color: i == index ? kAccent : t.ink2),
-                            const SizedBox(height: 3),
-                            Text(items[i].label,
-                                style: TextStyle(fontSize: 11, height: 1.1, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500, color: i == index ? kAccent : t.ink2)),
-                          ]),
-                        ),
-                      ),
-                    ),
-                ]),
-              ]);
-            }),
+            height: 56,
+            width: 104.0 * items.length,
+            child: Stack(children: [
+              AnimatedPositioned(duration: M.normal, curve: M.curve, left: index * 104.0, width: 104, top: 0, bottom: 0, child: lens),
+              Row(children: [for (var i = 0; i < items.length; i++) SizedBox(width: 104, child: cell(i))]),
+            ]),
           ),
         ),
-      ),
+      ]),
     );
   }
 }
-

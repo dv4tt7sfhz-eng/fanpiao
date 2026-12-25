@@ -56,43 +56,66 @@ Future<String> appLabel(String pkg) async {
   return apps.where((a) => a.pkg == pkg).firstOrNull?.label ?? pkg;
 }
 
-/// 页面顶上的大图，往下渐渐融进底色。图没有时是一块石墨色渐变
-class RoadPicture extends StatelessWidget {
-  final String name; // tired / bored / avoid
-  final double height;
-  final Widget child;
-  const RoadPicture({super.key, required this.name, required this.height, required this.child});
+/// 一条路的卡片：里面就是那个地方，正在动
+class RoadCard extends StatelessWidget {
+  final String id, stage, todo;
+  final List<String> last;
+  final String note;
+  final bool live;
+  final VoidCallback onStart;
+  final VoidCallback? onTap;
+  const RoadCard({super.key, required this.id, this.stage = '', required this.todo, this.last = const [], this.note = '', this.live = true, required this.onStart, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final t = Bw.of(context);
-    return Container(
-      constraints: BoxConstraints(minHeight: height),
-      child: Stack(alignment: Alignment.bottomLeft, children: [
-        Positioned.fill(
-          child: Image.asset(
-            'assets/road/$name.webp',
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) => const DecoratedBox(
-                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2B2F35), Color(0xFF15171A)]))),
-          ),
-        ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0, 0.4, 0.75, 1],
-                colors: [t.canvas.withValues(alpha: 0.15), t.canvas.withValues(alpha: 0.2), t.canvas.withValues(alpha: 0.8), t.canvas],
+    const shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(30)));
+    return Press(
+      onTap: onTap,
+      scale: 0.985,
+      child: DecoratedBox(
+        decoration: const ShapeDecoration(shape: shape, shadows: [BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 14))]),
+        position: DecorationPosition.background,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: const ShapeDecoration(shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(30)), side: BorderSide(color: Color(0x33FFFFFF), width: 0.8))),
+          child: ClipPath(
+            clipper: const ShapeBorderClipper(shape: shape),
+            child: Stack(fit: StackFit.expand, children: [
+              Hero(tag: 'road-$id', child: SceneView(id, fit: SceneFit.card, play: live, focus: const {'tired': Offset(0.5, 0.34), 'bored': Offset(0.56, 0.50), 'avoid': Offset(0.5, 0.42)}[id])),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text(roadNames[id] ?? '', style: Tx.title2.copyWith(color: t.ink, fontSize: 26, shadows: kOnScene)),
+                    const Spacer(),
+                    if (stage.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                        decoration: const ShapeDecoration(shape: StadiumBorder(), color: Color(0x66101215)),
+                        child: Text(stage, style: Tx.caption.copyWith(color: t.ink)),
+                      ),
+                  ]),
+                  const Spacer(),
+                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        if (note.isNotEmpty)
+                          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.footnote.copyWith(color: t.ink.withValues(alpha: 0.82), shadows: kOnScene)))
+                        else if (last.isNotEmpty)
+                          Padding(padding: const EdgeInsets.only(bottom: 9), child: ResultDots(last)),
+                        Text(todo, maxLines: 2, overflow: TextOverflow.ellipsis, style: Tx.headline.copyWith(color: t.ink, shadows: kOnScene)),
+                      ]),
+                    ),
+                    const SizedBox(width: 10),
+                    PrimaryButton('开始', expand: false, height: 44, onPressed: onStart),
+                  ]),
+                ]),
               ),
-            ),
+            ]),
           ),
         ),
-        SizedBox(width: double.infinity, child: Padding(padding: const EdgeInsets.fromLTRB(R.page + 4, 90, R.page + 4, 4), child: child)),
-      ]),
+      ),
     );
   }
 }
@@ -104,7 +127,6 @@ class ResultDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Bw.of(context);
     final list = last.length > 10 ? last.sublist(last.length - 10) : last;
     final self = list.where((x) => x == 'self').length, old = list.where((x) => x == 'old').length;
     return Semantics(
@@ -116,8 +138,8 @@ class ResultDots extends StatelessWidget {
             height: 8,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: r == 'self' ? kAccent : (r == 'old' ? null : t.ink3),
-              border: r == 'old' ? Border.all(color: t.ink3, width: 1.4) : null,
+              color: r == 'self' ? Colors.white : (r == 'old' ? null : const Color(0x73FFFFFF)),
+              border: r == 'old' ? Border.all(color: const Color(0x8CFFFFFF), width: 1.3) : null,
             ),
           ),
       ]),

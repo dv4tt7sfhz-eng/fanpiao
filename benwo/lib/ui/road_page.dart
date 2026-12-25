@@ -117,35 +117,13 @@ class _RoadPageState extends State<RoadPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final t = Bw.of(context);
     final r = roadOf(data, widget.road);
-    final pad = MediaQuery.paddingOf(context);
-    Widget inset(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: R.page), child: w);
-    return Scaffold(
-      backgroundColor: t.canvas,
-      body: Stack(children: [
-        ListView(padding: EdgeInsets.only(bottom: pad.bottom + 32), children: [
-          RoadPicture(
-            name: widget.road,
-            height: MediaQuery.sizeOf(context).height * 0.34,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(roadNames[widget.road] ?? '', style: Tx.largeTitle.copyWith(color: t.ink)),
-              Text('${r?['do'] ?? ''}', style: Tx.body.copyWith(color: t.ink, fontSize: 17)),
-            ]),
-          ),
-          if (r != null) ..._body(r).map(inset),
-        ]),
-        Positioned(
-          top: pad.top + 6,
-          left: 10,
-          child: IconButton(
-            tooltip: '返回',
-            style: IconButton.styleFrom(backgroundColor: t.canvas.withValues(alpha: 0.6)),
-            icon: const Icon(CupertinoIcons.back),
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-        ),
-      ]),
+    return ScenePage(
+      scene: widget.road,
+      title: roadNames[widget.road] ?? '',
+      line: '${r?['do'] ?? ''}',
+      hero: 0.42,
+      children: [if (r != null) ..._body(r)],
     );
   }
 

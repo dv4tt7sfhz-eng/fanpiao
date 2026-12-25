@@ -7,7 +7,7 @@ const kGood = Color(0xFFC6CBD1); // 完成、营养
 const kNeutral = Color(0xFF6B7178);
 const kDanger = Color(0xFFFF8A7A); // 只给删除这类收不回来的操作和出错提示
 const kOnAccent = Color(0xFF0D0F11); // 银色底上的字
-const kSilver = [Color(0xFFFFFFFF), Color(0xFFD4D9DE)]; // 主按钮的银色渐变
+const kSilver = [Color(0xFFF4F6F8), Color(0xFFBFC5CB)]; // 主按钮的银色渐变（钛金属贴图读出来之前先用它）
 
 /// 一套颜色，挂在 Theme 上：Bw.of(context)
 @immutable
@@ -36,9 +36,9 @@ class Bw extends ThemeExtension<Bw> {
     card: Color(0xFF15171A),
     border: Color(0xFF2B2E33),
     ink: Color(0xFFF1F3F5),
-    ink2: Color(0xFFA4AAB2),
-    ink3: Color(0xFF6B7178),
-    hairline: Color(0xFF2B2E33),
+    ink2: Color(0xFFAEB4BC),
+    ink3: Color(0xFF7C828A),
+    hairline: Color(0x1FFFFFFF),
     fill: Color(0xFF23262B),
     chip: Color(0xFF1F2226),
   );
@@ -59,11 +59,15 @@ class R {
   static const field = 16.0; // 输入框
   static const page = 20.0; // 页面左右留白
   static const gap = 12.0; // 卡片之间
-  static const section = 30.0; // 两段之间
+  static const section = 34.0; // 两段之间
+  static const wide = 860.0; // 比这宽就用电脑、平板的排法
+  static const column = 660.0; // 宽屏上文字一栏最宽
 }
 
+bool isWide(BuildContext c) => MediaQuery.sizeOf(c).width >= R.wide;
+
 /// 中文字体：优先简体（苹果的苹方、安卓的思源黑体），避免有的手机把汉字显示成日文字形
-const kFontFallback = ['PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'NotoSansSC', 'Source Han Sans SC', 'sans-serif'];
+const kFontFallback = ['PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'NotoSansSC', 'Source Han Sans SC', 'sans-serif'];
 
 /// 字号：照着苹果的字号层级来（大标题 34、标题 28/22/20、正文 17、脚注 13）
 class Tx {

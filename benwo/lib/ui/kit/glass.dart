@@ -1,8 +1,9 @@
-// 卡片和按钮：石墨卡片（1px 钛灰描边、不发光）、按下回弹、银色主按钮、次要按钮、小胶囊。
+// 卡片和按钮：发黑金属的卡片、按下回弹、喷砂钛的主按钮、次要按钮、小胶囊。材质在 metal.dart。
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'metal.dart';
 import 'tokens.dart';
 
 ShapeBorder squircle(double r) => RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(r));
@@ -21,15 +22,22 @@ class Glass extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Bw.of(context);
     final tint = this.tint;
-    Widget body = Container(
+    final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius));
+    Widget body = SizedBox(
       width: width,
-      padding: padding,
-      clipBehavior: Clip.antiAlias,
-      decoration: ShapeDecoration(
-        color: tint == null ? t.card : Color.alphaBlend(tint.withValues(alpha: 0.05), t.card),
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius), side: BorderSide(color: t.border)),
+      child: Metal(
+        stuff: Stuff.dark,
+        shape: shape,
+        opacity: 0.86,
+        lively: false,
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: shape),
+          child: ColoredBox(
+            color: tint == null ? const Color(0x00000000) : tint.withValues(alpha: 0.06),
+            child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: DefaultTextStyle.merge(style: TextStyle(color: t.ink), child: child))),
+          ),
+        ),
       ),
-      child: Material(type: MaterialType.transparency, child: child),
     );
     if (onTap != null) body = Press(onTap: onTap, child: body);
     return body;
@@ -99,17 +107,17 @@ class PrimaryButton extends StatelessWidget {
   final IconData? icon;
   final bool expand;
   final double height;
-  const PrimaryButton(this.label, {super.key, this.onPressed, this.icon, this.expand = true, this.height = 52});
+  /// 到点自动开始的进度（0 到 1）
+  final double fill;
+  const PrimaryButton(this.label, {super.key, this.onPressed, this.icon, this.expand = true, this.height = 54, this.fill = 0});
 
   @override
   Widget build(BuildContext context) {
-    Widget b = Container(
+    Widget b = Metal(
+      fill: fill,
+      child: Container(
       constraints: BoxConstraints(minHeight: height),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      decoration: const ShapeDecoration(
-        shape: StadiumBorder(),
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: kSilver),
-      ),
       child: Row(
         mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -124,7 +132,7 @@ class PrimaryButton extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
     if (onPressed == null) b = Opacity(opacity: 0.35, child: b);
     return Press(onTap: onPressed, child: b);
   }
@@ -142,12 +150,11 @@ class GlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Bw.of(context);
     final fg = color ?? kAccent;
     Widget b = Container(
       constraints: BoxConstraints(minHeight: height),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-      decoration: ShapeDecoration(color: t.chip, shape: StadiumBorder(side: BorderSide(color: t.border))),
+      decoration: const ShapeDecoration(color: Color(0x14FFFFFF), shape: StadiumBorder(side: BorderSide(color: Color(0x2EFFFFFF)))),
       child: Row(
         mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -184,7 +191,7 @@ class Pill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: ShapeDecoration(
         shape: const StadiumBorder(),
-        color: filled ? c.withValues(alpha: 0.16) : t.chip,
+        color: filled ? c.withValues(alpha: 0.18) : const Color(0x1AFFFFFF),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 4)],

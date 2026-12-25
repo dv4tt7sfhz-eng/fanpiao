@@ -32,6 +32,7 @@ final _env = Platform.environment;
 final _out = _env['SHOTS_DIR'] ?? '/tmp/benwo_shots';
 final _fonts = _env['SHOTS_FONTS'] ?? '/home/claude/shots/fonts';
 final _ios = _env['SHOTS_OS'] == 'ios';
+final _win = _env['SHOTS_OS'] == 'win';
 const _icons = '/home/claude/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
 
 Future<void> _loadFont(String family, List<String> files) async {
@@ -104,11 +105,12 @@ void main() {
   testWidgets('截图', (tester) async {
     final tall = _env['SHOTS_TALL'] == '1';
     final h = _ios ? 2622.0 : 2340.0;
-    tester.view.physicalSize = Size(_ios ? 1206 : 1080, tall ? h * 3 : h);
-    tester.view.devicePixelRatio = 3.0;
+    // SHOTS_OS=win 画电脑版（1280×800）
+    tester.view.physicalSize = _win ? const Size(1920, 1200) : Size(_ios ? 1206 : 1080, tall ? h * 3 : h);
+    tester.view.devicePixelRatio = _win ? 1.5 : 3.0;
     addTearDown(tester.view.reset);
     // 测试环境没有状态栏，这里假装有一条
-    tester.view.padding = _ios ? const FakeViewPadding(top: 186, bottom: 102) : const FakeViewPadding(top: 96, bottom: 72);
+    tester.view.padding = _win ? FakeViewPadding.zero : _ios ? const FakeViewPadding(top: 186, bottom: 102) : const FakeViewPadding(top: 96, bottom: 72);
     addTearDown(tester.view.resetPadding);
     final s = makeStore();
     final at = DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch;
@@ -135,6 +137,7 @@ void main() {
       if (_ios) '15_report': (() => ReportPage(store: s), roadsFixture(), const []),
       if (_ios) '16_now_shareoff': (() => HomeShell(store: day()), roadsFixture()..['share'] = {'on': false, 'last': '', 'minutes': 0, 'flips': 0, 'text': '', 'endedBy': '', 'ever': false}, const []),
     };
+    SceneClock.fixed = double.parse(_env['SHOTS_T'] ?? '14');
     final only = _env['SHOTS_ONLY']?.split(',');
     final key = GlobalKey();
     for (final e in pages.entries.where((e) => only == null || only.any((o) => e.key.startsWith(o)))) {
@@ -163,13 +166,13 @@ void main() {
       }
       // 图片是异步解码的：真等一会儿再画几帧
       for (var i = 0; i < 3; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700)));
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(tester.takeException(), isNull, reason: e.key);
       await tester.runAsync(() async {
         final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        final img = await b.toImage(pixelRatio: 3.0);
+        final img = await b.toImage(pixelRatio: _win ? 1.5 : 2.0);
         final png = await img.toByteData(format: ui.ImageByteFormat.png);
         File('$_out/${e.key}${tall ? '_tall' : ''}.png').writeAsBytesSync(png!.buffer.asUint8List());
       });

@@ -160,23 +160,30 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
-    if (!s.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (!s.loaded) return Scaffold(backgroundColor: Bw.of(context).canvas, body: const SceneView('now'));
     if (!s.roadsReady) return SetupPage(store: s);
+    final wide = isWide(context);
+    final bar = FloatingTabBar(
+      index: tab,
+      vertical: wide,
+      onTap: (i) {
+        setState(() => tab = i);
+        (i == 0 ? nowKey.currentState?.refresh() : mineKey.currentState?.refresh());
+      },
+      items: const [
+        TabItem('现在', CupertinoIcons.circle, CupertinoIcons.largecircle_fill_circle),
+        TabItem('我', CupertinoIcons.person, CupertinoIcons.person_fill),
+      ],
+    );
+    final pages = IndexedStack(index: tab, children: [
+      TickerMode(enabled: tab == 0, child: NowPage(key: nowKey, store: s)),
+      TickerMode(enabled: tab == 1, child: MinePage(key: mineKey, store: s)),
+    ]);
     return Scaffold(
       extendBody: true,
       backgroundColor: Bw.of(context).canvas,
-      body: IndexedStack(index: tab, children: [NowPage(key: nowKey, store: s), MinePage(key: mineKey, store: s)]),
-      bottomNavigationBar: FloatingTabBar(
-        index: tab,
-        onTap: (i) {
-          setState(() => tab = i);
-          (i == 0 ? nowKey.currentState?.refresh() : mineKey.currentState?.refresh());
-        },
-        items: const [
-          TabItem('现在', CupertinoIcons.circle, CupertinoIcons.largecircle_fill_circle),
-          TabItem('我', CupertinoIcons.person, CupertinoIcons.person_fill),
-        ],
-      ),
+      body: wide ? Stack(fit: StackFit.expand, children: [pages, Positioned(left: 26, top: 0, bottom: 0, child: Center(child: bar))]) : pages,
+      bottomNavigationBar: wide ? null : bar,
     );
   }
 }

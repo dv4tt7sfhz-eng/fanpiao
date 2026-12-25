@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 3.1.0+12
+version: 3.2.0+13
 
 environment:
   sdk: ^3.14.3
@@ -29,6 +29,8 @@ environment:
 # versions available, run `flutter pub outdated`.
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   material_ui: ^1.1.0
   cupertino_ui: ^1.1.8
@@ -64,10 +66,20 @@ flutter:
   # 脑科学 1000 条和锁机规则（安卓原生也从安装包里直接读这两个文件）
   shaders:
     - shaders/liquid_glass.frag
+    # 会动的画面（tool/scene/gen.py 生成）
+    - shaders/scene_air.frag
+    - shaders/scene_rain.frag
+    - shaders/scene_water.frag
+    - shaders/scene_sea.frag
+    - shaders/scene_lamp.frag
   assets:
     - assets/tips.json
     - assets/rulebook.json
-    # 三条路：换路页和「现在」页的大图、为什么、读一页
+    # 画面、说明图（远近/流动/灯光）、材质
+    - assets/scene/
+    - assets/scene/m/
+    - assets/tex/
+    # 三条路：安卓换路页的大图、为什么、读一页
     - assets/road/
     - assets/road_tips.json
     - assets/reads.json

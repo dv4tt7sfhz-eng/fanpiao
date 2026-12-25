@@ -110,13 +110,9 @@ class MinePageState extends State<MinePage> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Bw.of(context);
     final s = widget.store;
-    final pad = MediaQuery.paddingOf(context);
     final p = s.profile;
-    return ListView(padding: EdgeInsets.fromLTRB(R.page, pad.top + 14, R.page, pad.bottom + 24), children: [
-      Text('我', style: Tx.largeTitle.copyWith(color: t.ink)),
-      const SectionLabel('你的规律', top: 16),
+    return ScenePage(scene: 'mine', title: '我', line: rhythmFinding(rhythmOf(data['rhythm'])), root: true, children: [
       _chart(),
       const SectionLabel('工具箱'),
       GroupList(children: [
@@ -158,7 +154,7 @@ class MinePageState extends State<MinePage> {
     final max = totals.fold(1, (a, b) => a > b ? a : b);
     return Glass(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(rhythmFinding(r), style: Tx.callout.copyWith(color: t.ink)),
+        Text('一天里什么时候伸手', style: Tx.footnote.copyWith(color: t.ink2)),
         const SizedBox(height: 16),
         SizedBox(
           height: 90,
