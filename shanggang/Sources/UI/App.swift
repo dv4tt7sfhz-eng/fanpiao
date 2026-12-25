@@ -216,10 +216,10 @@ struct Root: View {
         case "gyms", "gymedit": var g = Gym(); g.name = "学校健身房"; g.plates = ["20": 2, "15": 1, "10": 2, "5": 2, "2.5": 1]; g.bells = [2.5, 5, 7.5, 10, 12.5, 15, 20]; store.save(g); nav.path = [.gyms]
         case "turnset": store.startTurn(["push", "pull", "legs"]); nav.path = [.turn]
         case "turn", "turnhome": store.startTurn(["legs", "push", "pull"]); nav.tab = a[i + 1] == "turn" ? .plan : .today
-        case "drop", "dropped", "sides", "over", "versus":
+        case "drop", "dropped", "sides", "over", "versus", "peek":
             store.change { $0.settings.count = false; $0.settings.warm = false }; store.start(t(a[i + 1] == "sides" ? "pull" : "legs")); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-754) }
             if a[i + 1] == "sides" { if !store.active!.session.items.contains(where: { $0.ex == "dbrow" }) { store.addToActive(["dbrow"]) }; store.go(store.active!.session.items.firstIndex { $0.ex == "dbrow" }!); store.setRight(8); store.logSet(); store.endRest(); store.setRight(9) }
-            else { store.logSet(); if a[i + 1] != "versus" { store.endRest(); store.edit { $0.session.items[0].doing = 7 }; store.logSet() } else { store.endRest(); store.edit { $0.session.items[0].kg = 57.5; $0.session.items[0].doing = 9 }; store.logSet(); store.endRest(); store.edit { $0.session.items[0].doing = 6 }; store.logSet(); store.endRest() } }
+            else { store.logSet(); if a[i + 1] != "versus", a[i + 1] != "peek" { store.endRest(); store.edit { $0.session.items[0].doing = 7 }; store.logSet() } else { store.endRest(); store.edit { $0.session.items[0].kg = 57.5; $0.session.items[0].doing = 9 }; store.logSet(); store.endRest(); store.edit { $0.session.items[0].doing = 6 }; store.logSet(); store.endRest() } }
             if a[i + 1] == "drop" { store.startDrop() }; if a[i + 1] == "dropped" { store.startDrop(); store.logDrop() }; if a[i + 1] == "over" { store.endRest(); store.edit { $0.over = store.clock().addingTimeInterval(-73) } }
             nav.training = true
         case "drift":

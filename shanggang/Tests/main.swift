@@ -463,6 +463,31 @@ do {
     s.set("legs", on: now); check(s.todayPlan?.id == "legs", "单独改过听单独的"); let again = Store(file: dir.appendingPathComponent("turn.json")); check(again.data.turn == s.data.turn && again.data.turnAt == s.data.turnAt, "存得住"); s.stopTurn(); check(!s.turning, "停掉")
     s.begin(days: 4, minutes: 45, place: .gym, level: 1); let ids = s.data.templates.filter { Flow.isLesson($0.id) }.map(\.id); s.startTurn(ids); check(s.data.flow == nil && s.turning && s.data.turn!.count == 4 && s.turnNext() != nil && !s.data.turn!.contains { Flow.isLesson($0) }, "课表的课也能轮着练"); s.begin(days: 3, minutes: 45, place: .gym, level: 1); check(!s.turning, "排了课表就不轮了")
 }
+// 1.11 哑铃先加次数再加重；删错了放回去
+do {
+    let d = Catalog.map["dbpress"]!, lat = Catalog.map["lateral"]!
+    check(d.gear == .dumbbell && d.step > 0, "哑铃推举是哑铃")
+    let top = Engine.cap(d, 10, reps: 8); check(top != nil && top! > 8 && top! <= 12, "10 公斤先加次数 \(top ?? 0)")
+    check(Engine.cap(d, 80, reps: 8) == nil, "很重的时候加一格不算多"); check(Engine.cap(sq, 20, reps: 8) == nil, "杠铃不用"); check(Engine.cap(d, 10, [5, 10], reps: 8) == nil, "没有更重的")
+    var l = log("dbpress", 10, [8, 8, 8, 8]); var p = Engine.progress(l, d, fails: 0, bar: 20)!; check(p.kg == 10 && p.note.contains("多做 1 次"), "先多做一次 \(p.note)"); check(Engine.more(l, d, kg: 10, reps: 8) == 9, "下次 9 次"); check(Engine.more(l, d, kg: 12, reps: 8) == nil, "换了重量就从头")
+    l = log("dbpress", 10, [9, 9, 10, 9]); check(Engine.more(l, d, kg: 10, reps: 8) == 10, "下次 10 次")
+    l = log("dbpress", 10, [9, 8, 7, 7]); check(Engine.progress(l, d, fails: 0, bar: 20)!.fails == 1 && Engine.more(l, d, kg: 10, reps: 8) == nil, "没做满不加")
+    l = log("dbpress", 10, Array(repeating: top!, count: 4)); p = Engine.progress(l, d, fails: 0, bar: 20)!; check(p.kg == 10 + d.step, "到顶加重 \(p)"); check(Engine.more(l, d, kg: 10, reps: 8) == nil, "到顶不再多做")
+    l = log("dbpress", 10, [8, 8, 8, 8]); l.done[3].spare = 3; check(Engine.progress(l, d, fails: 0, bar: 20)!.kg == 10 + d.step, "还能多做三次就直接加重")
+    check(Engine.more(log("dbpress", 10, [14, 14, 14, 14]), d, kg: 10, [5, 10], reps: 8) == 15, "没有更重的，一直加次数")
+    // 从头练到加重：每次都做到打算的次数，迟早会加，次数回到 8
+    let x = Store(file: dir.appendingPathComponent("rep.json")); var now = wed; x.clock = { now }; x.change { $0.settings.warm = false; $0.next["lateral"] = 5 }
+    let id = x.data.templates.first { $0.items.contains { $0.ex == "lateral" } }!.id; var seen: [String] = []
+    for _ in 0..<8 {
+        x.start(x.template(id)!); let i = x.active!.session.items.firstIndex { $0.ex == "lateral" }!; x.go(i); seen.append("\(Engine.num(x.active!.session.items[i].kg))×\(x.active!.session.items[i].doing)")
+        while !x.active!.session.items[i].full { x.logSet(work: true); x.endRest() }; x.finish(); now += 3 * 86400
+    }
+    check(Set(seen.map { $0.split(separator: "×")[0] }).count >= 2 && seen[0] == "5×12" && seen[1] == "5×13", "侧平举 \(seen)"); check(lat.step > 0 && x.data.sessions.count == 8, "练了 8 次"); print("侧平举先加次数再加重", seen)
+    // 删一组、删一个动作，放回去和原来一样
+    x.start(x.template(id)!); x.logSet(work: true); x.endRest(); let a = x.active!.session.items; x.removeSet(0); check(x.active!.session.items != a, "删了"); x.putBack(a[0], at: 0); check(x.active!.session.items == a && x.active!.index == 0, "放回去")
+    x.go(2); x.removeFromActive(2); check(x.active!.session.items.count == a.count - 1, "去掉一个"); x.putBack(a[2], at: 2); check(x.active!.session.items == a && x.active!.index == 2, "动作放回去")
+    x.go(a.count - 1); x.removeFromActive(a.count - 1); x.putBack(a[a.count - 1], at: a.count - 1); check(x.active!.session.items == a, "最后一个放回去"); x.change { $0.settings.alive = false }; check(Store(file: dir.appendingPathComponent("rep.json")).data.settings.alive == false, "不动也存得住")
+}
 // 1.11 体重
 do {
     let s = Store(file: nil); let now = wed; s.clock = { now }; s.change { $0.body = BodyInfo(male: true, cm: 175, kg: 70, age: 20, move: 1, aim: 0) }

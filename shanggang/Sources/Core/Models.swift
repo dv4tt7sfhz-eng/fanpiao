@@ -186,6 +186,7 @@ struct Settings: Codable, Hashable {
     var forget = 45                // 多少分钟没动静就问，0 是不问
     var hand = true                // 手表自动数次数
     var know = true                // 手表自己认动作
+    var alive = true               // 练的时候上面那个人会动
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), z = Settings()
@@ -208,6 +209,7 @@ struct Settings: Codable, Hashable {
         forget = try c.decodeIfPresent(Int.self, forKey: .forget) ?? z.forget
         hand = try c.decodeIfPresent(Bool.self, forKey: .hand) ?? z.hand
         know = try c.decodeIfPresent(Bool.self, forKey: .know) ?? z.know
+        alive = try c.decodeIfPresent(Bool.self, forKey: .alive) ?? z.alive
     }
 }
 

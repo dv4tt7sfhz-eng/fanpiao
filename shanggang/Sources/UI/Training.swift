@@ -18,6 +18,8 @@ struct TrainingPage: View {
     @State private var heart = Heart.shared
     @State private var wrist = Wrist.shared
     @State private var flash = ""
+    @State private var back: Gone?             // 刚删掉的，还能放回去
+    struct Gone: Equatable { var id = UUID(); var text: String; var log: ExLog; var at: Int; var after: [ExLog] }
     @State private var said = ""               // 刚报过的下一组，改歇多久的时候不重复念
     @State private var calm = false            // 刚歇完那一下：先不让点，免得多记一组
 
@@ -61,6 +63,14 @@ struct TrainingPage: View {
             }
         }
         .overlay(alignment: .top) { if !flash.isEmpty { Text(flash).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 20).frame(height: 44).background(Color.chalk, in: Capsule()).padding(.top, 52).transition(.move(edge: .top).combined(with: .opacity)) } }
+        .overlay(alignment: .top) {
+            if let g = back, store.active?.session.items == g.after {
+                HStack(spacing: 4) {
+                    Text(g.text).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Button { Feel.tap(store.data.settings); withAnimation(.snappy) { back = nil; pick = nil; store.putBack(g.log, at: g.at) } } label: { Text("撤回").font(.system(size: 16, weight: .black)).padding(.horizontal, 14).frame(height: 44).contentShape(Rectangle()) }
+                }.foregroundStyle(Color.ink).padding(.leading, 20).padding(.trailing, 6).frame(height: 46).background(Color.chalk, in: Capsule()).padding(.horizontal, 24).padding(.top, 52).transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
         // 歇够了：前台响一下震一下，后台由通知来提醒
         .task(id: store.active?.restUntil) {
             guard let a = store.active, let u = a.restUntil, a.pausedAt == nil else { RestNotice.cancel(); return }
@@ -89,6 +99,14 @@ struct TrainingPage: View {
             if l.full { if let n = store.nextIndex { withAnimation(.snappy) { store.go(n) }; tell("下一个，" + (store.ex(a.session.items[n].ex)?.name ?? "")) }; return }
             tell(l.warmNow != nil ? "热身第 \(l.warmDone + 1) 组好了" : "第 \(l.done.count + 1) 组记好了"); log()
         }
+    }
+    // 删：先记住原来的样子，几秒里能撤回
+    private func wipe(_ text: String, _ f: () -> Void) {
+        guard let a = store.active, a.session.items.indices.contains(a.index) else { return }
+        let l = a.session.items[a.index], i = a.index; withAnimation(.snappy) { pick = nil; f() }
+        guard let now = store.active?.session.items, now != a.session.items else { return }
+        let g = Gone(text: text, log: l, at: i, after: now); withAnimation(.snappy) { back = g }
+        Task { try? await Task.sleep(for: .seconds(6)); if back?.id == g.id { withAnimation(.snappy) { back = nil } } }
     }
     private func tell(_ s: String) {
         if store.data.settings.voice { Voice.say(s) }
@@ -165,7 +183,7 @@ struct TrainingPage: View {
                     if a.index < a.session.items.count - 1 { Button(l.link == true ? "和下一个拆开" : "和下一个连着做", systemImage: l.link == true ? "link.badge.minus" : "link") { withAnimation(.snappy) { store.toggleLink(a.index) } } }
                     Button(l.memo == nil ? "写备注" : "改备注", systemImage: "square.and.pencil") { sheet = .memo }
                     if a.session.setCount > 0 || a.session.items.contains(where: { $0.warmDone > 0 }) { Button("撤回上一组", systemImage: "arrow.uturn.backward") { withAnimation(.snappy) { _ = store.undoSet() } } }
-                    if a.session.items.count > 1 { Button("这个不做了", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { store.removeFromActive(a.index) } } }
+                    if a.session.items.count > 1 { Button("这个不做了", systemImage: "trash", role: .destructive) { wipe("去掉了\(store.ex(a.session.items[a.index].ex)?.name ?? "")") { store.removeFromActive(a.index) } } }
                 }
                 if !store.data.gyms.isEmpty { Menu("在哪里练：\(store.here?.name ?? "什么都有")") { Button("什么都有") { store.go(gym: nil) }; ForEach(store.data.gyms) { g in Button(g.name) { store.go(gym: g.id) } } } }
                 Section("设备和提示") {
@@ -245,6 +263,7 @@ struct TrainingPage: View {
                 else if i == sel { editor(i, p, d, e).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity) }
                 else {
                     if i > 0, i - 1 != sel { Hair() }
+                    SwipeRow(hint: i == (sel == 0 ? 1 : 0), copy: { withAnimation(.snappy) { pick = nil; store.againSet(i) } }, cut: n > 1 ? { wipe("删掉了第 \(i + 1) 组") { store.removeSet(i) } } : nil) {
                     Button { Feel.tick(store.data.settings); withAnimation(.snappy) { pick = i == l.done.count && l.warmNow == nil ? nil : i } } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Text("\(i + 1)").font(.num(20)).foregroundStyle(Color.mute).frame(width: 29, alignment: .leading)
@@ -258,8 +277,9 @@ struct TrainingPage: View {
                             }
                             ZStack { Circle().fill(d ? Color.chalk : .clear).overlay { Circle().strokeBorder(Color.chalk.opacity(d ? 1 : 0.34), lineWidth: 1.6) }; if d { Image(systemName: "checkmark").font(.system(size: 12, weight: .black)).foregroundStyle(Color.ink) } }.frame(width: 26, height: 26).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 6 }.padding(.leading, 14)
                         }.foregroundStyle(d ? Color.chalk : Color.soft.opacity(0.75)).frame(height: 46).contentShape(Rectangle())
-                    }.buttonStyle(Press()).contextMenu { Button("改这一组", systemImage: "pencil") { withAnimation(.snappy) { pick = i } }; Button("照着再来一组", systemImage: "plus.square.on.square") { withAnimation(.snappy) { store.againSet(i) } }; if n > 1 { Button("删掉这一组", systemImage: "trash", role: .destructive) { withAnimation(.snappy) { store.removeSet(i) } } } }
+                    }.buttonStyle(Press()).contextMenu { Button("改这一组", systemImage: "pencil") { withAnimation(.snappy) { pick = i } }; Button("照着再来一组", systemImage: "plus.square.on.square") { withAnimation(.snappy) { store.againSet(i) } }; if n > 1 { Button("删掉这一组", systemImage: "trash", role: .destructive) { wipe("删掉了第 \(i + 1) 组") { store.removeSet(i) } } } }
                     .accessibilityElement(children: .ignore).accessibilityLabel("第 \(i + 1) 组，\(p.kg == 0 ? "" : "\(Engine.num(p.kg)) 公斤，")\(p.reps) \(e.seconds ? "秒" : "次")\(d ? "，做完了" + (was.map { w in let v = Engine.versus(l.done[i], w); return v > 0 ? "，比上次多" : v < 0 ? "，比上次少" : "，和上次一样" } ?? "") : "")").accessibilityHint("点一下改这组").accessibilityAddTraits(.isButton)
+                    }
                     if d, let ds = l.done[i].drops { Text("接着减到 " + ds.map { "\(Engine.num($0.kg)) 公斤 \($0.reps) 次" }.joined(separator: "，")).font(.system(size: 14)).foregroundStyle(Color.soft).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 29).padding(.bottom, 9) }
                 }
             }
@@ -311,7 +331,7 @@ struct TrainingPage: View {
             if pick != nil {
                 HStack(spacing: 10) {
                     small("照着再来一组", "plus.square.on.square") { withAnimation(.snappy) { pick = nil; store.againSet(i) } }
-                    if max(now.sets, now.done.count) > 1 { small("删掉这一组", "trash") { withAnimation(.snappy) { pick = nil; store.removeSet(i) } } }
+                    if max(now.sets, now.done.count) > 1 { small("删掉这一组", "trash") { wipe("删掉了第 \(i + 1) 组") { store.removeSet(i) } } }
                 }.padding(.top, 2)
             }
         }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 13).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20))
@@ -500,6 +520,7 @@ struct Pose: View {
 // 训练中的大图：3D 人一直在做这个动作；自己加的动作还是照片
 struct MoveHero: View {
     var e: Exercise, w: CGFloat, h: CGFloat, top: CGFloat
+    @Environment(Store.self) private var store
     @State private var stage: FigStage
     init(e: Exercise, w: CGFloat, h: CGFloat, top: CGFloat) { self.e = e; self.w = w; self.h = h; self.top = top; _stage = State(initialValue: FigStage(e.id, .page)) }
     var body: some View {
@@ -507,7 +528,7 @@ struct MoveHero: View {
             ZStack {
                 FigView(stage: stage, fps: 30, high: min(0.62, (top + 20 + (h - top - 100) * 0.5) / h))
                 LinearGradient(stops: [stop(0.7, 0), stop(0.45, 0.2), stop(0, 0.36), stop(0, 0.6), stop(0.8, 0.86), stop(1, 1)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
-            }.frame(width: w, height: h).clipped()
+            }.frame(width: w, height: h).clipped().onAppear { if !store.data.settings.alive { stage.playing = false } }.onChange(of: store.data.settings.alive) { _, on in stage.playing = on; stage.wake() }
         } else { Pose(e: e, w: w, h: h, top: top) }
     }
 }

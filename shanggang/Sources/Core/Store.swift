@@ -114,6 +114,7 @@ enum Planned: Hashable {
         var l = ExLog(ex: id, sets: sets, reps: reps, rest: rest, kg: kg(id), doing: reps, link: link)
         // 撑时间的动作：上次都撑满了，这次多 5 秒（会变的课表自己会加，不用管）
         if data.flow == nil, ex(id)?.seconds == true, let o = last(id), o.full, let low = o.done.map(\.reps).min(), low >= reps, low < 180 { l.doing = low / 5 * 5 + 5 }
+        if data.flow == nil, let e = ex(id), let n = Engine.more(last(id), e, kg: l.kg, data.weights(e), reps: reps) { l.doing = n }       // 哑铃：先加次数，再加重
         if let e = ex(id), let w = Engine.wave(last(id), e, sets: sets, reps: reps) { l.kg = w[0].kg; l.doing = w[0].reps; l.later = Dictionary(uniqueKeysWithValues: w.enumerated().dropFirst().map { ($0.offset, $0.element) }) }
         return l
     }
@@ -144,6 +145,8 @@ enum Planned: Hashable {
             if a.index > i || a.index >= a.session.items.count { a.index = max(0, a.index - 1) }
         }
     }
+    // 删错了，放回去
+    func putBack(_ l: ExLog, at i: Int) { edit { a in if let k = a.session.items.firstIndex(where: { $0.id == l.id }) { a.session.items[k] = l; a.index = k } else { let k = min(i, a.session.items.count); a.session.items.insert(l, at: k); a.index = k } } }
     // MARK: 超级组：连着的几个动作，一轮做完再歇
     static func group(_ xs: [ExLog], _ i: Int) -> ClosedRange<Int> {
         guard xs.indices.contains(i) else { return i...i }
@@ -254,7 +257,7 @@ enum Planned: Hashable {
             }
             if let t = s.template { d.over[t] = nil }
             for l in s.items where !lesson {
-                guard let e = self.ex(l.ex), let p = Engine.progress(l, e, fails: d.fails[l.ex] ?? 0, bar: d.settings.bar) else { continue }
+                guard let e = self.ex(l.ex), let p = Engine.progress(l, e, fails: d.fails[l.ex] ?? 0, bar: d.settings.bar, d.weights(e)) else { continue }
                 let z = Engine.land(p.kg, from: l.top, d.weights(e)); d.next[l.ex] = z.kg; d.fails[l.ex] = p.fails; d.note[l.ex] = z.note ?? p.note
             }
             if let t = d.turn, !t.isEmpty, t[self.turnNow] == s.template { d.turnAt = (self.turnNow + 1) % t.count }

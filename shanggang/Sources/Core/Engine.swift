@@ -42,7 +42,20 @@ enum Engine {
 
     // 下次用多重：都做满就加，没做满不变，连着 3 次没做满就退一点
     struct Step: Equatable { var kg: Double; var fails: Int; var note: String }
-    static func progress(_ log: ExLog, _ e: Exercise, fails: Int, bar: Double) -> Step? {
+    // 哑铃加一格相当于重很多：先一次多做一下，做到几次才加重。加一格不算多的，或者没有更重的了，返回 nil
+    // ws：你那里有的重量
+    static func cap(_ e: Exercise, _ w: Double, _ ws: [Double]? = nil, reps: Int) -> Int? {
+        guard e.gear == .dumbbell, !e.seconds, w > 0, reps > 0, let up = ws == nil ? w + e.step : nextUp(w, ws), (up - w) / w > 0.06 else { return nil }
+        var n = reps; while n < reps + 4, w * (1 + Double(n) / 30) < up * (1 + Double(reps) / 30) { n += 1 }
+        return n > reps ? n : nil
+    }
+    // 上次每组都做满了、这次还是一样重：每组打算多做一下
+    static func more(_ l: ExLog?, _ e: Exercise, kg: Double, _ ws: [Double]? = nil, reps: Int) -> Int? {
+        guard let l, l.full, e.gear == .dumbbell, !e.seconds, l.done.allSatisfy({ abs($0.kg - kg) < 0.01 }), let low = l.done.map(\.reps).min(), low >= reps else { return nil }
+        if let ws, nextUp(kg, ws) == nil { return min(30, low + 1) }          // 没有更重的了，就一直加次数
+        return cap(e, kg, ws, reps: reps).flatMap { low < $0 ? low + 1 : nil }
+    }
+    static func progress(_ log: ExLog, _ e: Exercise, fails: Int, bar: Double, _ ws: [Double]? = nil) -> Step? {
         guard !log.done.isEmpty else { return nil }
         if e.gear == .body {
             let best = log.topReps
@@ -60,6 +73,9 @@ enum Engine {
         let kgs = log.done.map(\.kg)
         if (kgs.max() ?? 0) - (kgs.min() ?? 0) > 0.1 { return Step(kg: w, fails: 0, note: "上次从 \(num(kgs[0])) 做到最重 \(num(w)) 公斤") }
         let ok = work.count >= log.sets && work.allSatisfy { $0.reps >= log.reps }
+        if ok, (log.done.last?.spare ?? 0) < 3, let top = cap(e, w, ws, reps: log.reps), let low = work.map(\.reps).min(), low < top {
+            return Step(kg: w, fails: 0, note: "上次每组都有 \(low) 次，这次多做 1 次，做到 \(top) 次再加重")
+        }
         if ok { return Step(kg: w + e.step, fails: 0, note: "上次 \(num(w)) 公斤都做满了，这次加 \(num(e.step)) 公斤") }
         let f = fails + 1
         if f >= 3 {

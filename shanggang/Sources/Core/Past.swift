@@ -37,7 +37,7 @@ extension Store {
                 guard let l = d.sessions.last(where: { $0.items.contains { $0.ex == id && !$0.done.isEmpty } })?.items.last(where: { $0.ex == id && !$0.done.isEmpty }) else { d.next[id] = nil; d.note[id] = nil; d.fails[id] = nil; continue }
                 let mine = s.items.contains { $0.id == l.id }, was = old?.items.contains { $0.ex == id } ?? false
                 guard mine || was else { continue }
-                let f = d.fails[id] ?? 0; guard let p = Engine.progress(l, e, fails: old == nil ? f : max(0, f - 1), bar: d.settings.bar) else { continue }
+                let f = d.fails[id] ?? 0; guard let p = Engine.progress(l, e, fails: old == nil ? f : max(0, f - 1), bar: d.settings.bar, d.weights(e)) else { continue }
                 let z = Engine.land(p.kg, from: l.top, d.weights(e)); d.next[id] = z.kg; d.fails[id] = p.fails; d.note[id] = z.note ?? p.note
             }
         }

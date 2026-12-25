@@ -203,6 +203,7 @@ final class Walk: XCTestCase {
         page("turnset"); see("按顺序点一遍"); tap("改好了"); see("轮着练"); tap("跳过这套"); sleep(1); snap("q2-轮着练")
         page("past"); tap("改这次训练"); see("存下来"); has("深蹲第 1 组").tap(); tap("第 1 组几次增加"); tap("好了"); tap("深蹲加一组"); XCTAssertTrue(has("深蹲第 5 组").waitForExistence(timeout: 6) || has("深蹲第 4 组").exists); snap("q3-改以前的"); tap("存下来"); see("深蹲")
         page("records"); tap("记一笔"); tap("补记力量训练"); see("练的哪一套"); has("都不是").tap(); see("加一个动作"); snap("q4-补记")
+        page("versus"); let r = has("第 2 组，"); XCTAssertTrue(r.waitForExistence(timeout: 10)); r.swipeLeft(); see("删掉了第 2 组"); snap("q4b-左滑删掉"); tap("撤回"); see("第 3 组，57.5 公斤，6 次"); r.swipeRight(); see("第 5 组"); snap("q4c-右滑再来一组")
         page("drop"); see("减重量，接着做"); snap("q5-减重量"); page("sides"); see("左边"); snap("q6-左右")
         page("drift"); XCTAssertTrue(app.buttons["存进计划"].waitForExistence(timeout: 10)); snap("q7-存进计划"); app.buttons["存进计划"].tap(); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '存好了'")).firstMatch.waitForExistence(timeout: 6))
         page("goalset"); tap("就这个"); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '目标 '")).firstMatch.waitForExistence(timeout: 8)); snap("q8-目标"); page("memos"); see("座椅调到第 4 格，握宽一点"); snap("q9-备注")
