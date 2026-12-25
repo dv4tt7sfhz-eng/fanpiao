@@ -176,7 +176,7 @@ android/app/src/main/kotlin/com/benwo/benwo/
   BenwoWidget.kt、SelfTest.kt、UsageReader.kt、GuardStore.kt、MainActivity.kt ……
 assets/tips.json              脑科学 1000 条
 assets/road_tips.json         其中 243 条标到三条路（检查：tool/check_road_tips.py）
-assets/reads.json             自带的 48 篇短文
+assets/reads.json             自带的 100 篇短文
 assets/3d/                    2.6 的旧 3D 图，3.0 没有打包进去
 ```
 
