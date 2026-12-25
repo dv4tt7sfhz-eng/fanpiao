@@ -39,6 +39,7 @@ class Win {
   late RoadStore roads;
   late SharedPreferences prefs;
   bool ready = false;
+  bool demo = false; // 打包机器上截图用：多记几行，方便查
   Map conf = {};
   VoidCallback? onChange;
   void Function(String route)? onRoute;
@@ -78,6 +79,7 @@ class Win {
   }
 
   Future<void> start({bool demo = false}) async {
+    this.demo = demo;
     prefs = await SharedPreferences.getInstance();
     try {
       _log = File('${(await getApplicationSupportDirectory()).path}\\log.txt');
@@ -221,6 +223,7 @@ class Win {
       _urls[key] = url.isEmpty ? '-' : url;
       x = _look(s, url);
     }
+    if (demo && s.title != _title) log('看到 ${exeName(s.exe)} | ${s.title} | $url → ${x.app}/${x.cat} 刷=${scrolls(x, now)}');
     if (x.app.isEmpty) return; // 桌面、任务栏
     if (x.app.startsWith('exe:')) names.putIfAbsent(exeName(s.exe), () => x.label);
 

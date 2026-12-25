@@ -43,7 +43,7 @@ List<Map> habitsOf(Map data, String road) {
 /// 打开一个选 App 的页面，只要一个：取最后选的那个。没选返回 null
 Future<AppInfo?> pickStudyApp(BuildContext context, String current) async {
   final picked = await Navigator.of(context).push<List<String>>(MaterialPageRoute(
-      builder: (_) => AppsPickerPage(title: '打开哪个 App', selected: [if (current.isNotEmpty) current], hint: '选一个。选了几个时，用最后选的那个。')));
+      builder: (_) => AppsPickerPage(title: Guard.win ? '打开哪个软件' : '打开哪个 App', selected: [if (current.isNotEmpty) current], hint: '选一个。选了几个时，用最后选的那个。')));
   if (picked == null || picked.isEmpty) return null;
   final pkg = picked.last;
   final apps = await Guard.listApps();

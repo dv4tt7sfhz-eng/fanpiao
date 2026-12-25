@@ -33,6 +33,9 @@ void main() {
       expect(at(chrome, '猫咪合集笑死我了_哔哩哔哩_bilibili - Google Chrome'), 'bili/video');
       expect(at(edge, '抖音-记录美好生活 - 个人 - Microsoft\u200b Edge'), 'douyin/shortvideo');
       expect(at(edge, '今天的晚霞 - 抖音 和另外 5 个页面 - 个人 - Microsoft\u200b Edge'), 'douyin/shortvideo');
+      expect(at(edge, '猫咪合集笑死我了_哔哩哔哩_bilibili and 1 more page - Profile 1 - Microsoft\u200b Edge'), 'bili/video');
+      expect(at(edge, '猫咪合集笑死我了_哔哩哔哩_bilibili - 陈同学 - Microsoft\u200b Edge'), 'bili/video');
+      expect(at(chrome, 'Lo-fi beats - YouTube - Google Chrome - 陈同学'), 'youtube/video');
       expect(at(chrome, 'Lo-fi beats - YouTube - Google Chrome'), 'youtube/video');
       expect(at(chrome, '微博 – 随时随地发现新鲜事 - Google Chrome'), 'weibo/feed');
       expect(at(chrome, '宿舍好物 - 小红书 - Google Chrome'), 'xhs/feed');

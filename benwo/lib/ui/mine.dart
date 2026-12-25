@@ -1,6 +1,7 @@
 // 「我」页：你的规律、工具箱、设置。
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/dates.dart';
 import '../core/store.dart';
@@ -140,6 +141,20 @@ class MinePageState extends State<MinePage> {
         if (!Guard.win) _row(CupertinoIcons.device_phone_portrait, '本地大脑', () => _push(BrainPage(store: s)), sub: s.brain.enabled ? '已打开' : '没打开'),
         _row(CupertinoIcons.cloud, '云端 AI', () => _push(AiSettingsPage(store: s)), sub: s.llm.ready ? s.llm.model : '没有设置'),
         _row(CupertinoIcons.bell, '提醒', _reviewTime, sub: s.reviewAt.isEmpty ? '不提醒复盘' : '每天 ${s.reviewAt} 提醒复盘'),
+        GroupRow(
+          leading: const Icon(CupertinoIcons.play_rectangle, color: kAccent, size: 22),
+          title: '画面会动',
+          subtitle: '关掉更省电',
+          trailing: ValueListenableBuilder(
+            valueListenable: SceneView.stillness,
+            builder: (_, still, _) => Switch(
+                value: !still,
+                onChanged: (v) async {
+                  SceneView.stillness.value = !v;
+                  (await SharedPreferences.getInstance()).setBool('sceneStill', !v);
+                }),
+          ),
+        ),
         _row(CupertinoIcons.archivebox, '备份和恢复', () => _push(BackupPage(store: s))),
         _row(CupertinoIcons.lock, '隐私', () => _push(const PrivacyPage())),
         GroupRow(leading: const Icon(CupertinoIcons.trash, color: kDanger, size: 22), title: '删除全部记录', onTap: _clear),

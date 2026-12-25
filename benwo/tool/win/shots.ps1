@@ -53,7 +53,9 @@ for ($i = 0; $i -lt 14; $i++) { Start-Sleep -Milliseconds 700; Shot ("04-gate-{0
 Start-Sleep 5; Shot '05-after-auto'
 Start-Sleep 9; Shot '06-later'
 Key '{ESC}'; Start-Sleep 3; Shot '07-esc'
-Get-Content "$env:APPDATA\com.benwo\本我\log.txt" -ErrorAction SilentlyContinue | Select-Object -Last 60 | Tee-Object shots-win/log.txt
+Get-ChildItem "$env:APPDATA\com.benwo" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length)" } | Tee-Object shots-win/files.txt
+$l = Get-ChildItem "$env:APPDATA\com.benwo" -Recurse -Filter log.txt | Select-Object -First 1
+if ($l) { Get-Content $l.FullName -Encoding utf8 | Select-Object -Last 80 | Tee-Object shots-win/log.txt }
 Get-Process benwo -ErrorAction SilentlyContinue | ForEach-Object { "CPU 秒 $([int]$_.CPU)，内存 $([int]($_.WorkingSet64 / 1MB)) MB" }
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 3 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message | Tee-Object shots-win/crash.txt
 exit 0

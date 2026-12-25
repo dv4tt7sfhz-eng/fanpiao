@@ -4,6 +4,8 @@ import 'package:flutter/services.dart' show SystemChrome, SystemUiOverlayStyle;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'core/models.dart';
 import 'core/store.dart';
 import 'guard/guard.dart';
@@ -15,6 +17,7 @@ void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   final store = AppStore();
+  SharedPreferences.getInstance().then((p) => p.getBool('sceneStill') == true ? SceneView.stillness.value = true : null);
   runApp(BenwoApp(store: store));
   if (Guard.win) {
     // --demo：打包机器上截图用，当作设置已经走完

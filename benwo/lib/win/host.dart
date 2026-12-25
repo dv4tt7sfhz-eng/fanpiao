@@ -34,7 +34,8 @@ class WinHost {
   }
 
   static Future<Snap> snap() async => Snap.of(await _call<Map>('snap') ?? const {});
-  static Future<String> url(int hwnd) async => await _call<String>('url', {'hwnd': hwnd}) ?? '';
+  /// 读网址要问浏览器，偶尔会很慢：最多等 2 秒
+  static Future<String> url(int hwnd) async => await _call<String>('url', {'hwnd': hwnd}).timeout(const Duration(seconds: 2), onTimeout: () => null) ?? '';
   static Future<void> cover(int hwnd, {bool minimize = false}) => _call('cover', {'hwnd': hwnd, 'minimize': minimize});
   static Future<void> reveal() => _call('reveal');
   static Future<void> uncover({int minimize = 0, int back = 0}) => _call('uncover', {'minimize': minimize, 'back': back});

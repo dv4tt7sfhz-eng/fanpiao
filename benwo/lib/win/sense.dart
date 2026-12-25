@@ -133,12 +133,15 @@ int _hits(String low, List<String> l) => l.where(low.contains).length;
 
 String exeName(String path) => path.split(RegExp(r'[\\/]')).last.toLowerCase();
 
-/// 去掉浏览器自己加的尾巴：「… - Google Chrome」「… 和另外 3 个页面 - 个人 - Microsoft Edge」
-String pageTitle(String title) {
-  var t = title.replaceAll('\u200b', '');
-  t = t.replaceFirst(RegExp(r'( ?和另外 ?\d+ ?个(页面|标签页).*| and \d+ more pages?.*)$'), '');
-  t = t.replaceFirst(RegExp(r' [-—–] ?((个人|用户配置 ?\d*|InPrivate|工作|Personal|Work) [-—–] )?(Google Chrome|Microsoft ?Edge|Mozilla Firefox|Firefox|Brave|Opera|Vivaldi|360.*浏览器.*|QQ浏览器.*|搜狗.*浏览器.*|夸克.*|Chromium)( ?\(.*\))?$'), '');
-  return t.trim();
+/// 去掉浏览器自己加的尾巴：「… - Google Chrome」「… 和另外 3 个页面 - 个人 - Microsoft Edge」。
+/// 用户配置的名字可以是任何字，所以给两种切法：去掉它、留着它
+List<String> pageTitles(String title) {
+  String more(String t) => t.replaceFirst(RegExp(r'( ?和另外 ?\d+ ?个(页面|标签页).*| and \d+ more (page|tab)s?.*)$'), '').trim();
+  final t = title.replaceAll(RegExp('[\u200b\u200e\u200f]'), '');
+  final m = RegExp(r' [-—–] ?(Google Chrome|Microsoft ?Edge|Mozilla Firefox|Firefox|Brave|Opera|Vivaldi|360[^-]*浏览器[^-]*|QQ浏览器[^-]*|搜狗[^-]*浏览器[^-]*|夸克[^-]*|Chromium)( ?\(.*\))?( [-—–] .{1,24})?$').firstMatch(t);
+  if (m == null) return [more(t)];
+  final a = t.substring(0, m.start), i = a.lastIndexOf(RegExp(r' [-—–] '));
+  return [more(a), if (i > 0 && a.length - i < 28) more(a.substring(0, i))];
 }
 
 String? hostOf(String url) {
@@ -179,9 +182,10 @@ Seen judge(String exe, String title, {String url = '', Map<String, String> extra
     if (best != null) return _fix(best, title);
     return Seen('web', '浏览器', _hits(low, _study) >= 1 && _hits(low, _fun) == 0 ? 'study' : 'other');
   }
-  final t = pageTitle(title);
-  for (final k in knownApps) {
-    if (k.title.any((x) => _tail(t, x))) return _fix(k, title);
+  for (final t in pageTitles(title)) {
+    for (final k in knownApps) {
+      if (k.title.any((x) => _tail(t, x))) return _fix(k, title);
+    }
   }
   return Seen('web', '浏览器', 'other', ask: true);
 }

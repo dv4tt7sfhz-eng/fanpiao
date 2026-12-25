@@ -121,7 +121,8 @@ class SceneView extends StatefulWidget {
   const SceneView(this.name, {super.key, this.fit = SceneFit.full, this.control, this.play = true, this.next, this.hour, this.ink, this.fade, this.focus});
 
   /// 关掉动画（省电、测试）：只画一帧
-  static bool still = Platform.environment.containsKey('FLUTTER_TEST');
+  static final stillness = ValueNotifier(Platform.environment.containsKey('FLUTTER_TEST'));
+  static bool get still => stillness.value;
 
   /// 白天黑夜：返回 (图一, 图二, 混多少, 星星亮多少)
   static (String, String, double, double) sky(DateTime d) {
@@ -158,6 +159,7 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   void initState() {
     super.initState();
     Tilt.listen();
+    SceneView.stillness.addListener(_quiet);
     widget.control?.addListener(_poke);
   }
 
@@ -180,6 +182,7 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    SceneView.stillness.removeListener(_quiet);
     widget.control?.removeListener(_poke);
     ticker.dispose();
     shader?.dispose();
@@ -188,6 +191,14 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
   }
 
   void _poke() => frame.value++;
+  void _quiet() {
+    if (!mounted) return;
+    if (still) shown = 1;
+    _run();
+    frame.value++;
+  }
+
+  bool get still => SceneView.still;
 
   bool get moving => widget.play && !SceneView.still && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
@@ -202,7 +213,8 @@ class _SceneViewState extends State<SceneView> with SingleTickerProviderStateMix
 
   void _tick(Duration d) {
     // 静水要跟手，60 帧；别的都是慢慢动的，30 帧就够，省电
-    final gap = def.fx == 'water' || def.fx == 'rain' ? 0 : 30;
+    final big = MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
+    final gap = def.fx == 'water' || (def.fx == 'rain' && big.width * big.height < 2.8e6) ? 0 : 30;
     if (last != Duration.zero && (d - last).inMilliseconds < gap) return;
     final dt = ((d - last).inMicroseconds / 1e6).clamp(0.0, 0.1);
     last = d;
