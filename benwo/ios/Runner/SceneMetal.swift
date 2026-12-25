@@ -237,6 +237,14 @@ enum Tex {
   static let paper = Asset.url("assets/tex/paper.webp").flatMap { UIImage(contentsOfFile: $0.path) }
 }
 
+/// 图铺满给它的那块地方，多出来的裁掉。直接 scaledToFill 会把外面撑大，盖住别的字
+struct Fill: View {
+  let image: UIImage?
+  var body: some View {
+    Color.clear.overlay { if let i = image { Image(uiImage: i).resizable().scaledToFill() } }.clipped().allowsHitTesting(false)
+  }
+}
+
 /// 喷砂钛：真的贴图，上亮下暗，一道跟着倾斜走的反光
 struct Titanium: View {
   var body: some View {
@@ -244,7 +252,7 @@ struct Titanium: View {
       let x = 0.5 + Tilt.me.now.x * 0.55 + sin(SceneClock.t * 0.23) * 0.42
       ZStack {
         LinearGradient(colors: [Color(red: 0.957, green: 0.965, blue: 0.973), Color(red: 0.75, green: 0.773, blue: 0.796)], startPoint: .top, endPoint: .bottom)
-        if let i = Tex.titanium { Image(uiImage: i).resizable().scaledToFill() }
+        Fill(image: Tex.titanium)
         LinearGradient(stops: [.init(color: .white.opacity(0.45), location: 0), .init(color: .white.opacity(0.12), location: 0.32), .init(color: .clear, location: 0.55), .init(color: Color(red: 0.04, green: 0.055, blue: 0.07).opacity(0.17), location: 1)], startPoint: .top, endPoint: .bottom)
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white.opacity(0.42), location: 0.5), .init(color: .clear, location: 1)], startPoint: .init(x: x - 0.22, y: 0), endPoint: .init(x: x + 0.22, y: 1))
       }
@@ -259,7 +267,7 @@ struct DarkMetal: View {
     let s = RoundedRectangle(cornerRadius: radius, style: .continuous)
     ZStack {
       Color(red: 0.075, green: 0.082, blue: 0.094).opacity(0.86)
-      if let i = Tex.dark { Image(uiImage: i).resizable().scaledToFill().opacity(0.5) }
+      Fill(image: Tex.dark).opacity(0.5)
     }.clipShape(s).overlay(s.strokeBorder(LinearGradient(colors: [.white.opacity(0.25), .white.opacity(0.07)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
   }
 }

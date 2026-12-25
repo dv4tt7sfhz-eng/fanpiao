@@ -535,7 +535,7 @@ struct RoadView: View {
       sub(p.0, 15)
       Text(p.1).font(.system(size: 18)).foregroundStyle(Color(red: 0.145, green: 0.133, blue: 0.114)).lineSpacing(9)
         .frame(maxWidth: .infinity, alignment: .leading).padding(22)
-        .background { ZStack { Color(red: 0.93, green: 0.925, blue: 0.91); if let i = Tex.paper { Image(uiImage: i).resizable().scaledToFill() } }.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
+        .background { ZStack { Color(red: 0.90, green: 0.91, blue: 0.92); Fill(image: Tex.paper) }.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
         .shadow(color: .black.opacity(0.55), radius: 30, y: 16)
         .id(f.pageNo).transition(.opacity)
       if !f.readNote.isEmpty { sub(f.readNote, 14).frame(maxWidth: .infinity) }

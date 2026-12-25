@@ -253,7 +253,7 @@ float snowAt(float2 p,float asp,float amt){ float s=0.0; for(int i=0;i<4;i++){ f
     s+=smoothstep(sz,sz*0.25,d)*(0.25+0.75*r.y)*step(r.x*0.6+0.12*k,amt)*(1.0-0.17*k); } return s; }
 
 float ring(float2 v,float4 r,float asp,float tilt){ if(r.z<0.0) return 0.0; float2 d=v-float2(r.x*asp,r.y); d.y*=tilt; float l=length(d); float R=r.z*0.24; float w=0.040+r.z*0.030; float e=exp(-pow((l-R)/w,2.0)); float f=128.0/(1.0+r.z*0.10); return sin((l-R)*f)*e*r.w*0.30/(1.0+r.z*0.80)*smoothstep(0.0,0.03,l+0.01); }
-float hgt(float2 v,float asp){ float tilt=1.9; float h=ring(v,uR0,asp,tilt)+ring(v,uR1,asp,tilt)+ring(v,uR2,asp,tilt)+ring(v,uR3,asp,tilt); float2 q=v*float2(7.0,19.0); h+=(vnoise(q+uTime*float2(0.22,0.35))+vnoise(q*1.9-uTime*float2(0.27,0.19))-1.0)*0.055; return h; }
+float hgt(float2 v,float asp){ float tilt=1.9; float h=ring(v,uR0,asp,tilt)+ring(v,uR1,asp,tilt)+ring(v,uR2,asp,tilt)+ring(v,uR3,asp,tilt); float2 q=v*float2(4.6,10.5); h+=(vnoise(q+uTime*float2(0.17,0.24))+0.6*vnoise(q*1.7-uTime*float2(0.21,0.15))-0.8)*0.044; return h; }
 float3 render(float2 p,float2 fc){
   float asp=uSize.x/uSize.y; float2 uv=cover(p,1.05); uv+=camera()*float2(0.5,0.35); float2 v=float2(p.x*asp,p.y); float shore=smoothstep(uA.x-0.02,uA.x+0.05,uv.y);
   float2 e=float2(0.004,0.0); float h=hgt(v,asp); float2 n=float2(hgt(v+e,asp)-h,hgt(v+e.yx,asp)-h)/e.x; n*=shore;
