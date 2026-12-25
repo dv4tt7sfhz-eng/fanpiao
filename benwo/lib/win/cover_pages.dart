@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/dates.dart';
 import '../core/more_models.dart';
 import '../ui/common.dart';
+import 'keys.dart';
 import 'watch.dart';
 
 class LockCover extends StatefulWidget {
@@ -75,7 +76,7 @@ class _LockCoverState extends State<LockCover> {
         const SizedBox(height: 16),
         Text('${widget.label}这段时间先锁着。深呼吸一次，回到这件事上。', style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.78), shadows: kOnScene)),
         const SizedBox(height: 26),
-        PrimaryButton('回去做事', height: 60, onPressed: _back),
+        Reachable(_back, child: PrimaryButton('回去做事', height: 60, onPressed: _back)),
       ],
     );
   }
@@ -83,20 +84,22 @@ class _LockCoverState extends State<LockCover> {
 
 class AdultCover extends StatelessWidget {
   const AdultCover({super.key});
+  static void _surf() => Win.me.uncover(away: true, next: 'urge');
+  static void _off() => Win.me.uncover(away: true);
   @override
   Widget build(BuildContext context) {
     final t = Bw.of(context);
     return _Cover(
       scene: 'urge',
-      onEsc: () => Win.me.uncover(away: true),
+      onEsc: _off,
       children: [
         Text('先离开这里', style: Tx.largeTitle.copyWith(color: t.ink, fontSize: 44, shadows: kOnScene)),
         const SizedBox(height: 12),
         Text('冲动像海浪，会升起来，也会自己退下去。站起来走两步，或者跟着浪呼吸 3 分钟。', style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.82), fontSize: 17, height: 1.7, shadows: kOnScene)),
         const SizedBox(height: 26),
-        PrimaryButton('冲动冲浪 3 分钟', height: 60, onPressed: () => Win.me.uncover(away: true, next: 'urge')),
+        Reachable(_surf, child: PrimaryButton('冲动冲浪 3 分钟', height: 60, onPressed: _surf)),
         const SizedBox(height: 10),
-        GlassButton('好了，关掉', color: t.ink, onPressed: () => Win.me.uncover(away: true)),
+        Reachable(_off, child: GlassButton('好了，关掉', color: t.ink, onPressed: _off)),
       ],
     );
   }

@@ -9,7 +9,10 @@ import 'common.dart';
 class GoalFormPage extends StatefulWidget {
   final AppStore store;
   final bool profileOnly;
-  const GoalFormPage({super.key, required this.store, this.profileOnly = false});
+
+  /// 从光球那边带过来的目标
+  final String title;
+  const GoalFormPage({super.key, required this.store, this.profileOnly = false, this.title = ''});
   @override
   State<GoalFormPage> createState() => _GoalFormPageState();
 }
@@ -21,7 +24,8 @@ class _GoalFormPageState extends State<GoalFormPage> {
   late final busy = TextEditingController(text: p.busy);
   late final notes = TextEditingController(text: p.notes);
   late String focus = p.focus;
-  final title = TextEditingController(), target = TextEditingController(), level = TextEditingController();
+  late final title = TextEditingController(text: widget.title);
+  final target = TextEditingController(), level = TextEditingController();
   final why = TextEditingController(), obs = TextEditingController(), deadline = TextEditingController();
   int days = 5, minutes = 30;
   bool busyAi = false;
