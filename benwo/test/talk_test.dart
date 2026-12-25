@@ -53,6 +53,17 @@ void main() {
       expect((c.kind, c.day, c.at, c.min), (CardKind.calm, '2026-12-26', '20:00', 120));
     });
 
+    test('嫌太长：计划里那件事改短，对不上就不给', () {
+      final s = store();
+      final c = card({'kind': 'trim', 'title': '听力', 'min': 10}, s)!;
+      expect((c.kind, c.min), (CardKind.trim, 10));
+      expect(c.title, contains('听力'));
+      expect(sameName(s, c.title).length, 3, reason: '三天里同名的一起改');
+      expect(card({'kind': 'trim', 'title': '听力', 'min': 50}, s)!.min, 10, reason: '说是改短却更长：减半');
+      expect(card({'kind': 'trim', 'title': '游泳', 'min': 10}, s), null);
+      expect(card({'kind': 'trim', 'title': ''}, s), null);
+    });
+
     test('大目标、换新习惯、回头看今天', () {
       final s = store(), roads = roadsFixture();
       TalkCard? c(Map m) => Talk.read({'say': '好', 'card': m}, s, roads)!.card;

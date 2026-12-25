@@ -383,6 +383,13 @@ class OrbPageState extends State<OrbPage> {
         await addSmall(s, title: c.title, at: c.at, min: c.min, day: c.day, cue: c.cue);
         _shut();
         _say('放进去了', c.title);
+      case CardKind.trim:
+        for (final k in sameName(s, c.title)) {
+          k.min = c.min;
+        }
+        await s.save();
+        _shut();
+        _say('改短了', '${c.title}，${c.min} 分钟');
       case CardKind.goal:
         _shut();
         await _go(GoalFormPage(store: s, title: c.title));
@@ -942,6 +949,7 @@ class OrbPageState extends State<OrbPage> {
     String day(String d) => planDays.contains(d) || d == '每天' ? d : dayWord(parseYmd(d), DateTime.now());
     final (small, title, more, yes) = switch (c.kind) {
       CardKind.plan => ('放进计划', c.title, '${c.cue.isEmpty ? '' : '${c.cue}就做，'}${day(c.day)} ${c.at}，${c.min} 分钟', '放进去'),
+      CardKind.trim => ('改短一点', c.title, '以后每次 ${c.min} 分钟', '就这样'),
       CardKind.goal => ('一个大目标', c.title, '拆成每天能做完的小事', '去拆开'),
       CardKind.habit => ('${roadNames[c.road] ?? ''}的时候', c.title, '以后拦下来，先走这条', '换成它'),
       CardKind.review => ('今天', '回头看看', '写两句就行', '去写'),

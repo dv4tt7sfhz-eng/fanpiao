@@ -6,7 +6,7 @@ import '../core/store.dart';
 import 'llm.dart';
 
 /// 卡片能做的事
-enum CardKind { plan, goal, habit, log, start, focus, rain, read, write, calm, review, record, why, call }
+enum CardKind { plan, trim, goal, habit, log, start, focus, rain, read, write, calm, review, record, why, call }
 
 class TalkCard {
   final CardKind kind;
@@ -68,6 +68,15 @@ Future<void> addSmall(AppStore s, {required String title, required String at, re
     d.tasks.add(TaskItem(title: title, time: hm, min: min, how: cue.isEmpty ? '' : '$cue就做'));
   }
   await s.save();
+}
+
+/// 这三天里还没做的、叫这个名字的事（名字能对上一半就算）
+List<TaskItem> sameName(AppStore s, String title) {
+  final g = s.active, t = todayStr();
+  if (g == null || title.trim().isEmpty) return const [];
+  final all = [for (var i = 0; i < 3; i++) ...(s.dayOf(g, addDays(t, i))?.tasks ?? const <TaskItem>[]).where((k) => !k.done && !k.skip)];
+  final hit = all.where((k) => k.title.contains(title) || title.contains(k.title)).firstOrNull;
+  return hit == null ? const [] : all.where((k) => k.title == hit.title).toList();
 }
 
 /// 今天还没做的，按时间排
@@ -182,13 +191,15 @@ class Talk {
 
 say 怎么写：最多两句，一共 45 个字以内，简体中文，大白话。先用半句接住他这句话里的心情或者事，再给一件马上能做的小事。
 - 只说做什么。不用「别」「不要」「又」「应该」「加油」「坚持」，不夸张，不说教，不讲大道理，不用感叹号。
-- 一次只给一件事，量从最小的开始。他说做不到、太多了，就减半。
-- 前面聊过的话不重复。他只是闲聊，就回一句，把话头带回他今天那件事。
+- 一次只给一件事，量从最小的开始。他自己说了多久、多少，就照他说的。
+- 他说难过的事，先认真接住，这一句里不提学习和计划。
+- 前面聊过的话不重复。他只是打招呼、闲聊，就轻松回一句，card 写 null。
 - 他问一个知识，用一句话答清楚，card 写 null。
 - 你说的数字、时间、计划，只能来自上面这些和他说的话。
 
 kind 只能是这几个，拿不准就写 null：
 plan：把一件事放进这三天的计划。title 最多 12 个字，写成动作，带上量，像「背 10 个单词」。at 写几点，挑他醒着、和已有计划不撞的时候。day 写 今天、明天、后天 或 每天。min 从 5 到 60。cue 写接在哪件他每天都做的事后面，最多 8 个字，像「吃完晚饭」，想不出就写空。
+trim：计划里已经有的那件事，他嫌太多、太长、做不完。title 照着计划里的名字写，min 写改成几分钟，大约减半。
 goal：他说的是要几周、几个月才能做到的大目标，而且上面的目标里还没有。title 写目标，最多 14 个字，像「考过英语四级」。
 habit：他说某种时候想换一件事做。road 和 key 从这里选：${can.isEmpty ? '现在不能换，card 写 null' : can.join('；')}。
 log：他说做完了。title 照着计划里那件事的名字写。
@@ -211,6 +222,7 @@ review：他想回头看看今天、写几句今天的事。
     final title = _cut(c['title'], 14), at = _hm.hasMatch('${c['at']}') ? '${c['at']}'.padLeft(5, '0') : '', day = '${c['day'] ?? ''}'.trim();
     final card = switch ('${c['kind']}') {
       'plan' when title.isNotEmpty => TalkCard(CardKind.plan, title: title, at: at.isEmpty ? '19:30' : at, day: planDays.contains(day) ? day : '每天', cue: _cut(c['cue'], 8), min: (c['min'] is num ? (c['min'] as num).toInt() : 10).clamp(5, 60)),
+      'trim' => _trim(s, title, c['min']),
       'goal' when title.isNotEmpty => TalkCard(CardKind.goal, title: title),
       'habit' => _habit(roads, '${c['road']}', '${c['key']}'),
       'review' => const TalkCard(CardKind.review),
@@ -224,6 +236,14 @@ review：他想回头看看今天、写几句今天的事。
       _ => null,
     };
     return TalkTurn(say, card: card);
+  }
+
+  /// 把计划里那件事改短：这三天里同名的一起改。对不上、没变短就不给
+  static TalkCard? _trim(AppStore s, String title, dynamic min) {
+    final k = sameName(s, title).firstOrNull;
+    if (k == null) return null;
+    final to = (min is num ? min.toInt() : k.min ~/ 2).clamp(5, 60);
+    return to < k.min ? TalkCard(CardKind.trim, title: k.title, min: to) : TalkCard(CardKind.trim, title: k.title, min: (k.min ~/ 2).clamp(5, 60));
   }
 
   /// 换一个新习惯：只认那条路上真有的，已经是它就不用换
