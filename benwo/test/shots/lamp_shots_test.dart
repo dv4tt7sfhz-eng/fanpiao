@@ -1,5 +1,5 @@
 // 灯球首页和每一页的截图：SHOTS=1 flutter test test/shots/lamp_shots_test.dart。
-// SHOTS_OS=win 画电脑版，pad 画平板横着；SHOTS_ONLY=home,plan 只拍这几张。
+// SHOTS_OS=win 画电脑版，pad 画平板横着，padv 竖着；SHOTS_ONLY=home,plan 只拍这几张。
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -59,8 +59,8 @@ void main() {
       return fakeNative(c);
     });
     final phone = os == 'android';
-    t.view.physicalSize = switch (os) { 'win' => const Size(1920, 1200), 'pad' => const Size(2000, 1200), 'low' => const Size(1080, 1920), _ => const Size(1080, 2340) };
-    t.view.devicePixelRatio = switch (os) { 'win' => 1.5, 'pad' => 1.6, _ => 3 };
+    t.view.physicalSize = switch (os) { 'win' => const Size(1920, 1200), 'pad' => const Size(2000, 1200), 'padv' => const Size(1200, 2000), 'low' => const Size(1080, 1920), _ => const Size(1080, 2340) };
+    t.view.devicePixelRatio = switch (os) { 'win' => 1.5, 'pad' => 1.6, 'padv' => 1.5, _ => 3 };
     if (phone) t.view.padding = const FakeViewPadding(top: 96, bottom: 48);
     addTearDown(t.view.reset);
     SceneClock.fixed = double.parse(_env['SHOTS_T'] ?? '14');
@@ -97,7 +97,7 @@ void main() {
       await settle();
       expect(t.takeException(), isNull, reason: n);
       await t.runAsync(() async {
-        final img = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: os == 'win' || os == 'pad' ? 1 : 1.4);
+        final img = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: os == 'win' || os.startsWith('pad') ? 1 : 1.4);
         File('$_out/o_${os}_$n.png').writeAsBytesSync((await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
       });
       debugPrint('截好：$n');
