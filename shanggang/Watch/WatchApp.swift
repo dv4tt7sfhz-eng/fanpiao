@@ -285,8 +285,8 @@ struct WatchHome: View {
     }
 }
 struct Bold: ButtonStyle {
-    var main = true
-    func makeBody(configuration c: Configuration) -> some View { c.label.font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(main ? Look.ink : Look.chalk).frame(maxWidth: .infinity).frame(height: 46).background(main ? Look.chalk : Look.slate, in: Capsule()).scaleEffect(c.isPressed ? 0.96 : 1) }
+    var main = true, h: CGFloat = 46
+    func makeBody(configuration c: Configuration) -> some View { c.label.font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(main ? Look.ink : Look.chalk).frame(maxWidth: .infinity).frame(height: h).background(main ? Look.chalk : Look.slate, in: Capsule()).scaleEffect(c.isPressed ? 0.96 : 1) }
 }
 struct TodayTab: View {
     @Environment(Hand.self) private var hand
@@ -298,8 +298,8 @@ struct TodayTab: View {
                 Spacer()
                 Text(s.done != nil ? "练完了" : d?.name ?? "上杠").font(Look.hei(36)).lineLimit(1).minimumScaleFactor(0.5)
                 Text(s.done ?? d?.line ?? "在手机上打开一次上杠").font(.system(size: 14)).foregroundStyle(Look.soft).lineLimit(2)
-                if s.done == nil, !hand.d.lifts.isEmpty { Button("开始训练") { hand.begin() }.buttonStyle(Bold()).padding(.top, 4) }
-                if hand.reads { Button("随便练") { hand.beginLoose() }.buttonStyle(Bold(main: s.done != nil || hand.d.lifts.isEmpty)).padding(.top, 4) }
+                if s.done == nil, !hand.d.lifts.isEmpty { Button("开始训练") { hand.begin() }.buttonStyle(Bold(h: hand.reads ? 40 : 46)).padding(.top, 4) }
+                if hand.reads { Button("随便练") { hand.beginLoose() }.buttonStyle(Bold(main: s.done != nil || hand.d.lifts.isEmpty, h: 38)).padding(.top, 2) }
             }.padding(.horizontal, 6)
         }.foregroundStyle(Look.chalk)
     }

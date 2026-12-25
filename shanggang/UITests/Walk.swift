@@ -93,7 +93,8 @@ final class Walk: XCTestCase {
     func testI_Train() {
         open(); go("计划")
         let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '臀腿' AND NOT label CONTAINS '练完了'")).firstMatch
-        XCTAssertTrue(d.waitForExistence(timeout: 12), "这周没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
+        if !d.waitForExistence(timeout: 6) { go("下一周") }      // 周五来跑，这周的臀腿已经过去了
+        XCTAssertTrue(d.waitForExistence(timeout: 12), "没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
         snap("59-准备"); slide(); fresh(); snap("60-倒数"); see("第 1 组做完了")
         // 倒数还在的时候点哪儿都是「跳过倒数」，等它走完
         let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1)
@@ -184,7 +185,7 @@ final class Walk: XCTestCase {
         app.launchArguments = ["-sgDemo", "-sgPage", "plan"]; app.launch(); tap("添加"); tap("随便练，做什么记什么"); see("先做哪个"); sleep(1); snap("p1-还没做"); tap("选一个动作")
         func pick(_ s: String) { let f = app.textFields.firstMatch; XCTAssertTrue(f.waitForExistence(timeout: 8)); f.tap(); f.typeText(s); let b = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 6)); b.tap(); usleep(900_000) }
         pick("哑铃弯举"); tap("第 1 组做完了"); allow(); see("第 1 组记好了"); tap("不歇了"); tap("第 2 组做完了"); see("第 2 组记好了"); tap("不歇了"); see("第 3 组"); snap("p2-做了两组")
-        app.buttons["先回去，训练还留着"].tap(); see("已经做了 2 组"); tap("接着练"); see("第 3 组"); tap("完成"); snap("p3-要结束吗")
+        app.buttons["先回去，训练还留着"].tap(); see("做了 2 组"); press("练到一半"); see("第 3 组"); tap("完成"); snap("p3-要结束吗")
         app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "loosedone"]; app.launch(); see("练完了"); see("手臂和背"); see("练完吃这个"); snap("p4-练完"); tap("好了")
         app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "watch"]; app.launch(); see("自己认动作"); snap("p5-手表"); let m = app.buttons.matching(NSPredicate(format: "label CONTAINS '准吗'")).firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 8)); m.tap(); see("认动作准吗"); app.swipeUp(); app.swipeUp(); snap("p6-认动作准吗")
         app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "move", "-sgMove", "dips"]; app.launch(); see("双杠臂屈伸"); tap("教程"); see("先找到这块肉"); tap("下一步"); sleep(1); snap("p7-双杠教程")

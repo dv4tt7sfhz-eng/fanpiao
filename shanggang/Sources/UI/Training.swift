@@ -202,14 +202,14 @@ struct TrainingPage: View {
                                 if l.full, i == store.nextIndex { Text("下一个").font(.system(size: 13)).foregroundStyle(Color.mute) }
                                 Text(e.name).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
                                 if x.full { Text("做完了").font(.system(size: 14)).foregroundStyle(Color.mute) }
-                                else { Text("\(x.sets) 组，\(x.doing) \(e.seconds ? "秒" : "次")" + (x.kg > 0 ? "，\(Engine.num(x.kg)) 公斤" : "")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8) }
+                                else { Text((a.loose == true ? "做了 \(x.done.count) 组，" : "\(x.sets) 组，") + "\(x.doing) \(e.seconds ? "秒" : "次")" + (x.kg > 0 ? "，\(Engine.num(x.kg)) 公斤" : "")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8) }
                                 HStack(spacing: 4) { ForEach(0..<max(x.sets, x.done.count), id: \.self) { k in Capsule().fill(Color.chalk.opacity(k < x.done.count ? 1 : 0.2)).frame(width: 22, height: 3) } }.padding(.top, 3)
                             }
                             Spacer(minLength: 0)
                             if x.full { Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }
                             else if x.link == true || (i > 0 && a.session.items[i - 1].link == true) { Image(systemName: "link").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }
                         }.frame(minHeight: 84).opacity(x.full ? 0.55 : 1).contentShape(Rectangle())
-                    }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("第 \(i + 1) 个动作，\(e.name)，做了 \(x.done.count) 组，共 \(x.sets) 组").accessibilityAddTraits(.isButton)
+                    }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("第 \(i + 1) 个动作，\(e.name)，做了 \(x.done.count) 组" + (a.loose == true ? "" : "，共 \(x.sets) 组")).accessibilityAddTraits(.isButton)
                 }
             }
         }
@@ -223,7 +223,7 @@ struct TrainingPage: View {
         if Engine.best(e.id, in: store.data.sessions) == nil {
             return e.gear == .body ? "第一次做，做到还能再做两个就停" : e.gear == .barbell && l.kg <= store.data.settings.bar ? "第一次做，先用空杆试，轻松再加" : "第一次做，先轻一点，轻松再加"
         }
-        return dose(l.sets, l.reps, e)
+        return a.loose == true ? dose(l.sets, l.reps, e).replacingOccurrences(of: "\(l.sets) 组，", with: "做几组都行，") : dose(l.sets, l.reps, e)
     }
 
     // 每一组一行：做完的打勾；现在这组展开，能改重量和次数。点哪行就改哪组
