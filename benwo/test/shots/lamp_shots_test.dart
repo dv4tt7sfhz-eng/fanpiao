@@ -192,6 +192,24 @@ void main() {
     s.session = null;
     fakeRoadData.remove('calm');
     await orb.currentState!.refresh();
+    await shot('ask2', () async {
+      showDialog<bool>(
+          context: nav.currentContext!,
+          builder: (c) => MetalDialog(title: const Text('要联网才听得懂'), content: const Text('这台手机自己认不了中文，要把你说话的声音传给系统的识别服务。本我不留录音。'), actions: [
+                TextButton(onPressed: () => Navigator.pop(c), child: const Text('我打字')),
+                TextButton(onPressed: () => Navigator.pop(c), child: const Text('可以')),
+              ])).ignore();
+    });
+    await shot('ask3', () async {
+      nav.currentState!.pop();
+      showDialog<bool>(
+          context: nav.currentContext!,
+          builder: (c) => MetalDialog(title: const Text('守护还没打开'), content: const Text('先打开无障碍服务「本我守护」，专注时才能锁住其他 App。'), actions: [
+                TextButton(onPressed: () => Navigator.pop(c), child: const Text('先这样开始')),
+                TextButton(onPressed: () => Navigator.pop(c), child: const Text('去打开守护')),
+              ])).ignore();
+    });
+    if (only.isEmpty || only.contains('ask3')) nav.currentState!.pop();
     await shot('plan', () async => orb.currentState!.go(1));
     await shot('record', () async => orb.currentState!.go(2));
     await shot('mine', () async => orb.currentState!.go(3));

@@ -431,7 +431,7 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
       setState(() => hearing = false);
       final ok = await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
+        builder: (c) => MetalDialog(
           title: const Text('要联网才听得懂'),
           content: const Text('这台手机自己认不了中文，要把你说话的声音传给系统的识别服务。本我不留录音。'),
           actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('我打字')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('可以'))],
