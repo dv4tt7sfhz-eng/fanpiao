@@ -50,6 +50,15 @@ void main() {
     expect(pickAdvice(all, rhythm: rhythmOf(null), roads: const {}, date: '2026-12-25'), null);
   });
 
+  test('「删除全部记录」以后：以前那条不再说「你最常在几点」；原生没回话时先留着', () {
+    final s = AppStore()..loaded = true, n = DateTime(2026, 12, 25, 9);
+    expect(s.adviceToday(all, {'rhythm': rhythm(11, 0)}, now: n), isNotNull);
+    expect(s.adviceToday(all, const {}, now: n), null);
+    expect(s.advised, hasLength(1));
+    expect(s.adviceToday(all, {'rhythm': [for (var i = 0; i < 12; i++) [0, 0, 0]]}, now: n), null);
+    expect(s.advised, isEmpty);
+  });
+
   test('白天不说睡前的，夜里不说看云', () {
     for (var i = 0; i < 60; i++) {
       final d = addDays('2026-12-01', i);

@@ -456,6 +456,14 @@ class AppStore extends ChangeNotifier {
   // ---------- 照你的记录给一条能做的事 ----------
   /// 今天这一条：一天只给一条，给过的记着，14 天内不重复。数据还不够就是 null
   Advice? adviceToday(List<DoTip> all, Map roads, {DateTime? now}) {
+    if (peakOf(rhythmOf(roads['rhythm'])) == null) {
+      // 记录删掉了（或者还太少）：以前照着它给的那条不能再说「你最常在几点」
+      if (roads['rhythm'] is List && advised.isNotEmpty) {
+        advised.clear();
+        save();
+      }
+      return null;
+    }
     final t = ymd(now ?? DateTime.now()), had = advised.where((x) => x.date == t).firstOrNull, tip = all.where((x) => x.id == had?.id).firstOrNull;
     if (tip != null) return Advice(tip, had!.road, had.slot);
     final a = pickAdvice(all, rhythm: rhythmOf(roads['rhythm']), roads: roadWeeks(roads), date: t, recent: [for (final x in advised) if (daysBetween(x.date, t).abs() < 14) x.id]);

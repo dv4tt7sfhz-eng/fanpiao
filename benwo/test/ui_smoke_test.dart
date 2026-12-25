@@ -537,7 +537,7 @@ void main() {
     expect(ops.where((o) => o['op'] == 'seen').length, 1);
     // 「今天」那块板上是最近一件没做的事
     final next = todoToday(s).first;
-    expect(find.text('${next.time}\n${next.title}'), findsOneWidget);
+    expect(find.textContaining(RegExp('^${next.time}，(还有 .+|到时间了|现在就能做)\n${next.title}\$')), findsOneWidget);
     expect(find.text('开着\n今天拦下 ${_caughtToday()} 次'), findsOneWidget);
     await eachRoad(tester, '可以换一个');
     await show(tester, WatchPage(store: s));
