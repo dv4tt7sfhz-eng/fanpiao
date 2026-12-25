@@ -10,8 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ai/llm.dart';
+import '../core/models.dart' show LlmConfig;
 import '../core/more_models.dart';
-import '../guard/guard.dart' show AppInfo;
+import '../guard/guard.dart' show AppInfo, categoryNames;
 import 'cover_pages.dart';
 import 'host.dart';
 import 'rain.dart';
@@ -51,6 +53,7 @@ class _Prefs implements KV {
 
 const _scroll = {'shortvideo', 'feed', 'video', 'game'};
 const _late = {'shopping', 'news'};
+const _slides = {'powerpnt.exe', 'wpp.exe', 'wps.exe'};
 
 class Win {
   Win._();
@@ -84,7 +87,11 @@ class Win {
   int _screen = 0, _study = 0; // 连续用了几秒、连续学了几秒
   int _idle = 0, _ticks = 0, _ms = 0;
   Map<String, dynamic> _usage = {}, _apps = {};
-  List _events = [];
+  List _events = [], _analyses = [];
+  DateTime? _awaySince, _shellAt; // 盖着的时候：别的窗口从什么时候起在最前面、什么时候经过了任务栏
+  bool _analyzing = false;
+  int _wipes = 0; // 删过几次记录：删之前发出去的分析回来了也不记
+  String _reminded = ''; // 今天提醒过的任务
   final names = <String, String>{}; // 程序文件名 → 名字
 
   ({String road, String app, DateTime until})? _pass;
@@ -139,6 +146,12 @@ class Win {
     try {
       _events = jsonDecode(prefs.getString('win.events') ?? '[]') as List;
     } catch (_) {}
+    try {
+      _analyses = jsonDecode(prefs.getString('win.analyses') ?? '[]') as List;
+    } catch (_) {
+      _analyses = [];
+    }
+    _reminded = prefs.getString('win.reminded') ?? '';
     try {
       tips = jsonDecode(await rootBundle.loadString('assets/tips.json')) as List;
       roadTips = (jsonDecode(await rootBundle.loadString('assets/road_tips.json')) as Map)['tips'] as List;
@@ -251,15 +264,26 @@ class Win {
     if (covering) {
       // 盖着的时候，时间不算在下面那个软件上
       seen = const Seen('benwo', '本我', 'tool');
-      if (s.own) return;
+      if (s.own) {
+        _awaySince = null;
+        return;
+      }
       final x = _look(s, '');
-      if (x.app.isEmpty) return;
+      // 桌面、任务栏、Alt+Tab 那一层：是你自己在换窗口。文件夹窗口也是 explorer，但算「别的窗口」
+      if (x.app.isEmpty && s.cls != 'CabinetWClass') {
+        _shellAt = now;
+        return;
+      }
       // 你又点回那个窗口，就把它带回来；你去了别的窗口，就让开
       if (s.hwnd == _coverHwnd || scrolls(x, now)) {
+        _awaySince = null;
         if (_grabs++ < 6) await WinHost.front();
-      } else {
-        await _yield();
+        return;
       }
+      // 微信来电这类弹窗会自己抢到最前面：不是你点过去的，等它占满 2 秒才算走开
+      final since = _awaySince ??= now;
+      final byYou = _shellAt != null && now.difference(_shellAt!).inSeconds < 3;
+      if (byYou || now.difference(since).inMilliseconds >= 2000) await _yield();
       return;
     }
     if (s.own) {
@@ -375,6 +399,7 @@ class Win {
     _coverApp = app;
     _coverHwnd = s.hwnd;
     _grabs = 0;
+    _awaySince = _shellAt = null;
     final route = PageRouteBuilder<void>(pageBuilder: (_, _, _) => page, transitionDuration: Duration.zero, reverseTransitionDuration: Duration.zero, settings: const RouteSettings(name: 'cover'));
     _coverRoute = route;
     unawaited(n.push(route));
@@ -553,7 +578,11 @@ class Win {
       roads.tick(now);
       _remind(now);
     }
-    if (_ticks % 60 == 0) _save();
+    if (_ticks % 10 == 0) _taskRemind(now);
+    if (_ticks % 60 == 0) {
+      _save();
+      unawaited(analyze(now).catchError((Object e) => log('分析出错：$e')));
+    }
   }
 
   Future<void> _save() async {
@@ -561,7 +590,7 @@ class Win {
     _usage.removeWhere((k, _) => k.substring(0, 8).compareTo(cut) < 0);
     _apps.removeWhere((k, _) => k.compareTo(cut) < 0);
     // 没变就不写（每写一次是整个设置文件重写）
-    for (final (k, v) in [('usage', _usage), ('apps', _apps), ('events', _events), ('names', names)]) {
+    for (final (k, v) in [('usage', _usage), ('apps', _apps), ('events', _events), ('names', names), ('analyses', _analyses)]) {
       final j = jsonEncode(v);
       if (prefs.getString('win.$k') != j) await prefs.setString('win.$k', j);
     }
@@ -588,6 +617,116 @@ class Win {
     for (final h in (r['habits'] as List? ?? const []).whereType<Map>()) {
       if (h['time'] == hm && h['done'] != true) say('h${h['id']}', '${h['name']}', '${h['cue']}'.isEmpty ? '到点了，做最小的那一点。' : '${h['cue']}之后就做。', 'now');
     }
+  }
+
+  /// 任务到点提醒一次。睡醒以后只补最近 30 分钟的
+  void _taskRemind(DateTime now) {
+    if (covering) return;
+    final list = roads.today(now);
+    if (list == null) return;
+    final m = conf['session'], ms = now.millisecondsSinceEpoch;
+    if (m is Map) {
+      final s = LockSession.fromJson(m);
+      if (ms >= s.start && ms < s.end) return; // 专注中（休息那几分钟也算）
+    }
+    if (Roads.asleep(roads.sig(now)) || _showing()) return;
+    final day = _day(now), nowMin = now.hour * 60 + now.minute;
+    if (!_reminded.startsWith('$day;')) _reminded = '$day;';
+    for (final k in list) {
+      if (k.done || k.at.isEmpty || _reminded.contains(';${k.id};')) continue;
+      final late = nowMin - (int.parse(k.at.substring(0, 2)) * 60 + int.parse(k.at.substring(3)));
+      if (late < 0 || late > 30) continue;
+      _reminded += '${k.id};';
+      unawaited(prefs.setString('win.reminded', _reminded));
+      WinHost.notify('该${k.t}了', k.cue.isNotEmpty ? k.cue : (k.min > 0 ? '${k.min} 分钟就好。' : '现在开始就好。'), 'focusNew');
+      return; // 气泡一次只放得下一个，下一件过几秒再发
+    }
+  }
+
+  /// 全屏游戏、全屏看课、放 PPT：这时候不弹
+  bool _showing() {
+    final s = snap;
+    if (!s.full || s.own || s.cls == 'Progman' || s.cls == 'WorkerW') return false;
+    return _slides.contains(exeName(s.exe)) || (seen.cat != 'tool' && seen.cat != 'chat');
+  }
+
+  // ---------------- 每小时分析（和安卓 Analyzer.kt 一样的格式） ----------------
+
+  static const _system = '你是一个温和、懂脑科学的数字健康教练，帮用户把「不舒服就刷手机」换成小小的新习惯。你只输出 JSON。';
+
+  /// 上一个整点小时的汇总发给你填的 AI。只有类别分钟数、三条路次数、目标和今天完成几个
+  Future<void> analyze(DateTime now) async {
+    final from = DateTime(now.year, now.month, now.day, now.hour - 1);
+    final key = '${_day(from)}${'${from.hour}'.padLeft(2, '0')}';
+    if (_analyzing || prefs.getString('win.analyzed') == key) return;
+    final llm = conf['llm'] is Map ? LlmConfig.fromJson(conf['llm'] as Map) : null;
+    if (llm == null || !llm.ready) return;
+    final cats = _usage[key] as Map? ?? const {};
+    if (cats.values.fold<num>(0, (a, b) => a + (b as num)) < 300) return;
+    _analyzing = true;
+    final wipes = _wipes;
+    try {
+      await prefs.setString('win.analyzed', key);
+      var good = 0, junk = 0;
+      final parts = <String>[];
+      for (final e in cats.entries) {
+        final c = '${e.key}', min = (e.value as num) ~/ 60;
+        if (c == 'adult' || min == 0) continue;
+        if (c == 'study' || c == 'reading') good += min;
+        if (_scroll.contains(c) || c == 'shopping') junk += min;
+        parts.add('${categoryNames[c] ?? '其他'} $min 分钟');
+      }
+      final ms = now.millisecondsSinceEpoch;
+      final three = [
+        for (final r in roads.state.roads.values)
+          () {
+            final w = Roads.week(r, ms);
+            return '${Roads.NAMES[r.id]}：自己走 ${w[Roads.SELF]} 次、拦下后走新路 ${w[Roads.NEW]} 次、直接离开 ${w[Roads.LEFT]} 次、进去刷了 ${w[Roads.OLD]} 次';
+          }()
+      ].join('；');
+      final g = conf['goal'] is Map ? conf['goal'] as Map : const {};
+      final today = roads.today(now);
+      final done = today?.where((k) => k.done).length ?? g['todayDone'] ?? 0, total = today?.length ?? g['todayTotal'] ?? 0;
+      final user = '''这是用户过去一小时的电脑使用汇总：
+- 各类别：${parts.isEmpty ? '几乎没用电脑' : parts.join('、')}
+- 这一周的三条路：$three
+- 用户的目标：${g['title'] ?? '未设置'}；今天任务完成 $done/$total
+「本我」帮用户把「不舒服就刷手机」换成三个小的新习惯：累了休息、无聊了读一页、躲事了先写 2 分钟。请判断这一小时的状态，给一句建议。只说可以做什么，不说「别」「不要」，不批评人。
+只输出 JSON：{"summary":"一句话总结这一小时（不超过40字）","risk":0到100的整数,"advice":"一句温和、具体的建议（不超过40字）"}''';
+      String cut(Object? v) => String.fromCharCodes('${v ?? ''}'.runes.take(80));
+      Map<String, dynamic> res;
+      try {
+        final j = await Llm.chatJson(llm, _system, user);
+        final risk = j['risk'];
+        res = {'summary': cut(j['summary']), 'risk': (risk is num ? risk.toInt() : 50).clamp(0, 100), 'advice': cut(j['advice'])};
+      } catch (_) {
+        res = {
+          'summary': '这一小时：学习和阅读 $good 分钟，刷了 $junk 分钟。',
+          'risk': (junk * 2).clamp(0, 100),
+          'advice': junk >= 30 ? '起来走一走，喝口水，再决定接下来做什么。' : (junk >= 15 ? '想伸手的时候，先呼一口气。' : '挺平稳，照这样就好。'),
+          'note': 'AI 没连上，这次按规则判断',
+        };
+      }
+      if (wipes != _wipes) return;
+      _analyses.add({...res, 'good': good, 'junk': junk, 't': clock().millisecondsSinceEpoch});
+      if (_analyses.length > 72) _analyses = _analyses.sublist(_analyses.length - 72);
+      await _save();
+    } finally {
+      _analyzing = false;
+    }
+  }
+
+  /// 「删除全部记录」：电脑上记的用时和分析也清掉。设置、锁机、名单不动
+  Future<void> _wipe() async {
+    _wipes++;
+    _usage.clear();
+    _apps.clear();
+    _events = [];
+    _analyses = [];
+    names.clear();
+    _urls.clear();
+    _list = null;
+    await _save();
   }
 
   // ---------------- 声音 ----------------
@@ -679,13 +818,15 @@ class Win {
       case 'roads':
         return jsonEncode(roads.snapshot(now));
       case 'roadsDo':
-        final r = roads.apply(jsonDecode('$arg') as Map, now);
+        final op = jsonDecode('$arg') as Map;
+        final r = roads.apply(op, now);
+        if (op['op'] == 'clear') await _wipe();
         return r;
       case 'apps':
         return jsonEncode([for (final a in await apps()) {'pkg': a.pkg, 'label': a.label, 'cat': a.category}]);
       case 'data':
         await _save();
-        return jsonEncode({'usage': _usage, 'apps': _apps, 'events': _events, 'analyses': [], 'brainLog': [], 'endedLocks': {}});
+        return jsonEncode({'usage': _usage, 'apps': _apps, 'events': _events, 'analyses': _analyses, 'brainLog': [], 'endedLocks': {}});
       case 'usageDaily':
         return jsonEncode(daily(arg is int ? arg : 7, now));
       case 'usagePeaks':

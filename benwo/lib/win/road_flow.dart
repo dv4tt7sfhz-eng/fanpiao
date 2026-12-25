@@ -290,9 +290,10 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
       await d.create(recursive: true);
       final n = now;
       final f = File('${d.path}\\写的开头 ${n.year}-${'${n.month}'.padLeft(2, '0')}-${'${n.day}'.padLeft(2, '0')}.txt');
-      await f.writeAsString('${f.existsSync() ? '\r\n\r\n' : ''}${n.hour}:${'${n.minute}'.padLeft(2, '0')}  ${st.nextTask}\r\n${text.text.trim()}', mode: FileMode.append, flush: true);
+      await f.writeAsString('${f.existsSync() ? '\r\n\r\n' : ''}${n.hour}:${'${n.minute}'.padLeft(2, '0')}  ${st.next(n)}\r\n${text.text.trim()}', mode: FileMode.append, flush: true);
       saved = f.path;
     } catch (_) {}
+    st.setFirstStep(text.text, now);
   }
 
   void _turn() {
@@ -314,7 +315,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   void _wrote() {
     final s = text.text.trim();
     if (s.length < 2) return _say('写几个字就行。');
-    st.setOpt('firstStep', s);
+    st.setFirstStep(s, now);
     r.achieved(now);
     _after();
   }
@@ -349,6 +350,9 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   }
 
   // ======================= 画面 =======================
+
+  /// 矮屏幕（1366×768 开缩放）：字和间距收一点
+  bool get _short => MediaQuery.sizeOf(context).height < 640;
 
   bool get _onPaper => screen == 'write' || (screen == 'do' && (_habit.kind == 'read' || _habit.k == 'start'));
 
@@ -435,7 +439,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
                         alignment: wide ? const Alignment(0.80, 0.06) : Alignment.bottomCenter,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: wide ? 470 : 560),
-                          child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 60, 24, 40), child: body),
+                          child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(24, _short ? 28 : 60, 24, _short ? 16 : 40), child: body),
                         ),
                       ),
               ),
@@ -501,13 +505,24 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     if (g == null) return const SizedBox();
     final works = r.oftenWorks(now);
     final worth = r.worthLine;
-    final task = st.nextTask;
+    final task = st.next(now);
+    final short = _short;
     return _col([
-      _title(t, g.habit.say(g.amount)),
-      if (r.road == Roads.AVOID && task.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(task, style: Tx.headline.copyWith(color: t.ink, fontSize: 19, shadows: kOnScene))),
+      _title(t, g.habit.say(g.amount), short ? 36 : 44),
+      // 躲事：要做的就是这件事，字放大
+      if (task.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text('下一件：$task',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: r.road == Roads.AVOID ? Tx.headline.copyWith(color: t.ink, fontSize: 23, height: 1.4, shadows: kOnScene) : Tx.callout.copyWith(color: t.ink.withValues(alpha: 0.90), fontSize: 16, shadows: kOnScene)),
+        ),
+      // 你改过原因以后，原来那句就不对了
+      if (r.why.isNotEmpty && r.road == r.guessed) Padding(padding: const EdgeInsets.only(top: 6), child: _sub(t, '现在出来是因为：${r.why}', 13)),
       if (worth.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: _sub(t, worth)),
       if (g.enter == 2) Padding(padding: const EdgeInsets.only(top: 6), child: _sub(t, '这个时候，刷的软件打不开。', 15)),
-      const SizedBox(height: 26),
+      SizedBox(height: short ? 18 : 26),
       Reachable(start, child: AnimatedBuilder(animation: auto, builder: (_, _) => PrimaryButton(g.habit.kind == 'app' ? st.habitName(g.habit) : '开始', height: 62, fill: auto.value, onPressed: start))),
       if (works) Padding(padding: const EdgeInsets.only(top: 12), child: Reachable(_work, child: GlassButton('我来做事', color: t.ink, onPressed: _work))),
       const SizedBox(height: 10),
@@ -590,7 +605,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
 
   /// 桌上的那张纸：只写 2 分钟
   Widget _paper(Bw t) {
-    final task = st.nextTask;
+    final task = st.next(now);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.only(right: 40),
@@ -632,7 +647,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
 
   Widget _write(Bw t) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('写下第一步', style: Tx.title2.copyWith(color: kPaperInk, fontSize: 26)),
-        if (st.nextTask.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(st.nextTask, style: Tx.callout.copyWith(color: const Color(0xCC1A1C1F)))),
+        if (st.next(now).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(st.next(now), style: Tx.callout.copyWith(color: const Color(0xCC1A1C1F)))),
         const SizedBox(height: 16),
         Expanded(
           child: TextField(controller: text, focusNode: paper, maxLines: null, expands: true, textAlignVertical: TextAlignVertical.top, cursorColor: kPaperInk, style: Tx.body.copyWith(fontSize: 21, height: 1.8, color: kPaperInk), decoration: bareField('小到 2 分钟能做完，比如「打开文档」')),
