@@ -4,8 +4,10 @@ set -x
 mkdir -p shots
 P=com.benwo.benwo
 S=$P/.RoadActivity
+# 哪一步卡住都不等太久
+adb() { timeout 90 "$(command -v adb || echo adb)" "$@"; }
 adb root; sleep 3; adb wait-for-device
-adb install -r -g benwo/build/app/outputs/flutter-apk/app-debug.apk || exit 1
+adb install -r -g benwo/build/app/outputs/flutter-apk/app-release.apk || exit 1
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 pic() { adb exec-out screencap -p > "shots/$1.png"; }
@@ -23,10 +25,22 @@ else: print('没找到',sys.argv[1], re.findall(r'(?:text|content-desc)="([^"]+)
 PY
 }
 adb logcat -c
+# 模拟器没有显卡：App 自己的页面先关掉动画，不然画一帧要几秒
+still() {
+  if [ "$1" = on ]; then
+    U=$(adb shell stat -c %u /data/data/$P)
+    adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><boolean name=\"flutter.sceneStill\" value=\"true\" /></map>' > /data/data/$P/shared_prefs/FlutterSharedPreferences.xml; chown -R $U:$U /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
+  else
+    adb shell am force-stop $P; adb shell rm -f /data/data/$P/shared_prefs/FlutterSharedPreferences.xml
+  fi
+}
+still on
 # 一、App 自己的页面
 adb shell am start -W -n $P/.MainActivity --esal dart_entrypoint_args --demo 2>&1 | tail -3 || true
 sleep 25; pic app_1
 sleep 3; pic app_2
+tap 我; sleep 6; pic app_mine
+still off
 # 二、换路页：静水 → 推开 → 这条路
 for r in tired bored avoid; do
   adb shell am start -n $S --es mode gate --es road $r --es pkg com.ss.android.ugc.aweme --ez trial true

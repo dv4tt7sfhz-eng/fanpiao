@@ -323,25 +323,29 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
   List<Widget> _three(Bw t) => [
         _title(t, '三条路'),
         for (final road in roadIds)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Glass(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(roadNames[road]!, style: Tx.title3.copyWith(color: t.ink)),
-                const SizedBox(height: 2),
-                Text(roadNeeds[road]!, style: Tx.callout.copyWith(color: t.ink2)),
-                const SizedBox(height: 12),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final h in habitsOf(data, road))
-                    ChoiceChip(
-                      label: Text(h['kind'] == 'app' && studyLabel.isNotEmpty ? '打开$studyLabel' : '${h['name']}'),
-                      selected: _chosen(road) == h['k'],
-                      showCheckmark: false,
-                      onSelected: (_) => _choose(road, h),
-                    ),
+          () {
+            // 电脑上窗口矮：名字和要什么放一行，三条路一眼看全
+            final low = isWide(context) && MediaQuery.sizeOf(context).height < 760;
+            final name = Text(roadNames[road]!, style: Tx.title3.copyWith(color: t.ink)), need = Text(roadNeeds[road]!, style: Tx.callout.copyWith(color: t.ink2));
+            return Padding(
+              padding: EdgeInsets.only(bottom: low ? 8 : 12),
+              child: Glass(
+                padding: low ? const EdgeInsets.fromLTRB(16, 7, 16, 8) : const EdgeInsets.all(18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (low) Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [name, const SizedBox(width: 10), need]) else ...[name, const SizedBox(height: 2), need],
+                  SizedBox(height: low ? 5 : 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final h in habitsOf(data, road))
+                      ChoiceChip(
+                        label: Text(h['kind'] == 'app' && studyLabel.isNotEmpty ? '打开$studyLabel' : '${h['name']}'),
+                        selected: _chosen(road) == h['k'],
+                        showCheckmark: false,
+                        onSelected: (_) => _choose(road, h),
+                      ),
+                  ]),
                 ]),
-              ]),
-            ),
-          ),
+              ),
+            );
+          }(),
       ];
 }

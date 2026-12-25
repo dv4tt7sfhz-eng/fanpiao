@@ -26,13 +26,14 @@ jobs:
         env: { BENWO_ABI: x86_64 }
         run: |
           flutter pub get
-          flutter build apk --debug --target-platform android-x64
+          flutter build apk --release --target-platform android-x64
           ls -la build/app/outputs/flutter-apk
       - name: 打开硬件加速
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 22
         with:
           api-level: 34
           target: google_apis
