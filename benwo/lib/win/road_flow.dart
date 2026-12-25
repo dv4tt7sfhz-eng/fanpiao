@@ -44,11 +44,11 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   String screen = '', toastText = '';
   Why? why;
   Gate? gate;
-  DateTime t0 = DateTime.now(), shown = DateTime.now();
+  DateTime t0 = Win.clock(), shown = Win.clock();
   int secs = 0, turned = 0, pageNo = 0;
   bool over = false, went = false, muted = false, arrived = false, closing = false, dim = false;
 
-  DateTime get now => DateTime.now();
+  DateTime get now => Win.clock();
   Win get win => Win.me;
   RoadStore get st => r.store;
 
@@ -137,14 +137,23 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
 
   // ---------------- 离开 ----------------
 
-  Future<void> _close({required bool away, String next = ''}) async {
+  ModalRoute<Object?>? _route;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  Future<void> _close({bool away = false, bool stay = false, String next = ''}) async {
     if (closing) return;
     closing = true;
     if (_raining) await win.play('off');
     if (widget.cover) {
-      await win.uncover(away: away, next: next);
+      await win.uncover(away: away, stay: stay, next: next);
     } else if (mounted) {
-      Navigator.of(context).pop();
+      // 上面可能又盖了别的页：只收自己这一页
+      final n = Navigator.of(context), o = _route;
+      o == null || o.isCurrent ? n.pop() : n.removeRoute(o);
       win.onChange?.call();
     }
   }
@@ -154,11 +163,16 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     _close(away: true);
   }
 
-  /// 你直接去了别的窗口
-  void away() {
-    if (const ['do', 'after', 'write', 'worth'].contains(screen) && (_raining || r.did || screen != 'do')) return;
+  /// 你直接去了别的窗口：不挡着，马上让开
+  Future<void> away() async {
+    if (closing) return;
+    if (screen == 'do' && _habit.k == 'start') {
+      if (text.text.trim().isNotEmpty) await _keep();
+      // 去自己的文档里写，也是走这条路：用满 2 分钟记上
+      if (!r.did) win.follow(r);
+    }
     r.leave(now);
-    _close(away: false);
+    await _close(stay: true);
   }
 
   /// 按 Esc、关窗口
@@ -187,7 +201,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
     if (k == 'app') {
       final e = await win.openStudy(r);
       if (e.isEmpty) {
-        await _close(away: false);
+        await _close(stay: true);
       } else {
         st.edit((s) => Roads.setHabit(s, r.road, 'read'));
         _say('$e先读一页。');

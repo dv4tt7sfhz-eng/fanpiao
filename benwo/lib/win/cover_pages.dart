@@ -26,10 +26,10 @@ class _LockCoverState extends State<LockCover> {
     super.initState();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      final now = DateTime.now();
-      // 到点了自己让开
-      if (_left(now) <= 0) {
-        _back();
+      // 到点了、番茄钟到了休息：自己让开
+      if (_left(Win.clock()) <= 0) {
+        timer?.cancel();
+        Win.me.lockOver();
       } else {
         setState(() {});
       }
@@ -46,7 +46,9 @@ class _LockCoverState extends State<LockCover> {
     final s = widget.session;
     if (s != null) {
       final ms = now.millisecondsSinceEpoch;
-      return s.cycle ? s.phase(ms).leftMs ~/ 1000 : (s.end - ms) ~/ 1000;
+      if (!s.cycle) return (s.end - ms) ~/ 1000;
+      final p = s.phase(ms);
+      return ms >= s.end || p.resting ? 0 : p.leftMs ~/ 1000;
     }
     final u = widget.schedule?.activeUntil(now);
     return u == null ? 0 : u.difference(now).inSeconds;
@@ -57,7 +59,7 @@ class _LockCoverState extends State<LockCover> {
   @override
   Widget build(BuildContext context) {
     final t = Bw.of(context);
-    final s = widget.session, now = DateTime.now();
+    final s = widget.session, now = Win.clock();
     final left = _left(now);
     final clock = left >= 3600 ? '${left ~/ 3600}:${pad2(left % 3600 ~/ 60)}:${pad2(left % 60)}' : '${pad2(left ~/ 60)}:${pad2(left % 60)}';
     final title = s == null ? (widget.schedule?.name ?? '') : (s.title.isEmpty ? (s.kind == 'meet' ? '见面中' : '专注中') : s.title);

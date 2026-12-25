@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <map>
 #include <thread>
 #include <vector>
 
@@ -20,6 +21,7 @@ using Microsoft::WRL::ComPtr;
 constexpr UINT kTray = WM_APP + 41;
 constexpr UINT kUrl = WM_APP + 42;
 constexpr UINT_PTR kUncloak = 77;
+constexpr UINT_PTR kQuit = 78;
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kRunName[] = L"Benwo";
 
@@ -28,6 +30,12 @@ HWND g_window = nullptr;
 
 UINT ShowMessage() {
   static const UINT m = RegisterWindowMessageW(L"BENWO_SHOW_MAIN");
+  return m;
+}
+
+// 资源管理器重启以后，任务栏会喊这一声：图标要重新放上去
+UINT TaskbarMessage() {
+  static const UINT m = RegisterWindowMessageW(L"TaskbarCreated");
   return m;
 }
 
@@ -81,6 +89,34 @@ std::wstring ExeOf(DWORD pid) {
   std::wstring o;
   if (QueryFullProcessImageNameW(p, 0, buf, &n)) o.assign(buf, n);
   CloseHandle(p);
+  return o;
+}
+
+// 程序文件里登记的名字，比如「微信」。读一次就记住
+std::wstring NameOf(const std::wstring& exe) {
+  static std::map<std::wstring, std::wstring> known;
+  if (exe.empty()) return {};
+  const auto i = known.find(exe);
+  if (i != known.end()) return i->second;
+  std::wstring o;
+  DWORD zero = 0;
+  const DWORD n = GetFileVersionInfoSizeW(exe.c_str(), &zero);
+  if (n) {
+    std::vector<BYTE> buf(n);
+    struct Lang {
+      WORD lang;
+      WORD page;
+    }* t = nullptr;
+    UINT len = 0;
+    if (GetFileVersionInfoW(exe.c_str(), 0, n, buf.data()) && VerQueryValueW(buf.data(), L"\\VarFileInfo\\Translation", reinterpret_cast<void**>(&t), &len) && len >= sizeof(Lang)) {
+      wchar_t key[80];
+      swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\FileDescription", t->lang, t->page);
+      wchar_t* s = nullptr;
+      if (VerQueryValueW(buf.data(), key, reinterpret_cast<void**>(&s), &len) && s && len > 1) o = s;
+    }
+  }
+  if (known.size() > 300) known.clear();
+  known[exe] = o;
   return o;
 }
 
@@ -160,7 +196,8 @@ struct Next {
 BOOL CALLBACK FindNext(HWND w, LPARAM l) {
   auto* n = reinterpret_cast<Next*>(l);
   if (w == n->mine || w == n->skip || !IsWindowVisible(w) || IsIconic(w) || GetWindow(w, GW_OWNER) || GetWindowTextLengthW(w) == 0) return TRUE;
-  if (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return TRUE;
+  // 一直置顶的小窗（悬浮歌词、录屏条）也跳过
+  if (GetWindowLongPtrW(w, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE)) return TRUE;
   DWORD cloaked = 0;
   DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
   wchar_t cls[64];
@@ -254,6 +291,7 @@ flutter::EncodableValue Host::Snap() {
   o[Value("title")] = Value(Utf8(std::wstring(title, static_cast<size_t>(std::max(n, 0)))));
   o[Value("cls")] = Value(Utf8(std::wstring(cls, static_cast<size_t>(std::max(c, 0)))));
   o[Value("full")] = Value(full);
+  o[Value("desc")] = Value(Utf8(NameOf(exe)));
   return Value(o);
 }
 
@@ -292,24 +330,36 @@ void Host::Cover(HWND target, bool minimize) {
   DwmSetWindowAttribute(window_, DWMWA_CLOAK, &cloak, sizeof(cloak));
   SetTimer(window_, kUncloak, 700, nullptr);
   SetWindowLongPtrW(window_, GWL_STYLE, static_cast<LONG_PTR>(WS_POPUP) | WS_CLIPCHILDREN);
-  const RECT& m = mi.rcMonitor;
+  cover_ = mi.rcMonitor;
+  const RECT& m = cover_;
   if (IsIconic(window_)) ShowWindow(window_, SW_RESTORE);
   SetWindowPos(window_, HWND_TOPMOST, m.left, m.top, m.right - m.left, m.bottom - m.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
   if (minimize && target) ShowWindowAsync(target, SW_MINIMIZE);
   Front();
 }
 
-void Host::Uncover(HWND minimize, HWND back) {
+void Host::Uncover(HWND minimize, HWND back, bool stay) {
   if (!covering_) return;
   covering_ = false;
+  // 你已经在用别的窗口了：先记住它，收完自己以后它还在最前面
+  HWND using_now = stay ? GetForegroundWindow() : nullptr;
+  if (using_now == window_) using_now = nullptr;
   if (minimize) ShowWindowAsync(minimize, SW_MINIMIZE);
   if (!was_visible_) ShowWindow(window_, SW_HIDE);
   SetWindowLongPtrW(window_, GWL_STYLE, style_ & ~static_cast<LONG_PTR>(WS_VISIBLE));
   SetWindowLongPtrW(window_, GWL_EXSTYLE, ex_);
   SetWindowPos(window_, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
   if (!was_visible_) place_.showCmd = SW_HIDE;
-  if (was_visible_) place_.showCmd = place_.showCmd == SW_SHOWMAXIMIZED ? SW_SHOWMAXIMIZED : SW_SHOWNOACTIVATE;
+  // 原来是最小化的，还回到最小化
+  if (was_visible_) place_.showCmd = place_.showCmd == SW_SHOWMAXIMIZED ? SW_SHOWMAXIMIZED : place_.showCmd == SW_SHOWMINIMIZED ? SW_SHOWMINNOACTIVE : SW_SHOWNOACTIVATE;
   SetWindowPlacement(window_, &place_);
+  // 从另一块缩放不同的屏幕回来时，大小会被改一次：再放一遍
+  if (was_visible_ && place_.showCmd == SW_SHOWNOACTIVATE) SetWindowPlacement(window_, &place_);
+  if (using_now) {
+    if (was_visible_) SetWindowPos(window_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (GetForegroundWindow() != using_now) SetForegroundWindow(using_now);
+    return;
+  }
   HWND go = back;
   if (!go) {
     // 你走开了：把前面让给别的窗口，本我自己不跳出来
@@ -322,6 +372,12 @@ void Host::Uncover(HWND minimize, HWND back) {
     if (IsIconic(go)) ShowWindowAsync(go, SW_RESTORE);
     SetForegroundWindow(go);
   }
+}
+
+void Host::Quit() {
+  KillTimer(window_, kQuit);
+  quitting_ = true;
+  DestroyWindow(window_);
 }
 
 void Host::ShowMain() {
@@ -372,13 +428,13 @@ void Host::Menu() {
   DestroyMenu(m);
   if (c == 1) ShowMain();
   if (c == 2) {
-    ShowMain();
+    if (!covering_) ShowMain();
     Tell("route", "focusNew");
   }
   if (c == 3) {
-    quitting_ = true;
+    // 先让 Dart 把记录存好，它存完会叫 quit；万一没回话，两秒后也退
+    SetTimer(window_, kQuit, 2000, nullptr);
     Tell("quit");
-    DestroyWindow(window_);
   }
 }
 
@@ -387,7 +443,21 @@ std::optional<LRESULT> Host::Handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     ShowMain();
     return 0;
   }
+  if (msg == TaskbarMessage()) {
+    Tray(true);
+    return 0;
+  }
   switch (msg) {
+    case WM_DPICHANGED:
+      // 盖到另一块缩放不同的屏幕上时，系统会建议一个新大小：还是要铺满
+      if (covering_) {
+        SetWindowPos(hwnd, HWND_TOPMOST, cover_.left, cover_.top, cover_.right - cover_.left, cover_.bottom - cover_.top, SWP_NOACTIVATE);
+        return 0;
+      }
+      break;
+    case WM_QUERYENDSESSION:
+      Tell("save");
+      return TRUE;
     case kTray:
       if (LOWORD(l) == WM_LBUTTONUP) ShowMain();
       if (LOWORD(l) == WM_RBUTTONUP) Menu();
@@ -406,6 +476,10 @@ std::optional<LRESULT> Host::Handle(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         KillTimer(hwnd, kUncloak);
         BOOL cloak = FALSE;
         DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &cloak, sizeof(cloak));
+        return 0;
+      }
+      if (w == kQuit) {
+        Quit();
         return 0;
       }
       break;
@@ -466,7 +540,7 @@ void Host::OnCall(const flutter::MethodCall<Value>& call, Result result) {
     return result->Success();
   }
   if (m == "uncover") {
-    Uncover(Win(a, "minimize"), Win(a, "back"));
+    Uncover(Win(a, "minimize"), Win(a, "back"), Flag(a, "stay"));
     return result->Success();
   }
   if (m == "front") {
@@ -570,9 +644,9 @@ void Host::OnCall(const flutter::MethodCall<Value>& call, Result result) {
     return result->Success(Value(o));
   }
   if (m == "quit") {
-    quitting_ = true;
     result->Success();
-    DestroyWindow(window_);
+    // 回完话再关
+    SetTimer(window_, kQuit, 30, nullptr);
     return;
   }
   result->NotImplemented();

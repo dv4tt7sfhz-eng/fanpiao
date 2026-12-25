@@ -36,7 +36,8 @@ class Host {
   void OnCall(const flutter::MethodCall<Value>& call, Result result);
   Value Snap();
   void Cover(HWND target, bool minimize);
-  void Uncover(HWND minimize, HWND back);
+  void Uncover(HWND minimize, HWND back, bool stay);
+  void Quit();
   void ShowMain();
   void Front();
   void Tray(bool add);
@@ -58,6 +59,7 @@ class Host {
   LONG_PTR style_ = 0;
   LONG_PTR ex_ = 0;
   WINDOWPLACEMENT place_{};
+  RECT cover_{};
   std::string route_;
 };
 

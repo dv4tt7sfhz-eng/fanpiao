@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 主按钮：银色胶囊，上亮下深 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="270" android:startColor="#FFFFFFFF" android:endColor="#FFD4D9DE" />
-    <corners android:radius="22dp" />
-</shape>
+<!-- 主按钮：钛金属胶囊，斜着一道光，边上一圈细亮线 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="rectangle"><gradient android:angle="315" android:startColor="#FFE9EDF0" android:centerColor="#FFB9C1C8" android:endColor="#FFD9DFE4" /><corners android:radius="22dp" /></shape></item>
+    <item><shape android:shape="rectangle"><stroke android:width="1dp" android:color="#A6FFFFFF" /><corners android:radius="22dp" /></shape></item>
+</layer-list>

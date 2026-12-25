@@ -36,6 +36,9 @@ class Win {
   static final me = Win._();
   static final nav = GlobalKey<NavigatorState>();
 
+  /// 测试时可以拨这只表
+  static DateTime Function() clock = DateTime.now;
+
   late RoadStore roads;
   late SharedPreferences prefs;
   bool ready = false;
@@ -49,14 +52,15 @@ class Win {
   Seen seen = Seen.none;
   int _prevHwnd = 0;
   String _prev = '', _title = '';
-  DateTime _last = DateTime.now(), _since = DateTime.now();
-  bool _busy = false, covering = false;
+  DateTime _last = clock(), _since = clock();
+  bool _busy = false, covering = false, _leaving = false;
+  Route<void>? _coverRoute;
   String _coverApp = '';
   int _coverHwnd = 0, _grabs = 0;
   final _urls = <String, String>{};
   final _switches = <DateTime>[], _backs = <DateTime>[];
   int _screen = 0, _study = 0; // 连续用了几秒、连续学了几秒
-  int _idle = 0, _ticks = 0;
+  int _idle = 0, _ticks = 0, _ms = 0;
   Map<String, dynamic> _usage = {}, _apps = {};
   List _events = [];
   final names = <String, String>{}; // 程序文件名 → 名字
@@ -69,6 +73,7 @@ class Win {
 
   /// 出错时写进这个文件，方便发给我看：%APPDATA%\com.benwo\本我\log.txt
   static File? _log;
+  Timer? _timer;
   static void log(String s) {
     final f = _log;
     if (f == null) return;
@@ -116,7 +121,7 @@ class Win {
       reads = r is List ? r : (r as Map).values.whereType<List>().first;
     } catch (_) {}
     if (demo) {
-      final t = DateTime.now().subtract(const Duration(days: 5)).millisecondsSinceEpoch;
+      final t = clock().subtract(const Duration(days: 5)).millisecondsSinceEpoch;
       roads.edit((s) {
         s.started = t;
         for (final r in s.roads.values) {
@@ -124,6 +129,7 @@ class Win {
         }
       });
     }
+    _quiet = DateTime(2000);
     ready = true;
     if (!demo && prefs.getBool('win.autostartAsked') != true) {
       await prefs.setBool('win.autostartAsked', true);
@@ -135,6 +141,11 @@ class Win {
           _check();
         case 'route':
           route = '${c.arguments}';
+          if (covering) {
+            // 从托盘或通知点进来的：先把盖着的那页收掉，再去要去的地方
+            await _yield();
+            await WinHost.show();
+          }
           onRoute?.call(route);
         case 'shown':
           onChange?.call();
@@ -145,11 +156,15 @@ class Win {
             await prefs.setBool('win.hiddenTold', true);
             await WinHost.notify('它还在守着', '收在右下角的小图标里。点一下就出来，右键可以退出。');
           }
+        case 'save':
+          await _save();
         case 'quit':
           await _save();
+          await WinHost.quit();
       }
     });
-    Timer.periodic(const Duration(seconds: 1), (_) => _check(tick: true));
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _check(tick: true));
     unawaited(rain());
   }
 
@@ -189,20 +204,30 @@ class Win {
 
   Future<void> _step(bool tick) async {
     final s = await WinHost.snap();
-    final now = DateTime.now();
+    final now = clock();
     snap = s;
-    if (tick) _account(now);
-    if (s.hwnd == 0) return;
+    if (tick) {
+      _account(now);
+      await _quitLock(now);
+      // 过了很久的「放行到点」不再问
+      if (_pass != null && now.difference(_pass!.until).inMinutes >= 10) _pass = null;
+    }
+    if (s.hwnd == 0) {
+      seen = Seen.none;
+      return;
+    }
 
     if (covering) {
-      // 换路页开着：你又点回那个窗口，就把它带回来；你去了别的窗口，就算离开
-      if (s.own || s.hwnd == 0) return;
+      // 盖着的时候，时间不算在下面那个软件上
+      seen = const Seen('benwo', '本我', 'tool');
+      if (s.own) return;
       final x = _look(s, '');
       if (x.app.isEmpty) return;
+      // 你又点回那个窗口，就把它带回来；你去了别的窗口，就让开
       if (s.hwnd == _coverHwnd || scrolls(x, now)) {
         if (_grabs++ < 6) await WinHost.front();
       } else {
-        RoadFlowPage.current?.away();
+        await _yield();
       }
       return;
     }
@@ -224,7 +249,11 @@ class Win {
       x = _look(s, url);
     }
     if (demo && s.title != _title) log('看到 ${exeName(s.exe)} | ${s.title} | $url → ${x.app}/${x.cat} 刷=${scrolls(x, now)}');
-    if (x.app.isEmpty) return; // 桌面、任务栏
+    if (x.app.isEmpty) {
+      // 桌面、任务栏：不记在上一个软件上
+      seen = Seen.none;
+      return;
+    }
     if (x.app.startsWith('exe:')) names.putIfAbsent(exeName(s.exe), () => x.label);
 
     final changed = x.app != _prev || (web && s.hwnd != _prevHwnd && scrolls(x, now));
@@ -247,7 +276,7 @@ class Win {
     await _gate(s, x, now, changed: changed, turned: turned);
   }
 
-  Seen _look(Snap s, String url) => judge(s.exe, s.title, url: url == '-' ? '' : url, extra: {
+  Seen _look(Snap s, String url) => judge(s.exe, s.title, url: url == '-' ? '' : url, desc: s.desc, extra: {
         for (final p in (conf['packages'] as List? ?? const []))
           if ('$p'.startsWith('exe:')) '$p'.substring(4): '${(conf['labels'] as Map? ?? const {})[p] ?? label('$p')}'
       });
@@ -287,7 +316,7 @@ class Win {
       if (r != null) return cover(r, s, x);
       return;
     }
-    if (roads.isAllowed(x.app, now)) return;
+    if (roads.isAllowed(x.app, now) || now.isBefore(_quiet)) return;
     if (!changed && _pass?.app == x.app) return;
     // 一直停在上面的只在整分钟看一次（观察期刚结束、安心刷刚过）
     if (!changed && !(now.second == 0 && now.difference(_since).inSeconds > 20)) return;
@@ -306,7 +335,9 @@ class Win {
     _coverApp = app;
     _coverHwnd = s.hwnd;
     _grabs = 0;
-    unawaited(n.push(PageRouteBuilder(pageBuilder: (_, _, _) => page, transitionDuration: Duration.zero, reverseTransitionDuration: Duration.zero, settings: const RouteSettings(name: 'cover'))));
+    final route = PageRouteBuilder<void>(pageBuilder: (_, _, _) => page, transitionDuration: Duration.zero, reverseTransitionDuration: Duration.zero, settings: const RouteSettings(name: 'cover'));
+    _coverRoute = route;
+    unawaited(n.push(route));
     await WinHost.cover(s.hwnd, minimize: minimize);
     // 画好两帧再露出来
     final b = WidgetsBinding.instance..scheduleFrame();
@@ -322,22 +353,46 @@ class Win {
     await _show(RoadFlowPage(reach: r, label: x.label, cover: true), s, x.app, minimize: x.cat == 'game' && s.full);
   }
 
-  /// 换路页关了。away：把那个窗口收起来；否则回到它
-  Future<void> uncover({required bool away, String next = ''}) async {
-    if (!covering) return;
-    nav.currentState?.popUntil((r) => r.settings.name != 'cover');
-    await WinHost.uncover(minimize: away ? _coverHwnd : 0, back: away ? 0 : _coverHwnd);
-    covering = false;
-    if (away) _prev = '';
+  /// 盖着的页关了。
+  /// away：把那个窗口收起来。stay：你已经去了别处，只把自己收掉，前面是谁不动。都不是：回到那个窗口。
+  Future<void> uncover({bool away = false, bool stay = false, String next = ''}) async {
+    if (!covering || _leaving) return;
+    _leaving = true;
+    try {
+      final r = _coverRoute;
+      _coverRoute = null;
+      if (r != null && r.isActive) nav.currentState?.removeRoute(r);
+      await WinHost.uncover(minimize: away ? _coverHwnd : 0, back: away || stay ? 0 : _coverHwnd, stay: stay);
+    } finally {
+      covering = _leaving = false;
+    }
+    if (away || stay) _prev = '';
     onChange?.call();
     if (next.isNotEmpty) {
+      route = next;
       await WinHost.show();
       onRoute?.call(next);
     }
   }
 
-  void passed(String road) => _pass = (road: road, app: _coverApp, until: DateTime.now().add(const Duration(minutes: Roads.PASS_MIN)));
-  void working(String road) => _work = (road: road, app: _coverApp, at: DateTime.now(), until: DateTime.now().add(const Duration(minutes: Roads.WORK_MIN)), turns: 0, study: false);
+  /// 你去了别的窗口：不管盖着的是哪一页，都让开
+  Future<void> _yield() async {
+    final p = RoadFlowPage.current;
+    if (p != null && p.widget.cover) {
+      await p.away();
+    } else {
+      await uncover(stay: true);
+    }
+  }
+
+  /// 专注结束、番茄钟到了休息：让开，再按平时的规矩看那个窗口
+  Future<void> lockOver() async {
+    await uncover();
+    _prev = '';
+  }
+
+  void passed(String road) => _pass = (road: road, app: _coverApp, until: clock().add(const Duration(minutes: Roads.PASS_MIN)));
+  void working(String road) => _work = (road: road, app: _coverApp, at: clock(), until: clock().add(const Duration(minutes: Roads.WORK_MIN)), turns: 0, study: false);
 
   Future<void> _adult(Snap s) async {
     _event(seen, 'adult', '');
@@ -350,13 +405,31 @@ class Win {
     final m = conf['session'];
     if (m is! Map) return null;
     final s = LockSession.fromJson(m);
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = clock().millisecondsSinceEpoch;
     if (now < s.start || now >= s.end || (s.cycle && s.phase(now).resting)) return null;
     return s;
   }
 
   LockSchedule? scheduleAt(DateTime n) =>
       [for (final m in (conf['schedules'] as List? ?? const []).whereType<Map>()) LockSchedule.fromJson(m)].where((x) => x.activeUntil(n) != null).firstOrNull;
+
+  /// 严格的专注（休息那几分钟也算）和严格的定时锁机里，托盘上不能退出
+  bool _strict(DateTime now) {
+    final m = conf['session'];
+    if (m is Map) {
+      final s = LockSession.fromJson(m), ms = now.millisecondsSinceEpoch;
+      if (s.strict && ms >= s.start && ms < s.end) return true;
+    }
+    return [for (final m in (conf['schedules'] as List? ?? const []).whereType<Map>()) LockSchedule.fromJson(m)].any((x) => x.strict && x.activeUntil(now) != null);
+  }
+
+  bool? _canQuit;
+  Future<void> _quitLock(DateTime now, {bool force = false}) async {
+    final can = !_strict(now);
+    if (can == _canQuit && !force) return;
+    _canQuit = can;
+    await WinHost.canQuit(can);
+  }
 
   Future<bool> _locked(Snap s, Seen x, DateTime now) async {
     final a = session, b = a == null ? scheduleAt(now) : null;
@@ -373,10 +446,18 @@ class Win {
   // ---------------- 去学习软件 ----------------
 
   Future<String> openStudy(Reach r) async {
-    final p = r.openStudyApp(DateTime.now());
+    final p = r.openStudyApp(clock());
     if (!await launch(p)) return '打不开，换一个试试。';
-    _studyRun = (road: r.road, exe: '', at: DateTime.now(), secs: 0, self: r.mode == 'self');
+    _quiet = clock().add(const Duration(seconds: 8)); // 等它打开的这几秒，别的窗口露一下不算
+    follow(r);
     return '';
+  }
+  DateTime _quiet = DateTime(2000);
+
+  /// 去别的软件里做这件事：在同一个软件里用满 2 分钟就记上
+  void follow(Reach r) {
+    r.settled = true;
+    _studyRun = (road: r.road, exe: '', at: clock(), secs: 0, self: r.mode == 'self');
   }
 
   void _runStudy(Snap s, DateTime now, bool tick) {
@@ -400,10 +481,12 @@ class Win {
   static String _day(DateTime d) => '${d.year}${'${d.month}'.padLeft(2, '0')}${'${d.day}'.padLeft(2, '0')}';
 
   void _account(DateTime now) {
-    final dt = now.difference(_last).inSeconds.clamp(0, 5);
-    if (dt == 0) return;
+    // 定时器会早一点晚一点，按毫秒攒，够一秒再记
+    _ms += now.difference(_last).inMilliseconds.clamp(0, 5000);
     _last = now;
     _ticks++;
+    final dt = _ms ~/ 1000;
+    _ms %= 1000;
     final watching = seen.cat == 'video' || seen.cat == 'shortvideo' || seen.cat == 'study';
     final idle = snap.idle;
     // 离开 5 分钟又回来，算一次「回到电脑」
@@ -431,7 +514,7 @@ class Win {
   }
 
   Future<void> _save() async {
-    final cut = _day(DateTime.now().subtract(const Duration(days: 35)));
+    final cut = _day(clock().subtract(const Duration(days: 35)));
     _usage.removeWhere((k, _) => k.substring(0, 8).compareTo(cut) < 0);
     _apps.removeWhere((k, _) => k.compareTo(cut) < 0);
     await prefs.setString('win.usage', jsonEncode(_usage));
@@ -442,7 +525,7 @@ class Win {
   }
 
   void _event(Seen x, String kind, String road) {
-    _events.add({'t': DateTime.now().millisecondsSinceEpoch, 'p': x.app, 'label': x.label, 'kind': kind, 'road': road});
+    _events.add({'t': clock().millisecondsSinceEpoch, 'p': x.app, 'label': x.label, 'kind': kind, 'road': road});
     if (_events.length > 200) _events = _events.sublist(_events.length - 200);
   }
 
@@ -540,15 +623,14 @@ class Win {
 
   Future<dynamic> call(String m, dynamic arg) async {
     if (!ready) return null;
-    final now = DateTime.now();
+    final now = clock();
     switch (m) {
       case 'status':
         return {'platform': 'windows', 'watching': true, 'autostart': await WinHost.autostart(), 'app': seen.label, 'cat': seen.cat};
       case 'setConfig':
         conf = jsonDecode('$arg') as Map;
         roads.setConfig(conf);
-        final s = conf['session'];
-        await WinHost.canQuit(!(s is Map && s['strict'] == true && session != null));
+        await _quitLock(now, force: true);
         return null;
       case 'roads':
         return jsonEncode(roads.snapshot(now));

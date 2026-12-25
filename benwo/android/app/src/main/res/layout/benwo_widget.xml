@@ -1,73 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 桌面小组件：三条路，点一下就开始（没等拦，自己走的） -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 桌面小组件：底下是最适合现在的那条路的画面，上面三条路，点一下就开始（没等拦，自己走的） -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
-    android:gravity="center_vertical"
-    android:orientation="vertical"
-    android:padding="16dp">
+    android:background="@drawable/widget_bg">
 
-    <TextView
-        android:id="@+id/w_line"
+    <ImageView
+        android:id="@+id/w_pic"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:textColor="#F1F3F5"
-        android:textSize="16sp" />
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
 
-    <TextView
-        android:id="@+id/w_week"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="#A4AAB2"
-        android:textSize="13sp" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="horizontal">
+    <LinearLayout android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="bottom"
+        android:orientation="vertical"
+        android:padding="16dp">
 
         <TextView
-            android:id="@+id/w_tired"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_btn"
-            android:gravity="center"
-            android:maxLines="1"
-            android:textColor="#0D0F11"
-            android:textSize="14sp"
+            android:id="@+id/w_line"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="#F1F3F5"
+            android:shadowColor="#B3000000"
+            android:shadowRadius="6"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/w_bored"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_btn2"
-            android:gravity="center"
+            android:id="@+id/w_week"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#F1F3F5"
-            android:textSize="14sp" />
+            android:textColor="#D9E1E6EA"
+            android:textSize="13sp" />
 
-        <TextView
-            android:id="@+id/w_avoid"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_btn2"
-            android:gravity="center"
-            android:maxLines="1"
-            android:textColor="#F1F3F5"
-            android:textSize="14sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_tired"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_btn"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="#0D0F11"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_bored"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_btn2"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="#F1F3F5"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/w_avoid"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_btn2"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="#F1F3F5"
+                android:textSize="14sp" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

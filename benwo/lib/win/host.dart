@@ -6,7 +6,10 @@ class Snap {
   final int hwnd, idle;
   final bool own, full, covering, visible;
   final String exe, title, cls;
-  const Snap({this.hwnd = 0, this.idle = 0, this.own = false, this.full = false, this.covering = false, this.visible = false, this.exe = '', this.title = '', this.cls = ''});
+
+  /// 程序文件里写的名字（「微信」「Visual Studio Code」）
+  final String desc;
+  const Snap({this.hwnd = 0, this.idle = 0, this.own = false, this.full = false, this.covering = false, this.visible = false, this.exe = '', this.title = '', this.cls = '', this.desc = ''});
   factory Snap.of(Map m) => Snap(
         hwnd: m['hwnd'] is int ? m['hwnd'] as int : 0,
         idle: m['idle'] is int ? m['idle'] as int : 0,
@@ -17,6 +20,7 @@ class Snap {
         exe: '${m['exe'] ?? ''}',
         title: '${m['title'] ?? ''}',
         cls: '${m['cls'] ?? ''}',
+        desc: '${m['desc'] ?? ''}',
       );
 }
 
@@ -38,7 +42,8 @@ class WinHost {
   static Future<String> url(int hwnd) async => await _call<String>('url', {'hwnd': hwnd}).timeout(const Duration(seconds: 2), onTimeout: () => null) ?? '';
   static Future<void> cover(int hwnd, {bool minimize = false}) => _call('cover', {'hwnd': hwnd, 'minimize': minimize});
   static Future<void> reveal() => _call('reveal');
-  static Future<void> uncover({int minimize = 0, int back = 0}) => _call('uncover', {'minimize': minimize, 'back': back});
+  static Future<void> uncover({int minimize = 0, int back = 0, bool stay = false}) => _call('uncover', {'minimize': minimize, 'back': back, 'stay': stay});
+  static Future<void> quit() => _call('quit');
   static Future<void> front() => _call('front');
   static Future<void> show() => _call('show');
   static Future<void> minimize(int hwnd) => _call('minimize', {'hwnd': hwnd});

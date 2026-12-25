@@ -53,6 +53,11 @@ for ($i = 0; $i -lt 14; $i++) { Start-Sleep -Milliseconds 700; Shot ("04-gate-{0
 Start-Sleep 5; Shot '05-after-auto'
 Start-Sleep 9; Shot '06-later'
 Key '{ESC}'; Start-Sleep 3; Shot '07-esc'
+# 5. 换路页开着时去了记事本：要让开，记事本留在最前面
+Start-Process $edge -ArgumentList '--no-first-run --new-window', "file:///$env:TEMP/b.html".Replace('\', '/')
+Start-Sleep 6; Shot '08-gate-again'
+Start-Process notepad; Start-Sleep 4; Shot '09-notepad'
+if ((Front) -match '本我') { "::warning::去了记事本，换路页没有让开" }
 Get-ChildItem "$env:APPDATA\com.benwo" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length)" } | Tee-Object shots-win/files.txt
 $l = Get-ChildItem "$env:APPDATA\com.benwo" -Recurse -Filter log.txt | Select-Object -First 1
 if ($l) { Get-Content $l.FullName -Encoding utf8 | Select-Object -Last 80 | Tee-Object shots-win/log.txt }

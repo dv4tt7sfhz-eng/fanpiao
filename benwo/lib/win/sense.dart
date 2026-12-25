@@ -153,7 +153,9 @@ String? hostOf(String url) {
 bool _under(String host, String domain) => host == domain || host.endsWith('.$domain');
 
 /// [exe] 完整路径，[title] 窗口标题，[url] 浏览器地址栏（没有就空着），[extra] 用户自己加的程序：文件名 → 显示的名字
-Seen judge(String exe, String title, {String url = '', Map<String, String> extra = const {}}) {
+///
+/// [desc] 程序自己登记的名字。不认识的软件用它或文件名称呼，窗口标题只用来判断，不留下来
+Seen judge(String exe, String title, {String url = '', String desc = '', Map<String, String> extra = const {}}) {
   final name = exeName(exe), low = '$title $url'.toLowerCase(), path = exe.toLowerCase();
   final web = browsers.contains(name);
   final adult = _adultStrong.any(low.contains) || _hits(low, _adultWeak) >= 2;
@@ -166,10 +168,10 @@ Seen judge(String exe, String title, {String url = '', Map<String, String> extra
     if (extra.containsKey(name)) return Seen('exe:$name', extra[name]!, 'other');
     // 装在游戏平台文件夹里的，按游戏算
     if (path.contains(r'\steamapps\common\') || path.contains(r'\wegameapps\') || path.contains(r'\epic games\') && !path.contains('launcher') || path.contains(r'\riot games\') || path.contains(r'\mihoyo')) {
-      return Seen('exe:$name', _nice(title, name), 'game');
+      return Seen('exe:$name', _nice(desc, name), 'game');
     }
     if (systemExe.contains(name) || name.isEmpty) return Seen.none;
-    return Seen('exe:$name', _nice(title, name), 'other');
+    return Seen('exe:$name', _nice(desc, name), 'other');
   }
   final h = url.isEmpty ? null : hostOf(url);
   if (h != null) {
@@ -196,11 +198,9 @@ bool _tail(String t, String x) {
   return a.endsWith(b) || a.startsWith(b) && (a.length < b.length + 26);
 }
 
-String _nice(String title, String exe) {
-  final t = title.trim();
-  final n = exe.replaceAll(RegExp(r'\.exe$'), '');
-  final last = t.split(RegExp(r' [-—–|] ')).last.trim();
-  return last.isNotEmpty && last.length <= 16 ? last : n;
+String _nice(String desc, String exe) {
+  final d = desc.trim();
+  return d.isNotEmpty && d.length <= 24 ? d : exe.replaceAll(RegExp(r'\.exe$'), '');
 }
 
 /// 视频网站上看课：算学习
