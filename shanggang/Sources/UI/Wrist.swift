@@ -37,7 +37,13 @@ import HealthKit
     // 正在练就给现在这一场，没在练就给今天安排的
     private func lifts(_ s: Store) -> [WristData.Lift] {
         func one(_ id: String, _ sets: Int, _ reps: Int, _ kg: Double, _ done: Int, _ rest: Int, _ warm: [SetPlan]? = nil) -> WristData.Lift? { lift(s, id, sets, reps, kg, done, rest, warm) }
-        if let a = s.active { return a.session.items.compactMap { one($0.ex, $0.sets, $0.doing, $0.kg, $0.done.count, $0.rest, $0.warmNow == nil ? nil : Array(($0.warm ?? []).dropFirst($0.warmDone))) } }
+        if let a = s.active {
+            // 减重量接着做的那一段：手表上也写轻一点的重量，还算在刚才那一组里
+            return a.session.items.enumerated().compactMap { i, l in
+                if i == a.index, let p = a.drop { return one(l.ex, l.sets, p.reps, p.kg, max(0, l.done.count - 1), l.rest) }
+                return one(l.ex, l.sets, l.doing, l.kg, l.done.count, l.rest, l.warmNow == nil ? nil : Array((l.warm ?? []).dropFirst(l.warmDone)))
+            }
+        }
         guard case .t(let t)? = s.todayPlan, s.todayDone == nil else { return [] }
         return s.items(t).compactMap { one($0.ex, $0.sets, $0.reps, s.kg($0.ex), 0, $0.rest) }
     }

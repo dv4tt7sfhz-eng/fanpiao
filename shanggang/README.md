@@ -17,3 +17,10 @@
 - `Shared/Know.swift`：模型怎么算、你自己的记录怎么比、什么时候换、什么时候问。`Watch/moves.bin`：教好的数，130 KB。怎么教的、测了多准，在 `Tools/know/README.md`。
 - 数据和上面是同一份，加上我们自己的 3D 动作。你自己的记录只存在手表里（`know.json`），不传出去。
 - `Sources/Core/Loose.swift`：随便练，不按课表，做什么记什么。
+
+## 1.11
+- `Sources/Core/Gyms.swift`：你那里有哪些杠铃片、哑铃，只推荐凑得出来的重量。
+- `Sources/Core/More.swift`：和上次比、左右分开、减重量接着做、大约最多能举多重、力量水平、目标体重。
+- `Sources/Core/Past.swift`：改以前的训练、补忘了记的、把今天的改动存进计划、轮着练。
+- `Sources/UI/PastUI.swift`：上面这些的页面。
+- 力量水平的数据：van den Hoek 等 2024，809,986 条力量举比赛成绩，CC BY 4.0，https://doi.org/10.1016/j.jsams.2024.07.005 。只用了 18 到 35 岁、男女分开的第 10 到 90 百分位。
