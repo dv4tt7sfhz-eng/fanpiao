@@ -488,6 +488,11 @@ do {
     x.go(2); x.removeFromActive(2); check(x.active!.session.items.count == a.count - 1, "去掉一个"); x.putBack(a[2], at: 2); check(x.active!.session.items == a && x.active!.index == 2, "动作放回去")
     x.go(a.count - 1); x.removeFromActive(a.count - 1); x.putBack(a[a.count - 1], at: a.count - 1); check(x.active!.session.items == a, "最后一个放回去"); x.change { $0.settings.alive = false }; check(Store(file: dir.appendingPathComponent("rep.json")).data.settings.alive == false, "不动也存得住")
 }
+// 1.11 练到哪里
+do {
+    let t = Catalog.templates.first { $0.id == "legs" }!, h = Engine.hits(t.items.map { ($0.ex, $0.sets) }) { Catalog.map[$0] }; check(h[.quad] == 1 && h[.glute] == 1 && h[.chest] == nil && (h[.calf] ?? 0) > 0.5, "臀腿练到哪里 \(h)")
+    let p = Catalog.templates.first { $0.id == "push" }!, q = Engine.hits(p.items.map { ($0.ex, $0.sets) }) { Catalog.map[$0] }; check(q[.chest] == 1 && q[.triceps] != nil && q[.quad] == nil, "胸肩三头 \(q)"); check(Engine.hits([], { Catalog.map[$0] }).isEmpty && Engine.hits([("没有这个", 3)], { Catalog.map[$0] }).isEmpty, "空的"); check(h.values.allSatisfy { $0 > 0.3 && $0 <= 1 }, "深浅")
+}
 // 1.11 体重
 do {
     let s = Store(file: nil); let now = wed; s.clock = { now }; s.change { $0.body = BodyInfo(male: true, cm: 175, kg: 70, age: 20, move: 1, aim: 0) }

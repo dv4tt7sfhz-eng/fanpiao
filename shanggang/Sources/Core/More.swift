@@ -150,3 +150,16 @@ extension Store {
         return (a + b).sorted { $0.at > $1.at }
     }
 }
+
+// 一套训练练到哪些肉：主要练的一组算一组，顺带练到的算四成。0 到 1，8 组以上就是最深
+extension Engine {
+    static func hits(_ xs: [(ex: String, sets: Int)], _ find: (String) -> Exercise?) -> [Flesh: Double] {
+        var c: [Flesh: Double] = [:]
+        for x in xs { guard let e = find(x.ex) else { continue }; let f = Catalog.flesh(e); for m in f.main { c[m, default: 0] += Double(x.sets) }; for m in f.also { c[m, default: 0] += Double(x.sets) * 0.4 } }
+        return c.filter { $0.value >= 1 }.mapValues { min(1, 0.3 + 0.7 * $0 / 8) }
+    }
+}
+extension Store {
+    func hits(_ t: Template) -> [Flesh: Double] { Engine.hits(t.items.map { ($0.ex, $0.sets) }, ex) }
+    func hits(_ s: Session) -> [Flesh: Double] { if let r = s.run { return Dictionary(uniqueKeysWithValues: Catalog.flesh(r.type).map { ($0, 0.6) }) }; return Engine.hits(s.items.map { ($0.ex, $0.done.count) }, ex) }
+}

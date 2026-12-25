@@ -40,6 +40,18 @@ struct Fig: View {                      // 列表里的小图：动作库里那�
             .accessibilityHidden(true)
     }
 }
+// 小身体图：正面、背面，练到的肉变红，练得越多越深。图是我们自己的 3D 人画出来的
+struct BodyMap: View {
+    var hits: [Flesh: Double]
+    var h: CGFloat = 72
+    var body: some View {
+        ZStack {
+            Image("bm-base").resizable().opacity(0.8)
+            ForEach(Flesh.allCases.filter { hits[$0] != nil }) { f in Image("bm-\(f.key)").resizable().opacity(hits[f] ?? 0) }
+        }.aspectRatio(318.0 / 300, contentMode: .fit).frame(height: h)
+            .accessibilityElement(children: .ignore).accessibilityLabel(hits.isEmpty ? "" : "练到" + hits.sorted { $0.value > $1.value }.prefix(3).map(\.key.name).joined(separator: "、"))
+    }
+}
 struct Hair: View { var body: some View { Rectangle().fill(Color.white.opacity(0.09)).frame(height: 0.7) } }
 
 // 大照片卡片：字压在左下角

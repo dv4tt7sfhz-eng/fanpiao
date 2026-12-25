@@ -87,15 +87,15 @@ struct PastSheet: View {
             Text("练的哪一套").font(.system(size: 15)).foregroundStyle(Color.mute).padding(.bottom, 4)
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(store.data.templates) { t in row(t.name, "\(t.items.count) 个动作", store.ex(t.items.first?.ex ?? "")) { pick(t) }; Hair() }
+                    ForEach(store.data.templates) { t in row(t.name, "\(t.items.count) 个动作", store.hits(t)) { pick(t) }; Hair() }
                     row("都不是", "自己一个一个加", nil) { pick(nil) }
                 }
             }.scrollIndicators(.hidden)
         }.padding(.horizontal, 24).padding(.top, 26).foregroundStyle(Color.chalk).presentationDetents([.large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible).onAppear { day = Engine.cal.date(byAdding: .day, value: -1, to: store.clock()) ?? store.clock() }
     }
     private func pick(_ t: Template?) { let s = store.blank(t, on: day); dismiss(); go(s) }
-    private func row(_ t: String, _ d: String, _ e: Exercise?, _ f: @escaping () -> Void) -> some View {
-        Button(action: f) { HStack(spacing: 14) { if let e { Fig(e: e, h: 60) } else { Image(systemName: "square.and.pencil").font(.system(size: 20)).frame(width: 73, height: 60) }; VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 18, weight: .bold)); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.frame(height: 72).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityElement(children: .combine)
+    private func row(_ t: String, _ d: String, _ m: [Flesh: Double]?, _ f: @escaping () -> Void) -> some View {
+        Button(action: f) { HStack(spacing: 14) { if let m { BodyMap(hits: m, h: 64).frame(width: 73) } else { Image(systemName: "square.and.pencil").font(.system(size: 20)).frame(width: 73, height: 60) }; VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 18, weight: .bold)); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.frame(height: 72).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
 // 练完：今天和计划不一样，要不要存进去
@@ -208,7 +208,7 @@ struct TurnPage: View {
                         let k = xs.firstIndex(of: t.id)
                         Button { Feel.tick(store.data.settings); withAnimation(.snappy) { if let k { xs.remove(at: k) } else { xs.append(t.id) } } } label: {
                             HStack(spacing: 14) {
-                                if let e = store.ex(t.items.first?.ex ?? "") { Fig(e: e, h: 66) }
+                                BodyMap(hits: store.hits(t), h: 70)
                                 VStack(alignment: .leading, spacing: 2) { Text(t.name).font(.system(size: 19, weight: .bold)).lineLimit(1); Text("\(t.items.count) 个动作，大约 \(store.minutes(t)) 分钟").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(minLength: 0)
                                 if let k { Text("\(k + 1)").font(.num(22)).foregroundStyle(Color.ink).frame(width: 34, height: 34).background(Color.chalk, in: Circle()) } else { Circle().strokeBorder(Color.chalk.opacity(0.34), lineWidth: 1.6).frame(width: 34, height: 34) }
                             }.frame(height: 80).contentShape(Rectangle())

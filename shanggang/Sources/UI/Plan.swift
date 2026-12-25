@@ -236,7 +236,7 @@ struct WeekView: View {
             if list.isEmpty, !k.isEmpty { Text("没有找到。").font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 44) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible())], spacing: 11) {
                 ForEach(list) { t in
-                    Button { nav.path.append(.template(t.id)) } label: { PhotoCard(title: t.name, sub: t.items.isEmpty ? "还没有动作" : which(t) + "\(store.items(t).count) 个动作，\(store.minutes(t)) 分钟", h: 166, fs: 27, cover: photo(t.look)) { EmptyView() } }.buttonStyle(Press()).accessibilityElement(children: .combine)
+                    Button { nav.path.append(.template(t.id)) } label: { PhotoCard(title: t.name, sub: t.items.isEmpty ? "还没有动作" : which(t) + "\(store.items(t).count) 个动作，\(store.minutes(t)) 分钟", h: 166, fs: 27, cover: photo(t.look)) { EmptyView() }.overlay(alignment: .topTrailing) { if !t.items.isEmpty { BodyMap(hits: store.hits(t), h: 62).padding(.top, 9).padding(.trailing, 7).shadow(color: .black, radius: 9) } } }.buttonStyle(Press()).accessibilityElement(children: .combine)
                 }
             }
         }

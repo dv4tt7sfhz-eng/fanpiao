@@ -4,6 +4,7 @@ import Foundation
 enum Flesh: Int, CaseIterable, Hashable, Identifiable {
     case trap, shoulder, chest, lat, upback, lowback, abs, side, biceps, triceps, forearm, glute, quad, ham, inner, calf
     var id: Int { rawValue }
+    var key: String { ["trap", "shoulder", "chest", "lat", "upback", "lowback", "abs", "side", "biceps", "triceps", "forearm", "glute", "quad", "ham", "inner", "calf"][rawValue] }   // 图片的名字
     var name: String { ["斜方肌", "肩膀", "胸", "背阔肌", "上背", "下背", "肚子", "侧腰", "二头", "三头", "小臂", "屁股", "大腿前面", "大腿后面", "大腿内侧", "小腿"][rawValue] }
     var about: String { ["脖子两边到肩膀", "手臂最上面那一圈", "胸口两大块", "腋下到腰，拉东西用", "两块肩胛骨中间", "腰后面两条", "肚子正面", "腰的两边", "上臂前面", "上臂后面", "手肘到手腕", "屁股", "膝盖上面，正面", "膝盖上面，背面", "两腿中间", "膝盖下面"][rawValue] }
     var back: Bool { [.trap, .lat, .upback, .lowback, .triceps, .glute, .ham, .calf].contains(self) }   // 从背面看得清楚

@@ -234,12 +234,28 @@ struct Slope: View {
     }
     private func word(_ d: Date) -> String { if Engine.days(d, now) == 0 { return "今天" }; let c = Engine.cal.dateComponents([.month, .day], from: d); return "\(c.month ?? 1) 月 \(c.day ?? 1) 日" }
 }
+// 这次练到哪里：大一点的身体图，旁边写名字
+struct HitCard: View {
+    var hits: [Flesh: Double]
+    var body: some View {
+        let xs = hits.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.rawValue < $1.key.rawValue }, most = xs.filter { $0.value >= 0.64 }.map(\.key.name), few = xs.filter { $0.value < 0.64 }.map(\.key.name)
+        HStack(spacing: 14) {
+            BodyMap(hits: hits, h: 150)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("练到哪里").font(.system(size: 17, weight: .bold)).padding(.bottom, 4)
+                if !most.isEmpty { Text(most.prefix(5).joined(separator: "、")).font(.system(size: 16)).lineSpacing(3) }
+                if !few.isEmpty { Text((most.isEmpty ? "" : "顺带：") + few.prefix(5).joined(separator: "、")).font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(3) }
+            }.fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }.padding(.horizontal, 10).padding(.vertical, 12).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22)).accessibilityElement(children: .combine)
+    }
+}
 struct SessionRow: View {
     var s: Session
     @Environment(Store.self) private var store
     var body: some View {
         HStack(spacing: 14) {
-            if let e = s.items.first.flatMap({ store.ex($0.ex) }) { Fig(e: e, h: 72) } else { Cover(name: photo(s.look)).brightness(0.05).frame(width: 72, height: 58).clipShape(RoundedRectangle(cornerRadius: 14)).frame(width: 88, height: 72) }
+            if !s.items.isEmpty { BodyMap(hits: store.hits(s), h: 74).frame(width: 88) } else { Cover(name: photo(s.look)).brightness(0.05).frame(width: 72, height: 58).clipShape(RoundedRectangle(cornerRadius: 14)).frame(width: 88, height: 72) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(s.name).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
                 Text("\(dayText(s.end, now: store.clock()))，\(s.run == nil ? "练" : s.run!.type == .run ? "跑" : "动")了 \(s.minutes) 分钟" + (s.records.isEmpty ? "" : "，破了纪录")).font(.system(size: 15)).foregroundStyle(Color.mute)
@@ -309,6 +325,7 @@ struct SessionPage: View {
                         }
                         Text("感觉怎么样").font(.system(size: 17, weight: .bold)).padding(.top, s.run == nil ? 0 : 18).padding(.bottom, 10)
                         EffortPick(value: Binding(get: { s.effort }, set: { store.setEffort(s.id, $0) })).padding(.bottom, 14)
+                        if s.run == nil, !s.items.isEmpty { HitCard(hits: store.hits(s)).padding(.bottom, 14) }
                         ForEach(s.items) { l in
                             if let e = store.ex(l.ex) {
                                 HStack(alignment: .center, spacing: 12) {
