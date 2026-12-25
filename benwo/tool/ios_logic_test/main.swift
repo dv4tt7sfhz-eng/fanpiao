@@ -131,6 +131,31 @@ do {
   ok(!w.out.base.isEmpty, "同一次删除只清一回")
 }
 
+// ---------------- 改了原因，门不变松；到点提醒带编号；心跳 ----------------
+do {
+  var s = state()
+  s[T].stage = Roads.hold
+  let night = Roads.Sig(minute: 23 * 60 + 30)
+  Roads.correct(&s, night, T, B)
+  let chosen = Roads.recognise(s, night, t0).road, was = Roads.natural(s, night, t0)
+  ok(chosen == B && was == T, "学到的时段不改原本认成哪条")
+  let g = Roads.gate(s, B, t0, floor: [was])
+  ok(g?.road == B && g?.enter == 2 && g?.stage == Roads.hold, "改成松的路，门照紧的来")
+  s[B].paused = true
+  ok(Roads.gate(s, B, t0, floor: [T])?.enter == 2, "停着的路不能直接放行")
+  ok(Roads.gate(s, B, t0) == nil, "没有原本那条时照旧")
+  s[B].paused = false; s[B].stage = Roads.hold; s[T].stage = Roads.build
+  ok(Roads.gate(s, B, t0, floor: [T])?.enter == 2, "改成紧的路，就照紧的")
+
+  let day = [DayList(date: "2026-12-08", tasks: [DayTask(id: "k1", t: "读书", at: 600), DayTask(id: "", t: "旧的", at: 660)])]
+  let r = Today.reminders(day, now: t0, sleep: 23 * 60, wake: 390, focus: (0, 0), sent: [:])
+  let routes: [String] = r.map { Today.route($0.id) }
+  ok(routes == ["focus:k1", "focusNew"], "点提醒打开那一件", "\(routes)")
+
+  var share = ShareSide(); share.on = true; share.beat = t0
+  ok(share.alive(t0 + 90_000) && !share.alive(t0 + 90_001), "90 秒没写时间就算没在看")
+}
+
 // ---------------- 看懂屏幕（直接给字） ----------------
 func L(_ s: String, _ x: Double, _ y: Double, _ h: Double = 0.016) -> TextLine { TextLine(s: s, x: x, y: y, w: 0.1, h: h) }
 let douyin = [L("推荐", 0.6, 0.06), L("关注", 0.45, 0.06), L("团购", 0.3, 0.06), L("首页", 0.05, 0.94), L("朋友", 0.25, 0.94), L("消息", 0.7, 0.94), L("我", 0.9, 0.94),

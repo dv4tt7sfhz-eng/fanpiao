@@ -20,6 +20,7 @@ class SampleHandler: RPBroadcastSampleHandler {
   private var busy = false
   private var savedAt = 0.0
   private var server: Any?
+  private var pulse: DispatchSourceTimer?
   private lazy var tabs = TabReader()
   private let d = UserDefaults.standard
   private let log = Logger(subsystem: "com.benwo.benwo", category: "share")
@@ -46,6 +47,12 @@ class SampleHandler: RPBroadcastSampleHandler {
     w = Watcher(app: side, out: out)
     w.apply(w.app)
     save(force: true)
+    // 画面不动时没有新帧：另外每 30 秒写一次时间，App 才分得清「没动静」和「被系统杀了」
+    let p = DispatchSource.makeTimerSource(queue: q)
+    p.schedule(deadline: .now() + 30, repeating: 30)
+    p.setEventHandler { [weak self] in self?.save(force: true) }
+    p.resume()
+    pulse = p
     Bridge.listen { [weak self] in self?.q.async { self?.reload() } }
     if Bridge.shared == nil {
       server = Loop.serve(on: q) { [weak self] data in
@@ -61,6 +68,7 @@ class SampleHandler: RPBroadcastSampleHandler {
 
   private func finish(_ why: String) {
     q.sync {
+      pulse?.cancel()
       w.out.on = false
       w.out.endedBy = why
       save(force: true)
@@ -174,7 +182,7 @@ class SampleHandler: RPBroadcastSampleHandler {
       c.title = title
       c.body = body
       c.categoryIdentifier = "road"
-      c.userInfo = ["go": "gate", "road": road, "app": app, "label": label, "unsure": unsure, "t": Roads.nowMs()]
+      c.userInfo = ["go": "gate", "road": road, "app": app, "label": label, "unsure": unsure, "floor": w.floor, "t": Roads.nowMs()]
     case let .worth(road, app, label):
       c.title = "刚才值吗？"
       c.body = "照实说，它只记账。按住这条，选一个。"
