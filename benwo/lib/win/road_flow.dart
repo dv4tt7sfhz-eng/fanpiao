@@ -71,15 +71,18 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
           Timer(Duration.zero, _arrive);
           break;
         }
+        void here() {
+          if (mounted && screen == 'breathe') _arrive();
+        }
+
         // 最后一口气的时候，镜头已经开始往前走；气呼完了，刚好在路上
         final last = (r.breatheSeconds - 3) * 1000;
-        Timer(Duration(milliseconds: last), () => mounted ? cam.goTo(tripPlaces.indexOf(r.road), seconds: 5.0) : null);
+        Timer(Duration(milliseconds: last), () => mounted ? cam.goTo(tripPlaces.indexOf(r.road), seconds: 5.0, near: here) : null);
         Timer(Duration(milliseconds: last + 3000), () {
           if (mounted && screen == 'breathe') setState(() => quiet = true);
         });
-        Timer(Duration(milliseconds: last + 4700), () {
-          if (mounted && screen == 'breathe') _arrive();
-        });
+        // 电脑太慢，镜头一直没到：不让人干等
+        Timer(Duration(milliseconds: last + 8500), here);
     }
     auto.addStatusListener((s) {
       if (s == AnimationStatus.completed && screen == 'ask') start();

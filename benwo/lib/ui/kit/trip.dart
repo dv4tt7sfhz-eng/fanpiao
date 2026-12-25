@@ -100,8 +100,9 @@ class TripWhere {
 class _Ride {
   final double from, to, seconds;
   final VoidCallback? done;
+  VoidCallback? near;
   double t = 0;
-  _Ride(this.from, this.to, this.seconds, this.done);
+  _Ride(this.from, this.to, this.seconds, this.done, [this.near]);
 }
 
 class _Jump {
@@ -109,7 +110,8 @@ class _Jump {
   final double seconds;
   double t = 0, p = 0;
   final VoidCallback? done;
-  _Jump(this.a, this.b, this.seconds, this.done);
+  VoidCallback? near;
+  _Jump(this.a, this.b, this.seconds, this.done, [this.near]);
 }
 
 /// 镜头。改它的数，画面和字一起动
@@ -161,11 +163,12 @@ class TripCamera extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 飞到一个地方。隔壁的走过去，隔得远的有直接的一段
-  void goTo(int i, {double seconds = 2.7, VoidCallback? done}) {
+  /// 飞到一个地方。隔壁的走过去，隔得远的有直接的一段。near：还差 0.4 秒就到
+  void goTo(int i, {double seconds = 2.7, VoidCallback? done, VoidCallback? near}) {
     if (busy || _jump != null) return;
     final here = _mod(s.round()), d = _mod(i - here);
     if (d == 0 && s == s.roundToDouble()) {
+      near?.call();
       done?.call();
       return;
     }
@@ -174,14 +177,15 @@ class TripCamera extends ChangeNotifier {
     if (SceneView.still) {
       put(i * 1.0);
       onArrive?.call(i);
+      near?.call();
       done?.call();
       return;
     }
     if (d <= 1 || d == _n - 1) {
-      _ride = _Ride(s, s.roundToDouble() + (d == 0 ? 0 : (d == 1 ? 1 : -1)), seconds, done);
+      _ride = _Ride(s, s.roundToDouble() + (d == 0 ? 0 : (d == 1 ? 1 : -1)), seconds, done, near);
     } else {
       _ride = null;
-      _jump = _Jump(here, i, seconds * 1.1, done);
+      _jump = _Jump(here, i, seconds * 1.1, done, near);
     }
     notifyListeners();
   }
@@ -242,6 +246,7 @@ class TripCamera extends ChangeNotifier {
     if (j != null) {
       j.t += dt;
       j.p = _smooth(0, 1, j.t / j.seconds);
+      if (j.t >= j.seconds - 0.4) _near(j.near, () => j.near = null);
       if (j.t >= j.seconds) {
         s = j.b * 1.0;
         _jump = null;
@@ -251,6 +256,7 @@ class TripCamera extends ChangeNotifier {
     } else if (r != null) {
       r.t += dt;
       s = r.from + (r.to - r.from) * _smooth(0, 1, r.t / r.seconds);
+      if (r.t >= r.seconds - 0.4) _near(r.near, () => r.near = null);
       if (r.t >= r.seconds) {
         s = r.to;
         _ride = null;
@@ -278,6 +284,12 @@ class TripCamera extends ChangeNotifier {
     if (_panTo.distance < 0.002) _panTo = Offset.zero;
     pan += (_panTo - pan) * (1 - math.exp(-dt * 3.2));
     return was || moving;
+  }
+
+  void _near(VoidCallback? f, VoidCallback clear) {
+    if (f == null) return;
+    clear();
+    f();
   }
 
   void _arrived() {
@@ -312,9 +324,16 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
   int? cut;
   String times = '';
 
-  // 清晰度：显卡跟不上就自动降一点，动的时候看不出来
-  double scale = 1;
-  int slow = 0, seen = 0;
+  // 清晰度：一帧画多少个点。显卡跟不上就少画一点再放大。动的时候和停着的时候分开算，换一页也记得
+  static final _dots = [2.1e6, 4.0e6];
+  static const _limit = [15.5, 14.0];
+  final _drawn = <int, (int, double)>{};
+  final _cost = [<double>[], <double>[]];
+  double scaleOf(double dots) => math.min(1, math.sqrt(_dots[cam.moving ? 0 : 1] / dots));
+  void drew(double dots) {
+    if (_drawn.length > 200) _drawn.clear();
+    _drawn[ui.PlatformDispatcher.instance.frameData.frameNumber] = (cam.moving ? 0 : 1, dots);
+  }
 
   TripCamera get cam => widget.camera;
 
@@ -394,7 +413,9 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
   }
 
   void _tick() {
-    final now = SceneClock.t, dt = last < 0 ? 0.0 : (now - last).clamp(0.0, 0.05);
+    final now = SceneClock.t, gap = last < 0 ? 0.0 : now - last, dt = math.min(gap, _most);
+    // 偶尔卡一下：镜头不跳过去。一直这么慢：按真的时间走，不能走成慢动作
+    _most = gap > 0.05 ? math.min(_most * 1.6, 0.5) : 0.05;
     last = now;
     Tilt.step();
     // 那一段还在准备：镜头在原地等一下再出发，不半路卡住
@@ -412,7 +433,7 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
     if (cam.moving != ticker.isActive) _wake();
   }
 
-  double _held = -1;
+  double _held = -1, _most = 0.05;
   static String _shot(int a, int b) {
     final x = '${tripPlaces[a]}_${tripPlaces[b]}';
     return tripShots.contains(x) ? x : '${tripPlaces[b]}_${tripPlaces[a]}';
@@ -439,14 +460,23 @@ class _TripStageState extends State<TripStage> with SingleTickerProviderStateMix
         if (t.rasterDuration.inMilliseconds > 90) TripArt.note!('卡了一帧 ${t.rasterDuration.inMilliseconds} 毫秒');
       }
     }
-    if (!ticker.isActive) return;
     for (final t in l) {
-      seen++;
-      if (t.rasterDuration.inMicroseconds > 15500) slow++;
-      if (seen >= 20) {
-        TripArt.note?.call('画一帧 ${t.rasterDuration.inMilliseconds} 毫秒，20 帧里慢了 $slow 帧，清晰度 ${scale.toStringAsFixed(2)}');
-        if (slow > 8 && scale > 0.36) scale *= 0.8;
-        seen = slow = 0;
+      final d = _drawn.remove(t.frameNumber);
+      if (d == null) continue;
+      final k = d.$1, c = _cost[k]..add(t.rasterDuration.inMicroseconds / 1000);
+      if (c.length < 16 && !(c.length >= 5 && c.reduce((a, b) => a + b) > 500)) continue;
+      // 取中间的那个数：偶尔卡一下不算
+      c.sort();
+      final m = c[c.length ~/ 2], was = _dots[k];
+      c.clear();
+      if (m > _limit[k]) {
+        _dots[k] = math.max(2.4e5, d.$2 * (_limit[k] * 0.8 / m).clamp(0.3, 0.85));
+      } else if (m < _limit[k] * 0.4 && was < 4e6) {
+        _dots[k] = was * 1.2;
+      }
+      if (_dots[k] != was) {
+        TripArt.note?.call('${k == 0 ? '动' : '停'}着画一帧 ${m.toStringAsFixed(1)} 毫秒，${(d.$2 / 1e6).toStringAsFixed(2)} → ${(_dots[k] / 1e6).toStringAsFixed(2)} 百万点');
+        _cost[k].clear();
       }
     }
   }
@@ -599,7 +629,8 @@ class _TripPainter extends CustomPainter {
     if (size.isEmpty) return;
     final q = s.cam.where, a = tripPlaces[q.a], b = tripPlaces[q.b], suf = s.wide ? '_w' : '';
     // 画小一点再放大：显卡慢的时候用
-    final k = s.scale, small = k < 0.98;
+    final dots = size.width * size.height * dpr * dpr, k = SceneView.still ? 1.0 : s.scaleOf(dots), small = k < 0.98;
+    s.drew(dots * (small ? k * k : 1));
     final w = small ? (size.width * dpr * k).floorToDouble() : size.width, h = small ? (size.height * dpr * k).floorToDouble() : size.height;
     if (s.born < 0 && TripArt.image(s.file(a)) != null) s.born = SceneClock.t;
     final intro = SceneView.still || s.born < 0 ? 1.0 : _smooth(0, 1.4, SceneClock.t - s.born);
