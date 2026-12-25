@@ -388,7 +388,7 @@ class GuardService : AccessibilityService() {
         Hush.on(this)
         RoadStore.edit(this) { it.guesses++ }
         st.addEvent(JSONObject().put("p", p).put("label", st.label(p)).put("kind", "road").put("road", g.road).put("reason", g.why))
-        RoadActivity.gate(this, g.road, p, g.unsure, line, if (openedAt > 0) openedAt else SystemClock.uptimeMillis(), trial)
+        RoadActivity.gate(this, g.road, p, g.unsure, line, if (openedAt > 0) openedAt else SystemClock.uptimeMillis(), trial, g.why)
         checkPop(p)
         return true
     }

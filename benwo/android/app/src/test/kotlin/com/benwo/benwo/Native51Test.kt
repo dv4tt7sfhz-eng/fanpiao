@@ -4,6 +4,13 @@ import android.app.Application
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import org.junit.After
+import org.robolectric.Robolectric
+import org.robolectric.shadows.ShadowLooper
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -68,5 +75,67 @@ class Native51Test {
         assertEquals("19:30 背单词", g.getString("nextTask"))
         assertTrue(g.getBoolean("behind"))
         assertEquals("", st.goal(at("2026-03-03 20:00")).getString("nextTask"))
+    }
+
+    private var page: org.robolectric.android.controller.ActivityController<RoadActivity>? = null
+
+    private fun open(road: String, why: String = ""): RoadActivity {
+        RoadActivity.fast = true
+        RoadStore.edit(ctx) { s ->
+            val now = System.currentTimeMillis()
+            s.started = now - 5 * Roads.DAY
+            s.buildAt = now - 2 * Roads.DAY
+            s.roads.values.forEach { it.stage = Roads.BUILD; it.stageAt = now - 2 * Roads.DAY }
+        }
+        page = Robolectric.buildActivity(RoadActivity::class.java, Intent(ctx, RoadActivity::class.java)
+            .putExtra("mode", "gate").putExtra("road", road).putExtra("pkg", "com.ss.android.ugc.aweme").putExtra("why", why)).setup()
+        idle()
+        return page!!.get()
+    }
+
+    @After
+    fun tearDown() {
+        page?.let { if (!it.get().isDestroyed) it.pause().stop().destroy() }
+        RoadActivity.fast = false
+    }
+
+    private fun idle() = ShadowLooper.shadowMainLooper().idle()
+    private fun views(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { views(v.getChildAt(it)) } else emptyList()
+    private fun texts(a: RoadActivity) = views(a.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
+    private fun button(a: RoadActivity, s: String) = views(a.window.decorView).first { it.isClickable && (it.contentDescription == s || (it as? TextView)?.text?.toString() == s) }
+    private fun tap(a: RoadActivity, s: String) { button(a, s).performClick(); idle() }
+
+    @Test
+    fun askPageShowsTheNextThingAndWhyItCameOut() {
+        config(day(GuardStore.today(), task("c", "背 10 个单词", "23:59")))
+        val t = texts(open(Roads.BORED, "手机拿起放下好几次了"))
+        assertTrue("$t", t.contains("下一件：23:59 背 10 个单词"))
+        assertTrue("$t", t.contains("现在出来是因为：手机拿起放下好几次了"))
+    }
+
+    @Test
+    fun guardHandsTheReasonToThePage() {
+        RoadStore.edit(ctx) { s -> s.started = System.currentTimeMillis() - 5 * Roads.DAY; s.buildAt = 1; s.roads.values.forEach { it.stage = Roads.BUILD } }
+        RoadActivity.called = -10_000L
+        val g = Robolectric.setupService(GuardService::class.java)
+        val e = android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        e.packageName = "com.ss.android.ugc.aweme"
+        g.onAccessibilityEvent(e)
+        idle()
+        val i = org.robolectric.Shadows.shadowOf(ctx).nextStartedActivity
+        g.onDestroy()
+        assertFalse(i!!.getStringExtra("why").isNullOrEmpty())
+    }
+
+    @Test
+    fun firstStepIsKeptUntilTheAppTakesIt() {
+        RoadStore.op(ctx, JSONObject().put("op", "first").put("text", "  打开文档\n第二行"), 5_000L)
+        val v = RoadStore.view(ctx).getJSONObject("firstStep")
+        assertEquals("打开文档", v.getString("text"))
+        assertEquals(5_000L, v.getLong("t"))
+        RoadStore.op(ctx, JSONObject().put("op", "stepTaken").put("t", 4_999L))
+        assertNotNull("时间对不上的不收", RoadStore.firstStep(ctx))
+        assertEquals("", RoadStore.op(ctx, JSONObject().put("op", "stepTaken").put("t", 5_000L)))
+        assertTrue(RoadStore.view(ctx).isNull("firstStep"))
     }
 }

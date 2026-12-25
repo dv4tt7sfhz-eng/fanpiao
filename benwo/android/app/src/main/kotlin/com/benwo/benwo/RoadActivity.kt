@@ -132,17 +132,17 @@ class RoadActivity : Activity() {
         /** 叫过，可一直没露面（有的手机不让后台弹出页面） */
         internal val stuck get() = cover.since < called
 
-        private fun go(ctx: Context, mode: String, road: String, pkg: String = "", unsure: Boolean = false, line: String = "", at: Long = SystemClock.uptimeMillis(), trial: Boolean = false) {
+        private fun go(ctx: Context, mode: String, road: String, pkg: String = "", unsure: Boolean = false, line: String = "", at: Long = SystemClock.uptimeMillis(), trial: Boolean = false, why: String = "") {
             called = SystemClock.elapsedRealtime()
             ctx.startActivity(
                 Intent(ctx, RoadActivity::class.java).putExtra("mode", mode).putExtra("road", road).putExtra("pkg", pkg)
-                    .putExtra("unsure", unsure).putExtra("line", line).putExtra("at", at).putExtra("trial", trial)
+                    .putExtra("unsure", unsure).putExtra("line", line).putExtra("at", at).putExtra("trial", trial).putExtra("why", why)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             )
         }
 
         /** at：你点开那个 App 的时刻（系统给的），用来量换路页出来得快不快 */
-        fun gate(ctx: Context, road: String, pkg: String, unsure: Boolean, line: String = "", at: Long = SystemClock.uptimeMillis(), trial: Boolean = false) = go(ctx, "gate", road, pkg, unsure, line, at, trial)
+        fun gate(ctx: Context, road: String, pkg: String, unsure: Boolean, line: String = "", at: Long = SystemClock.uptimeMillis(), trial: Boolean = false, why: String = "") = go(ctx, "gate", road, pkg, unsure, line, at, trial, why)
         fun self(ctx: Context, road: String) = go(ctx, "self", road)
         fun worth(ctx: Context, road: String, pkg: String) = go(ctx, "worth", road, pkg)
         fun calm(ctx: Context, pkg: String) = go(ctx, "calm", Roads.BORED, pkg)
@@ -169,6 +169,8 @@ class RoadActivity : Activity() {
     private var pkg = ""
     private var line = ""
     private var trial = false
+    /** 现在为什么出来（认原因时的那句） */
+    private var cause = ""
     /** 这一页已经有结果了（记过了），离开时不用再记「直接离开」 */
     private var settled = false
     /** 新习惯做到最小的了 */
@@ -270,6 +272,7 @@ class RoadActivity : Activity() {
         pkg = i.getStringExtra("pkg") ?: ""
         line = i.getStringExtra("line") ?: ""
         trial = i.getBooleanExtra("trial", false)
+        cause = i.getStringExtra("why") ?: ""
         settled = false
         did = false
         hit = null
@@ -706,12 +709,14 @@ class RoadActivity : Activity() {
         }
         show("ask", corner) {
             addView(text(line.ifEmpty { g.habit.say(g.amount) }, 34f, ink, true))
-            val sub = when {
-                line.isNotEmpty() -> g.habit.say(g.amount)
-                road == Roads.AVOID && task.isNotEmpty() -> task
-                else -> ""
-            }
-            if (sub.isNotEmpty()) addView(text(sub, 17f, ink, false, 8))
+            if (line.isNotEmpty()) addView(text(g.habit.say(g.amount), 17f, ink, false, 8))
+            // 躲事：要做的就是这件事，字放大
+            if (task.isNotEmpty()) addView(text("下一件：$task", if (road == Roads.AVOID) 21f else 16f, ink, road == Roads.AVOID, 10).apply {
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            // 你改过原因以后，原来那句就不对了
+            if (cause.isNotEmpty() && road == guessed) addView(text("现在出来是因为：$cause", 13f, dim, false, 6))
             if (worth.isNotEmpty()) addView(text(worth, 15f, dim, false, 8))
             if (g.enter == 2) addView(text("这个时候，刷的 App 打不开。", 15f, dim, false, 8))
             val b = cta(if (app) RoadStore.habitName(this@RoadActivity, g.habit).take(10) else "开始") { habit() }
@@ -969,7 +974,7 @@ class RoadActivity : Activity() {
                 addView(inks(inked("先不写", false) { leave() }, inked("写好了") {
                     val s = box.text.toString().trim()
                     if (s.length < 2) toast("写几个字就行。") else {
-                        RoadStore.setOpt(this@RoadActivity, "firstStep", s)
+                        RoadStore.setFirstStep(this@RoadActivity, s)
                         achieved()
                         after()
                     }
