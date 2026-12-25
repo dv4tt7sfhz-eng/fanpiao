@@ -43,29 +43,19 @@ int _near(dynamic v, List<int> all, int d) {
   return all.reduce((a, b) => (a - n).abs() <= (b - n).abs() ? a : b);
 }
 
-/// 把一件小事放进这三天。没有目标时先建一个「我的小事」
+/// 把一件小事放进计划。说「每天」就记成每天固定的，一直都有；没有目标时先建一个「我的小事」
 Future<void> addSmall(AppStore s, {required String title, required String at, required int min, required String day, String cue = '', DateTime? now}) async {
-  final n = now ?? DateTime.now(), t = ymd(n);
-  var g = s.active;
-  if (g == null) {
-    g = Goal(title: '我的小事', days: 7, minutes: min);
-    s.goals.add(g);
-    s.activeId = g.id;
-  }
-  final p = g.plan ??= Plan(by: 'me', start: t);
-  final i = planDays.indexOf(day), days = i < 0 ? const [0, 1, 2] : [i];
-  for (final k in days) {
-    final date = addDays(t, k);
-    var hm = at;
-    // 今天那个点已经过了：每天做的从明天开始，只做今天的就放到马上
-    if (k == 0 && hm.compareTo('${pad2(n.hour)}:${pad2(n.minute)}') < 0) {
-      if (days.length > 1) continue;
-      hm = addMin('${pad2(n.hour)}:${pad2(n.minute ~/ 10 * 10)}', 10);
-      if (hm.compareTo('${pad2(n.hour)}:${pad2(n.minute)}') < 0) hm = '23:59'; // 快半夜了，别绕到零点
+  final n = now ?? DateTime.now(), t = ymd(n), g = s.ensureGoal(now: n, min: min), i = planDays.indexOf(day), late = at.compareTo(hmOf(n)) < 0;
+  if (i < 0) {
+    // 同一件再说一次是改时间，不叠加。今天那个点已经过了就从明天开始
+    for (final x in g.daily.where((x) => x.title == title).toList()) {
+      s.dropDaily(g, x, n);
     }
-    var d = p.days.where((x) => x.date == date).firstOrNull;
-    if (d == null) p.days.add(d = DayPlan(date, []));
-    d.tasks.add(TaskItem(title: title, time: hm, min: min, how: cue.isEmpty ? '' : '$cue就做'));
+    g.daily.add(Daily(title: title, at: at, min: min, cue: cue, since: late ? addDays(t, 1) : t));
+    s.fillDaily(g, n);
+  } else {
+    // 只做今天的，点过了就放到马上
+    s.dayFor(g, addDays(t, i)).tasks.add(TaskItem(title: title, time: i == 0 && late ? soonHm(n) : at, min: min, how: cue.isEmpty ? '' : '$cue就做', cue: cue, src: 'me'));
   }
   await s.save();
 }
@@ -89,7 +79,7 @@ class Talk {
     if (_count.hasMatch(q)) return _week(roads, q, DateTime.now());
     if (!s.llm.local && !s.llm.ready && !await Llm.localReady()) return guess(s, q);
     try {
-      final said = before.length > 8 ? before.sublist(before.length - 8) : before;
+      final open = _open(before), said = open.length > 8 ? open.sublist(open.length - 8) : open;
       final j = await Llm.chatJson(s.llm, rules(s, roads, DateTime.now()), [if (said.isNotEmpty) '前面聊过：\n${said.map((x) => '${x.me ? '他' : '你'}：${x.text}').join('\n')}\n', '他现在说：$q', '只回一个 JSON。'].join('\n'),
           timeout: const Duration(seconds: 45));
       return read(j, s, roads) ?? guess(s, q);
@@ -98,6 +88,13 @@ class Talk {
       return TalkTurn(g.say, card: g.card, trouble: '$e');
     }
   }
+
+  /// 当时没交给云端的那几句（很难受的话、开了什么软件），后面接着聊也不带出去
+  static List<({bool me, String text})> _open(List<({bool me, String text})> before) => [
+        for (var i = 0; i < before.length; i++)
+          if (!_shut(before[i].me ? before[i].text : (i > 0 && before[i - 1].me ? before[i - 1].text : ''))) before[i]
+      ];
+  static bool _shut(String q) => _hurt.hasMatch(q) || _why.hasMatch(q);
 
   /// 三条路这周的次数：自己走开、拦下后走新路、还是进去、直接离开
   static ({int self, int fresh, int old, int left, int before}) counts(Map roads) {
@@ -161,9 +158,14 @@ class Talk {
 
   static String rules(AppStore s, Map roads, DateTime now) {
     final g = s.active, t = ymd(now), n = counts(roads), d = today(roads, now), all = g == null ? const <TaskItem>[] : (s.dayOf(g, t)?.tasks ?? const <TaskItem>[]).where((k) => !k.skip).toList();
-    final plan = [
+    // 复盘和换路页写的事只说有几件，名字不给云端
+    final three = [
       for (var i = 0; i < 3; i++)
-        for (final k in g == null ? const <TaskItem>[] : (s.dayOf(g, addDays(t, i))?.tasks ?? const <TaskItem>[])) '${planDays[i]} ${k.time} ${k.title} ${k.min} 分钟${k.done ? '（做完了）' : ''}'
+        for (final k in g == null ? const <TaskItem>[] : (s.dayOf(g, addDays(t, i))?.tasks ?? const <TaskItem>[])) (i, k)
+    ], own = three.where((x) => x.$2.secret).length;
+    final plan = [
+      for (final (i, k) in three)
+        if (!k.secret) '${planDays[i]} ${k.time} ${k.title} ${k.min} 分钟${k.done ? '（做完了）' : ''}'
     ];
     final went = [
       for (final r in (roads['roads'] is List ? roads['roads'] as List : const []).whereType<Map>()) '${_road[r['id']] ?? ''}：${r['do'] ?? ''}'
@@ -174,7 +176,7 @@ class Talk {
     ];
     return '''你是手机软件「本我」里的光球，帮一个大学生放下手机，去做他真正想做的事。现在是 ${mdCn(t)} ${weekdayCn(t)} ${pad2(now.hour)}:${pad2(now.minute)}。
 他的目标：${g == null ? '还没写' : g.title}。作息：${s.profile == null ? '没填' : '${s.profile!.wake} 起，${s.profile!.sleep} 睡'}。
-这三天的计划：${plan.isEmpty ? '还空着' : plan.join('；')}。
+这三天的计划：${plan.isEmpty ? '还空着' : plan.join('；')}。${own > 0 ? '另有 $own 件他自己写的小事，名字没告诉你。' : ''}
 他的三条路：${went.isEmpty ? '累了听雨声，无聊读 1 页，躲事只写 2 分钟' : went.join('，')}。
 这周：自己放下 ${n.self} 次，拦下来后走新路 ${n.fresh} 次，还是进去刷 ${n.old} 次。今天：拦下 ${d.hit} 次，走新路 ${d.fresh} 次，进去 ${d.old} 次；计划做完 ${all.where((k) => k.done).length}/${all.length}。
 
@@ -269,7 +271,7 @@ review：他想回头看看今天、写几句今天的事。
     if (RegExp('无聊|没意思|没事干').hasMatch(q)) return const TalkTurn('找一件能投入的事，先读 1 页。', card: TalkCard(CardKind.read));
     if (RegExp('拖|不想写|不想做|躲').hasMatch(q)) return const TalkTurn('先开个头，只写 2 分钟，写差一点也行。', card: TalkCard(CardKind.write));
     if (RegExp('专注|写作业|学习|复习|自习').hasMatch(q)) return const TalkTurn('好，先来 25 分钟，只做这一件。', card: TalkCard(CardKind.focus, min: 25));
-    if (RegExp('今天|干嘛|做什么|干什么').hasMatch(q) && n != null) return TalkTurn('先做最近的一件：${n.title}。', card: TalkCard(CardKind.start, title: n.title, min: n.min));
+    if (RegExp('今天|干嘛|做什么|干什么').hasMatch(q) && n != null) return TalkTurn(n.secret ? '先做最近的一件。' : '先做最近的一件：${n.title}。', card: TalkCard(CardKind.start, title: n.title, min: n.min));
     // 听着不像一件想做的事：不硬塞进计划
     if (!RegExp('想|要|得|打算|每天|计划|目标|学|背|练|跑|写|读|看书|考|早起|早睡|锻炼|健身|运动').hasMatch(q)) {
       return const TalkTurn('说一件你想做的事，比如：每天背 10 个单词。我帮你放进计划。');

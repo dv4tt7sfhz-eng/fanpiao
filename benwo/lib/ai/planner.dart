@@ -56,6 +56,33 @@ List<DayPlan> normDays(dynamic a, String start, int n) {
   });
 }
 
+/// AI 没写到的那一天用模板顶上（写了空数组的才是休息日）
+List<DayPlan> _orTemplate(dynamic a, List<DayPlan> tpl) {
+  final l = a is List ? a.whereType<Map>().toList() : <Map>[];
+  return [
+    for (final x in tpl)
+      if (l.where((m) => '${m['date']}' == x.date && m['tasks'] is List).firstOrNull case final Map m) DayPlan(x.date, normTasks(m['tasks'])) else x
+  ];
+}
+
+/// 把新排的放进去：只换计划排的。自己加的、每天固定的、已经打勾的都留着。only = 只动这几天
+void _put(AppStore s, Goal g, List<DayPlan> fresh, {Iterable<String>? only}) {
+  for (final f in fresh) {
+    if (only != null && !only.contains(f.date)) continue;
+    final d = s.dayFor(g, f.date);
+    d.tasks = [...d.tasks.where((k) => k.src != 'plan' || k.done), ...f.tasks]..sort((a, b) => a.time.compareTo(b.time));
+    d.by = f.by;
+    s.ease(g, f.date);
+  }
+  if (only != null) return;
+  // 重新排的时候，再往后的旧安排也不算了
+  for (final d in g.plan!.days.where((d) => d.date.compareTo(fresh.last.date) > 0)) {
+    d.tasks.removeWhere((k) => k.src == 'plan' && !k.done);
+    d.by = '';
+  }
+  g.plan!.days.removeWhere((d) => d.by.isEmpty && d.tasks.isEmpty);
+}
+
 List<WeekPlan> normWeeks(dynamic a) => a is List
     ? a
         .whereType<Map>()
@@ -92,7 +119,7 @@ List<DayPlan> templateDays(AppStore s, Goal g, String start) {
   final m = g.minutes, a = (m * .5).round(), b = (m * .3).round(), c = (m - a - b).clamp(5, 240);
   return List.generate(3, (i) {
     final d = addDays(start, i);
-    if (weekIndex(d) >= g.days) return DayPlan(d, []);
+    if (weekIndex(d) >= g.days) return DayPlan(d, [], by: 'tpl');
     return DayPlan(d, [
       TaskItem(time: base, min: a, title: '学一小块新内容：${g.title}', how: '只学一小块，边学边用自己的话解释给自己听。', tip: '加工得越深，记得越牢'),
       TaskItem(time: addMin(base, a + 5), min: b, title: '合上书自测', how: '不看资料，写下或说出刚学的内容，再对照补漏。', tip: '主动回忆比重读有效得多'),
@@ -102,7 +129,7 @@ List<DayPlan> templateDays(AppStore s, Goal g, String start) {
           title: i == 0 ? '写下明天想弄懂的问题' : '复习前几天的内容',
           how: i == 0 ? '看看明天要学什么，写一个问题。' : '按学过后第1、3、7天的顺序复习。',
           tip: i == 0 ? '带着问题学更容易记住' : '间隔复习能对抗遗忘'),
-    ]);
+    ], by: 'tpl');
   });
 }
 
@@ -122,6 +149,9 @@ Plan templatePlan(AppStore s, Goal g, String t) => Plan(
     );
 
 // ---------- 提示词 ----------
+// 复盘和换路页写的事（secret）是心里话，名字不进提示词，只说有几件
+
+String _own(List<TaskItem> l) => l.isEmpty ? '' : '；另有 ${l.length} 件他自己写的小事，做完 ${l.where((x) => x.done).length} 件';
 
 String _history(AppStore s, Goal g, String t) {
   final out = <String>[];
@@ -129,14 +159,14 @@ String _history(AppStore s, Goal g, String t) {
     final d = addDays(t, -i);
     final day = s.dayOf(g, d);
     if (day == null) continue;
-    final k = day.tasks;
+    final k = day.tasks.where((x) => !x.secret).toList(), own = _own(day.tasks.where((x) => x.secret).toList());
     if (k.isEmpty) {
-      out.add('$d：休息日');
+      out.add('$d：休息日$own');
       continue;
     }
     final done = k.where((x) => x.done).map((x) => x.title).join('、');
     final miss = k.where((x) => !x.done).map((x) => x.title).join('、');
-    out.add('$d：完成 ${k.where((x) => x.done).length}/${k.length}；完成了：${done.isEmpty ? '无' : done}；跳过或没做：${miss.isEmpty ? '无' : miss}');
+    out.add('$d：完成 ${k.where((x) => x.done).length}/${k.length}；完成了：${done.isEmpty ? '无' : done}；跳过或没做：${miss.isEmpty ? '无' : miss}$own');
   }
   return out.isEmpty ? '还没有记录' : out.join('\n');
 }
@@ -180,12 +210,44 @@ $_format''';
     }
   }
 
-  /// 按完成情况排接下来3天（必要时修改每周安排）
-  static Future<PlanResult> rollNext(AppStore s, Goal g, String extra) async {
-    final t = todayStr();
+  static bool _keeping = false;
+
+  /// 自动续上：今天起 3 天缺哪天补哪天，每天固定的也补齐。打开、回到前台、常驻时每小时叫一次，不缺就什么都不做。
+  /// 能用 AI 就问一次（一天最多一次，发出去的和手点「排接下来3天」一样），问不成当天先用模板顶着。
+  /// 有变化返回 true（已经存好，也推给原生了）
+  static Future<bool> keepUp(AppStore s, {DateTime? now}) async {
+    final g = s.active, n = now ?? DateTime.now(), t = ymd(n);
+    if (_keeping || g == null) return false;
+    _keeping = true;
+    try {
+      g.plan ??= Plan(by: 'tpl', start: t);
+      final own = s.fillDaily(g, n);
+      if (s.gaps(g, t).isEmpty) {
+        if (own) await s.save();
+        return own;
+      }
+      if (s.rolledOn != t && (s.llm.ready || await Llm.localReady())) {
+        // 先记下今天问过了：中途被关掉也不会再问一次；固定的事也先存好，不用等 AI
+        s.rolledOn = t;
+        await s.save();
+        await rollNext(s, g, '', now: n, auto: true);
+      } else {
+        _put(s, g, templateDays(s, g, t), only: s.gaps(g, t));
+        if (g.plan!.weeks.isEmpty) g.plan!.weeks = templateWeeks(g);
+      }
+      await s.save();
+      return true;
+    } finally {
+      _keeping = false;
+    }
+  }
+
+  /// 按完成情况排接下来3天（必要时修改每周安排）。auto：自动续上时用，只补缺的那几天，长期安排不动
+  static Future<PlanResult> rollNext(AppStore s, Goal g, String extra, {DateTime? now, bool auto = false}) async {
+    final t = ymd(now ?? DateTime.now());
     final p = g.plan ??= templatePlan(s, g, t);
     final today = s.dayOf(g, t);
-    final start = today != null && today.tasks.any((x) => x.done) ? addDays(t, 1) : t;
+    final start = !auto && today != null && today.tasks.any((x) => x.done) ? addDays(t, 1) : t;
     final w = s.currentWeek(g, t);
     // 每周安排用完了（比如本地大脑只排了 4 周），就请 AI 从本周开始重新写
     final hasW = p.weeks.isNotEmpty && s.weekNo(g, t) <= p.weeks.length;
@@ -204,9 +266,21 @@ ${hasW ? 'weeks：只有进度明显落后或超前时，才返回从本周开�
 $_format''';
     try {
       final j = await Llm.chatJson(s.llm, _system, user);
-      p.days = [...p.days.where((d) => d.date.compareTo(start) < 0), ...normDays(j['days'], start, 3)];
-      if ('${j['summary'] ?? ''}'.isNotEmpty) p.summary = _str(j['summary'], 160);
+      final days = _orTemplate(j['days'], templateDays(s, g, start));
       final ph = normPhases(j['phases']), it = normList(j['ifthen']), wk = normWeeks(j['weeks']);
+      if (auto) {
+        // 前面用模板顶着的那几天，还没动过的也换成 AI 排的；今天的不换，正照着做呢
+        bool stub(DayPlan d) => d.by == 'tpl' && d.date.compareTo(t) > 0 && !d.tasks.any((k) => k.src == 'plan' && (k.done || k.skip || k.full > 0));
+        _put(s, g, days, only: [...s.gaps(g, t), for (final d in p.days.where(stub)) d.date]);
+        if (!hasW) {
+          p.weeks = wk.isEmpty ? templateWeeks(g) : wk;
+          p.start = t;
+        }
+        if (p.phases.isEmpty) p.phases = ph;
+        return PlanResult('接下来3天续上了。', true);
+      }
+      _put(s, g, days);
+      if ('${j['summary'] ?? ''}'.isNotEmpty) p.summary = _str(j['summary'], 160);
       if (ph.isNotEmpty) p.phases = ph;
       if (it.isNotEmpty) p.ifthen = it;
       if ('${j['minVersion'] ?? ''}'.isNotEmpty) p.minVersion = _str(j['minVersion'], 120);
@@ -217,34 +291,36 @@ $_format''';
       p.by = 'ai';
       return PlanResult('已根据你的完成情况，排好了接下来3天。', true);
     } catch (e) {
-      p.days = [...p.days.where((d) => d.date.compareTo(start) < 0), ...templateDays(s, g, start)];
+      _put(s, g, templateDays(s, g, start), only: auto ? s.gaps(g, t) : null);
       if (p.weeks.isEmpty) p.weeks = templateWeeks(g);
       return PlanResult('$e。已用内置模板排了接下来3天。', false);
     }
   }
 
   /// 今天有变化：重排今天还没做的任务
-  static Future<PlanResult> adjustToday(AppStore s, Goal g, String change) async {
-    final t = todayStr();
-    final p = g.plan ??= templatePlan(s, g, t);
-    var day = s.dayOf(g, t);
-    final k = day?.tasks ?? [];
+  static Future<PlanResult> adjustToday(AppStore s, Goal g, String change, {DateTime? now}) async {
+    final n = now ?? DateTime.now(), t = ymd(n);
+    g.plan ??= templatePlan(s, g, t);
+    final all = s.dayOf(g, t)?.tasks ?? <TaskItem>[], k = all.where((x) => !x.secret).toList(), own = _own(all.where((x) => x.secret).toList());
+    String todo(bool Function(TaskItem) f) {
+      final l = k.where((x) => !x.done && f(x)).map((x) => '${x.time} ${x.title}（${x.min}分钟）').join('；');
+      return l.isEmpty ? '无' : l;
+    }
+
     final user = '''用户今天的情况有变化，请重新安排今天剩下的任务。
-现在是 $t ${nowHm()}。
+现在是 $t ${hmOf(n)}。
 【用户作息】${_profileText(s)}
 【目标】${g.describe()}
 【今天已完成】${k.where((x) => x.done).map((x) => x.title).join('、').isEmpty ? '无' : k.where((x) => x.done).map((x) => x.title).join('、')}
-【今天原来还没做的任务】${k.where((x) => !x.done).map((x) => '${x.time} ${x.title}（${x.min}分钟）').join('；').isEmpty ? '无' : k.where((x) => !x.done).map((x) => '${x.time} ${x.title}（${x.min}分钟）').join('；')}
+【今天原来还没做的任务】${todo((x) => x.src == 'plan')}
+【他自己加的，留着不动，时间避开就行】${todo((x) => x.src != 'plan')}$own
 【今天的变化】$change
 要求：只安排现在之后、睡觉之前的时间；时间不够就保留最重要的、把任务缩小，别硬塞；每个任务写清楚怎么做，tip 用一句话说明脑科学原因。
 只输出一个 JSON 对象，不要任何别的文字。格式：{"tasks":[{"time":"HH:MM","min":20,"title":"任务名","how":"具体怎么做","tip":"脑科学原因"}]}''';
     final j = await Llm.chatJson(s.llm, _system, user);
-    if (day == null) {
-      day = DayPlan(t, []);
-      p.days.add(day);
-      p.days.sort((a, b) => a.date.compareTo(b.date));
-    }
-    day.tasks = [...day.tasks.where((x) => x.done), ...normTasks(j['tasks'])]..sort((a, b) => a.time.compareTo(b.time));
+    // 他刚说了今天有多少时间，按他说的来，不再因为昨天心情低减半
+    final d = s.dayFor(g, t)..by = 'plan';
+    d.tasks = [...d.tasks.where((x) => x.done || x.src != 'plan'), ...normTasks(j['tasks'])]..sort((a, b) => a.time.compareTo(b.time));
     return PlanResult('今天剩下的任务已经调整好了。', true);
   }
 }
