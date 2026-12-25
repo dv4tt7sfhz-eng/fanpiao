@@ -176,6 +176,13 @@ class TripTest {
     }
 
     @Test
+    fun weakPhonesAreSpottedOnlyAtTheSmallestSize() {
+        assertFalse("还能再缩小：先缩小", Trip.weak(80.0, 0.625))
+        assertTrue(Trip.weak(80.0, Trip.scale(2560, 1600, 0.1)))
+        assertFalse(Trip.weak(33.0, 0.4))
+    }
+
+    @Test
     fun skyAndScale() {
         assertEquals(listOf("now", "now_dawn", "now_day", "now_dusk", "now"), listOf(5.0, 7.0, 12.0, 18.0, 20.0).map { Trip.sky(it) })
         val s = Trip.scale(2560, 1600, 1.0)

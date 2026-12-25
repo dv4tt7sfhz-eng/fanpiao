@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.app.Notification
 
@@ -30,10 +31,14 @@ object Notifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else @Suppress("DEPRECATION") Notification.Builder(ctx)
+        // 小图标是湖上的光球，旁边放那张照片；颜色只用钢灰
+        b.setColor(0xFF8E959C.toInt()).setLargeIcon(Icon.createWithResource(ctx, R.drawable.lake))
         b.setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(pi)
         nm.notify(id, b.build())
     }
+
+    fun clear(ctx: Context, id: Int) = try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(id) } catch (_: Throwable) {}
 
     /** 守护服务每分钟调用一次：到点就提醒（每件事每天最多一次） */
     fun tick(ctx: Context) {

@@ -42,7 +42,6 @@ class RoadShots {
             val n = road + if (wide) "_w" else ""
             art["trip/$n"] = BitmapFactory.decodeFile("../../assets/trip/$n.webp", BitmapFactory.Options().apply { inSampleSize = 2 })
         }
-        for (t in listOf("titanium", "paper")) art["tex/$t"] = BitmapFactory.decodeFile("../../assets/tex/$t.webp")
         RoadActivity.fast = true
         fun set(stage: Int) = RoadStore.edit(ctx) { s ->
             val now = System.currentTimeMillis()
@@ -78,6 +77,32 @@ class RoadShots {
             File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             if (!a.isDestroyed) c.pause().stop().destroy()
         }
+        // 小组件（手机 4×2、平板宽的、拉到最矮）和锁机页
+        fun save(name: String, v: View, w: Int, hh: Int) {
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh, View.MeasureSpec.EXACTLY))
+            v.layout(0, 0, w, hh)
+            val b = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(b).apply { drawColor(0xFF3A4652.toInt()) })
+            File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        set(Roads.BUILD)
+        android.provider.Settings.Secure.putString(ctx.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "com.benwo.benwo/.GuardService")
+        val wm = android.appwidget.AppWidgetManager.getInstance(ctx)
+        val id = org.robolectric.Shadows.shadowOf(wm).createWidget(BenwoWidget::class.java, R.layout.benwo_widget)
+        for ((n, w, hh) in listOf(Triple("w_phone", 340, 160), Triple("w_wide", 560, 200), Triple("w_low", 250, 110))) {
+            wm.updateAppWidgetOptions(id, android.os.Bundle().apply { putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hh) })
+            BenwoWidget.refresh(ctx)
+            save(n, org.robolectric.Shadows.shadowOf(wm).getViewFor(id), w * 2, hh * 2)
+        }
+        for (t in listOf("steel", "pill")) art["lamp/$t"] = BitmapFactory.decodeFile("../../assets/lamp/$t.webp")
+        val lock = org.json.JSONObject().put("id", "a").put("kind", "focus").put("title", "背单词").put("until", System.currentTimeMillis() + 1_500_000L)
+        for ((n, k) in listOf("x_lock" to "lock", "x_adult" to "adult")) for (land in listOf(false, true)) {
+            RuntimeEnvironment.setQualifiers(if (land) "w1280dp-h800dp-land-mdpi" else "w400dp-h860dp-port-xhdpi")
+            val c = Robolectric.buildActivity(InterceptActivity::class.java, Intent(ctx, InterceptActivity::class.java).putExtra("pkg", "com.ss.android.ugc.aweme").putExtra("kind", k).putExtra("lock", lock.toString())).setup()
+            save(n + if (land) "_land" else "", c.get().window.decorView, if (land) 1280 else 800, if (land) 800 else 1720)
+            c.pause().stop().destroy()
+        }
+
         shot("1_breathe", "gate", Roads.BORED, slow = true, wait = 900)
         shot("2_tired", "gate", Roads.TIRED)
         shot("3_bored", "gate", Roads.BORED)

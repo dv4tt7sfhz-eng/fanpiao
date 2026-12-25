@@ -215,6 +215,11 @@ class MainActivity : FlutterActivity() {
         voice?.onPermission(requestCode, grantResults)
     }
 
+    override fun onStop() {
+        voice?.pause()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         voice?.destroy()
         voice = null

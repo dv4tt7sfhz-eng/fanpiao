@@ -11,6 +11,7 @@ import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.opengl.GLUtils
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -23,6 +24,7 @@ import java.nio.ByteBuffer
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.locks.LockSupport
 
 /**
  * 一镜到底的画面（换路页用）。自己开一条线程画，图在另外两条线程上解开；
@@ -44,7 +46,8 @@ class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(c
     @Volatile private var release = false
     private val born = SystemClock.uptimeMillis()
     private val sky = Calendar.getInstance().let { Trip.sky(it.get(Calendar.HOUR_OF_DAY) + it.get(Calendar.MINUTE) / 60.0) }
-    val still = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
+    /** 不走镜头，直接到。关了动画、自己关了「画面会动」、或者这台手机带不动 */
+    @Volatile var still = weak || Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
         ctx.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE).getBoolean("flutter.sceneStill", false)
 
     init {
@@ -59,11 +62,21 @@ class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(c
     fun close(on: Boolean) = synchronized(cam) { cam.closeTo = if (on) 1.0 else 0.0 }
     fun want(vararg spots: Trip.Spot) { soon = spots.toList() }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); Tilt.use(context, true) }
-    override fun onDetachedFromWindow() { Tilt.use(context, false); stop(); super.onDetachedFromWindow() }
-    override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); visible = v == View.VISIBLE }
+    /** 重力感应只在看得见的时候开着：听雨时屏幕一关能听一个小时 */
+    private var tilting = false
+    private fun tilt(on: Boolean) { if (on != tilting) { tilting = on; Tilt.use(context, on) } }
+
+    override fun onDetachedFromWindow() { tilt(false); quit(); super.onDetachedFromWindow() }
+    override fun onWindowVisibilityChanged(v: Int) {
+        super.onWindowVisibilityChanged(v)
+        visible = v == View.VISIBLE
+        tilt(visible && !still)
+        LockSupport.unpark(thread)
+    }
 
     override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) {
+        // 上一条画的线程还没收完（两条一起画会乱），或者这里已经画完过一轮：换成不动的图
+        if (thread != null) { main.post { failed?.invoke() }; return }
         alive = true
         resized = true
         release = false
@@ -73,16 +86,17 @@ class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(c
     // 画的线程可能正画到一半：由它自己收尾时放掉
     override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean {
         release = true
-        stop()
-        return thread == null
+        quit()
+        val t = thread ?: return true
+        t.join(150)
+        if (!t.isAlive) return true
+        // 还没停：在编着色器，或者没人来取画面、卡在换帧里。过两秒替它放掉，卡着的那条会醒过来收尾，不会一直占着显存
+        main.postDelayed({ if (t.isAlive) try { s.release() } catch (_: Throwable) {} }, 2000)
+        return false
     }
     override fun onSurfaceTextureUpdated(s: SurfaceTexture) {}
 
-    private fun stop() {
-        alive = false
-        thread?.join(300)
-        if (thread?.isAlive != true) thread = null
-    }
+    private fun quit() { alive = false; LockSupport.unpark(thread) }
 
     // ======================= 画的线程 =======================
 
@@ -249,6 +263,7 @@ class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(c
             var slower = 1.0
             var spent = 0.0
             var counted = 0
+            var hard = 0
             var prev = 0L
             var bw = 0
             var bh = 0
@@ -256,7 +271,9 @@ class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(c
                 val t0 = SystemClock.elapsedRealtime()
                 val w = width
                 val h = height
-                if (w <= 0 || h <= 0 || !visible) { prev = 0L; Thread.sleep(if (visible) 16 else 200); continue }
+                // 看不见：睡着等，看得见了会被叫醒
+                if (!visible) { prev = 0L; LockSupport.parkNanos(2_000_000_000L); continue }
+                if (w <= 0 || h <= 0) { prev = 0L; Thread.sleep(16); continue }
                 val want = Trip.wide(w, h)
                 val now = wide ?: want
                 wide = now
@@ -358,7 +375,10 @@ class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(c
                 if (moving && !worked && prev > 0) {
                     spent += end - prev
                     if (++counted >= 10) {
+                        if (Trip.weak(spent / counted, k)) hard++ else hard = 0
                         if (spent / counted > 18 && k > 0.4) slower *= 0.8
+                        // 画到最小还是一卡一卡的：这台手机带不动，不走镜头了，直接到（模拟器没有显卡，不算）
+                        if (hard >= 2 && Build.HARDWARE != "ranchu") { still = true; weak = true; main.post { tilt(false) }; Log.i("benwo", "这台手机带不动会动的画面") }
                         spent = 0.0
                         counted = 0
                     }
@@ -368,7 +388,7 @@ class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(c
                 val loading = progs.isEmpty() || synchronized(cam) { cam.leg != null && !cam.moving }
                 val gap = if (moving) 8L else if (loading || o < 1) 16L else if (still) 500L else if (slow) 80L else 33L
                 val left = gap - (SystemClock.elapsedRealtime() - t0)
-                if (left > 0) Thread.sleep(left)
+                if (left > 0) LockSupport.parkNanos(left * 1_000_000)
             }
         } catch (e: Throwable) {
             // 页面已经在关了，出错不算
@@ -395,6 +415,8 @@ class TripGL(ctx: Context, start: String, lamp: Boolean = false) : TextureView(c
     }
 
     companion object {
+        /** 带不动会动的画面。记到 App 关掉为止 */
+        @Volatile private var weak = false
         private val SAMPLERS = listOf("IMGA", "AUXA", "IMGB", "AUXB", "CLOUD")
         private val t0 = SystemClock.elapsedRealtimeNanos()
         fun clock() = 9 + (SystemClock.elapsedRealtimeNanos() - t0) / 1e9

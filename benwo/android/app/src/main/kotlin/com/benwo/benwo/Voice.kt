@@ -139,6 +139,9 @@ class Voice(private val act: Activity, messenger: BinaryMessenger) : EventChanne
         release()
     }
 
+    /** 切到别的 App 去了：不再听，已经说的照样认完 */
+    fun pause() { try { rec?.stopListening() } catch (_: Exception) {} }
+
     fun destroy() {
         cancel()
         sink = null

@@ -3,6 +3,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_desc"
     android:initialLayout="@layout/benwo_widget"
+    android:previewLayout="@layout/benwo_widget"
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="180dp"
