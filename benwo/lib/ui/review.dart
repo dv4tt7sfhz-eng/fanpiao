@@ -2,10 +2,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/planner.dart';
+import '../core/care.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/more_models.dart';
 import '../core/store.dart';
+import 'care.dart';
 import 'common.dart';
 
 const moodNames = ['', '很差', '不太好', '一般', '不错', '很好'];
@@ -34,6 +36,10 @@ class _DayReviewPageState extends State<DayReviewPage> {
       ..mood = mood;
     final put = await s.saveReview(r);
     if (!mounted) return;
+    final say = careFor([r.did, r.stuck, r.next].join(' '));
+    if (say != null) await showCare(context, say);
+    if (!mounted) return;
+    if (say != null) return Navigator.of(context).pop();
     toast(context, put != null ? '放进明天了：${put.time} ${put.title}' : '复盘好了。早点睡。');
     Navigator.of(context).pop();
   }
@@ -104,9 +110,9 @@ class _GoalReviewPageState extends State<GoalReviewPage> {
 
   Future<void> _adjust() async {
     final s = widget.store, g = widget.goal;
-    final stuck = s.reviews.take(7).where((r) => r.stuck.isNotEmpty).map((r) => r.stuck).join('；');
-    final extra = '【目标复盘】${text.text.trim().isEmpty ? '没写' : text.text.trim()}'
-        '${stuck.isEmpty ? '' : '\n【最近每天复盘里卡住的地方】$stuck'}';
+    if (careFor(text.text) case final say?) return showCare(context, say);
+    // 每天复盘里写的「卡在哪」只给他自己看，不发给云端；想让 AI 知道，写在这一页的框里
+    final extra = '【目标复盘】${text.text.trim().isEmpty ? '没写' : text.text.trim()}';
     setState(() => busy = true);
     try {
       final r = await Planner.rollNext(s, g, extra);

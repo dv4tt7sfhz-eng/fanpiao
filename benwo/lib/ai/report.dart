@@ -5,6 +5,27 @@ import '../core/store.dart';
 import '../guard/guard.dart';
 import 'llm.dart';
 
+/// 成人内容只留在这台设备上：发给云端的数字里先拿掉它，不混在「垃圾」里带出去
+Map<String, dynamic> noAdult(Map<String, dynamic> data) => {
+      ...data,
+      'usage': {
+        for (final e in (data['usage'] is Map ? data['usage'] as Map : const {}).entries)
+          e.key: e.value is Map ? {for (final x in (e.value as Map).entries) if (x.key != 'adult') x.key: x.value} : e.value
+      },
+    };
+
+/// iPhone 的「今天，写成一段话」：发出去之前拿掉 App 名字和成人内容，剩下的才是隐私页里写的那几样
+String safeDay(String text) => [
+      for (final line in text.split('\n'))
+        if (!line.startsWith('App：'))
+          () {
+            final i = line.indexOf('：');
+            if (i < 0) return RegExp('成人|色情').hasMatch(line) ? '' : line;
+            final l = line.substring(i + 1).replaceAll('。', '').split('、').where((x) => !RegExp('成人|色情').hasMatch(x)).join('、');
+            return l.isEmpty ? '' : '${line.substring(0, i + 1)}$l。';
+          }()
+    ].where((x) => x.isNotEmpty).join('\n');
+
 class DietStat {
   int good = 0, neutral = 0, junk = 0; // 分钟
   final Map<String, int> byCat = {};
@@ -52,7 +73,7 @@ class Reporter {
     if (!s.llm.ready) return rule('');
     try {
       final j = await Llm.chatJson(s.llm, '你是一个温和、懂脑科学的数字健康教练，帮用户把「不舒服就刷手机」换成小小的新习惯。你只输出 JSON。',
-          '这是用户今天在手机上看的东西（手机自己汇总的）：\n$text\n\n${_taskText(s)}\n\n'
+          '这是用户今天在手机上看的东西（手机自己汇总的）：\n${safeDay(text)}\n\n${_taskText(s)}\n\n'
           '请判断：他是在休息、找投入，还是在躲一件事？刷的内容和他的目标有没有关系？语气温和，不批评，不要说固定的时间限制。'
           '只输出 JSON：{"summary":"40字以内，说出你看到的规律","advice":"40字以内，一个明天就能做的小动作"}');
       return ('${j['summary'] ?? ''}', '${j['advice'] ?? ''}', '');
@@ -119,16 +140,16 @@ class Reporter {
 
   static Future<(WeeklyReport, String)> weekly(AppStore s, Map<String, dynamic> data) async {
     final t = todayStr();
-    final st = sum(data, addDays(t, -6), t);
+    final st = sum(data, addDays(t, -6), t), out = noAdult(data), sent = sum(out, addDays(t, -6), t);
     final ev = events(data, DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch);
     final adult = ev.where((e) => e['kind'] == 'adult').length;
     final roads = await Guard.roads();
     final perDay = List.generate(7, (i) {
       final d = addDays(t, -6 + i);
-      final x = sum(data, d, d);
+      final x = sum(out, d, d);
       return '$d：营养${x.good}分钟、中性${x.neutral}分钟、垃圾${x.junk}分钟';
     }).join('\n');
-    final cats = st.byCat.entries.where((e) => e.value > 0).map((e) => '${categoryNames[e.key] ?? e.key}${e.value}分钟').join('、');
+    final cats = sent.byCat.entries.where((e) => e.value > 0).map((e) => '${categoryNames[e.key] ?? e.key}${e.value}分钟').join('、');
     final w = s.weekStats();
     final user = '''请根据用户这一周的「信息饮食」数据写一份体检报告。把手机上看的内容当成吃的东西：学习、阅读是营养；短视频、刷信息流、游戏、长视频、购物是垃圾食品；聊天、工具、新闻是中性。
 【近7天每天】
