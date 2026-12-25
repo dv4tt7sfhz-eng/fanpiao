@@ -27,14 +27,26 @@ struct Source: TimelineProvider {
 }
 
 private let icons = ["tired": "cloud.rain.fill", "bored": "book.fill", "avoid": "pencil.line"]
-private let ink = Color(red: 0.945, green: 0.953, blue: 0.961), dim = Color(red: 0.64, green: 0.67, blue: 0.70), ice = Color(red: 0.875, green: 0.945, blue: 0.984)
+private let ink = Color(red: 0.945, green: 0.953, blue: 0.961)
 private func link(_ r: String) -> URL { URL(string: "benwo://road/\(r)")! }
 
-private extension View {
-  @ViewBuilder func back() -> some View {
-    let g = LinearGradient(colors: [Color(red: 0.13, green: 0.15, blue: 0.18), Color(red: 0.043, green: 0.047, blue: 0.055)], startPoint: .top, endPoint: .bottom)
-    if #available(iOS 17.0, *) { containerBackground(for: .widget) { g } } else { padding(16).background(g) }
+/// 那条路的地方，拍成一张小照片（tool/scene 的画面存下来的）
+private struct Place: View {
+  let road: String
+  var body: some View {
+    ZStack {
+      Color(red: 0.043, green: 0.047, blue: 0.055)
+      if let i = UIImage(named: "w_\(road).jpg") { Image(uiImage: i).resizable().scaledToFill() }
+      LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: Color(red: 0.03, green: 0.035, blue: 0.045).opacity(0.86), location: 1)], startPoint: .top, endPoint: .bottom)
+    }
   }
+}
+
+private extension View {
+  @ViewBuilder func back<B: View>(@ViewBuilder _ b: () -> B) -> some View {
+    if #available(iOS 17.0, *) { containerBackground(for: .widget) { b() } } else { padding(16).background(b()) }
+  }
+  func soft() -> some View { shadow(color: .black.opacity(0.7), radius: 6) }
 }
 
 struct Face: View {
@@ -43,31 +55,33 @@ struct Face: View {
   var body: some View {
     switch family {
     case .accessoryCircular:
-      ZStack { AccessoryWidgetBackground(); Image(systemName: icons[e.road]!).font(.system(size: 22)) }.widgetURL(link(e.road)).back()
+      ZStack { AccessoryWidgetBackground(); Image(systemName: icons[e.road]!).font(.system(size: 22)) }.widgetURL(link(e.road)).back { Color.clear }
     case .accessoryRectangular:
-      HStack { Image(systemName: icons[e.road]!); VStack(alignment: .leading) { Text("走新路").font(.headline); Text(e.say[e.road] ?? "").font(.caption) }; Spacer() }.widgetURL(link(e.road)).back()
+      HStack { Image(systemName: icons[e.road]!); VStack(alignment: .leading) { Text("走新路").font(.headline); Text(e.say[e.road] ?? "").font(.caption) }; Spacer() }.widgetURL(link(e.road)).back { Color.clear }
     case .systemMedium:
-      HStack(spacing: 10) {
-        ForEach(Roads.all, id: \.self) { r in
-          Link(destination: link(r)) {
-            VStack(alignment: .leading, spacing: 0) {
-              Image(systemName: icons[r]!).font(.system(size: 18)).foregroundStyle(r == e.road ? ice : dim)
-              Spacer(minLength: 8)
-              Text(Roads.names[r]!).font(.system(size: 17, weight: .semibold)).foregroundStyle(ink)
-              Text(e.say[r] ?? "").font(.system(size: 12)).foregroundStyle(dim).lineLimit(2).minimumScaleFactor(0.8)
+      GeometryReader { g in
+        HStack(spacing: 8) {
+          ForEach(Roads.all, id: \.self) { r in
+            Link(destination: link(r)) {
+              ZStack(alignment: .bottomLeading) {
+                Place(road: r).frame(width: (g.size.width - 16) / 3, height: g.size.height)
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(Roads.names[r]!).font(.system(size: 17, weight: .bold)).foregroundStyle(ink).soft()
+                  Text(e.say[r] ?? "").font(.system(size: 12)).foregroundStyle(ink.opacity(0.85)).lineLimit(2).minimumScaleFactor(0.8).soft()
+                }.padding(11)
+              }
+              .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(.white.opacity(r == e.road ? 0.55 : 0.14), lineWidth: r == e.road ? 1.2 : 0.8))
             }
-            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(.white.opacity(r == e.road ? 0.13 : 0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
           }
         }
-      }.back()
+      }.back { Color(red: 0.043, green: 0.047, blue: 0.055) }
     default:
-      VStack(alignment: .leading, spacing: 0) {
-        Image(systemName: icons[e.road]!).font(.system(size: 22)).foregroundStyle(ice)
-        Spacer(minLength: 6)
-        Text(e.say[e.road] ?? "").font(.system(size: 20, weight: .bold)).foregroundStyle(ink).minimumScaleFactor(0.8)
-        Text("点一下就开始").font(.system(size: 12)).foregroundStyle(dim).padding(.top, 3)
-      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).widgetURL(link(e.road)).back()
+      VStack(alignment: .leading, spacing: 2) {
+        Spacer(minLength: 0)
+        Text(e.say[e.road] ?? "").font(.system(size: 20, weight: .bold)).foregroundStyle(ink).minimumScaleFactor(0.8).soft()
+        Text("点一下就开始").font(.system(size: 12)).foregroundStyle(ink.opacity(0.75)).soft()
+      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).widgetURL(link(e.road)).back { Place(road: e.road) }
     }
   }
 }

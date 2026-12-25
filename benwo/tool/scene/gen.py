@@ -19,14 +19,14 @@ def webgl(fx):
     s='#version 300 es\nprecision highp float;\nprecision highp int;\n'+''.join(f'uniform {t} {n};\n' for t,n in U)+'uniform sampler2D tIMG,tIM2,tMAP;\nout vec4 fragColor;\n'
     return s+tex(body(fx),r'texture(t\1,')+'\nvoid main(){ vec2 fc=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y); fragColor=vec4(render(fc/uSize,fc),1.0); }\n'
 def metal():
-    o='// 由 tool/scene/gen.py 生成，改 tool/scene/*.glsl\n#include <metal_stdlib>\nusing namespace metal;\nstruct SceneU { float v[%d]; };\nstruct SceneV { float4 pos [[position]]; };\nvertex SceneV scene_v(uint i [[vertex_id]]){ float2 p=float2((i<<1)&2,i&2); SceneV o; o.pos=float4(p*2.0-1.0,0.0,1.0); return o; }\n'%sum(N[t] for t,_ in U)
+    o='// 由 tool/scene/gen.py 生成，改 tool/scene/*.glsl\n#include <metal_stdlib>\nusing namespace metal;\nconstexpr sampler sm(filter::linear, address::clamp_to_edge);\nstruct SceneU { float v[%d]; };\nstruct SceneV { float4 pos [[position]]; };\nvertex SceneV scene_v(uint i [[vertex_id]]){ float2 p=float2((i<<1)&2,i&2); SceneV o; o.pos=float4(p*2.0-1.0,0.0,1.0); return o; }\n'%sum(N[t] for t,_ in U)
     for fx in FX:
         b=tex(body(fx),r't\1.sample(sm,'); b=re.sub(r'\bvec([234])\b',r'float\1',b); b=re.sub(r'\bmod\(',r'fmod(',b)
         k=0; dec='';ini=''
         for t,n in U:
             mt=t.replace('vec','float'); dec+=f'  {mt} {n};\n'; c=N[t]; ini+=f'  s.{n}='+(f'u.v[{k}]' if c==1 else f'{mt}('+','.join(f'u.v[{k+j}]' for j in range(c))+')')+';\n'; k+=c
-        o+=f'struct S_{fx} {{\n{dec}  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP; sampler sm;\n{b}\n}};\n'
-        o+=f'fragment float4 scene_{fx}(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]],texture2d<float> a [[texture(0)]],texture2d<float> b [[texture(1)]],texture2d<float> m [[texture(2)]]){{\n  constexpr sampler sm(filter::linear,address::clamp_to_edge); S_{fx} s;\n{ini}  s.tIMG=a; s.tIM2=b; s.tMAP=m; s.sm=sm; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }}\n'
+        o+=f'struct S_{fx} {{\n{dec}  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP;\n{b}\n}};\n'
+        o+=f'fragment float4 scene_{fx}(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]],texture2d<float> a [[texture(0)]],texture2d<float> b [[texture(1)]],texture2d<float> m [[texture(2)]]){{\n  S_{fx} s;\n{ini}  s.tIMG=a; s.tIM2=b; s.tMAP=m; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }}\n'
     return o
 def table(lang):
     from scenes import SC

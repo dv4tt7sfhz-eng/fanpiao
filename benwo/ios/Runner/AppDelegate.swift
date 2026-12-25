@@ -70,6 +70,7 @@ final class GuardPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate {
   static func register(with registrar: FlutterPluginRegistrar) {
     let ch = FlutterMethodChannel(name: "benwo/guard", binaryMessenger: registrar.messenger())
     channel = ch
+    FlutterEventChannel(name: "benwo/tilt", binaryMessenger: registrar.messenger()).setStreamHandler(MainActor.assumeIsolated { Tilt.me })
     registrar.addMethodCallDelegate(GuardPlugin(), channel: ch)
     NotificationCenter.default.addObserver(forName: .init("benwo.refresh"), object: nil, queue: .main) { _ in ch.invokeMethod("refresh", arguments: nil) }
   }

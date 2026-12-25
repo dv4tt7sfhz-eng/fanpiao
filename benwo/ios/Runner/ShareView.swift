@@ -20,6 +20,7 @@ struct ShareView: View {
   var body: some View {
     ZStack(alignment: .top) {
       Ink.dark.ignoresSafeArea()
+      GeometryReader { g in SceneView(name: "brain", fade: [0.12, 0.96, 1, 1]).frame(height: g.size.height * 0.62) }.ignoresSafeArea().accessibilityHidden(true)
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 14) {
           head
@@ -28,7 +29,7 @@ struct ShareView: View {
           list
           rules
           check
-        }.padding(.horizontal, 20).padding(.top, 64).padding(.bottom, 40)
+        }.padding(.horizontal, 20).padding(.top, 150).padding(.bottom, 40)
       }
       HStack {
         Button(action: close) { Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ink).frame(width: 44, height: 44) }.glassPill().accessibilityLabel("关上")
@@ -69,7 +70,7 @@ struct ShareView: View {
       ZStack {
         Text(s.on ? "停止共享" : "开始共享屏幕").font(.system(size: 18, weight: .semibold)).foregroundStyle(s.on ? Ink.ink : Color(red: 0.05, green: 0.06, blue: 0.07))
           .frame(maxWidth: .infinity, minHeight: 60)
-          .background { if s.on { Capsule().fill(Ink.card).overlay(Capsule().strokeBorder(Ink.line)) } else { Capsule().fill(LinearGradient(colors: [.white, Color(red: 0.83, green: 0.85, blue: 0.87)], startPoint: .top, endPoint: .bottom)) } }
+          .background { if s.on { Capsule().fill(Ink.card).overlay(Capsule().strokeBorder(Ink.line)) } else { Titanium().clipShape(Capsule()) } }
         // 真正能按的是系统的按钮，透明地盖在上面：苹果规定必须由你自己点
         Picker().frame(maxWidth: .infinity, minHeight: 60).accessibilityLabel(s.on ? "停止共享" : "开始共享屏幕")
       }.padding(.top, 8)
@@ -112,15 +113,16 @@ struct ShareView: View {
     }
   }
 
+  /// 深浅不一的银蓝：越亮越有用，越暗越像在刷
   static func color(_ c: String) -> Color {
     switch c {
-    case "study", "reading": Color(red: 0.62, green: 0.85, blue: 0.72)
-    case "shortvideo": Color(red: 0.96, green: 0.58, blue: 0.47)
-    case "feed": Color(red: 0.94, green: 0.74, blue: 0.47)
-    case "video": Color(red: 0.72, green: 0.66, blue: 0.93)
-    case "game": Color(red: 0.90, green: 0.55, blue: 0.72)
-    case "chat": Color(red: 0.55, green: 0.76, blue: 0.93)
-    case "adult": Color(red: 0.80, green: 0.30, blue: 0.30)
+    case "study", "reading": Color(red: 0.93, green: 0.97, blue: 1.0)
+    case "chat": Color(red: 0.66, green: 0.78, blue: 0.87)
+    case "video": Color(red: 0.50, green: 0.62, blue: 0.72)
+    case "feed": Color(red: 0.42, green: 0.52, blue: 0.61)
+    case "shortvideo": Color(red: 0.34, green: 0.43, blue: 0.52)
+    case "game": Color(red: 0.28, green: 0.35, blue: 0.43)
+    case "adult": Color(red: 0.55, green: 0.30, blue: 0.30)
     default: Color(red: 0.45, green: 0.48, blue: 0.52)
     }
   }
@@ -169,7 +171,7 @@ struct ShareView: View {
       row("iphone", "全部在这台手机里，不上传，7 天后自动删。")
       Divider().overlay(Ink.line)
       Toggle(isOn: $nudge) { VStack(alignment: .leading, spacing: 3) { Text("伸手时提醒我").foregroundStyle(Ink.ink); Text("头 3 天只看不提醒").font(.system(size: 13)).foregroundStyle(Ink.dim) } }
-        .tint(Color(red: 0.62, green: 0.85, blue: 0.72)).onChange(of: nudge) { v in RoadStore.me.editSide { $0.nudge = v } }
+        .tint(Color(red: 0.62, green: 0.74, blue: 0.82)).onChange(of: nudge) { v in RoadStore.me.editSide { $0.nudge = v } }
       Button("删掉全部看过的记录") { ask = .all }.font(.system(size: 15)).foregroundStyle(Color(red: 1, green: 0.54, blue: 0.48)).padding(.top, 4)
     }
   }
@@ -209,7 +211,7 @@ struct ShareView: View {
 
   private func card<V: View>(@ViewBuilder _ v: () -> V) -> some View {
     VStack(alignment: .leading, spacing: 12) { v() }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-      .background(Ink.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Ink.line))
+      .background(DarkMetal())
   }
 
   /// 系统的「开始直播」按钮。自签工具会改包名，所以扩展的名字现场去找
@@ -250,6 +252,7 @@ struct ShortcutView: View {
   var body: some View {
     ZStack(alignment: .top) {
       Ink.dark.ignoresSafeArea()
+      GeometryReader { g in SceneView(name: "guard", fade: [0.10, 0.92, 1, 1]).frame(height: g.size.height * 0.60) }.ignoresSafeArea().accessibilityHidden(true)
       ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 16) {
           Text("点开抖音时，先到这里").font(.system(size: 30, weight: .bold)).foregroundStyle(Ink.ink)
@@ -262,7 +265,7 @@ struct ShortcutView: View {
           }
           SilverButton(title: "打开「快捷指令」") { if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) } }.padding(.top, 8)
           Text("「还是进去」以后 10 分钟里再点开，它不会再出来。").font(.system(size: 13)).foregroundStyle(Ink.dim)
-        }.padding(.horizontal, 24).padding(.top, 76).padding(.bottom, 40)
+        }.padding(.horizontal, 24).padding(.top, 190).padding(.bottom, 40)
       }
       HStack {
         Button(action: close) { Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.ink).frame(width: 44, height: 44) }.glassPill().accessibilityLabel("关上")

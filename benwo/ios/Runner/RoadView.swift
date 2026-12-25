@@ -296,7 +296,7 @@ enum Ink {
   static let ice = Color(red: 0.875, green: 0.945, blue: 0.984)
 }
 
-/// 银色大按钮；fill 是「什么都不按就开始」的进度
+/// 喷砂钛的大按钮；fill 是「什么都不按就开始」的进度
 struct SilverButton: View {
   let title: String
   var fill = 0.0
@@ -306,10 +306,12 @@ struct SilverButton: View {
       Text(title).font(.system(size: 18, weight: .semibold)).foregroundStyle(Color(red: 0.05, green: 0.06, blue: 0.07))
         .frame(maxWidth: .infinity, minHeight: 60)
         .background(alignment: .leading) {
-          GeometryReader { g in Color(red: 0.56, green: 0.71, blue: 0.80).opacity(0.5).frame(width: g.size.width * fill) }
+          GeometryReader { g in Color(red: 0.24, green: 0.33, blue: 0.39).opacity(0.30).frame(width: g.size.width * fill) }
         }
-        .background(LinearGradient(colors: [.white, Color(red: 0.83, green: 0.85, blue: 0.87)], startPoint: .top, endPoint: .bottom))
+        .background(Titanium())
         .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .white.opacity(0.2), .black.opacity(0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
     }.buttonStyle(PressStyle())
   }
 }
@@ -341,7 +343,9 @@ struct GlassPill: View {
 
 struct RoadView: View {
   @ObservedObject var f: RoadFlow
-  @State private var big = false
+  @StateObject private var pool = SceneControl()
+  @State private var arrived = false
+  @State private var breath = 0.0
   @FocusState private var typing: Bool
 
   var body: some View {
@@ -364,16 +368,36 @@ struct RoadView: View {
     .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in f.away() }
   }
 
+  /// 先是静水里的月亮；呼完气，涟漪推开，露出那条路的地方
   private var picture: some View {
-    GeometryReader { g in
-      if let i = Asset.image(f.road) {
-        Image(uiImage: i).resizable().scaledToFill()
-          .frame(width: g.size.width, height: g.size.width * i.size.height / max(1, i.size.width))
-          .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.35), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-          .opacity(["breathe", "do"].contains(f.screen) ? 0.45 : 1)
-          .accessibilityHidden(true)
+    ZStack {
+      if arrived || f.mode != "gate" {
+        SceneView(name: f.road).id(f.road).transition(.opacity)
+      } else {
+        SceneView(name: "water", next: f.road, control: pool)
+          .contentShape(Rectangle())
+          .onTapGesture(coordinateSpace: .local) { p in
+            let s = UIScreen.main.bounds.size
+            pool.ripple(CGPoint(x: p.x / s.width, y: p.y / s.height), 0.8)
+          }
       }
-    }.ignoresSafeArea()
+      // 字多的时候把画面压暗一点
+      LinearGradient(colors: [.clear, Ink.dark.opacity(["why", "write"].contains(f.screen) || (f.screen == "do" && f.hb.kind == "read") ? 0.62 : 0)], startPoint: .top, endPoint: .center)
+      Ink.dark.opacity(f.screen == "do" && f.hb.kind == "sound" && f.secs > 8 ? 0.45 : 0).animation(.easeInOut(duration: 4), value: f.secs > 8)
+    }
+    .animation(.easeInOut(duration: 1.2), value: f.road)
+    .ignoresSafeArea()
+    .accessibilityHidden(true)
+    .onAppear {
+      guard f.mode == "gate" else { return }
+      for i in 0..<(f.road == Roads.avoid ? 2 : 1) { DispatchQueue.main.asyncAfter(deadline: .now() + 1.1 + Double(i) * 3) { pool.ripple(CGPoint(x: 0.5, y: 0.47), 1) } }
+    }
+    .onChange(of: f.screen) { s in
+      if s != "breathe" && !arrived && f.mode == "gate" {
+        pool.ripple(CGPoint(x: 0.5, y: 0.47), 1.6)
+        pool.wipe { arrived = true }
+      }
+    }
   }
 
   @ViewBuilder private var content: some View {
@@ -392,10 +416,10 @@ struct RoadView: View {
   }
 
   private func title(_ s: String, _ size: CGFloat = 34) -> some View {
-    Text(s).font(.system(size: size, weight: .bold)).foregroundStyle(Ink.ink).fixedSize(horizontal: false, vertical: true)
+    Text(s).font(.system(size: size, weight: .bold)).foregroundStyle(Ink.ink).shadow(color: .black.opacity(0.55), radius: 14).fixedSize(horizontal: false, vertical: true)
   }
   private func sub(_ s: String, _ size: CGFloat = 16) -> some View {
-    Text(s).font(.system(size: size)).foregroundStyle(Ink.dim).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+    Text(s).font(.system(size: size)).foregroundStyle(Ink.ink.opacity(0.80)).shadow(color: .black.opacity(0.6), radius: 10).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
   }
   private func low(_ s: String, _ size: CGFloat = 15, _ tap: @escaping () -> Void) -> some View {
     Button(action: tap) { Text(s).font(.system(size: size)).foregroundStyle(Ink.dim).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle()) }
@@ -412,15 +436,20 @@ struct RoadView: View {
     }
   }
 
+  /// 月亮下面三个字，跟着这口气亮起来、淡下去
   private var breathe: some View {
-    VStack(spacing: 40) {
-      Circle()
-        .fill(RadialGradient(colors: [.white, Color(red: 0.71, green: 0.73, blue: 0.76), Color(red: 0.30, green: 0.32, blue: 0.35)], center: .init(x: 0.36, y: 0.28), startRadius: 2, endRadius: 130))
-        .frame(width: 150, height: 150)
-        .shadow(color: .white.opacity(0.12), radius: 40)
-        .scaleEffect(big ? 1.12 : 0.72)
-        .onAppear { withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) { big = true } }
-      Text("呼一口气").font(.system(size: 17)).foregroundStyle(Ink.dim)
+    GeometryReader { g in
+      Text("呼一口气").font(.system(size: 22, weight: .regular)).kerning(6 + 5 * breath).foregroundStyle(Ink.ink).opacity(0.3 + 0.7 * breath)
+        .shadow(color: .black.opacity(0.6), radius: 12)
+        .frame(maxWidth: .infinity).position(x: g.size.width / 2, y: g.size.height * 0.74)
+        .onAppear {
+          withAnimation(.easeInOut(duration: 1.1)) { breath = 1 }
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { withAnimation(.easeInOut(duration: 1.9)) { breath = 0 } }
+          if f.road == Roads.avoid {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { withAnimation(.easeInOut(duration: 1.1)) { breath = 1 } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.1) { withAnimation(.easeInOut(duration: 1.9)) { breath = 0 } }
+          }
+        }
     }
   }
 
@@ -498,7 +527,7 @@ struct RoadView: View {
     }
   }
 
-  private func big(_ s: String) -> some View { Text(s).font(.system(size: 76, weight: .thin)).monospacedDigit().foregroundStyle(Ink.ink).contentTransition(.numericText()) }
+  private func big(_ s: String) -> some View { Text(s).font(.system(size: 76, weight: .thin)).monospacedDigit().foregroundStyle(Ink.ink).shadow(color: .black.opacity(0.5), radius: 16).contentTransition(.numericText()) }
 
   private var read: some View {
     bottom {
@@ -506,7 +535,8 @@ struct RoadView: View {
       sub(p.0, 15)
       Text(p.1).font(.system(size: 18)).foregroundStyle(Color(red: 0.145, green: 0.133, blue: 0.114)).lineSpacing(9)
         .frame(maxWidth: .infinity, alignment: .leading).padding(22)
-        .background(LinearGradient(colors: [Color(red: 0.945, green: 0.933, blue: 0.910), Color(red: 0.922, green: 0.906, blue: 0.875)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background { ZStack { Color(red: 0.93, green: 0.925, blue: 0.91); if let i = Tex.paper { Image(uiImage: i).resizable().scaledToFill() } }.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
+        .shadow(color: .black.opacity(0.55), radius: 30, y: 16)
         .id(f.pageNo).transition(.opacity)
       if !f.readNote.isEmpty { sub(f.readNote, 14).frame(maxWidth: .infinity) }
       SilverButton(title: "下一页") { withAnimation { f.turn() } }

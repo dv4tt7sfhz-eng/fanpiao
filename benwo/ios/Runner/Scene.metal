@@ -1,6 +1,7 @@
 // 由 tool/scene/gen.py 生成，改 tool/scene/*.glsl
 #include <metal_stdlib>
 using namespace metal;
+constexpr sampler sm(filter::linear, address::clamp_to_edge);
 struct SceneU { float v[48]; };
 struct SceneV { float4 pos [[position]]; };
 vertex SceneV scene_v(uint i [[vertex_id]]){ float2 p=float2((i<<1)&2,i&2); SceneV o; o.pos=float4(p*2.0-1.0,0.0,1.0); return o; }
@@ -23,7 +24,7 @@ struct S_air {
   float4 uR1;
   float4 uR2;
   float4 uR3;
-  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP; sampler sm;
+  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP;
 
 
 float hash1(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -85,7 +86,7 @@ float3 render(float2 p,float2 fc){
 
 };
 fragment float4 scene_air(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]],texture2d<float> a [[texture(0)]],texture2d<float> b [[texture(1)]],texture2d<float> m [[texture(2)]]){
-  constexpr sampler sm(filter::linear,address::clamp_to_edge); S_air s;
+  S_air s;
   s.uSize=float2(u.v[0],u.v[1]);
   s.uTime=u.v[2];
   s.uMix=u.v[3];
@@ -104,7 +105,7 @@ fragment float4 scene_air(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]
   s.uR1=float4(u.v[36],u.v[37],u.v[38],u.v[39]);
   s.uR2=float4(u.v[40],u.v[41],u.v[42],u.v[43]);
   s.uR3=float4(u.v[44],u.v[45],u.v[46],u.v[47]);
-  s.tIMG=a; s.tIM2=b; s.tMAP=m; s.sm=sm; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
+  s.tIMG=a; s.tIM2=b; s.tMAP=m; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
 struct S_rain {
   float2 uSize;
   float uTime;
@@ -124,7 +125,7 @@ struct S_rain {
   float4 uR1;
   float4 uR2;
   float4 uR3;
-  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP; sampler sm;
+  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP;
 
 
 float hash1(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -182,7 +183,7 @@ float3 render(float2 p,float2 fc){
 
 };
 fragment float4 scene_rain(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]],texture2d<float> a [[texture(0)]],texture2d<float> b [[texture(1)]],texture2d<float> m [[texture(2)]]){
-  constexpr sampler sm(filter::linear,address::clamp_to_edge); S_rain s;
+  S_rain s;
   s.uSize=float2(u.v[0],u.v[1]);
   s.uTime=u.v[2];
   s.uMix=u.v[3];
@@ -201,7 +202,7 @@ fragment float4 scene_rain(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)
   s.uR1=float4(u.v[36],u.v[37],u.v[38],u.v[39]);
   s.uR2=float4(u.v[40],u.v[41],u.v[42],u.v[43]);
   s.uR3=float4(u.v[44],u.v[45],u.v[46],u.v[47]);
-  s.tIMG=a; s.tIM2=b; s.tMAP=m; s.sm=sm; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
+  s.tIMG=a; s.tIM2=b; s.tMAP=m; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
 struct S_water {
   float2 uSize;
   float uTime;
@@ -221,7 +222,7 @@ struct S_water {
   float4 uR1;
   float4 uR2;
   float4 uR3;
-  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP; sampler sm;
+  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP;
 
 
 float hash1(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -267,7 +268,7 @@ float3 render(float2 p,float2 fc){
 
 };
 fragment float4 scene_water(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]],texture2d<float> a [[texture(0)]],texture2d<float> b [[texture(1)]],texture2d<float> m [[texture(2)]]){
-  constexpr sampler sm(filter::linear,address::clamp_to_edge); S_water s;
+  S_water s;
   s.uSize=float2(u.v[0],u.v[1]);
   s.uTime=u.v[2];
   s.uMix=u.v[3];
@@ -286,7 +287,7 @@ fragment float4 scene_water(SceneV in [[stage_in]],constant SceneU& u [[buffer(0
   s.uR1=float4(u.v[36],u.v[37],u.v[38],u.v[39]);
   s.uR2=float4(u.v[40],u.v[41],u.v[42],u.v[43]);
   s.uR3=float4(u.v[44],u.v[45],u.v[46],u.v[47]);
-  s.tIMG=a; s.tIM2=b; s.tMAP=m; s.sm=sm; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
+  s.tIMG=a; s.tIM2=b; s.tMAP=m; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
 struct S_sea {
   float2 uSize;
   float uTime;
@@ -306,7 +307,7 @@ struct S_sea {
   float4 uR1;
   float4 uR2;
   float4 uR3;
-  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP; sampler sm;
+  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP;
 
 
 float hash1(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -359,7 +360,7 @@ float3 render(float2 p,float2 fc){
 
 };
 fragment float4 scene_sea(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]],texture2d<float> a [[texture(0)]],texture2d<float> b [[texture(1)]],texture2d<float> m [[texture(2)]]){
-  constexpr sampler sm(filter::linear,address::clamp_to_edge); S_sea s;
+  S_sea s;
   s.uSize=float2(u.v[0],u.v[1]);
   s.uTime=u.v[2];
   s.uMix=u.v[3];
@@ -378,7 +379,7 @@ fragment float4 scene_sea(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]
   s.uR1=float4(u.v[36],u.v[37],u.v[38],u.v[39]);
   s.uR2=float4(u.v[40],u.v[41],u.v[42],u.v[43]);
   s.uR3=float4(u.v[44],u.v[45],u.v[46],u.v[47]);
-  s.tIMG=a; s.tIM2=b; s.tMAP=m; s.sm=sm; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
+  s.tIMG=a; s.tIM2=b; s.tMAP=m; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
 struct S_lamp {
   float2 uSize;
   float uTime;
@@ -398,7 +399,7 @@ struct S_lamp {
   float4 uR1;
   float4 uR2;
   float4 uR3;
-  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP; sampler sm;
+  texture2d<float> tIMG; texture2d<float> tIM2; texture2d<float> tMAP;
 
 
 float hash1(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -432,7 +433,7 @@ float3 render(float2 p,float2 fc){
   float asp=uSize.x/uSize.y; float ia=uImg.x/uImg.y; float2 uv=cover(p,1.055+0.010*sin(uTime*0.05)); float2 cam=camera(); float2 u=parallax(uv,cam); float4 m=tMAP.sample(sm,u); float3 c=tIMG.sample(sm,u).rgb;
   float br=1.0+0.050*sin(uTime*0.55)+0.018*(vnoise(float2(uTime*1.9,2.0))-0.5); float lit=mix(0.16,1.0,uGlow)*br; c*=mix(1.0,lit,m.b);
   float2 L=uB.xy; float2 v=(u-L)*float2(ia,1.0); float2 d=normalize(uB.zw); float al=dot(v,d); float pp=abs(dot(v,float2(-d.y,d.x))); float wd=uA.x+max(al,0.0)*uA.y; float cone=smoothstep(wd,wd*0.35,pp)*step(0.0,al)*smoothstep(uA.z,uA.z*0.25,al)*(1.0-m.r*0.4);
-  float sm=fbm(float2(u.x*ia*7.0+uTime*0.03,u.y*9.0-uTime*0.045)); c+=float3(1.0,0.965,0.90)*cone*(0.020+0.045*sm)*uGlow*br;
+  float smk=fbm(float2(u.x*ia*7.0+uTime*0.03,u.y*9.0-uTime*0.045)); c+=float3(1.0,0.965,0.90)*cone*(0.020+0.045*smk)*uGlow*br;
   float du=0.0; for(int i=0;i<4;i++){ float k=float(i); float sc=15.0+k*9.0; float2 g=float2(u.x*ia,u.y)*sc; g+=float2(sin(uTime*0.11+k*2.0)*0.8+uTime*0.030*(k-1.5),uTime*0.045*(0.6+0.3*k)); float2 id=floor(g); float2 r=hash22(id+k*53.0); float2 f=fract(g)-0.5-(r-0.5)*0.7-float2(sin(uTime*0.4+r.x*6.3),cos(uTime*0.33+r.y*6.3))*0.09; float sz=0.016+0.050*r.x*r.x; du+=smoothstep(sz,sz*0.2,length(f))*(0.3+0.7*r.y)*step(0.45,hash2(id+k))*(0.6+0.4*sin(uTime*(0.6+r.y)+r.x*6.3)); }
   c+=float3(1.0,0.97,0.92)*du*cone*0.85*uGlow; 
 
@@ -440,7 +441,7 @@ float3 render(float2 p,float2 fc){
 
 };
 fragment float4 scene_lamp(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)]],texture2d<float> a [[texture(0)]],texture2d<float> b [[texture(1)]],texture2d<float> m [[texture(2)]]){
-  constexpr sampler sm(filter::linear,address::clamp_to_edge); S_lamp s;
+  S_lamp s;
   s.uSize=float2(u.v[0],u.v[1]);
   s.uTime=u.v[2];
   s.uMix=u.v[3];
@@ -459,4 +460,4 @@ fragment float4 scene_lamp(SceneV in [[stage_in]],constant SceneU& u [[buffer(0)
   s.uR1=float4(u.v[36],u.v[37],u.v[38],u.v[39]);
   s.uR2=float4(u.v[40],u.v[41],u.v[42],u.v[43]);
   s.uR3=float4(u.v[44],u.v[45],u.v[46],u.v[47]);
-  s.tIMG=a; s.tIM2=b; s.tMAP=m; s.sm=sm; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
+  s.tIMG=a; s.tIM2=b; s.tMAP=m; float2 fc=in.pos.xy; return float4(s.render(fc/s.uSize,fc),1.0); }
