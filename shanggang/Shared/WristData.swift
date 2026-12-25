@@ -20,11 +20,15 @@ struct WristData: Codable, Equatable {
     var hand: Bool?                // 自动数次数，nil 当成开
     var limit: Double?             // 你慢到什么程度就快做不动了，学会了才有
     var eyes: Bool?                // 手机正开着训练页：一边数一边告诉它
+    var know: Bool?                // 自己认动作，nil 当成开
+    var loose: Bool?               // 随便练
+    var shelf: [Lift]?             // 随便练的时候能认的动作，带着你上次的重量
 }
 // 手表给手机的
 struct WristNews: Codable, Equatable {
     var kind: String; var at = Date(); var id: String?; var text: String?; var a = 0.0; var b = 0.0; var hr: Double?
     var raw: Int?; var each: [Double]?; var line: [Float]?; var tops: [Int]?
+    var saw: String?
 }
 // 正在数：只在手机开着的时候说，丢了也没关系
 struct WristLive: Codable, Equatable { var id: String; var n: Int; var line: [Float]; var side = 0 }

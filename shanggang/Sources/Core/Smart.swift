@@ -26,7 +26,7 @@ extension Active {
 // MARK: 热身
 extension Engine {
     // 一次练好几块肉的大动作
-    static let big: Set<String> = ["squat", "frontsquat", "rdl", "deadlift", "hipthrust", "bulgarian", "lunge", "sumo", "bench", "closebench", "dbbench", "pulldown", "closepull", "row", "dbrow", "dbpress", "ohp"]
+    static let big: Set<String> = ["squat", "frontsquat", "rdl", "deadlift", "hipthrust", "bulgarian", "lunge", "sumo", "bench", "closebench", "dbbench", "pulldown", "closepull", "row", "dbrow", "dbpress", "ohp", "dbrdl", "legpress", "incline", "cablerow"]
     static func isBig(_ e: Exercise) -> Bool { e.gear != .body && (big.contains(e.id) || (e.custom && e.part != .arm && e.part != .core)) }
     // 正式做 kg 公斤以前，先做哪几组轻的。hot：前面的动作已经练到这块肉了
     static func warm(_ e: Exercise, kg: Double, bar: Double, hot: Bool) -> [SetPlan] {
@@ -73,8 +73,8 @@ extension Engine {
     static func others(for e: Exercise, all: [Exercise], used: Set<String>, avoid: Joint?, n: Int = 3) -> [Other] {
         func vec(_ x: Exercise) -> [Flesh: Double] { let f = Catalog.flesh(x); var v: [Flesh: Double] = [:]; for m in f.also { v[m] = 0.4 }; for m in f.main { v[m] = 1 }; return v }
         func len(_ v: [Flesh: Double]) -> Double { v.values.reduce(0) { $0 + $1 * $1 }.squareRoot() }
-        let bar: Set<String> = ["pullup", "chinup", "legraise"]                 // 要用单杠
-        func why(_ x: Exercise) -> String { bar.contains(x.id) ? "用单杠做" : x.gear == .body ? "徒手就能做" : e.gear == .body ? "用\(x.gear.name)做" : x.gear == e.gear ? "也用\(x.gear.name)，换个地方做" : "用\(x.gear.name)，不用等\(e.gear.name)" }
+        let bar = Place.bar
+        func why(_ x: Exercise) -> String { bar.contains(x.id) ? (x.id == "dips" ? "用双杠做" : x.id == "invrow" ? "用低单杠做" : "用单杠做") : x.gear == .body ? "徒手就能做" : e.gear == .body ? "用\(x.gear.name)做" : x.gear == e.gear ? "也用\(x.gear.name)，换个地方做" : "用\(x.gear.name)，不用等\(e.gear.name)" }
         let a = vec(e), main = Set(Catalog.flesh(e).main)
         var pool = all.filter { x in x.id != e.id && !used.contains(x.id) && x.seconds == e.seconds && !main.isDisjoint(with: Catalog.flesh(x).main) && !(avoid.map { x.stress.contains($0) } ?? false) }.map { x -> (Exercise, Double) in
             let b = vec(x), dot = a.reduce(0) { $0 + $1.value * (b[$1.key] ?? 0) }

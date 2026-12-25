@@ -36,6 +36,7 @@ struct TodayPage: View {
         }
         .confirmationDialog("今天想练哪套", isPresented: $picking, titleVisibility: .visible) {
             ForEach(store.data.templates.prefix(8)) { t in Button(t.name) { begin(t) } }
+            Button("随便练，做什么记什么") { Feel.tap(store.data.settings); store.startLoose(); nav.training = true }
             Button("做有氧") { nav.path.append(.cardio) }
         }
         .starter($want)
@@ -50,7 +51,7 @@ struct TodayPage: View {
         if let a = store.active {
             title(a.session.name)
             line("练到一半，已经做了 \(a.session.setCount) 组")
-            line(nav.asking ? "\(store.quiet) 分钟没动静了，还在练吗？过几分钟会自己结束" : "接着做\(store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex)?.name ?? "下一个动作")")
+            line(nav.asking ? "\(store.quiet) 分钟没动静了，还在练吗？过几分钟会自己结束" : a.session.items.isEmpty ? "拿起来就练，做什么记什么" : "接着做\(store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex)?.name ?? "下一个动作")")
             BigButton(title: "接着练") { if nav.asking { store.stay(); nav.asking = false }; nav.training = true }.padding(.top, 20)
             Button("不要这次训练了") { drop = true }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44)
         } else if let c = store.data.cardio {

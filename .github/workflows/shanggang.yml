@@ -14,7 +14,6 @@ jobs:
         include:
           - { os: macos-26, sfx: "" }
           - { os: macos-15, sfx: "-15" }
-          - { os: macos-15-intel, sfx: "-intel" }   # 老机器，慢一倍，但是马上能排到
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
@@ -71,6 +70,7 @@ jobs:
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* ]]; then echo "这次不截图"; exit 0; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[p19]"* ]]; then bash moves.sh "$DEV" ../shots; exit 0; fi   # 1.9：3D 动作和教程那几页
           if [[ "$(git log -1 --pretty=%B)" == *"[p18]"* ]]; then bash shots.sh "$DEV" ../shots "counting counted reps marks watch0 watch session breath"; exit 0; fi   # 1.8：手表数次数那几页
+          if [[ "$(git log -1 --pretty=%B)" == *"[p20]"* ]]; then bash shots.sh "$DEV" ../shots "loose loosewatch loosedone marks finish flowplan train"; exit 0; fi   # 1.10：随便练、认动作那几页
           if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then bash shots.sh "$DEV" ../shots "flowhome flowset flowplan flowenough flowlesson flowsay flowdone finish template"; exit 0; fi   # 只改了几处：少截几张、少点几遍
           bash shots.sh "$DEV" ../shots; bash moves.sh "$DEV" ../shots/move
           SE=$(xcrun simctl create 小屏 "iPhone SE (3rd generation)" 2>/dev/null || true); echo "小屏 $SE"
@@ -86,13 +86,13 @@ jobs:
           W=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k,v in d.items() if 'watchOS' in k for x in v];print(sorted(c,key=lambda t:t[0])[-1][1]['udid'] if c else '')"); echo "手表 $W"; test -n "$W"
           xcrun simctl shutdown all || true; xcrun simctl boot "$W"; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$W" -b
           xcrun simctl install "$W" watchsim/Build/Products/Debug-watchsimulator/ShanggangWatch.app
-          for p in today move wait count slow ask after still sides warm rest; do xcrun simctl terminate "$W" com.shanggang.app.watchkitapp || true; xcrun simctl launch "$W" com.shanggang.app.watchkitapp -sgDemo $p; sleep 12; xcrun simctl io "$W" screenshot ../shots/watch/$p.png; done; xcrun simctl shutdown "$W"
+          for p in today move wait count slow ask after still sides warm rest loose hint pick moved; do xcrun simctl terminate "$W" com.shanggang.app.watchkitapp || true; xcrun simctl launch "$W" com.shanggang.app.watchkitapp -sgDemo $p; sleep 12; xcrun simctl io "$W" screenshot ../shots/watch/$p.png; done; xcrun simctl shutdown "$W"
       - name: 像人一样点一遍
         if: ${{ !cancelled() }}
         timeout-minutes: 45
         run: |
           cd shanggang; DEV=$(cat ../dev.txt); xcrun simctl boot "$DEV" || true; xcrun simctl uninstall "$DEV" com.shanggang.app || true
-          R=0; ONLY=""; if [[ "$(git log -1 --pretty=%B)" == *"[only-K]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testK_Smart"; elif [[ "$(git log -1 --pretty=%B)" == *"[only-L]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testL_Flow"; elif [[ "$(git log -1 --pretty=%B)" == *"[p19]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testN_Moves -only-testing:ShanggangUITests/Walk/testO_AI"; elif [[ "$(git log -1 --pretty=%B)" == *"[p18]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testA_Walk -only-testing:ShanggangUITests/Walk/testB_Finish -only-testing:ShanggangUITests/Walk/testI_Train"; elif [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testA_Walk -only-testing:ShanggangUITests/Walk/testB_Finish -only-testing:ShanggangUITests/Walk/testI_Train -only-testing:ShanggangUITests/Walk/testJ_Flesh -only-testing:ShanggangUITests/Walk/testK_Smart -only-testing:ShanggangUITests/Walk/testL_Flow"; fi
+          R=0; ONLY=""; if [[ "$(git log -1 --pretty=%B)" == *"[only-K]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testK_Smart"; elif [[ "$(git log -1 --pretty=%B)" == *"[only-L]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testL_Flow"; elif [[ "$(git log -1 --pretty=%B)" == *"[p19]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testN_Moves -only-testing:ShanggangUITests/Walk/testO_AI"; elif [[ "$(git log -1 --pretty=%B)" == *"[p20]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testP_Loose -only-testing:ShanggangUITests/Walk/testN_Moves"; elif [[ "$(git log -1 --pretty=%B)" == *"[p18]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testA_Walk -only-testing:ShanggangUITests/Walk/testB_Finish -only-testing:ShanggangUITests/Walk/testI_Train"; elif [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then ONLY="-only-testing:ShanggangUITests/Walk/testA_Walk -only-testing:ShanggangUITests/Walk/testB_Finish -only-testing:ShanggangUITests/Walk/testI_Train -only-testing:ShanggangUITests/Walk/testJ_Flesh -only-testing:ShanggangUITests/Walk/testK_Smart -only-testing:ShanggangUITests/Walk/testL_Flow"; fi
           xcodebuild test $ONLY -project Shanggang.xcodeproj -scheme Walk -destination "id=$DEV" -derivedDataPath walkbuild -resultBundlePath ../walk.xcresult CODE_SIGNING_ALLOWED=NO > ../walk.log 2>&1 || R=$?
           grep -E "error:|Test Case|\*\* TEST" ../walk.log | sort -u | head -40 || true
           mkdir -p ../shots/walk; xcrun xcresulttool export attachments --path ../walk.xcresult --output-path ../shots/walk || true

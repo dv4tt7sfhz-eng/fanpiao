@@ -24,6 +24,7 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
         super.init()
         if ProcessInfo.processInfo.arguments.contains("-sgDemo") {
             var w = WristData(); w.snap.days = [.init(key: Snap.key(Date()), name: "臀腿", line: "5 个动作，大约 55 分钟", look: "legs")]; w.snap.at = Date()
+            w.shelf = [.init(id: "dbcurl", name: "哑铃弯举", sets: 1, reps: 10, kg: 10, done: 0, way: "whole")]
             w.lifts = [.init(id: "squat", name: "深蹲", sets: 4, reps: 8, kg: 60, done: 1), .init(id: "rdl", name: "罗马尼亚硬拉", sets: 4, reps: 10, kg: 50, done: 0), .init(id: "hipthrust", name: "臀推", sets: 4, reps: 12, kg: 70, done: 0)]
             if demo("lift") || demo("rest") { w.train = true }; if demo("rest") { w.until = Date().addingTimeInterval(74); w.lifts[0].done = 2 }
             d = w; pose()
@@ -48,28 +49,54 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
     // 正在练就听着，不练就停
     func sync() {
         guard !ProcessInfo.processInfo.arguments.contains("-sgDemo") else { return }
-        if d.train { Workout.shared.start(nil); if d.hand != false { Arm.shared.began = { [weak self] in self?.counting($0) }; Arm.shared.ended = { [weak self] in self?.counted($0) }; Arm.shared.start(); Arm.shared.aim(lift?.way == "steps" ? target * 2 : target) } else { Arm.shared.stop() } }
-        else { Arm.shared.stop(); half = []; last = nil; if !Workout.shared.on { Workout.shared.drop() } }
+        if d.train { Workout.shared.start(nil); if d.hand != false { Arm.shared.began = { [weak self] in self?.counting($0, $1) }; Arm.shared.ended = { [weak self] in self?.counted($0, $1) }; Arm.shared.start(); aim() } else { Arm.shared.stop() } }
+        else { Arm.shared.stop(); half = []; last = nil; asked = nil; hint = nil; if !Workout.shared.on { Workout.shared.drop() } }
     }
-    private func counting(_ k: Int) {
-        guard d.train, let l = lift, auto(l) else { return }
+    private func counting(_ k: Int, _ look: Arm.Seen?) {
+        guard d.train, listens else { return }
+        if asked != nil { guard k >= 3 else { return }; choose(asked!.ids[0]) }       // 没理它就又开始做了：先按第一个记
         if d.until != nil { guard k >= max(3, target / 2) else { return }; withAnimation { rested(true) } }      // 没歇完就又开始做了
         if k >= 2, last != nil { flush(); last = nil }
+        if let look { see(look) }
+        guard let l = lift ?? hint, auto(l) else { return }
         let n = shown(k), dev = WKInterfaceDevice.current()
         if n == target { dev.play(.directionUp) }
         if !felt, let s = slowNow, s >= (d.limit ?? 0.4) { felt = true; dev.play(.directionDown) }
         if d.eyes == true, WCSession.default.isReachable, let x = try? JSONEncoder().encode(WristLive(id: l.id, n: n, line: Arm.shared.line, side: half.count)) { WCSession.default.sendMessage(["l": x], replyHandler: nil, errorHandler: nil) }
     }
-    func shown(_ k: Int) -> Int { guard let l = lift else { return k }; return l.way == "steps" ? max(1, k / 2) : l.fixed(k) }
+    func shown(_ k: Int) -> Int { guard let l = lift ?? hint else { return k }; return l.way == "steps" ? max(1, k / 2) : l.fixed(k) }
     var slowNow: Double? { let x = Arm.shared.each; return x.count >= 5 ? x[x.count - 1] / max(0.3, (x[0] + x[1]) / 2) - 1 : nil }
-    private func counted(_ r: RepCounter.Reps) {
-        felt = false; guard d.train, d.until == nil, let l = lift, auto(l), !l.full else { return }
+    private func counted(_ r: RepCounter.Reps, _ look: Arm.Seen?) {
+        felt = false; defer { hint = nil }; guard d.train, d.until == nil, listens else { return }
+        saw = nil; mind = look
+        if knows, half.isEmpty, let look, let net = Arm.shared.net {
+            saw = know.rank(look, net, among: choices).first?.id
+            if let l = lift, auto(l) {
+                switch know.decide(look, net, now: l.id, others: choices) {
+                case .to(let id): use(id)
+                case .ask(let ids): ask([l.id] + ids, r); return
+                case .same: break
+                }
+            } else if isLoose {
+                let g = know.rank(look, net, among: choices)
+                if let id = know.plain(look, net, among: choices, over: 0.65) { use(id) } else { ask(g.map(\.id), r); return }
+            } else if let id = know.plain(look, net, among: choices, over: 0.95) { use(id) }       // 排的是手不动的动作，其实在做别的
+        }
+        take(r)
+    }
+    private func take(_ r: RepCounter.Reps) {
+        guard let l = lift, auto(l), !l.full else { return }
         switch l.way {
         case "sides" where half.isEmpty, "arm" where half.isEmpty: withAnimation { half = [r] }; WKInterfaceDevice.current().play(.click)
         case "sides", "arm": half.append(r); both()
         case "steps": var x = r; x.n = max(1, Int((Double(r.n) / 2).rounded())); x.each = []; save(l, x)
         default: save(l, r)
         }
+    }
+    func poseKnow(_ k: String) {      // 截图用
+        d.shelf = [("dbrow", "哑铃划船"), ("pulldown", "高位下拉"), ("dbcurl", "哑铃弯举"), ("lateral", "哑铃侧平举")].map { .init(id: $0.0, name: $0.1, sets: 1, reps: 10, kg: 10, done: 0, way: "whole") }
+        if k == "moved" { moved = "深蹲"; d.index = 3; d.lifts[3].heat = nil; return }
+        d.loose = true; d.lifts = []; d.index = 0; if k == "hint" { hint = d.shelf?[2] }; if k == "pick" { asked = Asked(ids: ["dbrow", "pulldown", "dbcurl"], more: ["lateral"], r: .init(n: 10, start: 0, end: 30, each: [], wave: [], tops: [])) }
     }
     func poseHalf() { half = [.init(n: 10, start: 0, end: 30, each: [], wave: [], tops: [])] }
     // 两边都做完了：次数取两边的平均
@@ -84,9 +111,10 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
             d.lifts[i].heat?.removeFirst(); last = Last(id: l.id, name: l.name, nth: 0, raw: r.n, n: r.n, asked: true, warm: true)
             tell(.init(kind: "warm", id: l.id)); d.total = Double(max(15, min(l.rest ?? 60, d.lifts[i].heat?.isEmpty == true ? 60 : 40))); d.until = Date().addingTimeInterval(d.total); return
         }
-        let n = l.fixed(r.n); d.lifts[i].done += 1
+        moved = ""; let n = l.fixed(r.n); d.lifts[i].done += 1; if isLoose { d.lifts[i].sets = d.lifts[i].done + 1 }
+        if knows, let m = mind { know.learn(l.id, m.look); keep() }
         last = Last(id: l.id, name: l.name, nth: d.lifts[i].done, raw: r.n, n: n, line: r.wave, slow: r.each.count >= 5 ? r.each.last! / max(0.3, (r.each[0] + r.each[1]) / 2) - 1 : nil)
-        var m = WristNews(kind: "set", id: l.id, a: l.kg, b: Double(n)); m.raw = r.n; m.each = r.each; m.line = r.wave; m.tops = r.tops; tell(m); pause(l)
+        var m = WristNews(kind: "set", id: l.id, a: l.kg, b: Double(n)); m.raw = r.n; m.each = r.each; m.line = r.wave; m.tops = r.tops; m.saw = knows ? saw : nil; if isLoose { m.text = "loose" }; tell(m); pause(l)
     }
     private func pause(_ l: WristData.Lift) { if let r = l.rest { d.total = Double(max(15, r)) }; d.until = Date().addingTimeInterval(d.total) }
     // 数错了：转表冠改，停一下再告诉手机
@@ -98,9 +126,63 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
     func answer(_ k: Int?) {
         guard let x = last else { return }; flush(); withAnimation { last?.asked = true }
         if let k { WKInterfaceDevice.current().play(.click); tell(.init(kind: "spare", id: x.id, a: Double(k))) }
-        if d.lifts.allSatisfy(\.full) { finish() }
+        if !isLoose, d.lifts.allSatisfy(\.full) { finish() }
     }
     func skipHeat() { guard let l = lift, let i = d.lifts.firstIndex(where: { $0.id == l.id }) else { return }; d.lifts[i].heat = nil; d.until = nil; tell(.init(kind: "skip", id: l.id)) }
+
+    // MARK: 认动作
+    struct Asked: Equatable { var ids: [String]; var more: [String] = []; var r: RepCounter.Reps }      // more：都不是的话，再往后猜的
+    private(set) var asked: Asked?                       // 拿不准，等你点
+    private(set) var hint: WristData.Lift?               // 随便练，还在做第一组：看着像这个
+    private(set) var moved = ""                          // 刚换过去的动作名字，正在数的时候写在上面
+    @ObservationIgnored private var saw: String?
+    @ObservationIgnored private var mind: Arm.Seen?      // 刚做完那组的「长相」
+    @ObservationIgnored private lazy var know: Knower = { (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(Knower.self, from: $0) } ?? Knower() }()
+    private static let file = URL.documentsDirectory.appending(path: "know.json")
+    private func keep() { if let x = try? JSONEncoder().encode(know) { try? x.write(to: Self.file, options: .atomic) } }
+    var isLoose: Bool { d.loose == true }
+    var reads: Bool { d.know != false && d.hand != false && Arm.shared.able && d.shelf?.isEmpty == false }      // 能自己认
+    private var knows: Bool { d.know != false && d.hand != false && Arm.shared.net != nil }
+    private var listens: Bool { isLoose ? d.hand != false && Arm.shared.able : lift.map(auto) == true || knows }
+    // 能换过去的：随便练是所有能认的，照计划练是今天还没做完的
+    private var choices: [String] { isLoose ? (d.shelf ?? []).map(\.id) : d.lifts.filter { auto($0) && !$0.full }.map(\.id) }
+    func name(_ id: String) -> String { (d.lifts.first { $0.id == id } ?? d.shelf?.first { $0.id == id })?.name ?? "" }
+    private func aim() { Arm.shared.aim(isLoose ? 6 : lift?.way == "steps" ? target * 2 : target) }
+    // 换到这个动作；随便练的话没有就加上
+    private func use(_ id: String) {
+        if let i = d.lifts.firstIndex(where: { $0.id == id && !$0.full }) { if i != d.index { d.index = i; moved = d.lifts[i].name } }
+        else if isLoose, let l = d.shelf?.first(where: { $0.id == id }) { d.lifts.append(l); d.index = d.lifts.count - 1; moved = l.name }
+    }
+    // 做到第 3、5、8 次看一眼
+    private func see(_ x: Arm.Seen) {
+        guard knows, half.isEmpty, let net = Arm.shared.net else { return }
+        if let l = lift, auto(l) {
+            if case .to(let id) = know.decide(x, net, now: l.id, others: choices) { withAnimation { use(id) }; WKInterfaceDevice.current().play(.click) }
+        } else if let g = know.rank(x, net, among: choices).first { withAnimation { hint = d.shelf?.first { $0.id == g.id } ?? d.lifts.first { $0.id == g.id } } }
+    }
+    private func ask(_ ids: [String], _ r: RepCounter.Reps) {
+        var a: [String] = []; for i in ids where !a.contains(i) { a.append(i) }; guard !a.isEmpty else { return }
+        WKInterfaceDevice.current().play(.notification); let k = isLoose || ids.count > 3 ? 3 : a.count; if !isLoose { for i in choices where !a.contains(i) { a.append(i) } }; withAnimation { asked = Asked(ids: Array(a.prefix(k)), more: Array(a.dropFirst(k).prefix(12)), r: r) }
+    }
+    func choose(_ id: String) { guard let a = asked else { return }; withAnimation { asked = nil; use(id); take(a.r) } }
+    func dropAsked() { withAnimation { asked = nil }; Arm.shared.again() }
+    // 记好以后发现不是这个动作：挪过去，也记住下次别认错
+    var maybe: [String] {
+        guard let x = last, !x.warm else { return [] }
+        var a: [String] = []; if knows, let m = mind, let net = Arm.shared.net { a = know.rank(m, net, among: choices).prefix(4).map(\.id) }
+        for l in d.lifts where !a.contains(l.id) { a.append(l.id) }; return Array(a.filter { $0 != x.id && !name($0).isEmpty }.prefix(6))
+    }
+    func correct(_ id: String) {
+        guard var x = last, !x.warm, x.id != id, let i = d.lifts.firstIndex(where: { $0.id == x.id }) else { return }
+        flush(); if let m = mind { know.forget(x.id); know.learn(id, m.look); keep() }
+        d.lifts[i].done = max(0, d.lifts[i].done - 1); tell(.init(kind: "move", id: x.id, text: id))
+        if let j = d.lifts.firstIndex(where: { $0.id == id }) { d.lifts[j].done += 1; if isLoose { d.lifts[j].sets = d.lifts[j].done + 1 }; d.index = j }
+        else if var l = d.shelf?.first(where: { $0.id == id }) { l.done = 1; l.sets = isLoose ? 2 : 1; d.lifts.append(l); d.index = d.lifts.count - 1 }
+        if isLoose, d.lifts.indices.contains(i), d.lifts[i].done == 0 { d.lifts.remove(at: i); d.index = d.lifts.firstIndex { $0.id == id } ?? 0 }
+        x.id = id; x.name = name(id); x.nth = d.lifts.first { $0.id == id }?.done ?? 1; withAnimation { last = x }; WKInterfaceDevice.current().play(.success)
+    }
+    // 不按计划，拿起来就练
+    func beginLoose() { d.train = true; d.loose = true; d.lifts = []; d.index = 0; d.until = nil; last = nil; WKInterfaceDevice.current().play(.start); tell(.init(kind: "loose")); sync() }
 
     // MARK: 自己点
     func begin() { d.train = true; d.index = d.lifts.firstIndex { !$0.full } ?? 0; WKInterfaceDevice.current().play(.start); tell(.init(kind: "start")); sync() }
@@ -110,7 +192,7 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
         if l.heat?.isEmpty == false { save(l, .init(n: target, start: 0, end: 0, each: [], wave: [], tops: [])); return }
         WKInterfaceDevice.current().play(.success); d.lifts[i].done += 1; last = Last(id: l.id, name: l.name, nth: d.lifts[i].done, raw: l.reps, n: l.reps, asked: l.seconds)
         tell(.init(kind: "set", id: l.id, a: l.kg, b: Double(l.reps)))
-        if d.lifts.allSatisfy(\.full), l.seconds { finish() } else { pause(l) }
+        if isLoose { d.lifts[i].sets = d.lifts[i].done + 1 }; if !isLoose, d.lifts.allSatisfy(\.full), l.seconds { finish() } else { pause(l) }
     }
     func undo() {
         half = []; Arm.shared.again(); if let x = last, x.warm { last = nil; d.until = nil; WKInterfaceDevice.current().play(.retry); tell(.init(kind: "undo")); return }
@@ -119,11 +201,11 @@ private func demo(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argumen
     }
     func rested(_ early: Bool) {
         d.until = nil; if early { tell(.init(kind: "rest")) } else { WKInterfaceDevice.current().play(.notification) }
-        if d.lifts.allSatisfy(\.full) { finish(); return }
+        if !isLoose, d.lifts.allSatisfy(\.full) { finish(); return }
         if lift?.full == true, let n = d.lifts.firstIndex(where: { !$0.full }) { d.index = n }
-        if Arm.shared.n == 0 { Arm.shared.again() }; Arm.shared.aim(lift?.way == "steps" ? target * 2 : target)
+        if Arm.shared.n == 0 { Arm.shared.again() }; aim()
     }
-    func finish() { d.train = false; d.until = nil; d.lifts = []; last = nil; half = []; WKInterfaceDevice.current().play(.stop); tell(.init(kind: "end")); Arm.shared.stop(); Workout.shared.drop() }
+    func finish() { d.train = false; d.loose = nil; d.until = nil; d.lifts = []; last = nil; half = []; asked = nil; hint = nil; WKInterfaceDevice.current().play(.stop); tell(.init(kind: "end")); Arm.shared.stop(); Workout.shared.drop() }
     func edit(_ f: (inout WristData.Lift) -> Void) { if let l = lift, let i = d.lifts.firstIndex(where: { $0.id == l.id }) { f(&d.lifts[i]) } }
     fileprivate func take(_ w: WristData) {
         let was = d; d = w
@@ -217,6 +299,7 @@ struct TodayTab: View {
                 Text(s.done != nil ? "练完了" : d?.name ?? "上杠").font(Look.hei(36)).lineLimit(1).minimumScaleFactor(0.5)
                 Text(s.done ?? d?.line ?? "在手机上打开一次上杠").font(.system(size: 14)).foregroundStyle(Look.soft).lineLimit(2)
                 if s.done == nil, !hand.d.lifts.isEmpty { Button("开始训练") { hand.begin() }.buttonStyle(Bold()).padding(.top, 4) }
+                if hand.reads { Button("随便练") { hand.beginLoose() }.buttonStyle(Bold(main: s.done != nil || hand.d.lifts.isEmpty)).padding(.top, 4) }
             }.padding(.horizontal, 6)
         }.foregroundStyle(Look.chalk)
     }

@@ -156,6 +156,7 @@ struct Active: Codable, Hashable {
     var restAfter = 0          // 刚做完第几组
     var pausedAt: Date?
     var awake: Date?           // 问「还在练吗」的时候点了接着练
+    var loose: Bool?           // 随便练：做什么记什么
     func elapsed(_ now: Date) -> Double { max(0, (pausedAt ?? now).timeIntervalSince(session.start) - (session.paused ?? 0)) }
 }
 
@@ -178,6 +179,7 @@ struct Settings: Codable, Hashable {
     var warm = true                // 大重量以前先排热身
     var forget = 45                // 多少分钟没动静就问，0 是不问
     var hand = true                // 手表自动数次数
+    var know = true                // 手表自己认动作
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), z = Settings()
@@ -199,6 +201,7 @@ struct Settings: Codable, Hashable {
         warm = try c.decodeIfPresent(Bool.self, forKey: .warm) ?? z.warm
         forget = try c.decodeIfPresent(Int.self, forKey: .forget) ?? z.forget
         hand = try c.decodeIfPresent(Bool.self, forKey: .hand) ?? z.hand
+        know = try c.decodeIfPresent(Bool.self, forKey: .know) ?? z.know
     }
 }
 

@@ -24,6 +24,7 @@ struct PlanPage: View {
                 Spacer(minLength: 0)
                 Button { nav.path.append(.cardio) } label: { Text("有氧").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 17).frame(height: 44).glass(Capsule()) }.buttonStyle(Press())
                 Menu {
+                    if store.active == nil { Section("现在就练") { Button("随便练，做什么记什么", systemImage: "figure.strengthtraining.traditional") { Feel.tap(store.data.settings); store.startLoose(); nav.training = true } } }
                     Section("排一周") {
                         Button("会变的课表", systemImage: "arrow.triangle.2.circlepath") { nav.path.append(.grow) }
                         Button("让 AI 排", systemImage: "sparkles") { nav.path.append(.aiPlan) }
@@ -203,7 +204,7 @@ struct WeekView: View {
     // 今天练的那套，大照片
     @ViewBuilder private var today: some View {
         if let a = store.active {
-            Button { nav.training = true } label: { PhotoCard(title: a.session.name, sub: "练到一半，做了 \(a.session.setCount) 组", h: 204, fs: 48, fig: store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex).map(exPhoto)) { WhitePill(t: "接着练") } }.buttonStyle(Press())
+            Button { nav.training = true } label: { PhotoCard(title: a.session.name, sub: "练到一半，做了 \(a.session.setCount) 组", h: 204, fs: 48, fig: a.session.items.isEmpty ? nil : store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex).map(exPhoto)) { WhitePill(t: "接着练") } }.buttonStyle(Press())
         } else if let s = store.todayDone {
             Button { nav.path.append(.session(s.id)) } label: { PhotoCard(title: "练完了", sub: "\(s.name)，" + (s.setCount > 0 ? "\(s.setCount) 组，" : "") + "用了 \(s.minutes) 分钟", h: 204, fs: 48, cover: "done") { EmptyView() } }.buttonStyle(Press())
         } else {

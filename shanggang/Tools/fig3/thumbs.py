@@ -7,15 +7,15 @@ def put(name,im,q=88):
     d=A+name+'.imageset';os.makedirs(d,exist_ok=True);im.save(d+'/'+name+'.jpg',quality=q);json.dump({"images":[{"filename":name+'.jpg',"idiom":"universal"}],"info":{"author":"xcode","version":1}},open(d+'/Contents.json','w'))
 def lift(im): # 和页面的底色一样
     a=np.asarray(im).astype(float)/255;k=np.array([5,6,7])/255;return Image.fromarray(((k+a*(1-k))*255+.5).astype('u1'))
-TT={'squat':.85,'frontsquat':.85,'airsquat':.85,'rdl':.8,'deadlift':.12,'bench':.55,'pushup':.7,'narrowpush':.7,'pullup':.8,'chinup':.8,'pulldown':.75,'closepull':.75,'lunge':.27,'bwlunge':.25,'climber':.25,'burpee':.34,'plank':0,'sideplank':0,'overhead':.55,'calf':1,'bridge':1,'hipthrust':1,'legraise':1,'crunch':1,'superman':1,'liftleg':.75,'sumo':.8,'bulgarian':.85,'fly':.35,'lateral':1,'rearfly':1,'row':1,'dbrow':1}
+TT={'squat':.85,'frontsquat':.85,'airsquat':.85,'rdl':.8,'deadlift':.12,'bench':.55,'pushup':.7,'narrowpush':.7,'pullup':.8,'chinup':.8,'pulldown':.75,'closepull':.75,'lunge':.27,'bwlunge':.25,'climber':.25,'burpee':.34,'plank':0,'sideplank':0,'overhead':.55,'calf':1,'bridge':1,'hipthrust':1,'legraise':1,'crunch':1,'superman':1,'liftleg':.75,'sumo':.8,'bulgarian':.85,'fly':.35,'lateral':1,'rearfly':1,'row':1,'dbrow':1,'invrow':1,'pronepull':.8,'pronet':1,'dbcalf':1,'onecalf':1,'dbrdl':.8,'dips':.75,'cablerow':.85,'incline':.5,'facepull':.9,'pike':.7,'legpress':.35}
 S=[]
 for k in ORDER:
-    ts=PK[k]['ts'];i=int(np.abs(ts-TT.get(k,.6)).argmin());P,N,W,T,pr=sc(k,i);h=np.zeros(len(P0));g0=np.where(P0[:,0]<0,PK[k]['gR'][i],PK[k]['gL'][i]).clip(.75 if k not in('dbrow','bulgarian','lunge','bwlunge') else 0,1)
+    ts=PK[k]['ts'];i=int(np.abs(ts-TT.get(k,.6)).argmin());P,N,W,T,pr=sc(k,i);h=np.zeros(len(P0));g0=np.where(P0[:,0]<0,PK[k]['gR'][i],PK[k]['gL'][i]).clip(.75 if k not in('dbrow','bulgarian','lunge','bwlunge','onecalf') else 0,1)
     from lesson import GH
     for g,x in MV[k].main.items(): h=np.maximum(h,GH[g]*x)
     c=MV[k].cam;tg=np.array(c['target'],float)
     if getattr(MV[k],'stride',0): tg[2]+=MV[k].stride*ts[i]-.12
-    im=lift(draw([body(P,N,h*g0)]+pr,target=tg,dist=c['dist']*(.80 if k in('plank','pushup','narrowpush','sideplank','climber','superman','crunch','bridge','liftleg') else .92),yaw=c['yaw'],pitch=c['pitch'],W=366,H=300));put('f-'+k,im);S.append(im)
+    im=lift(draw([body(P,N,h*g0)]+pr,target=tg,dist=c['dist']*(.80 if k in('plank','pushup','narrowpush','sideplank','climber','superman','crunch','bridge','liftleg','pronepull','pronet','pike') else .92),yaw=c['yaw'],pitch=c['pitch'],W=366,H=300));put('f-'+k,im);S.append(im)
 W=8;Z=Image.new('RGB',(W*372,((len(S)+W-1)//W)*306))
 for i,x in enumerate(S): Z.paste(x,(i%W*372,i//W*306))
 Z.save('/tmp/thumbs.png')

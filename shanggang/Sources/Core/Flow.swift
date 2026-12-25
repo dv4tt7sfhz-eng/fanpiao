@@ -13,7 +13,7 @@ enum Place: String, Codable, CaseIterable, Hashable {
         case .body: return e.gear == .body && !Self.bar.contains(e.id)
         }
     }
-    static let bar: Set<String> = ["pullup", "chinup", "legraise"]     // 要有单杠
+    static let bar: Set<String> = ["pullup", "chinup", "legraise", "invrow", "dips"]     // 要有单杠、双杠
 }
 
 struct Flow: Codable, Hashable {
@@ -112,8 +112,8 @@ extension Flow {
         case (.gym, 5): return [
             up([("bench", 3), ("row", 3), ("dbpress", 2), ("pulldown", 2), ("hammer", 2), ("pushdown", 2)]),
             low([("squat", 3), ("rdl", 3), ("legext", 2), ("calf", 3), ("crunch", 3)]),
-            Lesson(name: "胸肩三头", kind: .push, look: "shoulder", items: [("dbbench", 3), ("dbpress", 3), ("fly", 3), ("lateral", 3), ("overhead", 2)]),
-            Lesson(name: "背和二头", kind: .pull, look: "pull", items: [(easy ? "closepull" : "pullup", 3), ("dbrow", 3), ("rearfly", 3), ("dbcurl", 3)]),
+            Lesson(name: "胸肩三头", kind: .push, look: "shoulder", items: [("incline", 3), ("dbpress", 3), ("fly", 3), ("lateral", 3), ("overhead", 2)]),
+            Lesson(name: "背和二头", kind: .pull, look: "pull", items: [(easy ? "closepull" : "pullup", 3), ("cablerow", 3), ("rearfly", 3), ("dbcurl", 3)]),
             Lesson(name: "臀腿", kind: .lower, look: "legs", items: [("hipthrust", 3), (easy ? "lunge" : "bulgarian", 3), ("legcurl", 3), ("calf", 2), ("legraise", 3)].map { easy && $0.0 == "legraise" ? ("liftleg", 3) : $0 })]
         case (.gym, _): return [
             up([("bench", 3), ("row", 3), ("dbpress", 3), ("pulldown", 2), ("hammer", 2), ("pushdown", 2)]),
@@ -122,34 +122,34 @@ extension Flow {
             low([("hipthrust", 3), (easy ? "lunge" : "bulgarian", 2), ("legcurl", 3), ("calf", 2), ("crunch", 3)])]
         case (.dumbbell, 3): return [
             all("arm", [("sumo", 3), ("dbbench", 3), ("dbrow", 3), ("lateral", 2), ("dbcurl", 2), ("crunch", 3)]),
-            all("legs", [("lunge", 3), ("dbpress", 3), ("dbrow", 3), ("bridge", 3), ("overhead", 2), ("fly", 2)]),
-            all("push", [(easy ? "airsquat" : "bulgarian", 3), ("pushup", 3), ("rearfly", 3), ("bridge", 2), ("hammer", 2), ("liftleg", 3)])]
+            all("legs", [("lunge", 3), ("dbpress", 3), ("dbrow", 3), ("dbrdl", 3), ("overhead", 2), ("fly", 2)]),
+            all("push", [(easy ? "airsquat" : "bulgarian", 3), ("pushup", 3), ("rearfly", 3), ("dbcalf", 3), ("hammer", 2), ("liftleg", 3)])]
         case (.dumbbell, 5): return [
             up([("dbbench", 3), ("dbrow", 3), ("dbpress", 2), ("rearfly", 2), ("dbcurl", 2), ("overhead", 2)]),
-            low([("sumo", 3), (easy ? "airsquat" : "bulgarian", 3), ("bridge", 3), ("crunch", 3)]),
+            low([("sumo", 3), (easy ? "airsquat" : "bulgarian", 3), ("dbrdl", 3), ("crunch", 3)]),
             Lesson(name: "胸肩三头", kind: .push, look: "shoulder", items: [("pushup", 3), ("dbpress", 3), ("fly", 3), ("lateral", 3), ("narrowpush", 2)]),
-            Lesson(name: "背和二头", kind: .pull, look: "arm", items: [("dbrow", 4), ("superman", 3), ("rearfly", 3), ("hammer", 3)]),
-            Lesson(name: "臀腿", kind: .lower, look: "legs", items: [("lunge", 3), ("airsquat", 3), ("bridge", 3), ("liftleg", 3)].filter { !easy || $0.0 != "airsquat" })]
+            Lesson(name: "背和二头", kind: .pull, look: "arm", items: [("dbrow", 4), ("pronepull", 3), ("rearfly", 3), ("hammer", 3)]),
+            Lesson(name: "臀腿", kind: .lower, look: "legs", items: [("lunge", 3), ("airsquat", 3), ("bridge", 3), ("dbcalf", 3), ("liftleg", 3)].filter { !easy || $0.0 != "airsquat" })]
         case (.dumbbell, _): return [
             up([("dbbench", 3), ("dbrow", 3), ("dbpress", 3), ("rearfly", 2), ("hammer", 2), ("overhead", 2)]),
-            low([("sumo", 3), (easy ? "airsquat" : "bulgarian", 3), ("bridge", 3), ("crunch", 3)]),
+            low([("sumo", 3), (easy ? "airsquat" : "bulgarian", 3), ("dbrdl", 3), ("crunch", 3)]),
             up([("pushup", 3), ("dbrow", 3), ("lateral", 3), ("fly", 2), ("dbcurl", 2), ("narrowpush", 2)]).look("arm"),
-            low([("lunge", 3), ("sumo", 2), ("bridge", 3), ("liftleg", 3)])]
+            low([("lunge", 3), ("bridge", 3), ("dbcalf", 3), ("liftleg", 3)])]
         case (.body, 3): return [
-            all("pushup", [("airsquat", 3), ("pushup", 3), ("superman", 3), ("bridge", 3), ("crunch", 3)]),
-            all("stretch", [("bwlunge", 3), ("narrowpush", 3), ("superman", 3), ("bridge", 3), ("plank", 3)]),
-            all("pushup", [("airsquat", 3), ("pushup", 3), ("bwlunge", 2), ("superman", 2), ("liftleg", 3)])]
+            all("pushup", [("airsquat", 3), ("pushup", 3), ("pronepull", 3), ("bridge", 3), ("crunch", 3)]),
+            all("stretch", [("bwlunge", 3), (easy ? "narrowpush" : "pike", 3), ("superman", 3), ("bridge", 3), ("plank", 3)]),
+            all("pushup", [("airsquat", 3), ("pushup", 3), ("onecalf", 3), ("pronet", 3), ("liftleg", 3)])]
         case (.body, 5): return [
-            up([("pushup", 4), ("superman", 3), ("narrowpush", 3), ("plank", 3)]).look("pushup"),
+            up([("pushup", 4), ("pronepull", 3), (easy ? "narrowpush" : "pike", 3), ("plank", 3)]).look("pushup"),
             low([("airsquat", 4), ("bridge", 3), ("bwlunge", 3), ("crunch", 3)]).look("stretch"),
             Lesson(name: "肚子和腰", kind: .core, look: "pushup", items: [("liftleg", 3), ("sideplank", 2), ("superman", 3), ("climber", 3)]),
-            up([("narrowpush", 3), ("pushup", 3), ("superman", 3), ("sideplank", 2)]).look("pushup"),
-            low([("bwlunge", 4), ("bridge", 4), ("airsquat", 3), ("liftleg", 3)]).look("stretch")]
+            up([("narrowpush", 3), ("pushup", 3), ("pronet", 3), ("sideplank", 2)]).look("pushup"),
+            low([("bwlunge", 4), ("bridge", 4), ("onecalf", 3), ("liftleg", 3)]).look("stretch")]
         case (.body, _): return [
-            up([("pushup", 4), ("superman", 3), ("narrowpush", 3), ("plank", 3)]).look("pushup"),
+            up([("pushup", 4), ("pronepull", 3), (easy ? "narrowpush" : "pike", 3), ("plank", 3)]).look("pushup"),
             low([("airsquat", 4), ("bridge", 3), ("bwlunge", 3), ("crunch", 3)]).look("stretch"),
-            up([("narrowpush", 3), ("pushup", 3), ("superman", 3), ("sideplank", 2)]).look("pushup"),
-            low([("bwlunge", 4), ("bridge", 4), ("airsquat", 3), ("liftleg", 3)]).look("stretch")]
+            up([("narrowpush", 3), ("pushup", 3), ("pronet", 3), ("sideplank", 2)]).look("pushup"),
+            low([("bwlunge", 4), ("bridge", 4), ("onecalf", 3), ("liftleg", 3)]).look("stretch")]
         }
     }
     // 同一块地方隔两天再练
@@ -185,7 +185,7 @@ extension Engine {
     static func band(_ e: Exercise) -> ClosedRange<Int> {
         if e.seconds { return 25...60 }
         if Place.bar.contains(e.id) { return 5...12 }
-        if e.gear == .body { return ["pushup", "narrowpush", "burpee"].contains(e.id) ? 6...20 : 12...25 }
+        if e.gear == .body { return ["pushup", "narrowpush", "burpee", "pike"].contains(e.id) ? 6...20 : 12...25 }
         return isBig(e) ? 8...12 : 10...15
     }
     // 做到几次就加重。轻的哑铃加一格相当于重很多，要先多做几次才够力气

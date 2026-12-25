@@ -29,12 +29,13 @@ struct TrainingPage: View {
                 if nav.asking { QuietPage(stay: { withAnimation { store.stay(); nav.asking = false } }, end: { nav.asking = false; if a.session.setCount == 0 { RestNotice.cancel(); store.cancel(); dismiss() } else { end() } }).transition(.opacity).zIndex(3) }
                 if let count { CountDown(n: count) { begin() }.transition(.opacity).zIndex(2) }
             }
+            else if let a = store.active, a.loose == true { LooseWait(a: a) { dismiss() } }
             else { Color.ink.ignoresSafeArea().onAppear { dismiss() } }
         }
         .foregroundStyle(Color.chalk).preferredColorScheme(.dark)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true; listen(); heart.start(nil, outdoors: false, store)
-            if let a = store.active, a.session.setCount == 0, a.elapsed(store.clock()) < 3, store.data.settings.count { count = 3 }
+            if let a = store.active, a.session.setCount == 0, a.elapsed(store.clock()) < 3, store.data.settings.count, a.loose != true { count = 3 }
             if arg("swap") { sheet = .swap }; if arg("reps") { sheet = .reps }
             wrist.eyes = true; if store.data.settings.hand, let a = store.active, a.session.setCount == 0, a.elapsed(store.clock()) < 3 { wrist.wake() }
         }
@@ -416,7 +417,7 @@ struct SetMemo: View {
 // 动作的大照片：站着的放大一点，躺着趴着的放宽一点，头和脚都看得到
 struct Pose: View {
     var e: Exercise, w: CGFloat, h: CGFloat, top: CGFloat
-    static let flat: Set<String> = ["bench", "closebench", "dbbench", "fly", "hipthrust", "bridge", "crunch", "plank", "sideplank", "superman", "climber", "pushup", "narrowpush", "liftleg", "bulgarian"]
+    static let flat: Set<String> = ["bench", "closebench", "dbbench", "fly", "hipthrust", "bridge", "crunch", "plank", "sideplank", "superman", "climber", "pushup", "narrowpush", "liftleg", "bulgarian", "pronepull", "pronet", "pike", "invrow", "legpress"]
     var body: some View {
         let mine = Catalog.map[e.id] == nil, room = h - top + 18, iw = mine ? max(w, room * 1.5) : min(w * (Self.flat.contains(e.id) ? 1.16 : 1.5), room * 1.5), ih = iw / 1.5
         ZStack(alignment: .top) {
@@ -493,6 +494,7 @@ struct FinishPage: View {
                         Text("这次感觉怎么样").font(.system(size: 16, weight: .bold)).padding(.top, 12)
                         Text("说了以后，下次的重量会跟着变").font(.system(size: 13)).foregroundStyle(Color.mute).padding(.top, 2).padding(.bottom, 9)
                         EffortPick(value: $effort).onChange(of: effort) { _, e in withAnimation(.snappy) { store.setEffort(s.id, e) } }
+                        MealRow().padding(.top, 16)
                         Button("再来一段有氧") { close(); nav.path.append(.cardio) }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 50).padding(.top, 6)
                     }.padding(.horizontal, 18)
                 }
@@ -512,6 +514,7 @@ struct FinishPage: View {
                 }
                 Text("\(s.name)，\(s.setCount) 组，用了 \(s.minutes) 分钟" + (s.hr.map { "，平均心率 \(whole($0))" } ?? "")).font(.system(size: 17)).foregroundStyle(Color.soft).padding(.top, 6)
                 Text(nextTime).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(4).padding(.top, 4)
+                MealRow().padding(.top, 14)
                 Text("这次感觉怎么样").font(.system(size: 17, weight: .bold)).padding(.top, 18).padding(.bottom, 10)
                 EffortPick(value: $effort).onChange(of: effort) { _, e in store.setEffort(s.id, e) }
                 BigButton(title: "好了", height: 64, action: close).padding(.top, 20)
@@ -523,6 +526,56 @@ struct FinishPage: View {
         let up = s.items.compactMap { l -> String? in guard let e = store.ex(l.ex), let n = store.data.next[l.ex], n > l.top + 0.001 else { return nil }; return "\(e.name) \(Engine.num(n)) 公斤" }
         return up.isEmpty ? "下次还用这个重量，稳了再加" : "下次加重：" + up.prefix(3).joined(separator: "，")
     }
+}
+
+// 练完吃什么：饭票里排好的下一顿，点一下去饭票
+struct MealRow: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        if let m = store.meal {
+            Button { Bridge.open() } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "fork.knife").font(.system(size: 17, weight: .semibold)).frame(width: 26)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("练完吃这个" + (m.yuan.map { "，大约 \(Engine.num($0.rounded())) 块" } ?? "")).font(.system(size: 14)).foregroundStyle(Color.mute)
+                        Text(m.text).font(.system(size: 16, weight: .bold)).lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0); Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.mute)
+                }.padding(.horizontal, 14).padding(.vertical, 11).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18)).contentShape(Rectangle())
+            }.buttonStyle(Press()).accessibilityElement(children: .combine).accessibilityHint("去饭票")
+        }
+    }
+}
+// 随便练，还没做第一个动作
+struct LooseWait: View {
+    var a: Active
+    var back: () -> Void
+    @Environment(Store.self) private var store
+    @State private var pick = false
+    @State private var stage = FigStage("stand", .card)
+    @State private var wrist = Wrist.shared
+    private var auto: Bool { (wrist.installed && store.data.settings.hand && store.data.settings.know) || arg("loosewatch") }
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.ink.ignoresSafeArea()
+            VStack { FigView(stage: stage, fps: 30).frame(maxWidth: .infinity).frame(height: 520).mask(LinearGradient(stops: [stop0(0.0, 0), stop0(1, 0.12), stop0(1, 0.74), stop0(0, 1)], startPoint: .top, endPoint: .bottom)); Spacer(minLength: 0) }.ignoresSafeArea(edges: .top).allowsHitTesting(false).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(auto ? "拿起来就练" : "先做哪个").font(.hei(58)).kerning(-2).lineLimit(1).minimumScaleFactor(0.6)
+                Text(auto ? "手表自己认是什么动作、做了几次。认不准会问你，认错了点一下就改。" : "选一个动作，做完一组点一下。换动作的时候点加号。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(5).padding(.top, 6)
+                BigButton(title: "选一个动作", main: !auto, height: 62) { pick = true }.padding(.top, 22)
+                Button("不练了") { store.cancel(); back() }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 48)
+            }.padding(.horizontal, 22).padding(.bottom, 6)
+        }
+        .overlay(alignment: .top) {
+            HStack(spacing: 2) {
+                Button(action: back) { Image(systemName: "chevron.down").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44).contentShape(Rectangle()) }.accessibilityLabel("先回去，训练还留着")
+                TimelineView(.periodic(from: .now, by: 1)) { _ in Text(clockText(a.elapsed(store.clock()))).font(.num(30)).monospacedDigit() }; Spacer()
+            }.frame(height: 46).padding(.horizontal, 14).padding(.top, 2)
+        }
+        .sheet(isPresented: $pick) { PickSheet(one: true, title: "先做哪个") { xs in if let e = xs.first { withAnimation(.snappy) { store.addLoose(e.id) } } } }
+        .onAppear { stage.playing = true }
+    }
+    private func stop0(_ o: Double, _ at: Double) -> Gradient.Stop { .init(color: .black.opacity(o), location: at) }
 }
 
 // 锁屏或者切到别的 App 时，歇够了用通知叫你

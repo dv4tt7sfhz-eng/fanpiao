@@ -1,6 +1,6 @@
 import Foundation
 
-// 会动的 3D 人：身体、器械、43 套动作都在 Resources/fig.bin 里，教程的字和镜头在 lessons.json 里
+// 会动的 3D 人：身体、器械、55 套动作都在 Resources/fig.bin 里，教程的字和镜头在 lessons.json 里
 // 身体改自 human-muscle-rig © 2026 Robin Neubauer（CC BY 4.0），原始数据 BodyParts3D © DBCLS（CC BY 4.0）
 typealias V3 = SIMD3<Float>
 typealias Q4 = SIMD4<Float>
@@ -161,7 +161,7 @@ struct FigReel {
         var c = b      // 转得多的时候退后一点、抬高一点绕过去，不从杠铃片旁边擦过去
         if k < 1, !sharp { let d = b.yaw - a.yaw, w = d - (d / 360).rounded() * 360, over = sin(k * .pi) * min(1, abs(w) / 90); c = FigCam(at: mix3(a.at, b.at, k), dist: a.dist + (b.dist - a.dist) * k + 0.8 * over, yaw: b.yaw - w * (1 - k), pitch: min(56, a.pitch + (b.pitch - a.pitch) * k + 15 * over)) }
         if m.stride > 0, steps[i].look.isEmpty { c.at.z += (m.stride * x - 0.12) * k }
-        var g = m.gains(x); if steps[i].k == "find" { let p = 0.86 + 0.14 * sin(u * 3.2); g = (p, move.id == "dbrow" || move.id == "bulgarian" || move.id == "lunge" || move.id == "bwlunge" ? p * (m.id == "stand" ? 1 : 0.2) : p) }
+        var g = m.gains(x); if steps[i].k == "find" { let p = 0.86 + 0.14 * sin(u * 3.2); g = (p, move.id == "dbrow" || move.id == "onecalf" || move.id == "bulgarian" || move.id == "lunge" || move.id == "bwlunge" ? p * (m.id == "stand" ? 1 : 0.2) : p) }
         let next = i + 1 < steps.count && cut(i + 1), dim = (sharp ? soft(u / 0.35) : 1) * (next ? soft(left / 0.3) : 1)
         return Frame(i: i, u: u, x: x, move: m, pose: pose, cam: c, blend: sharp ? 1 : soft(u / 0.7), ink: soft((u - 0.75) / 0.45) * soft(left / 0.3), dim: dim, gain: g)
     }

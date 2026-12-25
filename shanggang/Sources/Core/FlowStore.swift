@@ -104,7 +104,7 @@ extension Store {
         }
         // 重量上去以后热身会变长：超过说好的时间就减几组
         for i in ls.indices where mins(ls[i].items) > f.minutes + 5 {
-            var o = Over(until: "", items: ls[i].items); Engine.cut(&o, to: f.minutes + 2, later: [], minutes: mins, ex); f.grew = max(0, f.grew - ls[i].items.reduce(0) { $0 + $1.sets } + o.items.reduce(0) { $0 + $1.sets }); ls[i].items = o.items
+            var o = Over(until: "", items: ls[i].items); Engine.cut(&o, to: f.minutes + 5, later: [], minutes: mins, ex); f.grew = max(0, f.grew - ls[i].items.reduce(0) { $0 + $1.sets } + o.items.reduce(0) { $0 + $1.sets }); ls[i].items = o.items
         }
         let sum = f.light ? over.values.reduce(0) { $0 + $1.items.reduce(0) { $0 + $1.sets } } : total(ls)
         f.sets += Array(repeating: f.sets.last ?? sum, count: min(52, n - 1)) + [sum]

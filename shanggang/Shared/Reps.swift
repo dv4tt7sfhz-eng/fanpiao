@@ -63,7 +63,7 @@ struct RepNet: Sendable {
 
 struct RepCounter {
     struct Tune { var on: Float = 0.7, off: Float = 0.7; var rest = 3.6, first = 1.6, least = 3, early: Float = 0.3, pad = 0.2; init() {} }
-    struct Reps: Equatable { var n: Int; var start: Double, end: Double; var each: [Double]; var wave: [Float]; var tops: [Int] }
+    struct Reps: Equatable { var n: Int; var start: Double, end: Double; var each: [Double]; var wave: [Float]; var tops: [Int]; var rows: [SIMD8<Float>] = [] }      // rows：这一组手怎么动的，拿去认动作
     enum News: Equatable { case none, count(Int), done(Reps), drop }    // drop：太少，不算一组
     static let dt = 0.08
     let net: RepNet
@@ -115,8 +115,10 @@ struct RepCounter {
         let a = from - base, b = min(rows.count, i + Int(k.pad / Self.dt)), n = Int((den[a..<b].reduce(0, +)).rounded()); floor = base + b
         guard n >= k.least else { return shown > 0 ? .drop : .none }
         let w = trace(a, b, n)
-        return .done(.init(n: n, start: t0 + Double(from) * Self.dt, end: t0 + Double(base + b) * Self.dt, each: w.each, wave: w.y, tops: w.tops))
+        return .done(.init(n: n, start: t0 + Double(from) * Self.dt, end: t0 + Double(base + b) * Self.dt, each: w.each, wave: w.y, tops: w.tops, rows: Array(rows[a..<b])))
     }
+    // 正在做的这一组，到现在为止手怎么动的
+    var recent: [SIMD8<Float>] { live ? Array(rows[max(0, from - base)...]) : [] }
     // 正在做的这一组：线、做完的每一次几秒
     var now: (line: [Float], each: [Double]) { guard live, shown > 1 else { return ([], []) }; let t = trace(from - base, rows.count, shown); return (t.y, t.each) }
 

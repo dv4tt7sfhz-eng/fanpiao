@@ -10,9 +10,11 @@ import CoreMotion
     private(set) var each: [Double] = []        // 做完的每一次几秒
     private(set) var line: [Float] = []
     private(set) var able = true
-    @ObservationIgnored var began: (Int) -> Void = { _ in }
-    @ObservationIgnored var ended: (RepCounter.Reps) -> Void = { _ in }
-    private final class Box: @unchecked Sendable { var c: RepCounter?; var target = 10 }      // 只在下面那条队伍里碰它
+    typealias Seen = (look: [Float], logp: [Float])
+    @ObservationIgnored private(set) var net: MoveNet?          // 认动作的模型，没有就不认
+    @ObservationIgnored var began: (Int, Seen?) -> Void = { _, _ in }
+    @ObservationIgnored var ended: (RepCounter.Reps, Seen?) -> Void = { _, _ in }
+    private final class Box: @unchecked Sendable { var c: RepCounter?; var target = 10; var net: MoveNet?; var way = WristWay(); func look(_ r: [SIMD8<Float>]) -> Seen? { net?.look(r.map(way.turn)) } }      // 只在下面那条队伍里碰它
     @ObservationIgnored private let box = Box()
     @ObservationIgnored private let mm = CMMotionManager()
     @ObservationIgnored private let line1: OperationQueue = { let q = OperationQueue(); q.maxConcurrentOperationCount = 1; q.qualityOfService = .userInitiated; return q }()
@@ -20,7 +22,9 @@ import CoreMotion
     func start() {
         guard !on else { return }
         guard mm.isDeviceMotionAvailable, let net = RepNet(Bundle.main.url(forResource: "reps", withExtension: "bin").flatMap { try? Data(contentsOf: $0) }) else { able = false; return }
-        on = true; let box = box; line1.addOperation { box.c = RepCounter(net) }
+        on = true; let box = box, dev = WKInterfaceDevice.current(), way = WristWay(left: dev.wristLocation == .left, crownRight: dev.crownOrientation == .right)
+        if self.net == nil { self.net = MoveNet(Bundle.main.url(forResource: "moves", withExtension: "bin").flatMap { try? Data(contentsOf: $0) }) }
+        let mn = self.net; line1.addOperation { box.c = RepCounter(net); box.net = mn; box.way = way }
         mm.deviceMotionUpdateInterval = 1 / 50
         mm.startDeviceMotionUpdates(to: line1) { m, _ in
             guard let m, box.c != nil else { return }
@@ -28,8 +32,8 @@ import CoreMotion
             box.c!.k.least = max(3, Int((Double(box.target) * 0.5).rounded()))
             let x = box.c!.feed(m.timestamp, -a, g); guard x != .none else { return }
             switch x {
-            case .count(let n): let w = box.c!.now; Task { @MainActor in Arm.shared.count(n, w.line, w.each) }
-            case .done(let r): Task { @MainActor in Arm.shared.over(r) }
+            case .count(let n): let w = box.c!.now, k = [3, 5, 8].contains(n) ? box.look(box.c!.recent) : nil; Task { @MainActor in Arm.shared.count(n, w.line, w.each, k) }
+            case .done(var r): let k = box.look(r.rows); r.rows = []; let q = r; Task { @MainActor in Arm.shared.over(q, k) }
             case .drop: Task { @MainActor in Arm.shared.n = 0 }
             case .none: break
             }
@@ -39,8 +43,8 @@ import CoreMotion
     // 换了动作：从头听，少于打算的一半不算一组
     func aim(_ reps: Int) { let box = box; line1.addOperation { box.target = reps } }
     func again() { n = 0; each = []; line = []; let box = box; line1.addOperation { box.c?.clear() } }
-    private func count(_ k: Int, _ l: [Float], _ e: [Double]) { guard on else { return }; n = k; line = l; each = e; began(k) }
-    private func over(_ r: RepCounter.Reps) { guard on else { return }; n = 0; each = []; line = []; ended(r) }
+    private func count(_ k: Int, _ l: [Float], _ e: [Double], _ x: Seen?) { guard on else { return }; n = k; line = l; each = e; began(k, x) }
+    private func over(_ r: RepCounter.Reps, _ x: Seen?) { guard on else { return }; n = 0; each = []; line = []; ended(r, x) }
     // 截图用
     func pose(_ k: Int) { let d = [2.6, 2.66, 2.64, 2.8, 2.86, 2.96, 3.06, 3.06, 3.12, 3.32]; on = true; n = k; each = Array(d.prefix(k)) }
 }

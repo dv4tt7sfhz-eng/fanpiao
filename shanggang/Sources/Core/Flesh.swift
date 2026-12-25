@@ -19,7 +19,9 @@ extension Catalog {
         "dbpress": ([.shoulder], [.triceps, .trap]), "ohp": ([.shoulder], [.triceps, .trap, .abs]), "lateral": ([.shoulder], [.trap]), "rearfly": ([.upback, .shoulder], [.trap]),
         "bbcurl": ([.biceps], [.forearm]), "dbcurl": ([.biceps], [.forearm]), "hammer": ([.biceps, .forearm], []), "overhead": ([.triceps], []), "pushdown": ([.triceps], [.forearm]),
         "legraise": ([.abs], [.forearm, .side]), "crunch": ([.abs], []), "plank": ([.abs], [.side, .lowback]),
-        "airsquat": ([.quad, .glute], [.inner]), "bwlunge": ([.quad, .glute], [.ham, .inner]), "narrowpush": ([.triceps, .chest], [.shoulder, .abs]), "superman": ([.lowback], [.glute, .upback]), "climber": ([.abs], [.quad, .shoulder]), "burpee": ([.quad, .abs], [.chest, .shoulder]), "sideplank": ([.side], [.abs, .shoulder]), "liftleg": ([.abs], [.side])
+        "airsquat": ([.quad, .glute], [.inner]), "bwlunge": ([.quad, .glute], [.ham, .inner]), "narrowpush": ([.triceps, .chest], [.shoulder, .abs]), "superman": ([.lowback], [.glute, .upback]), "climber": ([.abs], [.quad, .shoulder]), "burpee": ([.quad, .abs], [.chest, .shoulder]), "sideplank": ([.side], [.abs, .shoulder]), "liftleg": ([.abs], [.side]),
+        "dbrdl": ([.ham, .glute], [.lowback, .forearm]), "legpress": ([.quad, .glute], [.inner, .ham]), "dbcalf": ([.calf], [.forearm]), "onecalf": ([.calf], []), "incline": ([.chest, .shoulder], [.triceps]), "dips": ([.chest, .triceps], [.shoulder]),
+        "cablerow": ([.lat, .upback], [.biceps, .forearm]), "invrow": ([.lat, .upback], [.biceps, .abs]), "pronepull": ([.lat, .upback], [.lowback, .trap]), "facepull": ([.upback, .shoulder], [.trap]), "pronet": ([.upback, .shoulder], [.trap]), "pike": ([.shoulder], [.triceps, .chest])
     ]
     // 自己加的动作没有写到这么细，按部位来
     static func flesh(_ e: Exercise) -> (main: [Flesh], also: [Flesh]) {

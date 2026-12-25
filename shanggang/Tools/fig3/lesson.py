@@ -29,6 +29,7 @@ FW_=430/620
 def scene(k,i):
     pk=PK[k];q,r=pk['Q'][i],pk['R'][i];P=skin(q,r);W,T=world(q,r);return P,renormal(P),W,T,[part(n,R,o) for n,R,o in pk['place'][i]]
 _sc={}
+FORCE={('invrow','从头到脚一条线'):(82,7)}      # 自动挑的角度不好看的，自己定
 def sc(k,i):
     if (k,i) not in _sc:
         if len(_sc)>12: _sc.clear()
@@ -63,12 +64,12 @@ def build(k):
         if g.endswith('_r'): h&=P0[:,0]<0
         if g.endswith('_l'): h&=P0[:,0]>0
         if k=='dbrow' and grp(g)!=g: pass
-        if k=='bulgarian' or k=='dbrow': h&=P0[:,0]<0
+        if k in('bulgarian','dbrow','onecalf'): h&=P0[:,0]<0
         j=np.nonzero(h)[0][::7];return P[j],N[j]
     peak=PEAK.get(k);low=m.low
     tf={'lunge':.27,'bwlunge':.25,'climber':.25,'burpee':.15}.get(k,0. if loop else (float(low) if peak else 1.-low))
     # 1 哪块肉：趴着看不到的，换成站着的人来指
-    kk=k;t1={'dbpress':0.,'ohp':.1,'sumo':1.,'bbcurl':.5,'dbcurl':.5,'hammer':.5}.get(k,tf);STAND={'plank','climber','burpee','narrowpush','hipthrust','legcurl','liftleg','crunch','legraise','row','dbrow'}
+    kk=k;t1={'dbpress':0.,'ohp':.1,'sumo':1.,'bbcurl':.5,'dbcurl':.5,'hammer':.5}.get(k,tf);STAND={'plank','climber','burpee','narrowpush','hipthrust','legcurl','liftleg','crunch','legraise','row','dbrow','invrow','dips'}
     if k in STAND: k='stand';t1=0.
     if kk in('sumo','narrowpush'): g2=None
     i=frame_at(k,t1);pts,nr=mus(g1,i)
@@ -80,10 +81,10 @@ def build(k):
         r=[]
         for sd in('_r','_l'):
             a=AI[grp(g)+sd];q=apos(W_,T_,a);r.append((vis(k,i,ctr,dist,y,p,q[None],None)+ (camdir(y,p)@(q-ctr))*.8,a))
-        if k in('dbrow','bulgarian','lunge','bwlunge','sideplank'): return r[0][1] if r[0][0]>.2 else None
+        if k in('dbrow','bulgarian','lunge','bwlunge','sideplank','onecalf'): return r[0][1] if r[0][0]>.2 else None
         return max(r)[1] if max(r)[0]>.2 else None
     look=[AI[grp(g)+sd] for g in gs for sd in('_r','_l')]
-    if k in('dbrow','bulgarian','lunge','bwlunge','sideplank'): look=[AI[grp(g)+'_r'] for g in gs]
+    if k in('dbrow','bulgarian','lunge','bwlunge','sideplank','onecalf'): look=[AI[grp(g)+'_r'] for g in gs]
     off=lambda lk,i,c:[round(float(x),3) for x in c-np.mean([apos(*sc(k,i)[2:4],a) for a in lk],0)]
     sn=[(q_,ZH[grp(g)]) for g in gs for q_ in [seen(g)] if q_ is not None];ti='先找到'+('这两块肉' if len(sn)>1 else '这块肉')
     if kk=='burpee': ti='全身都要用上'
@@ -115,8 +116,9 @@ def build(k):
             dist=max(1.5,rad*5.4+.5);pp=np.array([apos(W,T,x) for x in dict.fromkeys(ids)]);
             # 往外推一点点再看有没有被挡住
             _,y,p=best(k,i,ctr,dist,np.repeat(pp,1,0),None,c0['yaw'],c0['pitch'],py=.0016)
+        if (k,s['title']) in FORCE: y,p=FORCE[(k,s['title'])]
         lk=[x for x in dict.fromkeys(ids)]
-        if cue: lk=list(dict.fromkeys([x[0] for x in ar]+[AI[grp(s['at'] if grp(s['at']) in GN else g1)+sd] for sd in(('_r',) if k in('dbrow','bulgarian','lunge','bwlunge') else ('_r','_l'))]))
+        if cue: lk=list(dict.fromkeys([x[0] for x in ar]+[AI[grp(s['at'] if grp(s['at']) in GN else g1)+sd] for sd in(('_r',) if k in('dbrow','bulgarian','lunge','bwlunge','onecalf') else ('_r','_l'))]))
         hot=main if cue else [[g,x*.55] for g,x in main]
         d=dict(k=s['k'],title=s['title'],line=s['line'],t=-1. if (play and cue) else float(ts[i]),look=lk,off=off(lk,i,ctr),cam=[round(dist,2),y,p],hot=hot,dur=6.5 if cue else 4.6)
         if s['tag']: d['tags']=[[a,s['tag']]]

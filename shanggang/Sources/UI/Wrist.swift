@@ -21,18 +21,22 @@ import HealthKit
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isWatchAppInstalled else { return }
         var w = WristData(snap: x); w.lifts = lifts(s); w.train = s.active != nil
         if let a = s.active { w.index = a.index; w.until = a.restUntil; w.total = a.restTotal }
+        if s.isLoose { w.loose = true }; if s.data.settings.hand, s.data.settings.know { w.shelf = shelf(s) }; if !s.data.settings.know { w.know = false }
         w.hand = s.data.settings.hand; w.limit = Counting.limit(s.data.sessions); w.eyes = eyes && s.active != nil
         // 时间不一样不算改了
         var k = w; k.snap.at = .distantPast; guard let d = try? JSONEncoder().encode(w), let c = try? JSONEncoder().encode(k), c != last else { return }
         last = c; try? WCSession.default.updateApplicationContext(["d": d])
     }
+    private func lift(_ s: Store, _ id: String, _ sets: Int, _ reps: Int, _ kg: Double, _ done: Int, _ rest: Int, _ warm: [SetPlan]? = nil) -> WristData.Lift? {
+        guard let e = s.ex(id) else { return nil }
+        var l = WristData.Lift(id: id, name: e.name, sets: sets, reps: reps, kg: kg, done: done, seconds: e.seconds); let f = Counting.fix(id, s.data.sessions)
+        l.way = Counting.way(e).rawValue; l.rest = rest; l.heat = warm?.map { [$0.kg, Double($0.reps)] }; if f.mul != 1 { l.mul = f.mul }; if f.add != 0 { l.add = f.add }; return l
+    }
+    // 随便练：手表能认的动作都给它，带上你上次用的重量。家里没有的器械不给，除非练过
+    private func shelf(_ s: Store) -> [WristData.Lift] { let p = s.data.flow?.place ?? .gym, did = Set(s.data.sessions.suffix(60).flatMap { $0.items.map(\.ex) }); return Catalog.all.filter { Counting.way($0) != .no && (p.has($0) || did.contains($0.id)) }.compactMap { lift(s, $0.id, 1, s.last($0.id)?.reps ?? 10, s.kg($0.id), 0, 90) } }
     // 正在练就给现在这一场，没在练就给今天安排的
     private func lifts(_ s: Store) -> [WristData.Lift] {
-        func one(_ id: String, _ sets: Int, _ reps: Int, _ kg: Double, _ done: Int, _ rest: Int, _ warm: [SetPlan]? = nil) -> WristData.Lift? {
-            guard let e = s.ex(id) else { return nil }
-            var l = WristData.Lift(id: id, name: e.name, sets: sets, reps: reps, kg: kg, done: done, seconds: e.seconds); let f = Counting.fix(id, s.data.sessions)
-            l.way = Counting.way(e).rawValue; l.rest = rest; l.heat = warm?.map { [$0.kg, Double($0.reps)] }; if f.mul != 1 { l.mul = f.mul }; if f.add != 0 { l.add = f.add }; return l
-        }
+        func one(_ id: String, _ sets: Int, _ reps: Int, _ kg: Double, _ done: Int, _ rest: Int, _ warm: [SetPlan]? = nil) -> WristData.Lift? { lift(s, id, sets, reps, kg, done, rest, warm) }
         if let a = s.active { return a.session.items.compactMap { one($0.ex, $0.sets, $0.doing, $0.kg, $0.done.count, $0.rest, $0.warmNow == nil ? nil : Array(($0.warm ?? []).dropFirst($0.warmDone))) } }
         guard case .t(let t)? = s.todayPlan, s.todayDone == nil else { return [] }
         return s.items(t).compactMap { one($0.ex, $0.sets, $0.reps, s.kg($0.ex), 0, $0.rest) }
@@ -43,7 +47,9 @@ import HealthKit
         let c = HKWorkoutConfiguration(); c.activityType = .traditionalStrengthTraining; c.locationType = .indoor; HKHealthStore().startWatchApp(with: c) { _, _ in }
     }
     fileprivate func hear(_ x: WristLive) {
-        guard let s = store, s.active != nil else { return }
+        guard let s = store, let a = s.active else { return }
+        // 手表认出来换了动作，手机跟着换
+        if a.restUntil == nil, a.session.items.indices.contains(a.index), a.session.items[a.index].ex != x.id, let i = a.session.items.firstIndex(where: { $0.ex == x.id && !$0.full }) { withAnimation(.snappy) { s.go(i) } }
         withAnimation(.snappy(duration: 0.2)) { live = x }; quiet?.cancel(); quiet = Task { try? await Task.sleep(for: .seconds(9)); if !Task.isCancelled { withAnimation { self.live = nil } } }
     }
     func pose(_ x: WristLive) { live = x }     // 截图用
@@ -52,15 +58,19 @@ import HealthKit
         switch m.kind {
         case "start": if s.active == nil, case .t(let t)? = s.todayPlan { s.start(t) }
         case "set":
-            if s.active == nil, case .t(let t)? = s.todayPlan { s.start(t) }
-            guard let a = s.active, let i = m.id.flatMap({ id in a.session.items.firstIndex { $0.ex == id } }) else { return }
+            if s.active == nil, m.text != "loose", case .t(let t)? = s.todayPlan { s.start(t) }
+            if s.active == nil, m.text == "loose" { s.startLoose() }
+            if s.isLoose, let id = m.id { withAnimation(.snappy) { s.addLoose(id) } }
+            guard let a = s.active, let i = m.id.flatMap({ id in a.session.items.lastIndex { $0.ex == id && (!$0.full || s.isLoose) } ?? a.session.items.lastIndex { $0.ex == id } }) else { return }
             if a.index != i { s.go(i) }
             withAnimation(.snappy) { live = nil }; let plan = a.session.items[i].later?[a.session.items[i].done.count + 1] == nil ? a.session.items[i].doing : nil      // 下一组还是打算的次数，除非单独改过
             s.edit { $0.session.items[i].kg = m.a; $0.session.items[i].doing = max(1, Int(m.b)) }; s.logSet(work: true)
-            if let r = m.raw, let id = m.id { let y = Counting.small(m.line ?? [], m.tops ?? []); s.note(id, RepNote(raw: r, said: Int(m.b), each: m.each ?? [], line: y.line, tops: y.tops)) }
+            if let r = m.raw, let id = m.id { let y = Counting.small(m.line ?? [], m.tops ?? []); s.note(id, RepNote(raw: r, said: Int(m.b), each: m.each ?? [], line: y.line, tops: y.tops, saw: m.saw)) }
             if let plan { s.edit { if $0.session.items.indices.contains(i) { $0.session.items[i].doing = plan } } }
         case "warm": if let i = m.id.flatMap({ id in s.active?.session.items.firstIndex { $0.ex == id } }), s.active?.session.items[i].warmNow != nil { if s.active?.index != i { s.go(i) }; withAnimation(.snappy) { live = nil }; s.logSet() }
         case "skip": if let i = m.id.flatMap({ id in s.active?.session.items.firstIndex { $0.ex == id } }) { if s.active?.index != i { s.go(i) }; s.skipWarm() }
+        case "loose": s.startLoose()
+        case "move": if let a = m.id, let b = m.text { withAnimation(.snappy) { _ = s.moveSet(a, to: b) } }
         case "fix": if let id = m.id { s.refix(id, Int(m.b)) }
         case "spare": if let id = m.id { s.spare(id, Int(m.a)) }
         case "undo": s.undoSet()

@@ -6,7 +6,7 @@ private func arg(_ s: String) -> Bool { let a = ProcessInfo.processInfo.argument
 extension Hand {
     static let wave: [Float] = (0..<110).map { i in let x = Float(i) / 11 * 2 * .pi - .pi / 2; return 0.46 + 0.46 * sin(x) * (0.94 + 0.06 * sin(Float(i))) }
     func pose() {
-        let k = ["wait", "count", "slow", "ask", "after", "still", "sides", "warm"].first(where: arg); guard let k else { return }
+        let k = ["wait", "count", "slow", "ask", "after", "still", "sides", "warm", "pick", "loose", "hint", "moved"].first(where: arg); guard let k else { return }
         d.train = true; d.lifts = [.init(id: "lateral", name: "哑铃侧平举", sets: 4, reps: 10, kg: 5, done: 2, way: "whole", rest: 60), .init(id: "legext", name: "腿屈伸", sets: 3, reps: 12, kg: 30, done: 0, way: "no"), .init(id: "bulgarian", name: "保加利亚分腿蹲", sets: 3, reps: 10, kg: 10, done: 1, way: "sides"), .init(id: "squat", name: "深蹲", sets: 3, reps: 8, kg: 60, done: 0, way: "whole", heat: [[20, 10], [40, 5]])]
         switch k {
         case "count": Arm.shared.pose(6)
@@ -15,6 +15,8 @@ extension Hand {
         case "still": d.index = 1
         case "sides": d.index = 2; poseHalf()
         case "warm": d.index = 3
+        case "pick", "loose", "hint": poseKnow(k); if k == "hint" { Arm.shared.pose(5) }
+        case "moved": Arm.shared.pose(5); poseKnow(k)
         default: break
         }
     }
@@ -29,8 +31,10 @@ struct LiftFace: View {
         GeometryReader { g in
             let k = g.size.width / 208
             Group {
-                if let x = hand.last, !x.asked { AskFace(x: x, k: k) } else if let u = hand.d.until { RestFace(until: u, k: k) }
+                if let a = hand.asked { PickFace(ids: a.ids, more: a.more, n: a.r.n, k: k) }
+                else if let x = hand.last, !x.asked { AskFace(x: x, k: k) } else if let u = hand.d.until { RestFace(until: u, k: k) }
                 else if let l = hand.lift { if arm.n > 0, hand.auto(l) { CountFace(l: l, n: hand.shown(arm.n), k: k) } else { WaitFace(l: l, k: k, more: { ask = true }) } }
+                else if hand.isLoose { if arm.n > 0 { CountFace(l: hand.hint ?? .init(id: "", name: "", sets: 1, reps: 10, kg: 0, done: 0), n: hand.shown(arm.n), k: k) } else { LooseFace(k: k, more: { ask = true }) } }
                 else { Color.black }
             }.frame(width: g.size.width, height: g.size.height)
         }.ignoresSafeArea().background(Color.black.ignoresSafeArea()).foregroundStyle(Look.chalk)
@@ -70,7 +74,7 @@ struct WaitFace: View {
                     if let x = hand.half.first {
                         Text(l.way == "arm" ? "这边 \(l.fixed(x.n)) 次，换另一只手" : "这边 \(l.fixed(x.n)) 次，换另一边").font(.system(size: 15 * k)).foregroundStyle(Look.soft).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 7 * k)
                         Button("两边都做完了") { withAnimation { hand.both() } }.buttonStyle(Pill(h: 42 * k, size: 16 * k))
-                    } else { Text(heat != nil ? "拿起来就开始数，热身不算成绩" : "第 \(l.done + 1) 组，拿起来就开始数").font(.system(size: 15 * k)).foregroundStyle(Look.soft).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 4 * k) }
+                    } else { Text(heat != nil ? "拿起来就开始数，热身不算成绩" : hand.isLoose && hand.reads ? "第 \(l.done + 1) 组，换别的动作也行" : "第 \(l.done + 1) 组，拿起来就开始数").font(.system(size: 15 * k)).foregroundStyle(Look.soft).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 4 * k) }
                 } else {
                     if l.way == "no", !l.seconds { Text("手不动，手表数不了").font(.system(size: 14.5 * k)).foregroundStyle(Look.soft).padding(.bottom, 8 * k) }
                     Button(heat != nil ? "热身做完了" : "第 \(l.done + 1) 组做完了") { withAnimation { hand.done() } }.buttonStyle(Pill(h: 46 * k, size: 17 * k))
@@ -86,11 +90,13 @@ struct WaitFace: View {
 struct CountFace: View {
     @Environment(Hand.self) private var hand
     var l: WristData.Lift, n: Int, k: CGFloat
+    // 换过动作就写换成了哪个；随便练的第一组写看着像什么
+    private var top: String { hand.lift == nil ? (l.id.isEmpty ? "在认是什么动作" : "像\(l.name)") : !hand.moved.isEmpty ? "换成\(hand.moved)" : l.heat?.isEmpty == false ? "热身" : "第 \(l.done + 1) 组" }
     var body: some View {
         let s = hand.slowNow ?? 0, slow = s >= (hand.d.limit ?? 0.4)
         ZStack(alignment: .topLeading) {
             Color.black
-            Text(l.heat?.isEmpty == false ? "热身" : "第 \(l.done + 1) 组").font(.system(size: 15 * k)).foregroundStyle(Look.soft).padding(.leading, 14 * k).padding(.top, 10 * k)
+            Text(top).font(.system(size: 15 * k)).foregroundStyle(Look.soft).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 134 * k, alignment: .leading).padding(.leading, 14 * k).padding(.top, 10 * k).contentTransition(.opacity)
             if slow {
                 HStack(spacing: 0) {
                     Text("\(n)").font(Look.num(118 * k)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.5); Spacer(minLength: 2)
@@ -115,9 +121,10 @@ struct AskFace: View {
     @Environment(Hand.self) private var hand
     var x: Hand.Last, k: CGFloat
     @State private var turn = 0.0
+    @State private var wrong = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("第 \(x.nth) 组记好了").font(.system(size: 15 * k)).foregroundStyle(Look.soft).padding(.top, 10 * k)
+            Button { wrong = true } label: { HStack(spacing: 4 * k) { Text(x.name).lineLimit(1).minimumScaleFactor(0.7); if !hand.maybe.isEmpty { Image(systemName: "chevron.down").font(.system(size: 10 * k, weight: .bold)) } }.font(.system(size: 15 * k, weight: .bold)).frame(maxWidth: 134 * k, alignment: .leading).frame(height: 26 * k).contentShape(Rectangle()) }.buttonStyle(.plain).disabled(hand.maybe.isEmpty).padding(.top, 5 * k).accessibilityLabel("\(x.name)，第 \(x.nth) 组。不是这个就点一下")
             HStack(alignment: .lastTextBaseline, spacing: 6 * k) {
                 Text("\(x.n)").font(Look.num(92 * k)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6); Text("次").font(.system(size: 17 * k)); Spacer(minLength: 2)
                 Text("数错了\n转表冠改").font(.system(size: 14 * k)).foregroundStyle(Look.mute).multilineTextAlignment(.trailing).lineSpacing(3).fixedSize()
@@ -128,7 +135,44 @@ struct AskFace: View {
         }.padding(.horizontal, 13 * k)
         .focusable().digitalCrownRotation($turn, from: -1000, through: 1000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
         .onChange(of: turn) { a, b in let q = Int(b.rounded() - a.rounded()); if q != 0 { withAnimation(.snappy(duration: 0.15)) { hand.turn(q) } } }
-        .task(id: x.n) { guard !arg("ask") else { return }; try? await Task.sleep(for: .seconds(15)); if !Task.isCancelled { hand.answer(nil) } }      // 不理它就算了
+        .confirmationDialog("刚才做的是", isPresented: $wrong) { ForEach(hand.maybe, id: \.self) { i in Button(hand.name(i)) { hand.correct(i) } }; Button("没错，就是\(x.name)", role: .cancel) {} }
+        .task(id: "\(x.n)\(wrong)") { guard !arg("ask"), !wrong else { return }; try? await Task.sleep(for: .seconds(15)); if !Task.isCancelled { hand.answer(nil) } }      // 不理它就算了
+    }
+}
+// 拿不准：问一下
+struct PickFace: View {
+    @Environment(Hand.self) private var hand
+    var ids: [String], more: [String], n: Int, k: CGFloat
+    @State private var open = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5 * k) {
+            Text("做了 \(n) 次").font(.system(size: 15 * k)).foregroundStyle(Look.soft).padding(.top, 9 * k)
+            Text("刚才是哪个").font(Look.hei(24 * k)).padding(.bottom, 1 * k)
+            ForEach(ids, id: \.self) { i in
+                Button { hand.choose(i) } label: { HStack(spacing: 8 * k) { Image("m-" + i).resizable().scaledToFill().frame(width: 52 * k, height: 40 * k).clipped(); Text(hand.name(i)).font(.system(size: 16 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6); Spacer(minLength: 0) }.padding(.trailing, 10 * k).frame(height: 40 * k).background(Look.slate).clipShape(RoundedRectangle(cornerRadius: 13 * k)) }.buttonStyle(.plain)
+            }
+            Spacer(minLength: 0)
+            Button { open = true } label: { Text("都不是").font(.system(size: 15 * k)).foregroundStyle(Look.soft).frame(maxWidth: .infinity).frame(height: 34 * k).contentShape(Rectangle()) }.buttonStyle(.plain).padding(.bottom, 4 * k)
+        }.padding(.horizontal, 11 * k)
+        .confirmationDialog("那是哪个", isPresented: $open) { ForEach(more, id: \.self) { i in Button(hand.name(i)) { hand.choose(i) } }; Button("不记这一组", role: .destructive) { hand.dropAsked() } }
+        .task(id: "\(ids)\(open)") { guard !arg("pick"), !open else { return }; try? await Task.sleep(for: .seconds(15)); if !Task.isCancelled, let a = ids.first { hand.choose(a) } }      // 不理它就按第一个记，记好以后还能改
+    }
+}
+// 随便练，还没开始
+struct LooseFace: View {
+    @Environment(Hand.self) private var hand
+    var k: CGFloat
+    var more: () -> Void
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            VStack(spacing: 0) { Image("m-dbcurl").resizable().scaledToFit().frame(width: 330 * k).frame(width: 208 * k).clipped(); Spacer(minLength: 0) }
+            LinearGradient(stops: [.init(color: .black.opacity(0.1), location: 0), .init(color: .black.opacity(0.2), location: 0.36), .init(color: .black, location: 0.74)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 4 * k) {
+                Text("拿起来就练").font(Look.hei(31 * k)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(hand.reads ? "什么动作、几次，手表来认。认不准会问你" : "先在手机上选个动作").font(.system(size: 14.5 * k)).foregroundStyle(Look.soft).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }.padding(.horizontal, 13 * k).padding(.bottom, 18 * k)
+        }
+        .overlay(alignment: .topLeading) { Button(action: more) { Image(systemName: "ellipsis").font(.system(size: 17 * k, weight: .bold)).frame(width: 44 * k, height: 40 * k).contentShape(Rectangle()) }.buttonStyle(.plain).padding(.leading, 4 * k).accessibilityLabel("更多") }
     }
 }
 // 歇着：倒计时，下面是刚才那组

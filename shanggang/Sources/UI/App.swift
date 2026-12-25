@@ -211,6 +211,11 @@ struct Root: View {
             for k in 0..<(a[i + 1] == "counting" ? 2 : 3) { store.logSet(work: true); store.note("lateral", Demo18.note(k)); if k < 2 { store.endRest() } }
             if a[i + 1] == "counting" { let n = Demo18.note(2); Wrist.shared.pose(.init(id: "lateral", n: 6, line: n.line.prefix(n.line.count * 6 / 10).map { Float($0) / 100 })) } else { store.spare("lateral", 1) }
             nav.training = true
+        case "loosewatch": store.startLoose(); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-9) }; nav.training = true
+        case "loose", "loosedone":
+            store.startLoose(); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-19 * 60) }
+            for (id, kg, xs) in [("dbcurl", 10.0, [12, 11, 10]), ("dbrow", 20.0, [10, 10])] { store.addLoose(id); for n in xs { store.edit { $0.session.items[$0.index].kg = kg; $0.session.items[$0.index].doing = n }; store.logSet(work: true); store.endRest() } }
+            if a[i + 1] == "loosedone" { nav.finished = store.finish() }; nav.training = true
         case "marks": Demo18.fill(store); nav.path = [.marks]
         case "watch0": nav.path = [.marks]
         case "count": store.start(t("legs")); nav.training = true
@@ -291,7 +296,7 @@ enum Demo18 {
     static func fill(_ s: Store) {
         s.change { d in
             for i in d.sessions.indices { for j in d.sessions[i].items.indices { let id = d.sessions[i].items[j].ex; guard ["squat", "rdl", "bench", "row", "dbpress"].contains(id) else { continue }
-                for k in d.sessions[i].items[j].done.indices { let r = d.sessions[i].items[j].done[k].reps, off = (i * 7 + j * 3 + k * 5) % 3 == 0 ? [1, -1][k % 2] : 0; d.sessions[i].items[j].done[k].note = RepNote(raw: r + off, each: [], line: [], tops: []) } } }
+                for k in d.sessions[i].items[j].done.indices { let r = d.sessions[i].items[j].done[k].reps, off = (i * 7 + j * 3 + k * 5) % 3 == 0 ? [1, -1][k % 2] : 0; d.sessions[i].items[j].done[k].note = RepNote(raw: r + off, each: [], line: [], tops: [], saw: id == "row" && k == 0 ? "rdl" : id) } } }
         }
     }
 }

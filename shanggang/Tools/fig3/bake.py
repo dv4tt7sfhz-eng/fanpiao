@@ -1,12 +1,12 @@
 import struct,json,pickle,sys
-from m5 import *
+from m6 import *
 from fig import heat,smooth,cells
 from view import FV
 GN=['chest','triceps','deltoid_anterior','deltoid_lateral','deltoid_posterior','biceps','brachialis','brachioradialis','forearm_flexors','forearm_extensors','lats','upper_back','traps','rotator_cuff','lower_back','abs','obliques','deep_core','serratus','glutes','hamstrings','quads','adductors','hip_abductors','hip_flexors','calves','peroneals']
 ZH=dict(chest='胸',triceps='手臂后面',deltoid_anterior='肩膀前面',deltoid_lateral='肩膀侧面',deltoid_posterior='肩膀后面',biceps='手臂前面',brachialis='手臂外侧',brachioradialis='小臂上面',forearm_flexors='小臂里面',forearm_extensors='小臂外面',lats='背的两边',upper_back='肩胛骨中间',traps='脖子到肩膀',rotator_cuff='肩胛骨上面',lower_back='腰后面',abs='肚子',obliques='腰侧面',deep_core='肚子深处',serratus='肋骨两边',glutes='屁股',hamstrings='大腿后面',quads='大腿前面',adductors='大腿里面',hip_abductors='屁股侧面',hip_flexors='大腿根',calves='小腿后面',peroneals='小腿外面')
-START1={'bench','closebench','dbbench','fly'}
+START1={'bench','closebench','dbbench','fly','incline'}
 # 哪里最有感觉：0..1 是动作的位置；写了 low 的就是在最低处
-PEAK={k:'low' for k in('squat','frontsquat','rdl','bulgarian','airsquat')}
+PEAK={k:'low' for k in('squat','frontsquat','rdl','bulgarian','airsquat','dbrdl')}
 def side_gain(m,n):
     """每一帧：右边、左边有多用力"""
     ts=m.ts;R=np.ones(n);L=np.ones(n)
@@ -21,6 +21,7 @@ def side_gain(m,n):
         low=m.low;c=np.abs(ts-low);c=np.array([ss(x) for x in c]);p=PEAK.get(m.id);g=(.52+.48*c) if p is None else (.62+.38*(1-c));R=L=g
     if m.id=='dbrow': L=L*.12
     if m.id=='bulgarian': L=L*.35
+    if m.id=='onecalf': L=L*.10
     if m.id=='sideplank': L=L*.45
     return R,L
 def bake(ids=ORDER+['stand'],out='fig.bin'):

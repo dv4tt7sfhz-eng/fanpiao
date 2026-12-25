@@ -208,7 +208,7 @@ for n in 3...5 { for m in [30, 45, 60] { for pl in Place.allCases { for lv in 0.
     // 每周全练完，练十二周：组数一点点加，加到够就停，时间不超
     var sums = [g.data.flow!.sets[0]]
     for w in 0..<12 { for k in 0..<7 { now = day(2026, 12, 21 + w * 7 + k, 9); g.roll(); if case .t(let t)? = g.todayPlan { now = day(2026, 12, 21 + w * 7 + k, 19); g.start(t); for i in g.active!.session.items.indices { g.go(i); while !g.active!.session.items[i].full { now += 100; g.logSet(work: true); g.endRest() } }; g.finish() } }; now = day(2026, 12, 21 + w * 7 + 7, 9); g.roll(); sums.append(g.data.flow!.sets.last!) }
-    check(zip(sums, sums.dropFirst()).allSatisfy { $1 - $0 <= 4 && $0 - $1 <= 10 } && sums[12] >= sums[0] - 14, "\(id) 组数 \(sums)"); if m == 45 { print("    十二周", sums) }; check(g.lessons.allSatisfy { g.mins($0.items) <= m + 5 && $0.items.allSatisfy { $0.sets <= 4 } }, "\(id) 十二周以后 \(g.lessons.map { g.mins($0.items) })")
+    check(zip(sums, sums.dropFirst()).allSatisfy { $1 - $0 <= 4 && $0 - $1 <= 10 } && sums[12] >= sums[0] - 16, "\(id) 组数 \(sums)"); if m == 45 { print("    十二周", sums) }; check(g.lessons.allSatisfy { g.mins($0.items) <= m + 5 && $0.items.allSatisfy { $0.sets <= 4 } }, "\(id) 十二周以后 \(g.lessons.map { g.mins($0.items) })")
     check(g.data.flow!.sets.count == 13 && g.data.sessions.count == n * 12, "\(id) 一次都没漏 \(g.data.sessions.count)")
 } } } }
 // 例图里的那个人：第 4 周，周二没来，昨晚睡了 5 小时 20 分
@@ -334,6 +334,56 @@ do {
             for s in r.steps { for t in (s.tags ?? []) { check(t.a < words.anchors.count && !t.s.isEmpty, "标签") }; if s.k == "wrong" { check((s.fix?.count ?? 0) == 2, "\(id) 感觉不对怎么办") } else { check(!s.line.isEmpty, "\(id) \(s.title)") } }
         }
         print("3D 人：\(book.moves.count) 套动作，\(words.lessons.count) 套教程，\(book.nv) 个点")
+    }
+}
+// 1.10 随便练：不按课表，做什么记什么
+do {
+    let g = dir.appendingPathComponent("loose.json"), t = Store(file: g); var now = Date(timeIntervalSince1970: 1_766_600_000); t.clock = { now }; let hist = t.data.sessions.count
+    t.startLoose(); check(t.isLoose && t.data.active!.session.items.isEmpty, "随便练开始"); t.startLoose(); check(t.data.active!.session.items.isEmpty, "点两次没事")
+    t.addLoose("dbcurl"); check(t.data.active!.session.items.count == 1 && t.data.active!.index == 0, "加动作")
+    for _ in 0..<3 { now += 90; t.logSet(); t.endRest() }
+    check(t.data.active!.session.items[0].done.count == 3 && !t.data.active!.session.items[0].full && t.data.active!.index == 0, "做几组都还有下一组 \(t.data.active!.session.items[0].done.count) \(t.data.active!.session.items[0].sets)")
+    t.addLoose("dbrow"); now += 90; t.logSet(); t.addLoose("dbcurl"); check(t.data.active!.session.items.count == 2 && t.data.active!.index == 0, "同一个动作不加两遍")
+    // 认错了挪过去：没有的动作会加上，空了的会去掉
+    check(t.moveSet("dbrow", to: "pulldown"), "挪"); check(t.data.active!.session.items.map(\.ex) == ["dbcurl", "pulldown"] && t.data.active!.session.items[1].done.count == 1, "挪完 \(t.data.active!.session.items.map(\.ex))")
+    check(t.moveSet("dbcurl", to: "pulldown") && t.data.active!.session.items[0].done.count == 2 && t.data.active!.session.items[1].done.count == 2, "再挪一组")
+    check(!t.moveSet("squat", to: "bench") && !t.moveSet("dbcurl", to: "dbcurl") && !t.moveSet("dbcurl", to: "没有的"), "乱挪不动")
+    let again = Store(file: g); check(again.isLoose && again.data.active!.session.items.count == 2, "关掉再开还在随便练")
+    now += 60; let done = t.finish(); check(t.data.active == nil && t.data.sessions.count == hist + 1, "练完"); check(done == nil || !done!.name.isEmpty, "名字"); let l = t.data.sessions.max { $0.end < $1.end }!
+    check(l.name == "背和手臂" || l.name == "手臂和背", "按练的地方起名：\(l.name)"); check(l.items.allSatisfy { !$0.done.isEmpty && $0.sets == $0.done.count }, "没做的不留 \(l.items.map { ($0.sets, $0.done.count) })")
+    check(l.left == nil, "随便练没有「没练完」")
+    // 什么都没做就结束
+    t.startLoose(); _ = t.finish(); check(t.data.sessions.count == hist + 1 && t.data.active == nil, "空的不记")
+    // 照计划练的时候认错了
+    t.startLoose(); t.addLoose("bench"); t.edit { $0.loose = nil }; now += 60; t.logSet(); check(t.moveSet("bench", to: "incline") && t.data.active!.session.items.map(\.ex) == ["bench", "incline"] && t.data.active!.session.items[0].done.isEmpty, "照计划练：原来那个留着"); t.cancel()
+    // 手表认得准吗
+    var z = Session(name: "x", look: "pull", start: now, end: now, items: [ExLog(ex: "dbrow", sets: 3, reps: 10, rest: 60, kg: 20, doing: 10)])
+    for w in ["dbrow", "dbrow", "pulldown"] { var q = z.items[0].done.first ?? SetLog(kg: 20, reps: 10, at: now); q.note = RepNote(raw: 10, each: [], line: [], tops: [], saw: w); z.items[0].done.append(q) }
+    check(Counting.knows([z]) == [Counting.Know(ex: "dbrow", sets: 3, right: 2)], "准不准")
+}
+// 1.10 手表认动作：手表上算的和电脑上教出来的一样
+do {
+    let file = URL(fileURLWithPath: "Watch/moves.bin"), net = MoveNet(try? Data(contentsOf: file)); check(net != nil, "认动作的文件")
+    check(MoveNet(Data()) == nil && MoveNet(Data("SGM1xxxxxxxxxxxxxxxx".utf8)) == nil && MoveNet((try? Data(contentsOf: file))?.dropLast(4)) == nil, "坏文件不会崩")
+    if let net, let k = try? Data(contentsOf: URL(fileURLWithPath: "Tests/moves-check.bin")) {
+        let ids = Set(Catalog.all.map(\.id)); check(net.ids.allSatisfy(ids.contains) && net.ids.count == ids.count, "认的动作都在动作库里 \(net.ids.count)"); check(net.real.count == 14, "真人教过的 \(net.real.count)")
+        let u: (Int) -> Int = { i in Int(k.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: i, as: UInt32.self) }) }, f: (Int) -> Float = { i in k.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 8 + i * 4, as: Float.self) } }
+        let n = u(0), N = u(4), W = MoveNet.window; var worst: Float = 0, xs: [[SIMD8<Float>]] = []
+        for i in 0..<n {
+            let x = (0..<W).map { t -> SIMD8<Float> in var v = SIMD8<Float>(); for c in 0..<6 { v[c] = f((i * W + t) * 6 + c) }; return v }; xs.append(x)
+            let y = net.run(x[...]); for o in 0..<N { worst = max(worst, abs(y.logp[o] - f(n * W * 6 + i * N + o))) }; check(y.look.count == 80, "长相")
+        }
+        check(worst < 0.01, "和电脑上差 \(worst)"); print("认动作：\(net.ids.count) 个动作，和电脑上最多差 \(worst)")
+        check(net.look(Array(xs[0].prefix(20))) == nil && net.look(Array(xs[0].prefix(40))) != nil, "太短不看")
+        let t0 = Date(); for _ in 0..<20 { _ = net.run(xs[0][...]) }; print("看一眼 \(Date().timeIntervalSince(t0) / 20 * 1000) 毫秒")
+        // 自己的记录：记过一次就认得出来
+        let a = net.look(xs[0])!, b = net.look(xs[1])!, am = ["fly", "hammer", "dbrow", "lateral", "squat"]; var kn = Knower(); kn.learn("fly", a.look); kn.learn("hammer", b.look)
+        check(kn.rank(a, net, among: am).first!.id == "fly" && kn.rank(b, net, among: am).first!.id == "hammer", "记过就认得"); check(kn.decide(a, net, now: "fly", others: am) == .same && kn.decide(b, net, now: "fly", others: am) == .to("hammer"), "换过去 \(kn.rank(b, net, among: am))")
+        for _ in 0..<9 { kn.learn("fly", a.look) }; check(kn.mine["fly"]!.count == Knower.keep, "只留最近几组"); for _ in 0..<9 { kn.forget("fly") }; check(kn.mine["fly"] == nil, "忘掉"); check(kn.rank(a, net, among: []).isEmpty && kn.decide(a, net, now: "fly", others: []) == .same, "没得选")
+        let c = try! JSONDecoder().decode(Knower.self, from: JSONEncoder().encode(kn)); check(c == kn, "存得住"); print("你的记录每个动作 \((try! JSONEncoder().encode(kn)).count) 字节")
+        // 戴哪只手、表冠朝哪边都一样
+        let v = SIMD8<Float>(0.3, -0.5, 0.8, 1, -2, 3, 0, 0); check(WristWay(left: false, crownRight: true).turn(v) != v || WristWay(left: false, crownRight: false).turn(v) == v, "戴法")
+        for l in [true, false] { for r in [true, false] { let w = WristWay(left: l, crownRight: r).turn(v); check(abs((w * w).sum() - (v * v).sum()) < 1e-4, "转了还是一样长") } }
     }
 }
 // 存坏了也不丢

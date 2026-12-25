@@ -137,8 +137,19 @@ struct MarksPage: View {
             part("先拿别人的数据测过", "用一半人教它，再拿另一半没见过的人测，一共 \(Tested.sets) 组：\(Tested.same) 数得一模一样，\(Tested.near) 差一次以内。弯举、侧平举最准，俯卧撑、卷腹最容易差。")
             part("这些数不了", still.joined(separator: "、") + "，还有平板支撑。手不动，手表感觉不到，做完点一下。")
             part("这些没测过", Catalog.all.filter { Counting.untried.contains($0.id) }.map(\.name).joined(separator: "、") + "。公开的数据里没有，先试试，数错了转表冠改。")
+            know
             Text("数据：Microsoft Exercise Recognition from Wearable Sensors dataset").font(.system(size: 12)).foregroundStyle(Color.mute).padding(.top, 18)
         }
+    }
+    // 1.10 认动作
+    @ViewBuilder private var know: some View {
+        let ks = Counting.knows(store.data.sessions), all = ks.reduce(0) { $0 + $1.sets }, ok = ks.reduce(0) { $0 + $1.right }
+        Text("认动作准吗").font(.hei(32)).padding(.top, 34)
+        Text(all == 0 ? "还没认过。每个动作你自己练过一次，它就记住你怎么做，下次就准多了。" : "认了 \(all) 组，\(ok) 组一次就认对。练得越多，认得越准。").font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(5).padding(.top, 5)
+        VStack(spacing: 0) { ForEach(ks.prefix(12), id: \.ex) { k in if let e = store.ex(k.ex) { Hair(); HStack(spacing: 10) { Fig(e: e, h: 52); Text(e.name).font(.system(size: 17, weight: .heavy)).lineLimit(1); Spacer(minLength: 4); Text("\(k.sets) 组，认对 \(k.right) 组").font(.system(size: 14)).foregroundStyle(Color.mute).fixedSize() }.frame(height: 60).accessibilityElement(children: .combine) } } }.padding(.top, 10)
+        Hair()
+        part("怎么认的", "先比你自己做过的，再问一个小模型。你的动作只存在手表里，不会传出去。")
+        part("没练过的动作", "公开数据里有真人做的 14 种，没见过的人来做，一天练六个动作的话，\(Tested.know) 能认对。别的动作是用上杠自己的 3D 动作教的，第一次容易认错，所以会先问你一句。")
     }
     private func row(_ m: Counting.Mark, _ e: Exercise) -> some View {
         VStack(spacing: 0) {
@@ -154,7 +165,7 @@ struct MarksPage: View {
     private func part(_ t: String, _ s: String) -> some View { VStack(alignment: .leading, spacing: 5) { Text(t).font(.system(size: 17, weight: .heavy)); Text(s).font(.system(size: 14.5)).foregroundStyle(Color.mute).lineSpacing(5).fixedSize(horizontal: false, vertical: true) }.padding(.top, 16) }
 }
 // 数次数的模型在没见过的人身上测出来的
-enum Tested { static let sets = 376, same = "66%", near = "89%" }
+enum Tested { static let sets = 376, same = "66%", near = "89%", know = "98%" }
 
 struct WatchPage: View {
     @Environment(Store.self) private var store
@@ -162,12 +173,13 @@ struct WatchPage: View {
     @State private var w = Wrist.shared
     var body: some View {
         PhotoPage(name: "pulse", head: 280, ratio: 4.0 / 3, back: true, bottom: false) {
-            Text("手表帮你\n数次数").font(.hei(42)).kerning(-0.5).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            Text("手表帮你\n数次数、认动作").font(.hei(42)).kerning(-0.5).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             Text(w.installed ? "手表上的上杠已经装好，和手机连着。" : w.paired ? "手表连着手机，但是还没装手表上的上杠。" : "没找到配对的 Apple Watch。").font(.system(size: 17, weight: .bold)).foregroundStyle(w.installed ? Color.chalk : Color.tired).padding(.top, 10)
-            Text("拿起来就开始数，放下就记好，不用点。越做越慢会提醒你。数错了，转表冠改。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
+            Text("拿起来就开始数，放下就记好，不用点。换了动作，它自己跟过去；拿不准会问你。数错了，转表冠改。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 10)
             Toggle(isOn: Binding(get: { store.data.settings.hand }, set: { v in store.change { $0.settings.hand = v } })) { VStack(alignment: .leading, spacing: 2) { Text("自动数次数").font(.system(size: 18, weight: .medium)); Text("关掉就做完一组点一下").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color.on).frame(height: 68).padding(.top, 12)
             Hair()
-            Button { nav.path.append(.marks) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("数得准吗").font(.system(size: 18, weight: .medium)); Text("哪个动作准，哪个数不了").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.frame(height: 68).contentShape(Rectangle()) }.buttonStyle(Press())
+            if store.data.settings.hand { Toggle(isOn: Binding(get: { store.data.settings.know }, set: { v in store.change { $0.settings.know = v } })) { VStack(alignment: .leading, spacing: 2) { Text("自己认动作").font(.system(size: 18, weight: .medium)); Text("关掉就照手机上排好的顺序来").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color.on).frame(height: 68); Hair() }
+            Button { nav.path.append(.marks) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("准不准").font(.system(size: 18, weight: .medium)); Text("数得准吗，认得准吗，哪些做不了").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.frame(height: 68).contentShape(Rectangle()) }.buttonStyle(Press())
             Hair()
             Text("手表上还能：看今天练什么，歇够了震一下；跑步、走路、骑车看心率和距离，结束自动存回手机。").font(.system(size: 16)).foregroundStyle(Color.mute).lineSpacing(5).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
             Text("怎么装").font(.system(size: 20, weight: .bold)).padding(.top, 24).padding(.bottom, 6)

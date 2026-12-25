@@ -7,14 +7,15 @@ struct RepNote: Codable, Hashable {     // 手表数的这一组
     var each: [Double]                  // 每一次用了几秒；对不上就是空的
     var line: [Int]                     // 手的线，0 到 100
     var tops: [Int]                     // 每一次最高的地方在线上第几个
+    var saw: String?                    // 手表当时觉得是哪个动作
     // 最后一次比开头两次慢多少：0.25 就是慢了两成半
     var slow: Double? { Counting.slow(each) }
 }
 
 enum Counting {
     enum Way: String, Codable { case whole, sides, steps, arm, no }     // 一起做、一边做完换一边、两腿轮流、换手（另一只手没有表）、数不了
-    static let still: Set<String> = ["legext", "legcurl", "calf", "bridge", "liftleg", "legraise"]      // 手不动的
-    static let untried: Set<String> = ["pullup", "chinup", "pulldown", "closepull", "pushdown", "hipthrust"]     // 公开数据里没有，没法先测
+    static let still: Set<String> = ["legext", "legcurl", "calf", "bridge", "liftleg", "legraise", "dbcalf", "onecalf", "legpress"]      // 手不动的
+    static let untried: Set<String> = ["pullup", "chinup", "pulldown", "closepull", "pushdown", "hipthrust", "invrow", "dips", "cablerow", "facepull", "pike", "pronepull", "pronet", "dbrdl", "incline"]     // 公开数据里没有，没法先测
     static func way(_ e: Exercise) -> Way {
         if e.seconds || still.contains(e.id) { return .no }
         switch e.id { case "lunge", "bwlunge": return .steps; case "dbrow": return .arm; default: return e.perSide ? .sides : .whole }

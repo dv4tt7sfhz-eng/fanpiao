@@ -1,4 +1,4 @@
-from m5 import *
+from m6 import *
 import sys
 from scipy.spatial.transform import Rotation as Ro
 def run(ids):

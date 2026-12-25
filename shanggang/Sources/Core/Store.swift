@@ -123,7 +123,7 @@ enum Planned: Hashable {
     func addToActive(_ ids: [String]) {
         let new = ids.compactMap { id in ex(id).map { fresh(id, sets: 3, reps: $0.seconds ? 30 : 10, rest: 60) } }
         // 插在现在这个动作后面；正好在超级组中间的话，插到这一组后面
-        edit { a in let end = Self.group(a.session.items, a.index).upperBound; a.session.items.insert(contentsOf: new, at: min(end + 1, a.session.items.count)); for i in a.session.items.indices where new.contains(where: { $0.id == a.session.items[i].id }) { a.session.items[i].warm = self.warms(a.session.items, i) } }
+        edit { a in let end = Self.group(a.session.items, a.index).upperBound; a.session.items.insert(contentsOf: new, at: min(end + 1, a.session.items.count)); if a.loose == true { a.index = min(end + 1, a.session.items.count - 1); a.restUntil = nil }; for i in a.session.items.indices where new.contains(where: { $0.id == a.session.items[i].id }) { a.session.items[i].warm = self.warms(a.session.items, i) } }
     }
     // 换成别的动作：组数、休息跟着原来的，做过的组留着就不能换
     func swap(_ i: Int, _ id: String) {
@@ -172,7 +172,7 @@ enum Planned: Hashable {
             return true
         }
         if a.session.items[a.index].warmNow != nil { skipWarm() }
-        var rest = false
+        keepOpen(); var rest = false
         edit { a in
             let i = a.index
             var l = a.session.items[i]
@@ -230,10 +230,11 @@ enum Planned: Hashable {
         guard let a = data.active else { return nil }       // 暂停着就收工：这段暂停在最后一组后面，本来就不算
         var s = a.session; s.hr = hr
         for k in s.items.indices { s.items[k].later = nil; s.items[k].warm = nil; s.items[k].warmed = nil }
-        let left = s.items.filter { $0.done.isEmpty }.map { PlanItem(ex: $0.ex, sets: $0.sets, reps: $0.reps, rest: $0.rest) }; s.left = left.isEmpty ? nil : left
+        let left = s.items.filter { $0.done.isEmpty }.map { PlanItem(ex: $0.ex, sets: $0.sets, reps: $0.reps, rest: $0.rest) }; s.left = left.isEmpty || a.loose == true ? nil : left
         s.items = s.items.filter { !$0.done.isEmpty }
         guard !s.items.isEmpty else { cancel(); return nil }
         s.end = s.items.flatMap(\.done).map(\.at).max() ?? clock()
+        if a.loose == true { let n = looseName(s); s.name = n.name; s.look = n.look; for k in s.items.indices { s.items[k].sets = s.items[k].done.count } }
         s.records = s.items.filter { l in ex(l.ex).map { Engine.isRecord(l, $0, before: data.sessions) } ?? false }.map(\.ex)
         let lesson = data.flow != nil && Flow.isLesson(s.template), free = loose(s.template)
         change { d in
@@ -403,7 +404,7 @@ enum Planned: Hashable {
         s.data.shots = [Shot(at: at(27, 20), file: "asset:shoulder"), Shot(at: at(13, 20), file: "asset:arm"), Shot(at: at(1, 20), file: "asset:pushup")]
         s.data.person = Person(name: "", years: 2); s.data.settings.health = true
         s.data.remind = Remind(train: 17 * 60 + 30, bed: true)
-        s.data.link = FromFanpiao(at: now.timeIntervalSince1970, day: Store.key(now), kcal: 1333, kcalGoal: 2150, p: 74, pGoal: 118, ml: 1250, mlGoal: 1700, next: "晚餐：鸡胸肉、米饭、西兰花")
+        s.data.link = FromFanpiao(at: now.timeIntervalSince1970, day: Store.key(now), kcal: 1333, kcalGoal: 2150, p: 74, pGoal: 118, ml: 1250, mlGoal: 1700, next: "晚餐：鸡胸肉、米饭、西兰花", nextYuan: 13)
         s.data.note = ["squat": "上次 57.5 公斤都做满了，这次加 2.5 公斤"]
         return s
     }
