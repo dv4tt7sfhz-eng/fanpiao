@@ -290,25 +290,12 @@ class GuardService : AccessibilityService() {
 
     fun watchApp(road: String, pkg: String, minutes: Int, self: Boolean) = h.post { easy = pkg; study = Study(road, pkg, minutes * 60, self, System.currentTimeMillis()) }
 
-    /**
-     * 这个 App 算不算「刷的 App」：短视频、信息流、长视频、游戏，加上你自己加的，减去你说不算的。
-     * 购物和新闻平时不算，过了睡觉时间才算（深夜最容易停不下来）。
-     */
-    private fun scrolls(st: GuardStore, p: String): Boolean {
-        val conf = cfg().conf
-        conf.optJSONArray("skipApps")?.let { a -> for (i in 0 until a.length()) if (a.optString(i) == p) return false }
-        if (st.isGuarded(p)) return true
-        val c = Classifier.categoryOf(p)
-        if (c in setOf("shortvideo", "feed", "video", "game")) return true
-        return c in setOf("shopping", "news") && Roads.asleep(RoadStore.sig(st, System.currentTimeMillis()))
-    }
-
     /** 你伸手了：认出原因，把换路页递过去。出手了返回 true */
     private fun roadGate(st: GuardStore, p: String, changed: Boolean, line: String = ""): Boolean {
         if (RoadActivity.coming || InterceptActivity.showing) return false
         // 离开了那个 App：大脑看到你在做事，或者没怎么划，才算真的做了事
         work?.let { if (it.pkg != p && changed) endWork(if (it.seen || it.swipes < 15) false else null) }
-        if (!scrolls(st, p) || st.isAllowed(p)) return false
+        if (!st.scrolls(p, cfg().conf) || st.isAllowed(p)) return false
         val now = System.currentTimeMillis()
         // 放行刚到点、做事的时间刚到：等你往下划的那一下，不在看到一半的时候打断
         if (!changed && (pass?.pkg == p || work?.pkg == p || easy == p)) return false
@@ -367,7 +354,7 @@ class GuardService : AccessibilityService() {
         // 放行到点时正好在安心刷里：不问了
         pass?.let { if (it.pkg == p && now >= it.until) { if (calm) pass = null else { closePass(it); return } } }
         if (easy == p && !st.isAllowed(p)) { easy = ""; roadGate(st, p, true); return }
-        if (Roads.calmNow(RoadStore.read(this) { it }, now) == null && Roads.calmOver(RoadStore.read(this) { it }, now) != null && scrolls(st, p) && !st.isAllowed(p)) {
+        if (Roads.calmNow(RoadStore.read(this) { it }, now) == null && Roads.calmOver(RoadStore.read(this) { it }, now) != null && st.scrolls(p, cfg().conf) && !st.isAllowed(p)) {
             Hush.on(this)
             RoadActivity.calm(this, p)
             return
@@ -406,7 +393,7 @@ class GuardService : AccessibilityService() {
             }
         }
         val over = RoadStore.read(this) { Roads.calmOver(it, now) }
-        if (over != null && now - over.end > 3 * 60_000L && scrolls(st, p) && !st.isAllowed(p) && !RoadActivity.coming) {
+        if (over != null && now - over.end > 3 * 60_000L && st.scrolls(p, cfg().conf) && !st.isAllowed(p) && !RoadActivity.coming) {
             Hush.on(this)
             RoadActivity.calm(this, p)
             return

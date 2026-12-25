@@ -23,15 +23,29 @@ class GuardPage extends StatefulWidget {
   State<GuardPage> createState() => _GuardPageState();
 }
 
-class _GuardPageState extends State<GuardPage> {
+class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
   Map<String, dynamic> st = {};
+  Map<String, dynamic> batch = {};
   List<AppInfo> apps = [];
   List<Map> events = [];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 去系统里开完权限回来，马上看到结果
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) refresh();
   }
 
   Future<void> refresh() async {
@@ -39,9 +53,11 @@ class _GuardPageState extends State<GuardPage> {
     final d = Guard.android ? await Guard.data() : <String, dynamic>{};
     await RuleBook.all();
     final a = Guard.android ? await Guard.listApps() : <AppInfo>[];
+    final b = Guard.android ? await Guard.batch() : <String, dynamic>{};
     if (!mounted) return;
     setState(() {
       st = s;
+      batch = b;
       apps = a;
       events = (d['events'] is List ? d['events'] as List : []).whereType<Map>().toList().reversed.take(12).toList();
     });
@@ -313,6 +329,55 @@ class _GuardPageState extends State<GuardPage> {
       runSpacing: 8,
       children: opts.entries.map((e) => ChoiceChip(label: Text(e.value), selected: cur == e.key, onSelected: (_) => pick(e.key))).toList());
 
+  /// 改完设置推给原生，再问一次下一次几点给
+  Future<void> _saveBatch() async {
+    setState(() {});
+    await widget.store.save();
+    final b = await Guard.batch();
+    if (mounted) setState(() => batch = b);
+  }
+
+  Future<void> _batchTime(int i) async {
+    final g = widget.store.guard;
+    final p = g.batchAt[i].split(':');
+    final r = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1])));
+    if (r == null) return;
+    g.batchAt[i] = '${pad2(r.hour)}:${pad2(r.minute)}';
+    g.batchAt.sort((a, b) => a.padLeft(5, '0').compareTo(b.padLeft(5, '0')));
+    await _saveBatch();
+  }
+
+  Widget _batchCard() {
+    final g = widget.store.guard;
+    final c = Bw.of(context);
+    final ok = st['listener'] == true;
+    final next = '${batch['next'] ?? ''}';
+    return Glass(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _switch('通知攒着给', '刷的 App 的通知，一天给你三次。聊天和电话照常。', g.batchOn, (v) async {
+          g.batchOn = v;
+          await _saveBatch();
+          if (v && !ok) await Guard.open('listener');
+        }),
+        if (g.batchOn) ...[
+          if (!ok) _perm('还差一个开关', '在系统里打开「本我：通知攒着给」。', false, () => Guard.open('listener')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < g.batchAt.length; i++) GlassButton(g.batchAt[i], expand: false, height: 40, onPressed: () => _batchTime(i)),
+            ]),
+          ),
+          if (ok && next.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Text('今天攒了 ${batch['today'] ?? 0} 条，$next 给你', style: Tx.footnote.copyWith(color: c.ink2)),
+            ),
+        ],
+      ]),
+    );
+  }
+
   List<Widget> _android() {
     final g = widget.store.guard;
     final c = Bw.of(context);
@@ -339,6 +404,8 @@ class _GuardPageState extends State<GuardPage> {
       GroupList(children: perms),
       const SizedBox(height: R.gap),
       GlassButton('守护体检：看看哪里没开好', onPressed: () => _go(const SelfTestPage())),
+      // 安卓 8 以前收不起通知，就不放这张卡
+      if (st['sdk'] is! int || (st['sdk'] as int) >= 26) ...[const SizedBox(height: R.gap), _batchCard()],
       const SectionLabel('识别和拦截'),
       Glass(
         padding: const EdgeInsets.symmetric(vertical: 6),

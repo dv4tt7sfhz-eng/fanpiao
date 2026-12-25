@@ -196,6 +196,11 @@ class GuardConfig {
   /// 冷静期：改松的设置要等几小时才生效（0 = 马上生效）
   int coolHours;
 
+  /// 通知攒着给：刷的 App 的通知，到这几个时间一起给
+  bool batchOn;
+  List<String> batchAt;
+  static const batchTimes = ['12:30', '18:00', '21:00'];
+
   GuardConfig(
       {List<String>? packages,
       List<String>? skipApps,
@@ -215,8 +220,11 @@ class GuardConfig {
       List<String>? problems,
       this.autoAdapt = true,
       this.protectGuard = false,
-      this.coolHours = 0})
-      : packages = packages ?? [],
+      this.coolHours = 0,
+      this.batchOn = false,
+      List<String>? batchAt})
+      : batchAt = batchAt ?? [...batchTimes],
+        packages = packages ?? [],
         skipApps = skipApps ?? [],
         labels = labels ?? {},
         limits = limits ?? {},
@@ -248,6 +256,7 @@ class GuardConfig {
         'autoAdapt': autoAdapt,
         'protectGuard': protectGuard,
         'coolHours': coolHours,
+        'batch': {'on': batchOn, 'at': batchAt},
       };
   factory GuardConfig.fromJson(Map m) => GuardConfig(
       packages: _l(m, 'packages').map((e) => '$e').toList(),
@@ -270,7 +279,16 @@ class GuardConfig {
       problems: _l(m, 'problems').map((e) => '$e').toList(),
       autoAdapt: _b(m, 'autoAdapt', true),
       protectGuard: _b(m, 'protectGuard', false),
-      coolHours: _i(m, 'coolHours', 0));
+      coolHours: _i(m, 'coolHours', 0),
+      batchOn: m['batch'] is Map && (m['batch'] as Map)['on'] == true,
+      batchAt: _times(m['batch']));
+
+  /// 老数据没有这一项、或者时间写坏了，就用默认的三个
+  static List<String> _times(dynamic b) {
+    final hm = RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$');
+    final at = b is Map && b['at'] is List ? (b['at'] as List).map((e) => '$e').where(hm.hasMatch).toList() : <String>[];
+    return at.isEmpty ? [...batchTimes] : at;
+  }
 }
 
 class WeeklyReport {

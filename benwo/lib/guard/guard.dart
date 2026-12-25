@@ -113,6 +113,9 @@ class Guard {
   // ---------- 安卓 ----------
   static Future<void> open(String what) async => _call('open', what);
 
+  /// 通知攒着给：{today: 今天攒了几条, next: 下一次几点给}
+  static Future<Map<String, dynamic>> batch() async => _obj(await _call<String>('batch'));
+
   static Future<List<AppInfo>> listApps({bool fresh = false}) async {
     if (_apps != null && !fresh) return _apps!;
     final r = await _call<String>('apps');

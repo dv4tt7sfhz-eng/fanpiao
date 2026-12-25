@@ -277,6 +277,29 @@ void main() {
     });
   });
 
+  group('通知攒着给', () {
+    test('老数据没有这一项：关着，用默认时间', () {
+      final g = GuardConfig.fromJson({'packages': ['a']});
+      expect(g.batchOn, false);
+      expect(g.batchAt, ['12:30', '18:00', '21:00']);
+    });
+    test('存了再读回来一样；写坏的时间丢掉', () {
+      final g = GuardConfig(batchOn: true, batchAt: ['8:00', '13:15', '22:00']);
+      final back = GuardConfig.fromJson(jsonDecode(jsonEncode(g.toJson())) as Map);
+      expect(back.batchOn, true);
+      expect(back.batchAt, ['8:00', '13:15', '22:00']);
+      expect(GuardConfig.fromJson({'batch': {'on': true, 'at': ['25:00', 'x', '09:05']}}).batchAt, ['09:05']);
+      expect(GuardConfig.fromJson({'batch': {'on': true, 'at': ['x']}}).batchAt, ['12:30', '18:00', '21:00']);
+      expect(GuardConfig.fromJson({'batch': 'x'}).batchOn, false);
+    });
+    test('备份里带着', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = AppStore()..guard = GuardConfig(batchOn: true, batchAt: ['09:00', '18:00', '21:00']);
+      final data = (jsonDecode(s.exportBackup()) as Map)['data'] as Map;
+      expect((data['guard'] as Map)['batch'], {'on': true, 'at': ['09:00', '18:00', '21:00']});
+    });
+  });
+
   group('备份和恢复', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
     test('导出再恢复，数据一样；API Key 不会被导出', () async {

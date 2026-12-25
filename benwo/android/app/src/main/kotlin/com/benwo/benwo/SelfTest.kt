@@ -62,6 +62,8 @@ object SelfTest {
         out.put(item("battery", "省电不限制", bat, if (bat) "已设为不限制" else "可能会被手机在后台杀掉。${brandTip(Build.BRAND)}", "battery"))
         out.put(item("usage", "使用情况访问", UsageReader.granted(ctx), if (UsageReader.granted(ctx)) "已允许" else "没允许，屏幕使用时间和拿起手机的次数统计不了", "usage"))
         out.put(item("notify", "通知", Notifier.allowed(ctx), if (Notifier.allowed(ctx)) "已允许" else "没允许，收不到复盘、番茄钟、专注结束的提醒", "notify"))
+        if (Build.VERSION.SDK_INT >= 26 && Batch.on(GuardStore(ctx).config()) && !Batch.granted(ctx))
+            out.put(item("listener", "通知攒着给", false, "开关开着，还差一个权限，通知现在照常响", "listener"))
         out.put(item("screenshot", "截图识别画面", Build.VERSION.SDK_INT >= 30,
             if (Build.VERSION.SDK_INT >= 30) "安卓 ${Build.VERSION.RELEASE}，支持" else "安卓 ${Build.VERSION.RELEASE}，太旧了（要安卓 11 以上），只能看屏幕上的文字"))
         // 图片小模型：拿一张空白图真跑一次

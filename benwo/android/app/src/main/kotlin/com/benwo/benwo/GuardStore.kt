@@ -63,6 +63,19 @@ class GuardStore(ctx: Context) {
     fun remind(): JSONObject = config().optJSONObject("remind") ?: JSONObject()
     fun profile(): JSONObject = config().optJSONObject("profile") ?: JSONObject()
 
+    /**
+     * 这个 App 算不算「刷的 App」：短视频、信息流、长视频、游戏，加上你自己加的，减去你说不算的。
+     * 购物和新闻平时不算，过了睡觉时间才算（深夜最容易停不下来）。守护服务和攒通知都用这一个。
+     * conf：守护服务手里有缓存的设置，直接传进来。
+     */
+    fun scrolls(p: String, conf: JSONObject = config()): Boolean {
+        conf.optJSONArray("skipApps")?.let { a -> for (i in 0 until a.length()) if (a.optString(i) == p) return false }
+        if (isGuarded(p)) return true
+        val c = Classifier.categoryOf(p)
+        if (c in setOf("shortvideo", "feed", "video", "game")) return true
+        return c in setOf("shopping", "news") && Roads.asleep(RoadStore.sig(this, System.currentTimeMillis()))
+    }
+
     // ---------- 屏蔽页面 ----------
     fun pageRules(p: String): List<String> {
         val a = config().optJSONArray("pages") ?: return emptyList()

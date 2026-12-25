@@ -60,6 +60,16 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/benwo_accessibility"/>
         </service>
+        <!-- 通知攒着给：要你在系统里打开通知使用权 -->
+        <service
+            android:name=".BatchService"
+            android:label="本我：通知攒着给"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
         <!-- 换路页：伸手点开刷的 App 时出来。安卓 16 起默认不再告诉页面「按了返回键」，这两页要自己处理返回，所以关掉新的那种 -->
         <activity
             android:name=".RoadActivity"

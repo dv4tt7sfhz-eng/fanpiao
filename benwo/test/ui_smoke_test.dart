@@ -53,6 +53,11 @@ final ops = <Map>[];
 String roadsReply = '';
 String? fakeRoute;
 
+/// 通知使用权给了没有；界面让原生打开过哪些系统页、推过哪些设置
+bool fakeListener = false;
+final opened = <String>[];
+final configs = <Map>[];
+
 /// kind：normal 正常 / observe 观察期 / swap 该换了 / paused 先停了 / empty 原生没有数据
 Map<String, dynamic> roadsFixture([String kind = 'normal', Map<String, dynamic>? calm]) {
   if (kind == 'empty') return {};
@@ -130,8 +135,17 @@ Object? fakeNative(MethodCall c) {
       final r = fakeRoute;
       fakeRoute = null;
       return r;
+    case 'open':
+      opened.add('${c.arguments}');
+      return true;
+    case 'setConfig':
+      configs.add(jsonDecode(c.arguments as String) as Map);
+      return true;
+    case 'batch':
+      return jsonEncode({'today': 3, 'next': '18:00'});
     case 'status':
       return {
+        'listener': fakeListener,
         'platform': 'android', 'sdk': 34, 'accessibility': true, 'running': true, 'overlay': true, 'battery': false,
         'usage': true, 'notify': false, 'screenshot': true, 'brand': 'Xiaomi', 'model': 'Redmi K80', 'shielded': false,
         'scan': {'risk': 3, 'ms': 2000, 'n1h': 42, 'alert': false, 'pkg': 'com.ss.android.ugc.aweme', 'low': false},
@@ -325,6 +339,9 @@ void main() {
     ops.clear();
     roadsReply = '';
     fakeRoute = null;
+    fakeListener = false;
+    opened.clear();
+    configs.clear();
     TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async => fakeNative(c));
   });
 
@@ -700,6 +717,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(s.pendingGuard, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('通知攒着给：打开开关去给权限，回来显示时间和条数', (tester) async {
+    phone(tester);
+    final s = makeStore();
+    await show(tester, GuardPage(store: s), scale: 1.3);
+    await tester.scrollUntilVisible(find.text('通知攒着给'), 250, scrollable: find.byType(Scrollable).first);
+    expect(find.text('刷的 App 的通知，一天给你三次。聊天和电话照常。'), findsOneWidget);
+    expect(find.text('还差一个开关'), findsNothing);
+    await tap(tester, find.text('通知攒着给'));
+    expect(s.guard.batchOn, true);
+    expect(opened, ['listener']);
+    expect(configs.last['batch'], {'on': true, 'at': ['12:30', '18:00', '21:00']});
+    expect(find.text('还差一个开关'), findsOneWidget);
+    for (final t in s.guard.batchAt) {
+      expect(find.text(t), findsOneWidget);
+    }
+    expect(find.textContaining('今天攒了'), findsNothing);
+    // 在系统里打开以后回到本我
+    fakeListener = true;
+    for (final x in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(x);
+    }
+    await settle(tester);
+    expect(find.text('还差一个开关'), findsNothing);
+    expect(find.text('今天攒了 3 条，18:00 给你', skipOffstage: false), findsOneWidget);
+    await tap(tester, find.text('18:00'));
+    expect(find.byType(TimePickerDialog), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

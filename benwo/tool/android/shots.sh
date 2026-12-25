@@ -66,6 +66,7 @@ adb shell am force-stop $P
 U=$(adb shell stat -c %u /data/data/$P)
 adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><string name=\"o_try\">1</string></map>' > /data/data/$P/shared_prefs/benwo_roads.xml; chown -R $U:$U /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+adb shell pm grant com.google.android.youtube android.permission.POST_NOTIFICATIONS
 adb shell settings put secure enabled_accessibility_services $P/$P.GuardService
 adb shell settings put secure accessibility_enabled 1
 sleep 8
@@ -77,7 +78,24 @@ for i in 1 2 3 4 5 6; do sleep 1.5; echo "打开 YouTube $i：$(top)" | tee -a s
 pic guard_youtube; sleep 5; pic guard_youtube2
 adb shell input keyevent BACK; sleep 3; echo "按返回后：$(top)" | tee -a shots/guard.txt; pic guard_back
 adb shell cat /data/data/$P/shared_prefs/benwo_roads.xml | head -c 1500 >> shots/guard.txt
-# 四、耗多少：换路页开着时的内存和处理器
+# 四、通知攒着给：把「命令行」当成刷的 App，发一条，看它是不是马上被收起来、到点回来
+adb shell am force-stop $P
+adb shell cmd notification allow_listener $P/$P.BatchService
+NOW=$(adb shell date +%s | tr -d '\r'); AT=$(adb shell "date -d @$((NOW + 200)) +%H:%M" | tr -d '\r')
+C="{&quot;packages&quot;:[&quot;com.android.shell&quot;],&quot;batch&quot;:{&quot;on&quot;:true,&quot;at&quot;:[&quot;$AT&quot;]}}"
+adb shell "echo '<?xml version=\"1.0\" encoding=\"utf-8\"?><map><string name=\"config\">$C</string></map>' > /data/data/$P/shared_prefs/benwo_guard.xml; chown -R $U:$U /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 12
+adb shell input keyevent HOME; sleep 2
+has() { adb shell dumpsys notification --noredact | sed -n '/Notification List/,/Snoozed/p' | grep -c "pkg=com.android.shell"; }
+adb logcat -b events -c
+adb shell cmd notification post -t 刷的App 攒一条 有人点赞了你 >/dev/null; sleep 3
+{ echo "说好 $AT 给，现在 $(adb shell date +%H:%M:%S)"; echo "发完 3 秒，通知栏里有 $(has) 条"; echo "收起来的："; adb shell dumpsys notification | grep -iE "snoozed" -A4 | head -12
+  echo "响没响："; adb logcat -b events -d | grep -E "notification_alert|notification_cancel" | tail -4; } | tee shots/batch.txt
+pic batch_held
+for i in $(seq 1 26); do sleep 10; N=$(has); [ "$N" -gt 0 ] && break; done
+{ echo "到点后：$(adb shell date +%H:%M:%S) 通知栏里有 $N 条"; adb shell cat /data/data/$P/shared_prefs/benwo_guard.xml | grep -oE "batch[^/]{0,120}"; } | tee -a shots/batch.txt
+adb shell cmd statusbar expand-notifications; sleep 3; pic batch_back; adb shell cmd statusbar collapse
+# 五、耗多少：换路页开着时的内存和处理器
 adb shell am start -n $S --es mode self --es road tired; sleep 6; pic self_rain
 adb shell dumpsys meminfo $P > shots/mem.txt; adb shell top -b -n 1 -o PID,%CPU,RES,ARGS | head -15 > shots/top.txt
 adb shell input keyevent HOME; sleep 1

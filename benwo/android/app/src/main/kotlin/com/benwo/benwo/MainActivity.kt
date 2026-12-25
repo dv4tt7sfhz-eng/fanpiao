@@ -64,6 +64,7 @@ class MainActivity : FlutterActivity() {
                             "battery" to pm.isIgnoringBatteryOptimizations(packageName),
                             "usage" to UsageReader.granted(this),
                             "notify" to Notifier.allowed(this),
+                            "listener" to Batch.granted(this),
                             "screenshot" to (Build.VERSION.SDK_INT >= 30),
                             "brand" to Build.BRAND,
                             "popTip" to SelfTest.popTip(Build.BRAND),
@@ -82,6 +83,7 @@ class MainActivity : FlutterActivity() {
                         "overlay" -> openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                         "battery" -> openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                         "usage" -> openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        "listener" -> openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         "app" -> openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                         else -> openSettings(Intent(Settings.ACTION_SETTINGS))
                     }
@@ -106,6 +108,7 @@ class MainActivity : FlutterActivity() {
                     out.toString()
                 }
                 "data" -> result.success(st.dump())
+                "batch" -> result.success(Batch.status(this).toString())
                 // ---------- 三条路 ----------
                 "roads" -> result.success(RoadStore.view(this).toString())
                 "roadsDo" -> {
