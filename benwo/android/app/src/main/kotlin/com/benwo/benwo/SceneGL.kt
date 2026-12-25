@@ -77,10 +77,14 @@ class SceneGL(ctx: Context) : TextureView(ctx), TextureView.SurfaceTextureListen
     @Volatile private var wiped: (() -> Unit)? = null
     @Volatile private var alive = false
     @Volatile private var instant = false
+    /** 有字的那几屏：下半边再暗一点，字压在白纸上也看得清 */
+    @Volatile var words = false
+    private var dusk = 0f
     /** 听雨听久了：屏幕已经暗下来，画慢一点省电 */
     @Volatile var slow = false
     private var thread: Thread? = null
-    private val still = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    private val still = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
+        ctx.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE).getBoolean("flutter.sceneStill", false)
 
     init {
         surfaceTextureListener = this
@@ -235,7 +239,8 @@ class SceneGL(ctx: Context) : TextureView(ctx), TextureView.SurfaceTextureListen
                 f2("uImg", a[1].toFloat(), a[2].toFloat())
                 f1("uExpo", 1 - (1 - o) * (1 - o))
                 f1("uGlow", 1f)
-                f4("uFade", 2)
+                dusk += ((if (words && !water) 1f else 0f) - dusk) * 0.08f
+                GLES30.glUniform4f(p.loc("uFade"), d.v[2] + (0.46f - d.v[2]) * dusk, d.v[3] + (0.80f - d.v[3]) * dusk, d.v[4], d.v[5])
                 GLES30.glUniform3f(p.loc("uInk"), 0.043f, 0.047f, 0.055f)
                 f1("uPhase", 0.5f + 0.5f * sin(t * 0.21).toFloat())
                 f4("uA", 6)

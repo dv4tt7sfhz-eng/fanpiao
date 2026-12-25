@@ -473,6 +473,7 @@ class RoadActivity : Activity() {
             top?.let { v -> v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { topMargin = maxOf(dp(48), t + dp(12)) } }
             i
         }
+        st.gl?.words = !center
         val old = st.findViewWithTag<View>("content")
         root.tag = "content"
         st.addView(root, FrameLayout.LayoutParams(-1, -1))

@@ -372,7 +372,7 @@ struct RoadView: View {
   private var picture: some View {
     ZStack {
       if arrived || f.mode != "gate" {
-        SceneView(name: f.road).id(f.road).transition(.opacity)
+        SceneView(name: f.road, fade: [0.48, 0.82, 1, 1]).id(f.road).transition(.opacity)
       } else {
         SceneView(name: "water", next: f.road, control: pool)
           .contentShape(Rectangle())

@@ -152,7 +152,7 @@ class FloatingTabBar extends StatelessWidget {
         ),
       );
     }
-    return SafeArea(
+    final row = SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 12),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -170,5 +170,23 @@ class FloatingTabBar extends StatelessWidget {
         ),
       ]),
     );
+    // 标签栏后面的内容慢慢暗下去，不和它抢
+    final ink = t.canvas;
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned(
+        left: 0,
+        right: 0,
+        top: -34,
+        bottom: 0,
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, 0.42, 1], colors: [ink.withValues(alpha: 0), ink.withValues(alpha: 0.86), ink.withValues(alpha: 0.97)]),
+            ),
+          ),
+        ),
+      ),
+      row,
+    ]);
   }
 }

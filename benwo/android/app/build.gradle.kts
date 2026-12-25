@@ -45,7 +45,7 @@ android {
     androidResources { noCompress += listOf("tflite") }
 
     // 只要 64 位手机用的库（大模型运行库自带了别的架构，去掉能省 30MB）
-    packaging { jniLibs { excludes += listOf("lib/x86_64/**", "lib/armeabi-v7a/**", "lib/x86/**") } }
+    packaging { jniLibs { excludes += listOf("lib/x86_64/**", "lib/armeabi-v7a/**", "lib/x86/**", "lib/arm64-v8a/**") - "lib/${System.getenv("BENWO_ABI") ?: "arm64-v8a"}/**" } }
 
     signingConfigs {
         if (keyProps.getProperty("storeFile") != null) {

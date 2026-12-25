@@ -149,7 +149,9 @@ final class SceneCanvas: UIView, MTKViewDelegate {
     v.colorPixelFormat = .bgra8Unorm
     v.framebufferOnly = true
     v.isOpaque = true
-    v.preferredFramesPerSecond = UIAccessibility.isReduceMotionEnabled ? 1 : 60
+    // 「画面会动」关了、系统开了「减弱动态效果」、没有显卡的模拟器：慢慢动
+    let quiet = UIAccessibility.isReduceMotionEnabled || UserDefaults.standard.bool(forKey: "flutter.sceneStill")
+    v.preferredFramesPerSecond = quiet ? 1 : 60
     v.delegate = self
     v.isPaused = true
     addSubview(v)

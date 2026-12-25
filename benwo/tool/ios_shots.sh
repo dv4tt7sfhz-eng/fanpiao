@@ -18,6 +18,8 @@ xcrun simctl ui "$DEV" appearance dark || true
 xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
 ID=com.benwo.benwo
 xcrun simctl privacy "$DEV" grant all $ID || true
+# 虚拟机没有显卡：画面每半秒才动一下，不然它会卡到打不开
+xcrun simctl spawn "$DEV" defaults write $ID flutter.sceneStill -bool true || true
 LIST=$(git log -1 --pretty=%B | sed -n 's/.*\[shots:\([^]]*\)\].*/\1/p')
 [ -n "$LIST" ] || LIST="warmup now mine setup road-tired breathe gate-tired gate-bored gate-avoid which self-tired self-bored self-avoid worth share shareoff shortcut mine-guard"
 for n in $LIST; do
