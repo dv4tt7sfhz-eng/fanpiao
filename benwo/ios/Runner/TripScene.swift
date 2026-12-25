@@ -172,7 +172,7 @@ final class TripCanvas: UIView, MTKViewDelegate {
       photo.image = file(x).flatMap { UIImage(contentsOfFile: $0.path) }
     case .paper:
       photo.image = nil
-      photo.backgroundColor = UIColor(red: 0.79, green: 0.80, blue: 0.80, alpha: 1)
+      photo.backgroundColor = UIColor(red: 0.894, green: 0.902, blue: 0.898, alpha: 1) // 和安卓的纸一样 #E4E6E5
     }
   }
 

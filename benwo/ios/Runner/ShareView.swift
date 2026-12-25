@@ -264,7 +264,7 @@ struct ShortcutView: View {
   }
 }
 
-/// 说明页的架子：上面是湖和光球，下面一张张金属卡片，跟着一起滚。平板上中间一栏
+/// 说明页的架子：上面是湖和光球，下面一张张金属卡片，跟着一起滚。平板、横屏上只占中间一栏
 struct LakePage<V: View>: View {
   let close: () -> Void
   @ViewBuilder let content: () -> V
@@ -275,7 +275,7 @@ struct LakePage<V: View>: View {
         ScrollView(showsIndicators: false) {
           VStack(alignment: .leading, spacing: 14) { content() }
             .padding(.horizontal, 20).padding(.top, 124).padding(.bottom, 40)
-            .frame(maxWidth: 660)
+            .frame(maxWidth: 500) // 两边留 20：按钮最宽 460
             .frame(maxWidth: .infinity)
             .background(alignment: .top) { Lake(width: g.size.width, top: g.safeAreaInsets.top).offset(y: -g.safeAreaInsets.top) }
         }
