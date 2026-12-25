@@ -27,7 +27,7 @@ struct EditSession: View {
                     StepRow(title: "练了几分钟", value: "\(s.minutes)", minus: { long(-5) }, plus: { long(5) })
                     ForEach($s.items) { $l in if let e = store.ex(l.ex) { one($l, e) } }
                     Button { add = true } label: { Label("加一个动作", systemImage: "plus").font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 52).background(Color.white.opacity(0.09), in: Capsule()) }.buttonStyle(Press()).padding(.top, 18)
-                    Text(fresh ? "重量先按那天以前练的填好了，不对的点一下改。" : "改完以后，破纪录和下次的重量会重新算。").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 14)
+                    Text(s.items.isEmpty ? "先加动作，再改每一组的重量和次数。" : fresh ? "重量先按那天以前练的填好了，不对的点一下改。" : "改完以后，破纪录和下次的重量会重新算。").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 14)
                 }.padding(.horizontal, 20).padding(.bottom, 24)
             }.scrollIndicators(.hidden)
             BigButton(title: "存下来") { store.keep(s); dismiss() }.disabled(s.setCount == 0).opacity(s.setCount == 0 ? 0.4 : 1).padding(.horizontal, 20).padding(.vertical, 10)
@@ -106,7 +106,7 @@ struct DriftRow: View {
     @State private var kept = false
     @State private var no = false
     var body: some View {
-        Group {
+        VStack(spacing: 0) {           // 里面空着的时候也要有个壳，不然下面的 onAppear 不会来
             if let d, !no {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -136,7 +136,7 @@ struct GymsPage: View {
                 row("什么都有", "重量随便加", store.data.gym == nil) { store.go(gym: nil) }
                 ForEach(store.data.gyms) { g in Hair(); row(g.name, words(g), store.data.gym == g.id, edit: { edit = g }) { store.go(gym: g.id) } }
                 BigButton(title: store.data.gyms.isEmpty ? "填我这里的" : "再加一个地方", main: store.data.gyms.isEmpty, height: 56) { var g = Gym(); g.bar = store.data.settings.bar; if !store.data.gyms.isEmpty { g.name = "第 \(store.data.gyms.count + 1) 个地方" }; edit = g }.padding(.top, 18)
-            }.padding(.horizontal, 24).padding(.bottom, 30)
+            }
         }.sheet(item: $edit) { g in GymEdit(g: g) }.onAppear { if arg("gymedit") { edit = store.data.gyms.first } }
     }
     private func words(_ g: Gym) -> String {
@@ -148,8 +148,8 @@ struct GymsPage: View {
             Button { Feel.tick(store.data.settings); withAnimation(.snappy) { f() } } label: {
                 HStack(spacing: 14) {
                     ZStack { Circle().strokeBorder(Color.chalk.opacity(on ? 1 : 0.34), lineWidth: 1.6); if on { Circle().fill(Color.chalk).padding(6) } }.frame(width: 26, height: 26)
-                    VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 18, weight: .bold)); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8) }; Spacer(minLength: 0)
-                }.frame(height: 70).contentShape(Rectangle())
+                    VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 18, weight: .bold)); Text(d).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).multilineTextAlignment(.leading) }; Spacer(minLength: 0)
+                }.frame(minHeight: 74).contentShape(Rectangle())
             }.buttonStyle(Press()).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
             if let edit { Button(action: edit) { Text("改").font(.system(size: 16, weight: .semibold)).frame(width: 52, height: 44) }.accessibilityLabel("改\(t)") }
         }
@@ -282,7 +282,7 @@ struct GoalSheet: View {
             Spacer(minLength: 4)
             BigButton(title: "就这个", height: 56) { store.aim(kg); dismiss() }
             if store.data.goalKg != nil { Button("不要目标了") { store.aim(nil); dismiss() }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 40) }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(400)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(360)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
             .onAppear { kg = store.data.goalKg ?? ((store.data.weighs.last?.kg ?? 65) * 2).rounded() / 2 }
     }
     private func set(_ d: Double) { withAnimation(.snappy) { kg = min(200, max(store.leanest ?? 35, kg + d)) } }

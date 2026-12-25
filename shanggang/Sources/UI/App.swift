@@ -228,7 +228,7 @@ struct Root: View {
         case "past", "pastedit", "editpick": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]
         case "goal": store.aim(66); nav.path = [.trend(.kg)]
         case "goalset": nav.path = [.trend(.kg)]
-        case "memos": store.change { $0.sessions[$0.sessions.count - 2].items[0].memo = "座椅调到第 4 格，握宽一点" }; nav.path = [.memos]
+        case "memos": store.change { d in if let k = d.sessions.lastIndex(where: { $0.run == nil && !$0.items.isEmpty }) { d.sessions[k].items[0].memo = "座椅调到第 4 格，握宽一点" } }; nav.path = [.memos]
         case "loosewatch": store.startLoose(); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-9) }; nav.training = true
         case "loose", "loosedone":
             store.startLoose(); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-19 * 60) }

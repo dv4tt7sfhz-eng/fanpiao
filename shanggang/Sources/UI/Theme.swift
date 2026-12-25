@@ -56,7 +56,7 @@ struct RoundButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.chalk).frame(width: w, height: h).background(Color.slate, in: Capsule())
+            Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.chalk).frame(width: w, height: h).background(Color.white.opacity(0.13), in: Capsule())
         }.buttonStyle(Press()).buttonRepeatBehavior(.enabled).accessibilityLabel(label)
     }
 }

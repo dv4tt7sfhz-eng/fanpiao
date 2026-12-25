@@ -80,7 +80,7 @@ final class Walk: XCTestCase {
     }
     // 1.3：身体、我的
     func testG_Body() {
-        open(); tap("记录"); see("昨晚睡得"); press("昨晚睡得"); tap("几点起增加"); tap("记下来"); see("昨晚睡了"); snap("40-睡觉")
+        open(); enter(); tap("记录"); see("昨晚睡得"); press("昨晚睡得"); tap("几点起增加"); tap("记下来"); see("昨晚睡了"); snap("40-睡觉")
         press("不错"); tap("记一笔"); tap("记体重"); tap("加 1 公斤"); tap("记下来"); see("公斤"); snap("41-体重")
         press("写一条"); let e = app.textViews.firstMatch; XCTAssertTrue(e.waitForExistence(timeout: 6)); e.typeText("今天很顺"); tap("存下来"); see("今天很顺"); snap("42-手记")
         tap("我的"); press("个人情况"); press("半年到两年"); press("膝盖"); see("拼命"); snap("43-个人情况"); tap("返回")
