@@ -281,7 +281,9 @@ final class SolidBox: UIView, SolidTicks {
         guard fresh || moving || abs(x - drawn.x) > 0.0012 || abs(y - drawn.y) > 0.002 else { return }
         draw(p, x, y, t); drawn = SIMD3(x, y, t)
     }
-    static let push: Double = { let a = ProcessInfo.processInfo.arguments; return a.contains("-sgDemo") ? a.firstIndex(of: "-sgTurn").flatMap { $0 + 1 < a.count ? Double(a[$0 + 1]) : nil } ?? 0 : 0 }()     // 截图用
+    private static let still: Double = { let a = ProcessInfo.processInfo.arguments; return a.contains("-sgDemo") ? a.firstIndex(of: "-sgTurn").flatMap { $0 + 1 < a.count ? Double(a[$0 + 1]) : nil } ?? 0 : 0 }()     // 截图用
+    private static let dance = ProcessInfo.processInfo.arguments.contains("-sgSpin")      // 录像用：自己来回转
+    static var push: Double { dance ? sin(CACurrentMediaTime() * 1.25) * 0.95 : still }
     private func draw(_ p: SolidPack, _ x: Double, _ y: Double, _ t: Double) {
         guard let g = SolidGPU.shared, metal.drawableSize.width > 1, let cb = g.queue.makeCommandBuffer(), let d = metal.nextDrawable() else { return }
         let W = d.texture.width, H = d.texture.height

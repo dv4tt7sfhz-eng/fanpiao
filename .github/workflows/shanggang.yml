@@ -69,7 +69,8 @@ jobs:
           # [video]：把会动的几页录下来看
           if [[ "$(git log -1 --pretty=%B)" == *"[video]"* ]]; then mkdir -p ../shots/video; I=com.shanggang.app
             xcrun simctl launch "$DEV" $I -sgDemo -sgPage today; sleep 25
-            for p in breath today finish; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p; sleep 14; kill -INT $R; wait $R || true; done; ls -la ../shots/video; fi
+            for p in breath today finish; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p; sleep 14; kill -INT $R; wait $R || true; done
+            for p in today plan records session fanpiao me widgets; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/spin-$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p -sgSpin; sleep 14; kill -INT $R; wait $R || true; done; ls -la ../shots/video; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* || "${{ matrix.part }}" == walk ]]; then echo "这次不截图"; exit 0; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[p19]"* ]]; then bash moves.sh "$DEV" ../shots; exit 0; fi   # 1.9：3D 动作和教程那几页
           if [[ "$(git log -1 --pretty=%B)" == *"[p18]"* ]]; then bash shots.sh "$DEV" ../shots "counting counted reps marks watch0 watch session breath"; exit 0; fi   # 1.8：手表数次数那几页
