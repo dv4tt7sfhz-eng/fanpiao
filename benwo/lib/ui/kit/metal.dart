@@ -1,5 +1,6 @@
 // 材质：每一块面、每一个按钮都是照片里的那块钛。四个角按照片原样，中间拉开。
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -30,7 +31,7 @@ class Slab {
     'coin': _Cut('coin', Rect.zero, 80),
   };
   static final _img = <String, ui.Image>{};
-  static ui.Image? _speck;
+  static ui.Image? _speck, _light;
   static Future<void>? _all;
 
   /// 照片读好了，等着画的都重画一次
@@ -42,8 +43,90 @@ class Slab {
           if (i != null) _img[e.key] = i;
         }
         _speck = await _specks();
+        try {
+          await _split();
+        } catch (e) {
+          debugPrint('卡片的光没分开：$e');
+        }
         ready.value = true;
       }();
+
+  /// 照片上卡片是上亮下暗的，四个角照原样、中间拉开以后，矮的卡片会把这段明暗挤成一道分界。
+  /// 所以分成两张：一张只有边和平的面，一张只有光；画的时候光整块铺，多高多宽都是连着的
+  static Future<void> _split() async {
+    final i = _img['plate'];
+    if (i == null) return;
+    final w = i.width, h = i.height, r = _cuts['plate']!.r, b = (await i.toByteData())!.buffer.asUint8List();
+    final x = await Isolate.run(() => part(b, w, h, r));
+    Future<ui.Image> make(Uint8List d, int w, int h) {
+      final c = Completer<ui.Image>();
+      ui.decodeImageFromPixels(d, w, h, ui.PixelFormat.rgba8888, c.complete);
+      return c.future;
+    }
+
+    final flat = await make(x.flat, w, h);
+    _light = await make(x.light, w ~/ 4, h ~/ 4);
+    _img['plate'] = flat;
+  }
+
+  /// flat 是去掉明暗的照片，light 是只剩明暗的小图（长宽是它的四分之一）
+  static ({Uint8List flat, Uint8List light}) part(Uint8List b, int w, int h, double r) {
+    // 离边多远（圆角矩形，里面是正的）
+    double deep(double x, double y) {
+      final dx = math.max(r - x, x - (w - r)), dy = math.max(r - y, y - (h - r));
+      return dx > 0 && dy > 0 ? r - math.sqrt(dx * dx + dy * dy) : math.min(math.min(x, w - x), math.min(y, h - y));
+    }
+
+    final gw = w ~/ 4, gh = h ~/ 4;
+    var g = Float64List(gw * gh), all = 0.0;
+    final face = List.filled(gw * gh, false);
+    var n = 0;
+    for (var y = 0; y < gh; y++) {
+      for (var x = 0; x < gw; x++) {
+        if (deep(x * 4 + 2, y * 4 + 2) < 13) continue;
+        var s = 0.0;
+        for (var k = 0; k < 16; k++) {
+          s += b[((y * 4 + k ~/ 4) * w + x * 4 + k % 4) * 4 + 1];
+        }
+        g[y * gw + x] = s / 16;
+        face[y * gw + x] = true;
+        all += s / 16;
+        n++;
+      }
+    }
+    for (var k = 0; k < face.length; k++) {
+      if (!face[k]) g[k] = all / n;
+    }
+    // 边上那一圈是亮边，不算光：用旁边面上的光一点点漫过去。最后几遍连面上也抹平一点
+    for (var t = 0; t < 130; t++) {
+      final to = Float64List.fromList(g);
+      for (var y = 0; y < gh; y++) {
+        for (var x = 0; x < gw; x++) {
+          final k = y * gw + x;
+          if (face[k] && t < 120) continue;
+          to[k] = (g[math.max(0, y - 1) * gw + x] + g[math.min(gh - 1, y + 1) * gw + x] + g[y * gw + math.max(0, x - 1)] + g[y * gw + math.min(gw - 1, x + 1)]) / 4;
+        }
+      }
+      g = to;
+    }
+    final top = g.reduce(math.max), flat = Uint8List.fromList(b), light = Uint8List(gw * gh * 4);
+    for (var k = 0; k < g.length; k++) {
+      light[k * 4] = light[k * 4 + 1] = light[k * 4 + 2] = (g[k] / top * 255).round();
+      light[k * 4 + 3] = 255;
+    }
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final k = (y * w + x) * 4, e = ((deep(x + 0.5, y + 0.5) - 9) / 5).clamp(0.0, 1.0), a = b[k + 3];
+        final u = ((x + 0.5) / 4 - 0.5).clamp(0.0, gw - 1.0), v = ((y + 0.5) / 4 - 0.5).clamp(0.0, gh - 1.0), x0 = u.floor(), y0 = v.floor(), x1 = math.min(gw - 1, x0 + 1), y1 = math.min(gh - 1, y0 + 1), fx = u - x0, fy = v - y0;
+        final s = (g[y0 * gw + x0] * (1 - fx) + g[y0 * gw + x1] * fx) * (1 - fy) + (g[y1 * gw + x0] * (1 - fx) + g[y1 * gw + x1] * fx) * fy;
+        for (var c = 0; c < 3; c++) {
+          // 颜色是乘过透明度的，别超过它
+          flat[k + c] = (b[k + c] / s * top * (1 - e) + top * e).round().clamp(0, a);
+        }
+      }
+    }
+    return (flat: flat, light: light);
+  }
 
   /// 喷砂的细颗粒，铺在卡片上
   static Future<ui.Image> _specks() {
@@ -83,6 +166,16 @@ class Slab {
     c.scale(k);
     c.drawImageNine(i, cut.mid, Rect.fromLTWH(0, 0, r.width / k, r.height / k), p);
     c.restore();
+    final l = _light;
+    if (kind == 'plate' && l != null) {
+      // 矮的卡片只占光里的一段：同一盏灯照着，小块的面上下差得少
+      final part = (r.height / 210).clamp(0.42, 1.0), sx = r.width / l.width, sy = r.height / (l.height * part);
+      c.drawRRect(
+          RRect.fromRectAndRadius(r, Radius.circular(corner)),
+          Paint()
+            ..blendMode = BlendMode.modulate
+            ..shader = ImageShader(l, TileMode.clamp, TileMode.clamp, Float64List.fromList([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, r.left, r.top - l.height * sy * (1 - part) * 0.42, 0, 1]), filterQuality: FilterQuality.medium));
+    }
     final s = _speck;
     if (!grain || s == null) return;
     const m = 0.336;
@@ -175,21 +268,21 @@ class Flip extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   const Flip({super.key, required this.value, this.onChanged});
 
+  void _tap() {
+    HapticFeedback.lightImpact();
+    onChanged!(!value);
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
         toggled: value,
         enabled: onChanged != null,
         container: true,
-        child: MouseRegion(
-          cursor: onChanged == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: Reach(
+          onTap: onChanged == null ? null : _tap,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: onChanged == null
-                ? null
-                : () {
-                    HapticFeedback.lightImpact();
-                    onChanged!(!value);
-                  },
+            onTap: onChanged == null ? null : _tap,
             child: Opacity(
               opacity: onChanged == null ? 0.4 : 1,
               child: TweenAnimationBuilder<double>(

@@ -38,6 +38,44 @@ class Glass extends StatelessWidget {
   }
 }
 
+/// 键盘也按得到：Tab 走到这里画一圈细的亮边，回车、空格就是点一下。用手指时看不见它
+class Reach extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+
+  /// 走到、离开的时候告诉一声；给了它就不画边（自己有别的样子）
+  final ValueChanged<bool>? onReach;
+  const Reach({super.key, required this.child, this.onTap, this.onReach});
+  @override
+  State<Reach> createState() => _ReachState();
+}
+
+class _ReachState extends State<Reach> {
+  bool on = false;
+
+  @override
+  Widget build(BuildContext context) => FocusableActionDetector(
+        enabled: widget.onTap != null,
+        mouseCursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        onShowFocusHighlight: (v) => widget.onReach != null ? widget.onReach!(v) : setState(() => on = v),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap?.call())},
+        child: CustomPaint(foregroundPainter: on ? const _Edge() : null, child: widget.child),
+      );
+}
+
+class _Edge extends CustomPainter {
+  const _Edge();
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRRect(
+      RRect.fromRectAndRadius((Offset.zero & size).deflate(0.5), Radius.circular(size.shortestSide > R.card * 2 ? R.card : size.shortestSide / 2)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xF2FFFFFF));
+  @override
+  bool shouldRepaint(_Edge o) => false;
+}
+
 /// 按下时缩小一点、松手弹回来（弹簧），顺便轻轻震一下
 class Press extends StatefulWidget {
   final Widget child;
@@ -61,6 +99,11 @@ class _PressState extends State<Press> with SingleTickerProviderStateMixin {
     c.animateWith(SpringSimulation(M.spring, c.value, v, c.velocity));
   }
 
+  void _tap() {
+    if (widget.haptic) HapticFeedback.lightImpact();
+    widget.onTap!();
+  }
+
   @override
   void dispose() {
     c.dispose();
@@ -77,17 +120,12 @@ class _PressState extends State<Press> with SingleTickerProviderStateMixin {
         onTapDown: enabled ? (_) => _to(widget.scale) : null,
         onTapUp: enabled ? (_) => _to(1) : null,
         onTapCancel: enabled ? () => _to(1) : null,
-        onTap: widget.onTap == null
-            ? null
-            : () {
-                if (widget.haptic) HapticFeedback.lightImpact();
-                widget.onTap!();
-              },
+        onTap: widget.onTap == null ? null : _tap,
         onLongPress: widget.onLongPress,
         child: AnimatedBuilder(
           animation: c,
           builder: (_, child) => Transform.scale(scale: c.value, child: child),
-          child: widget.child,
+          child: Reach(onTap: widget.onTap == null ? null : _tap, child: widget.child),
         ),
       ),
     );
