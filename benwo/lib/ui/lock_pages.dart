@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
+import '../core/cooldown.dart';
 import '../core/dates.dart';
 import '../core/models.dart';
 import '../core/more_models.dart';
@@ -261,6 +262,83 @@ class _MeetPageState extends State<MeetPage> {
   }
 }
 
+/// 提前结束、改松严格的定时，都走这一个确认。
+/// 有 [need]（要照着输的话）就先等 60 秒；没有就写至少 4 个字的理由。点了确认返回输入的话
+Future<String?> _confirm(BuildContext context, {required String title, required String text, required String need, required String stay, required String go}) async {
+  final ctl = TextEditingController();
+  var wait = need.isEmpty ? 0 : 60;
+  Timer? t;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(builder: (c, set) {
+      t ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (wait > 0 && c.mounted) set(() => wait--);
+      });
+      final can = wait <= 0 && (need.isEmpty ? ctl.text.trim().length >= 4 : ctl.text.trim() == need);
+      return AlertDialog(
+        scrollable: true,
+        title: Text(title),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(text),
+          const SizedBox(height: 10),
+          TextField(controller: ctl, onChanged: (_) => set(() {}), decoration: InputDecoration(hintText: need.isEmpty ? '理由' : need)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(stay)),
+          TextButton(onPressed: can ? () => Navigator.pop(c, true) : null, child: Text(wait > 0 ? '再等 $wait 秒' : go)),
+        ],
+      );
+    }),
+  );
+  t?.cancel();
+  return ok == true ? ctl.text.trim() : null;
+}
+
+/// 一周里被锁住的分钟
+Set<int> _minutes(LockSchedule x) {
+  int hm(String v) => int.parse(v.split(':')[0]) * 60 + int.parse(v.split(':')[1]);
+  final a = hm(x.start), b = hm(x.end), len = (b - a + 1440) % 1440;
+  return {
+    for (final d in x.days)
+      for (var i = 0; i < len; i++) ((d - 1) * 1440 + a + i) % 10080
+  };
+}
+
+/// 改严格的定时：[next] 是改后的样子，null 是删掉。改严马上算；改松先等 60 秒，再按冷静期生效。
+/// 返回 false = 没确认，什么都没变
+Future<bool> changeSchedule(BuildContext context, AppStore s, LockSchedule old, LockSchedule? next) async {
+  final path = 'sched.${old.id}';
+  final looser = old.on &&
+      old.strict &&
+      (next == null || !next.on || !next.strict || next.allow.any((p) => !old.allow.contains(p)) || !_minutes(next).containsAll(_minutes(old)));
+  if (looser) {
+    final ok = await _confirm(context,
+        title: next == null ? '删掉「${old.name}」？' : '把「${old.name}」改松？',
+        text: '它是严格模式。等 60 秒，再输入下面这句话。',
+        need: '我确定要改松',
+        stay: '不改了',
+        go: '改');
+    if (ok == null || !context.mounted) return false;
+  }
+  s.pendingGuard.removeWhere((p) => p.path == path);
+  final hours = s.guard.coolHours;
+  if (looser && hours > 0) {
+    final at = DateTime.now().millisecondsSinceEpoch + hours * 3600000;
+    s.pendingGuard.add(PendingChange(path, next?.toJson(), at, '定时锁机「${old.name}」${next == null ? '删掉' : (next.on ? '改松' : '关掉')}'));
+    toast(context, '${_when(at)} 起生效。现在照常锁。');
+  } else {
+    final i = s.schedules.indexWhere((x) => x.id == old.id);
+    if (i >= 0) next == null ? s.schedules.removeAt(i) : s.schedules[i] = next;
+  }
+  await s.save();
+  return true;
+}
+
+String _when(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  return '${d.month}月${d.day}日 ${pad2(d.hour)}:${pad2(d.minute)}';
+}
+
 /// 进行中的专注 / 见面：倒计时、能用的 App、提前结束、结束后记一笔
 class SessionPage extends StatefulWidget {
   final AppStore store;
@@ -309,34 +387,14 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   Future<void> _endEarly(LockSession s) async {
-    final ctl = TextEditingController();
-    var wait = s.strict ? 60 : 0;
-    Timer? t;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(builder: (c, set) {
-        t ??= Timer.periodic(const Duration(seconds: 1), (_) {
-          if (wait > 0) set(() => wait--);
-        });
-        final need = s.strict ? '我确定要提前结束' : '';
-        final can = wait <= 0 && (s.strict ? ctl.text.trim() == need : ctl.text.trim().length >= 4);
-        return AlertDialog(
-          title: const Text('提前结束？'),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.strict ? '这是严格模式。真的遇到急事：等 60 秒，再输入「我确定要提前结束」。' : '写下为什么要提前结束（至少4个字）。下次可以把时间定短一点。'),
-            const SizedBox(height: 10),
-            TextField(controller: ctl, onChanged: (_) => set(() {}), decoration: InputDecoration(hintText: s.strict ? need : '理由')),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('继续坚持')),
-            TextButton(onPressed: can ? () => Navigator.pop(c, true) : null, child: Text(wait > 0 ? '再等 $wait 秒' : '结束')),
-          ],
-        );
-      }),
-    );
-    t?.cancel();
-    if (ok != true) return;
-    widget.store.finishSession(completed: false, note: ctl.text.trim());
+    final why = await _confirm(context,
+        title: '提前结束？',
+        text: s.strict ? '严格模式。等 60 秒，再输入下面这句话。' : '写下为什么要提前结束（至少 4 个字）。',
+        need: s.strict ? '我确定要提前结束' : '',
+        stay: '继续坚持',
+        go: '结束');
+    if (why == null) return;
+    widget.store.finishSession(completed: false, note: why);
     await Guard.noise('off');
     await _unshieldIfAuto(s);
     await widget.store.save();
@@ -500,13 +558,15 @@ class _SchedulesPageState extends State<SchedulesPage> {
             for (final x in s.schedules)
               GroupRow(
                 title: x.name,
-                subtitle: '${x.daysText()} ${x.start}~${x.end}${x.strict ? ' · 严格' : ''}',
+                subtitle: [
+                  '${x.daysText()} ${x.start}~${x.end}${x.strict ? ' · 严格' : ''}',
+                  for (final p in s.pendingGuard.where((p) => p.path == 'sched.${x.id}')) '冷静期：${_when(p.at)} 起生效'
+                ].join('\n'),
                 trailing: Flip(
                     value: x.on,
                     onChanged: (v) async {
-                      x.on = v;
-                      await s.save();
-                      setState(() {});
+                      await changeSchedule(context, s, x, LockSchedule.fromJson(x.toJson())..on = v);
+                      if (mounted) setState(() {});
                     }),
                 onTap: () => _edit(x),
               ),
@@ -559,20 +619,24 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
   }
 
   Future<void> _save() async {
-    final x = widget.item
-      ..name = name.text.trim().isEmpty ? '定时锁机' : name.text.trim()
-      ..start = start
-      ..end = end
-      ..days = (days.toList()..sort())
-      ..allow = allow
-      ..strict = strict
-      ..on = true;
     if (start == end) {
-      toast(context, '开始和结束时间不能一样');
+      toast(context, '开始和结束时间改成不一样的');
       return;
     }
-    if (widget.isNew) widget.store.schedules.add(x);
-    await widget.store.save();
+    final x = LockSchedule(
+        id: widget.item.id,
+        name: name.text.trim().isEmpty ? '定时锁机' : name.text.trim(),
+        start: start,
+        end: end,
+        days: days.toList()..sort(),
+        allow: [...allow],
+        strict: strict);
+    if (widget.isNew) {
+      widget.store.schedules.add(x);
+      await widget.store.save();
+    } else if (!await changeSchedule(context, widget.store, widget.item, x)) {
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -585,9 +649,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
       actions: [
         if (!widget.isNew)
           RoundGlass(CupertinoIcons.trash, tip: '删除', onTap: () async {
-            widget.store.schedules.removeWhere((x) => x.id == widget.item.id);
-            await widget.store.save();
-            if (context.mounted) Navigator.of(context).pop();
+            if (await changeSchedule(context, widget.store, widget.item, null) && context.mounted) Navigator.of(context).pop();
           }),
       ],
       children: [
