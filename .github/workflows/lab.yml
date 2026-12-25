@@ -1,0 +1,14 @@
+name: 着色器编译速度
+on: { push: { branches: [benwo-lab] } }
+permissions: { contents: read }
+jobs:
+  lab:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i playwright-core@1.49.0 --no-audit --no-fund
+      - run: node lab.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: lab, path: out }
