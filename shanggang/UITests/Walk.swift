@@ -91,7 +91,7 @@ final class Walk: XCTestCase {
     // 点完等动画走完，和人的速度差不多
     private func go(_ s: String, _ line: UInt = #line) { tap(s, line); usleep(900_000) }
     func testI_Train() {
-        open(); go("计划")
+        open(); enter(); go("计划")
         let d = app.buttons.matching(NSPredicate(format: "label CONTAINS '臀腿' AND NOT label CONTAINS '练完了'")).firstMatch
         if !d.waitForExistence(timeout: 6) { go("下一周") }      // 周五来跑，这周的臀腿已经过去了
         XCTAssertTrue(d.waitForExistence(timeout: 12), "没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
