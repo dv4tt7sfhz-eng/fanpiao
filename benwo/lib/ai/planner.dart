@@ -48,15 +48,6 @@ List<TaskItem> normTasks(dynamic a) {
   return out;
 }
 
-List<DayPlan> normDays(dynamic a, String start, int n) {
-  final list = a is List ? a.whereType<Map>().toList() : <Map>[];
-  return List.generate(n, (i) {
-    final d = addDays(start, i);
-    final f = list.where((x) => '${x['date']}' == d).firstOrNull;
-    return DayPlan(d, normTasks(f?['tasks']));
-  });
-}
-
 /// AI 没写到的那一天用模板顶上（写了空数组的才是休息日）
 List<DayPlan> _orTemplate(dynamic a, List<DayPlan> tpl) {
   final l = a is List ? a.whereType<Map>().toList() : <Map>[];
@@ -210,7 +201,8 @@ $_format''';
         weeks: normWeeks(j['weeks']),
         ifthen: normList(j['ifthen']),
         minVersion: _str(j['minVersion'], 120),
-        days: normDays(j['days'], t, 3),
+        // 日期写得不认识、少给一天的，那天用模板顶上，别空着
+        days: _orTemplate(j['days'], templateDays(s, g, t)),
       );
       if (g.plan!.weeks.isEmpty) g.plan!.weeks = templateWeeks(g);
       _fitAll(s, g, n);

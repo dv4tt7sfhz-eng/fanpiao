@@ -20,7 +20,8 @@ class DayReviewPage extends StatefulWidget {
 }
 
 class _DayReviewPageState extends State<DayReviewPage> {
-  final t = todayStr();
+  // 过了半夜还没睡，复盘的是刚过完的这一天
+  final t = DateTime.now().hour < 5 ? addDays(todayStr(), -1) : todayStr();
   late final DayReview r = widget.store.reviewOf(t) ?? DayReview(date: t);
   late final did = TextEditingController(text: r.did);
   late final stuck = TextEditingController(text: r.stuck);

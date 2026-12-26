@@ -103,6 +103,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
       status = 'AI 正在排计划，大约需要半分钟到一分钟…';
     });
     final r = await Planner.create(s, g);
+    s.adoptSmall(g);
     s.goals.add(g);
     s.activeId = g.id;
     await s.save();

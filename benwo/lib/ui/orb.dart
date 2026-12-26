@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/talk.dart';
 import '../core/dates.dart';
+import '../core/models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import '../guard/voice.dart';
@@ -536,6 +537,10 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
       case CardKind.trim:
         for (final k in sameName(s, c.title)) {
           k.min = c.min;
+        }
+        // 每天固定的那件也改，不然三天以后又变回去
+        for (final x in s.active?.daily ?? const <Daily>[]) {
+          if (x.title == c.title) x.min = c.min;
         }
         await s.save();
         if (!mounted) return;

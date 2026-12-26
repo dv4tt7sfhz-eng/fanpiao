@@ -91,6 +91,13 @@ List<({int from, int to, int start, int end})> readRanges(String text, {String w
       from += 720;
       to += 720;
     }
+    // 「下午 2:00-3:40、4:00-5:40」「8:00-11:40 2:00-5:30」：后一段比前一段还早，是省了「下午」「晚上」。中间换了一天、换了一句就不算
+    final last = out.lastOrNull;
+    if (last != null && all[i][2] == null && !(all[i][3] ?? all[i][7] ?? '').startsWith('0') && from < 720 && from < last.to && from + 720 >= last.to && to + 720 <= 1440 &&
+        !RegExp('[周；;。\\n]|星期|礼拜|每天|平时|工作日').hasMatch(text.substring(last.end, all[i].start))) {
+      from += 720;
+      to += 720;
+    }
     out.add((from: from, to: to, start: all[i].start, end: all[i + 1].end));
     i++;
   }

@@ -242,13 +242,14 @@ review：他想回头看看今天、写几句今天的事。
 
   /// 看 AI 回的对不对，不对的卡片就不要
   static TalkTurn? read(Map j, AppStore s, [Map roads = const {}, String q = '']) {
-    final say = _cut(j['say'], 90), c = j['card'];
+    final say = _cut(j['say'], 90), c = j['card'], said = _dayIn(q, DateTime.now());
     if (say.isEmpty) return null;
     if (say.contains(careLine)) return TalkTurn(say, card: const TalkCard(CardKind.call));
     if (c is! Map) return TalkTurn(say);
     final title = _cut(c['title'], 14), at = _hm.hasMatch('${c['at']}') ? '${c['at']}'.padLeft(5, '0') : '', day = '${c['day'] ?? ''}'.trim();
     final card = switch ('${c['kind']}') {
-      'plan' when title.isNotEmpty => TalkCard(CardKind.plan, title: title, at: at.isEmpty ? '19:30' : at, day: planDays.contains(day) ? day : '每天', cue: _cut(c['cue'], 8), min: (c['min'] is num ? (c['min'] as num).toInt() : 10).clamp(5, 60)),
+      // 它写的日子不认识：照他说的那天；他说的那天不在这三天里，就不给卡片
+      'plan' when title.isNotEmpty && (said != null || day == '每天' || planDays.contains(day)) => TalkCard(CardKind.plan, title: title, at: at.isEmpty ? '19:30' : at, day: planDays.contains(day) || day == '每天' ? day : (planDays.contains(said) ? said! : '每天'), cue: _cut(c['cue'], 8), min: (c['min'] is num ? (c['min'] as num).toInt() : 10).clamp(5, 60)),
       'trim' => _trim(s, title, c['min']),
       'goal' when title.isNotEmpty => TalkCard(CardKind.goal, title: title),
       'habit' => _habit(roads, '${c['road']}', '${c['key']}'),
@@ -310,6 +311,21 @@ review：他想回头看看今天、写几句今天的事。
     return TalkTurn('${pad2(d.hour)}:${pad2(d.minute)} 你点开${'${last['label'] ?? ''}'.isEmpty ? '了刷的软件' : last['label']}，那时候${say[road]}。拦错了可以改，它会记住。', card: TalkCard(CardKind.why, road: road));
   }
 
+  static final _todo = RegExp('想|要|得|打算|每天|计划|目标|学|背|练|跑|写|读|看书|考|交|早起|早睡|锻炼|健身|运动');
+
+  /// 他说的是哪一天：今天／明天／后天／每天；没说是空的；这三天里没有的（下周、周日还早）是 null
+  static String? _dayIn(String q, DateTime now) {
+    if (RegExp('每天|天天|每晚|每早').hasMatch(q)) return '每天';
+    if (RegExp(r'大后天|下个?(?:周|星期|礼拜|月)|每个?(?:周|星期|礼拜|月)|\d+\s*[月号]').hasMatch(q)) return null;
+    if (q.contains('后天')) return '后天';
+    if (RegExp('明天|明早|明晚').hasMatch(q)) return '明天';
+    if (RegExp('今天|今晚|今早').hasMatch(q)) return '今天';
+    final m = RegExp('(?:周|星期|礼拜)([一二三四五六日天])').firstMatch(q);
+    if (m == null) return '';
+    final d = '一二三四五六日天'.indexOf(m[1]!).clamp(0, 6) + 1, far = (d - now.weekday) % 7;
+    return far < 3 ? planDays[far] : null;
+  }
+
   /// 没有 AI 的时候：认几种固定的话
   static TalkTurn guess(AppStore s, String q) {
     final l = todoToday(s), n = l.firstOrNull;
@@ -320,15 +336,27 @@ review：他想回头看看今天、写几句今天的事。
     if (RegExp('累|困|烦|难受|头疼').hasMatch(q)) return const TalkTurn('身体要的是休息。先听 1 分钟雨声。', card: TalkCard(CardKind.rain, min: 1));
     if (RegExp('无聊|没意思|没事干').hasMatch(q)) return const TalkTurn('找一件能投入的事，先读 1 页。', card: TalkCard(CardKind.read));
     if (RegExp('拖|不想写|不想做|躲').hasMatch(q)) return const TalkTurn('先开个头，只写 2 分钟，写差一点也行。', card: TalkCard(CardKind.write));
+    // 说了哪一天、几点：就放那一天，别变成每天都做
+    final now = DateTime.now(), day = _dayIn(q, now);
+    final bare = q.replaceAll(RegExp('今天|明天|后天|每天|天天'), '').replaceAll('明早', '早上').replaceAll(RegExp('明晚|今晚|每晚'), '晚上').replaceAll(RegExp('(?:这|本)?(?:周|星期|礼拜)[一二三四五六日天]'), '').trim();
+    final wake = RegExp(r'^\d{2}:\d{2}$').hasMatch(s.profile?.wake ?? '') ? s.profile!.wake : '07:00', w = readWhen(bare, wake: wake), todo = _todo.hasMatch(q) || w.at.isNotEmpty;
+    if (day == null && todo) return const TalkTurn('我只排今天、明天、后天。更远的事，先说一小步，比如：今天晚上 8 点背 10 个单词。');
+    final ask = RegExp('干嘛|干什么|做什么|吗|呢|[?？]').hasMatch(q);
+    if (day != null && day.isNotEmpty && !ask && todo && (w.at.isNotEmpty || day != '今天')) {
+      final name = _cut(w.title.replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)(?!法|念)'), '').replaceAll(RegExp('[。！，,.!?？]'), ''), 14), long = readRanges(bare, wake: wake).isNotEmpty;
+      final min = long ? w.min.clamp(5, 180) : (day == '每天' ? 10 : 20), bed = s.profile?.sleep ?? '23:30';
+      final at = w.at.isNotEmpty ? w.at : q.contains('睡前') && RegExp(r'^\d{2}:\d{2}$').hasMatch(bed) ? addMin(bed, -40) : _freeFor(s, '19:30', min, day, q, now);
+      if (name.isNotEmpty) return TalkTurn(day == '每天' ? '先从小的开始，一天 $min 分钟，放在${at == '19:30' ? '晚上 7 点半' : ' $at'}。' : '好，$day $at。', card: TalkCard(CardKind.plan, title: name, at: at, day: day, min: min));
+    }
     if (RegExp('专注|写作业|学习|复习|自习').hasMatch(q)) return const TalkTurn('好，先来 25 分钟，只做这一件。', card: TalkCard(CardKind.focus, min: 25));
     if (RegExp('今天|干嘛|做什么|干什么').hasMatch(q) && n != null) return TalkTurn(n.secret ? '先做最近的一件。' : '先做最近的一件：${n.title}。', card: TalkCard(CardKind.start, title: n.title, min: n.min));
     // 听着不像一件想做的事：不硬塞进计划
-    if (!RegExp('想|要|得|打算|每天|计划|目标|学|背|练|跑|写|读|看书|考|早起|早睡|锻炼|健身|运动').hasMatch(q)) {
+    if (!_todo.hasMatch(q)) {
       return const TalkTurn('说一件你想做的事，比如：每天背 10 个单词。我帮你放进计划。');
     }
     final t = _cut(q.replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)'), '').replaceAll(RegExp('[。！，,.!?？]'), ''), 12);
     // 说了几点就照他说的；没说就放在晚上 7 点半前后，每天都空着的时候
-    final w = readWhen(q, wake: s.profile?.wake ?? '07:00').at, at = w.isEmpty ? _freeFor(s, '19:30', 10, '每天', q, DateTime.now()) : w;
+    final at = w.at.isEmpty ? _freeFor(s, '19:30', 10, '每天', q, now) : w.at;
     return TalkTurn('先从小的开始，一天 10 分钟，放在${at == '19:30' ? '晚上 7 点半' : ' $at'}。', card: TalkCard(CardKind.plan, title: t.isEmpty ? '最想做的那件事' : t, at: at, day: '每天', min: 10));
   }
 }

@@ -17,14 +17,17 @@ class BigFiveTestPage extends StatefulWidget {
 class _BigFiveTestPageState extends State<BigFiveTestPage> {
   final answers = List<int>.filled(bfItems.length, 0);
   int i = 0;
-  bool started = false;
+  bool started = false, moving = false;
 
   Future<void> _answer(int v) async {
+    if (moving) return; // 点快了两下，不能把下一题跳过去
+    moving = true;
     setState(() => answers[i] = v);
     await Future.delayed(const Duration(milliseconds: 180));
     if (!mounted) return;
     if (i < bfItems.length - 1) {
       setState(() => i++);
+      moving = false;
       return;
     }
     final s = widget.store;

@@ -11,6 +11,7 @@ import 'advise.dart';
 import 'care.dart';
 import 'cooldown.dart';
 import 'dates.dart';
+import 'free.dart';
 import 'models.dart';
 import 'more_models.dart';
 import 'rulebook.dart';
@@ -194,15 +195,19 @@ class AppStore extends ChangeNotifier {
     pendingGuard.removeWhere((p) => p.at <= now);
     // 名单还有改动在等的时候又改了名单：把这次的增减也记到等着的那一条上，到点生效时才不会丢
     pendingGuard = [for (final p in pendingGuard) Cooldown.follow(p, snap, cur)];
+    // 又改了同一项（不是名单）：前面等着的那条不算了，不然到点会把后来的主意盖掉
+    dynamic at(Map m, String p) => p.split('.').fold<dynamic>(m, (x, k) => x is Map ? x[k] : null);
+    pendingGuard.removeWhere((p) => !p.path.startsWith('sched.') && p.path != nightPath && at(snap, p.path) is! List && at(cur, p.path) is! List && '${at(snap, p.path)}' != '${at(cur, p.path)}');
     final hours = snap['coolHours'] is int ? snap['coolHours'] as int : 0;
     if (hours > 0) {
       await RuleBook.all();
       final d = Cooldown.split(snap, cur, now + hours * 3600000);
       for (var p in d) {
         // 名单类的改动要和还没生效的那一条合起来，否则后改的会把先改的挤掉
-        for (final x in pendingGuard.where((x) => x.path == p.path && (p.path == 'skipApps' || p.path == 'packages'))) {
+        for (final x in pendingGuard.where((x) => x.path == p.path && const {'skipApps', 'packages', 'watch', 'pages'}.contains(p.path))) {
           final a = x.value is List ? x.value as List : const [], n = p.value is List ? p.value as List : const [];
-          final v = p.path == 'skipApps' ? {...a, ...n}.toList() : n.where(a.contains).toList();
+          final ak = a.map(Cooldown.keyOf).toSet();
+          final v = p.path == 'skipApps' ? {...a, ...n}.toList() : n.where((x) => ak.contains(Cooldown.keyOf(x))).toList();
           p = PendingChange(p.path, v, p.at, p.desc);
         }
         pendingGuard.removeWhere((x) => x.path == p.path);
@@ -480,6 +485,22 @@ class AppStore extends ChangeNotifier {
     }
     out.sort((a, b) => a.date.compareTo(b.date));
     return out;
+  }
+
+  /// 换成一个新目标：之前随口加的「我的小事」（每天固定的、今天起还排着的）跟着过来，不然计划页上一下子全没了
+  void adoptSmall(Goal g, {DateTime? now}) {
+    final old = active, n = now ?? DateTime.now(), t = ymd(n);
+    if (old == null || old.id == g.id || old.plan?.by != 'me') return;
+    g.daily.addAll(old.daily);
+    old.daily.clear();
+    for (final d in old.plan!.days.where((d) => d.date.compareTo(t) >= 0)) {
+      if (d.tasks.isEmpty) continue;
+      dayFor(g, d.date).tasks.addAll(d.tasks);
+      d.tasks.clear();
+    }
+    for (final d in g.plan?.days ?? const <DayPlan>[]) {
+      if (d.date.compareTo(t) >= 0) fitDay(profile, d, now: n);
+    }
   }
 
   // ---------- 日记 ----------

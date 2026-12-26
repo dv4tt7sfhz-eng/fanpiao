@@ -175,6 +175,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
       ]),
       const SizedBox(height: 14),
       const Hint('改松要等一等才生效，冷静的你说了算。'),
+      ..._pending(),
       const SectionLabel('它看什么'),
       const Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -185,6 +186,28 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
   }
 
   void _go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p)).then((_) => refresh());
+
+  /// 冷静期里等着生效的改动，能撤回
+  List<Widget> _pending() {
+    final s = widget.store, c = Bw.of(context);
+    if (s.pendingGuard.isEmpty) return const [];
+    return [
+      const SizedBox(height: 10),
+      Text('冷静期里还有 ${s.pendingGuard.length} 处改动', style: Tx.callout.copyWith(fontWeight: FontWeight.w700, color: kAccent)),
+      ...s.pendingGuard.map((p) {
+        final d = DateTime.fromMillisecondsSinceEpoch(p.at);
+        return Row(children: [
+          Expanded(child: Text('${p.desc} · ${d.month}月${d.day}日 ${pad2(d.hour)}:${pad2(d.minute)} 生效', style: Tx.footnote.copyWith(color: c.ink2))),
+          TextButton(
+              onPressed: () async {
+                await s.revokePending(p);
+                if (mounted) setState(() {});
+              },
+              child: const Text('撤回')),
+        ]);
+      }),
+    ];
+  }
 
   /// 防止冲动关掉守护：设置保护、冷静期、防冲动卸载
   List<Widget> _antiImpulse() {
@@ -224,22 +247,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
               const SizedBox(height: 8),
               Text('改严马上生效。', style: Tx.footnote.copyWith(color: c.ink2)),
               const More('改松指关掉色情识别、删掉屏蔽页面、把 App 从「刷的 App」里拿掉这类操作。把冷静期改短，本身也要等。'),
-              if (s.pendingGuard.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text('冷静期里还有 ${s.pendingGuard.length} 处改动', style: Tx.callout.copyWith(fontWeight: FontWeight.w700, color: kAccent)),
-                ...s.pendingGuard.map((p) {
-                  final d = DateTime.fromMillisecondsSinceEpoch(p.at);
-                  return Row(children: [
-                    Expanded(child: Text('${p.desc} · ${d.month}月${d.day}日 ${pad2(d.hour)}:${pad2(d.minute)} 生效', style: Tx.footnote.copyWith(color: c.ink2))),
-                    TextButton(
-                        onPressed: () async {
-                          await s.revokePending(p);
-                          if (mounted) setState(() {});
-                        },
-                        child: const Text('撤回')),
-                  ]);
-                }),
-              ],
+              ..._pending(),
             ]),
           ),
           Divider(height: 1, indent: 14, endIndent: 14, color: c.hairline),
@@ -647,6 +655,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
           child: Text('点开被锁的 App，会看到一页「走新路」和「还是进去」。选「还是进去」放行 10 分钟，到点自己锁回去。专注和见面的时候也会锁。', style: Tx.footnote.copyWith(color: c.ink2)),
         ),
       ],
+      ..._pending(),
     ];
   }
 }

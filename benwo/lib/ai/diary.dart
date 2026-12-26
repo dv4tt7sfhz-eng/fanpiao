@@ -78,15 +78,18 @@ class Diary {
   }
 
   /// 这一天做成的事。复盘里写的字不放进来：那是只给自己看的
-  static List<String> done(AppStore s, String day) {
+  /// out = true：要发出去的，复盘和「第一步」里写的事只说有几件，名字不出这台设备
+  static List<String> done(AppStore s, String day, {bool out = false}) {
     bool on(int t) => ymd(DateTime.fromMillisecondsSinceEpoch(t)) == day;
     final focus = s.focusLogs.where((f) => f.kind == 'focus' && on(f.t)).fold(0, (a, f) => a + f.minutes);
     final g = s.active, tasks = g == null ? const <TaskItem>[] : (s.dayOf(g, day)?.tasks ?? const <TaskItem>[]);
-    final did = [for (final k in tasks) if (k.done && !_private.hasMatch(k.title)) k.title];
+    final did = [for (final k in tasks) if (k.done && !(out && k.secret) && !_private.hasMatch(k.title)) k.title];
+    final own = out ? tasks.where((k) => k.done && k.secret).length : 0;
     final habits = [for (final h in s.habits) if (!h.archived && h.doneOn(day) && !_private.hasMatch(h.name)) h.name];
     return [
       if (focus > 0) '专注了 $focus 分钟',
       if (did.isNotEmpty) '做完了：${did.take(5).join('、')}',
+      if (own > 0) '还做完了 $own 件自己记的事',
       if (habits.isNotEmpty) '打了卡：${habits.take(5).join('、')}',
     ];
   }
@@ -95,7 +98,7 @@ class Diary {
   static String outline(AppStore s, Map data, String day) => [
         for (final p in parts(data, day)) '${p.name}：${[if (p.cats.isNotEmpty) p.mins, if (p.saw.isNotEmpty) p.saw.join('、')].join('。')}',
         if (topics(data, day) case final t when t.isNotEmpty) '刷到的多半是：$t',
-        ...done(s, day),
+        ...done(s, day, out: true),
       ].join('\n');
 
   /// 没有 AI 的时候自己写：只说看见的，不猜心情
