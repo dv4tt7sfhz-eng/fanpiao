@@ -5,9 +5,11 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:benwo/ai/talk.dart';
+import 'package:benwo/core/dates.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/guard/guard.dart';
+import 'package:benwo/ui/diary.dart';
 import 'package:benwo/ui/apps_picker.dart';
 import 'package:benwo/ui/common.dart';
 import 'package:benwo/ui/bigfive_page.dart';
@@ -277,6 +279,12 @@ void main() {
     await page('backup', BackupPage(store: s));
     await page('selftest', const SelfTestPage());
     await page('dayreview', DayReviewPage(store: s));
+    await page('diary', DiaryPage(store: s));
+    s.diaries = [
+      DayDiary(date: todayStr(), text: '早上背了一会儿单词，又看了一节线性代数的网课，差不多一个小时。中午没怎么碰手机。晚上本来想写实验报告，先刷了半个多小时短视频，后来专注了 25 分钟，写完了第一段。', ai: true, ask: '线性代数那节课，用一句话讲给室友听，怎么说？', think: '矩阵相乘就是把两次变换连着做。'),
+      DayDiary(date: addDays(todayStr(), -1), text: '下午多半在刷信息流，30 分钟。晚上主要在学习，45 分钟。'),
+    ];
+    await page('diary2', DiaryPage(store: s));
     await page('goalreview', GoalReviewPage(store: s, goal: s.goals.first));
     await page('goalform', GoalFormPage(store: s));
     await page('apps', ScrollAppsPage(store: s));

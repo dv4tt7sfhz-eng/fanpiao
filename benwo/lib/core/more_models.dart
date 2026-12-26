@@ -271,6 +271,16 @@ class ChallengeLog {
 }
 
 /// 每天晚上的复盘
+/// 「今天看了什么」写成的日记，一天一篇，可以自己改。ask 是「想一想」的那个问题，think 是他自己写的回答，只留在这台设备上
+class DayDiary {
+  String date, text, ask, think;
+  int t;
+  bool ai;
+  DayDiary({required this.date, this.text = '', this.t = 0, this.ai = false, this.ask = '', this.think = ''});
+  Map<String, dynamic> toJson() => {'date': date, 'text': text, 't': t, 'ai': ai, 'ask': ask, 'think': think};
+  factory DayDiary.fromJson(Map m) => DayDiary(date: _s(m, 'date'), text: _s(m, 'text'), t: _i(m, 't', 0), ai: m['ai'] == true, ask: _s(m, 'ask'), think: _s(m, 'think'));
+}
+
 class DayReview {
   String date, did, stuck, next;
   int mood;

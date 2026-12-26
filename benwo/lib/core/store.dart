@@ -38,6 +38,8 @@ class AppStore extends ChangeNotifier {
   String growthTrait = '';
   List<ChallengeLog> challengeLogs = [];
   List<DayReview> reviews = [];
+  List<DayDiary> diaries = [];
+  bool diaryAsked = false; // 第一次交给云端写日记之前问过了
   List<Person> people = [];
   List<Countdown> countdowns = [];
   BrainSettings brain = BrainSettings();
@@ -113,6 +115,8 @@ class AppStore extends ChangeNotifier {
     growthTrait = '${m['growthTrait'] ?? ''}';
     challengeLogs = _list(m, 'challengeLogs', ChallengeLog.fromJson);
     reviews = _list(m, 'reviews', DayReview.fromJson);
+    diaries = _list(m, 'diaries', DayDiary.fromJson).where((x) => isYmd(x.date)).toList();
+    diaryAsked = m['diaryAsked'] == true;
     people = _list(m, 'people', Person.fromJson);
     countdowns = _list(m, 'countdowns', Countdown.fromJson);
     brain = m['brain'] is Map ? BrainSettings.fromJson(m['brain'] as Map) : BrainSettings();
@@ -144,6 +148,8 @@ class AppStore extends ChangeNotifier {
         'growthTrait': growthTrait,
         'challengeLogs': challengeLogs.take(400).map((x) => x.toJson()).toList(),
         'reviews': reviews.take(400).map((x) => x.toJson()).toList(),
+        'diaries': diaries.take(400).map((x) => x.toJson()).toList(),
+        'diaryAsked': diaryAsked,
         'people': people.map((x) => x.toJson()).toList(),
         'countdowns': countdowns.map((x) => x.toJson()).toList(),
         'brain': brain.toJson(),
@@ -288,7 +294,7 @@ class AppStore extends ChangeNotifier {
   // ---------- 备份和恢复 ----------
   /// 导出备份：所有计划、打卡、复盘、测试结果……为了安全，不包含 AI 的 API Key
   String exportBackup() {
-    final m = _toMap();
+    final m = _toMap()..remove('diaryAsked'); // 换了设备要重新问一次
     final l = Map<String, dynamic>.from(m['llm'] as Map)..['apiKey'] = '';
     m['llm'] = l;
     m['session'] = null;
@@ -474,6 +480,17 @@ class AppStore extends ChangeNotifier {
     }
     out.sort((a, b) => a.date.compareTo(b.date));
     return out;
+  }
+
+  // ---------- 日记 ----------
+  DayDiary? diaryOf(String d) => diaries.where((x) => x.date == d).firstOrNull;
+
+  Future<void> saveDiary(DayDiary x) async {
+    diaries.removeWhere((y) => y.date == x.date);
+    diaries
+      ..add(x)
+      ..sort((a, b) => b.date.compareTo(a.date));
+    await save();
   }
 
   // ---------- 复盘 ----------

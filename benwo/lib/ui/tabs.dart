@@ -13,6 +13,7 @@ import '../core/models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
 import 'common.dart';
+import 'diary.dart';
 import 'lock_pages.dart';
 import 'plan.dart';
 import 'report.dart';
@@ -268,6 +269,7 @@ class _RecordPageState extends State<RecordPage> {
         const SizedBox(height: R.gap),
         GroupList(children: [
           GroupRow(leading: const Icon(CupertinoIcons.chart_bar, color: kAccent, size: 22), title: '每周报告', onTap: () => _push(ReportPage(store: widget.store))),
+          GroupRow(leading: const Icon(CupertinoIcons.book, color: kAccent, size: 22), title: '今天看了什么', subtitle: '按时段看一眼，写成日记', onTap: () => _push(DiaryPage(store: widget.store))),
           GroupRow(leading: const Icon(CupertinoIcons.pencil_outline, color: kAccent, size: 22), title: '复盘', onTap: () => _push(DayReviewPage(store: widget.store))),
         ]),
       ],
