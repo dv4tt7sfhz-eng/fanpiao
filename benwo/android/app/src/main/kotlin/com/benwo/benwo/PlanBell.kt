@@ -22,7 +22,8 @@ object PlanBell {
     const val LATE = 30 * 60_000L
     private const val DAY = 24 * 3_600_000L
 
-    class Bell(val key: String, val taskId: String, val title: String, val body: String, val at: Long)
+    /** key 带着时间：挪到晚一点再做的，到新的时间会再叫一次。id 不带，新的盖掉旧的 */
+    class Bell(val key: String, val id: Int, val taskId: String, val title: String, val body: String, val at: Long)
 
     /** 接下来该做什么：现在就响的，和下一次什么时候再来看（0 = 不用了） */
     class Look(val due: List<Bell>, val next: Long)
@@ -57,19 +58,20 @@ object PlanBell {
                 if (k.done || k.at.isEmpty()) continue
                 val at = moment(date, k.at) ?: continue
                 if (now - at > LATE || RuleEngine.inWindow(RuleEngine.parseHm(k.at) ?: 0, sleep, wake)) continue
-                val key = "$date|${k.id}"
+                val key = keyOf(date, k.id, k.at)
                 if (sent.has(key)) continue
                 // 专注中：等专注完再看；那时已经晚了 30 分钟以上，就不响了
                 val t = maxOf(at, busy)
                 if (t - at > LATE) continue
                 if (t <= now) {
-                    due.add(Bell(key, k.id, "该${k.title}了", if (k.cue.isNotEmpty()) k.cue else if (k.min > 0) "${k.min} 分钟就好。" else "现在开始就好。", at))
+                    due.add(Bell(key, idOf("$date|${k.id}"), k.id, "该${k.title}了", if (k.cue.isNotEmpty()) k.cue else if (k.min > 0) "${k.min} 分钟就好。" else "现在开始就好。", at))
                 } else if (next == 0L || t < next) next = t
             }
         }
         return Look(due.sortedBy { it.at }, next)
     }
 
+    private fun keyOf(date: String, id: String, at: String) = "$date|$id|$at"
     fun idOf(key: String) = 1000 + (key.hashCode() and 0xFFFF)
 
     /** 看一眼：到点的响，做完了的收走，定好下一次。重复叫没关系 */
@@ -81,12 +83,12 @@ object PlanBell {
             val due = look(st, now).due
             for (b in due) {
                 st.markBell(b.key, now)
-                Notifier.show(ctx, idOf(b.key), b.title, b.body, "focus:${b.taskId}")
+                Notifier.show(ctx, b.id, b.title, b.body, "focus:${b.taskId}")
             }
         }
         val today = ymd(now)
         val sent = st.belled()
-        for (k in st.tasks(today) ?: emptyList()) if (k.done && sent.has("$today|${k.id}")) Notifier.clear(ctx, idOf("$today|${k.id}"))
+        for (k in st.tasks(today) ?: emptyList()) if (k.done && sent.has(keyOf(today, k.id, k.at))) Notifier.clear(ctx, idOf("$today|${k.id}"))
         arm(ctx, look(st, now).next)
     }
 

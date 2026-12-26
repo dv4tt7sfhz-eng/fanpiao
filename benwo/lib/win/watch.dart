@@ -659,7 +659,8 @@ class Win {
     final day = _day(now), nowMin = now.hour * 60 + now.minute;
     if (!_reminded.startsWith('$day;')) _reminded = '$day;';
     for (final k in list) {
-      final key = k.id.isEmpty ? k.t : k.id;
+      // 带着时间：挪到晚一点再做的，到新的时间再叫一次
+      final key = '${k.id.isEmpty ? k.t : k.id}@${k.at}';
       if (k.done || k.at.isEmpty || _reminded.contains(';$key;')) continue;
       final late = nowMin - (int.parse(k.at.substring(0, 2)) * 60 + int.parse(k.at.substring(3)));
       if (late < 0 || late > 30) continue;

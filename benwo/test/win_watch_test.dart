@@ -795,6 +795,10 @@ void main() {
     skew += const Duration(minutes: 60);
     await ticks(t, 40);
     expect(notes(), ['该背单词了', '该写作业了']);
+    // 叫过了没做，挪到晚一点：到新的时间再叫一次
+    await plan(now, [task('a', '背单词', '11:01', cue: '喝完水就做')]);
+    await ticks(t, 40);
+    expect(notes(), ['该背单词了', '该写作业了', '该背单词了']);
   });
 
   scenario('没有编号的事，点提醒还是去专注', (t) async {

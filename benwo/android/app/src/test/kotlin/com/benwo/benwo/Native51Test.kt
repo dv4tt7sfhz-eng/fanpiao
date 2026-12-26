@@ -311,6 +311,19 @@ class Native51Test {
     }
 
     @Test
+    fun planRingsAgainWhenMovedLater() {
+        org.robolectric.Shadows.shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        config(day("2026-03-02", task("a", "跑步", "08:00")), extra = night())
+        PlanBell.run(ctx, at("2026-03-02 08:00"))
+        config(day("2026-03-02", task("a", "跑步", "16:00")), extra = night())
+        PlanBell.run(ctx, at("2026-03-02 08:10"))
+        assertEquals(at("2026-03-02 16:00"), alarms.scheduledAlarms.single().triggerAtMs)
+        assertEquals("挪到下午，下午再叫一次", 1, PlanBell.look(st, at("2026-03-02 16:00")).due.size)
+        PlanBell.run(ctx, at("2026-03-02 16:00"))
+        assertEquals("新的盖掉旧的，不攒两条", 1, nm.size())
+    }
+
+    @Test
     fun planStaysQuietWhenDoneAsleepOrTooLate() {
         config(day("2026-03-02", task("a", "做完的", "08:00", done = true), task("b", "睡觉时间里的", "23:30"), task("c", "早上的", "09:00")), extra = night())
         val l = PlanBell.look(st, at("2026-03-02 07:30"))
@@ -341,7 +354,7 @@ class Native51Test {
     fun planIsNotMarkedWhenNotificationsAreOff() {
         config(day("2026-03-02", task("a", "跑步", "10:00")), extra = night())
         PlanBell.run(ctx, at("2026-03-02 10:00"))
-        assertFalse("没响出来就不算响过", st.belled().has("2026-03-02|a"))
+        assertFalse("没响出来就不算响过", st.belled().has("2026-03-02|a|10:00"))
     }
 
     // ---------------- 拦截页横过来 ----------------
