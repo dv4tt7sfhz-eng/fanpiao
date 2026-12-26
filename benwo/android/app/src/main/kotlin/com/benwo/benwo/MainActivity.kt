@@ -82,6 +82,7 @@ class MainActivity : FlutterActivity() {
                 "open" -> {
                     when (call.arguments as? String) {
                         "notify" -> if (Build.VERSION.SDK_INT >= 33) {
+                            askedAt = android.os.SystemClock.elapsedRealtime()
                             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
                         } else openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
                         "accessibility" -> openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -212,11 +213,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private var askedAt = 0L
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         voice?.onPermission(requestCode, grantResults)
-        // 拒绝过两次，系统就不再弹窗了：直接带去设置里开
-        if (requestCode == 7 && Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(this) && !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
+        // 拒绝过两次，系统就不再弹窗了（一问就马上回「不行」）：直接带去设置里开。刚在弹窗里点了「不允许」的，不追着去
+        if (requestCode == 7 && android.os.SystemClock.elapsedRealtime() - askedAt < 500L && Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(this) && !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
             openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
     }

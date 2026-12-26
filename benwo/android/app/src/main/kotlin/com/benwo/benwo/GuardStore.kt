@@ -35,7 +35,7 @@ class GuardStore(ctx: Context) {
     fun nsfwImage() = config().optBoolean("nsfwImage", true)
     fun sensitivity(): String = config().optString("sensitivity", "mid")
     /** 计划里的一件事。at 是 "19:30"，没定时间就是空的 */
-    class Task(val id: String, val title: String, val at: String, val min: Int, val cue: String, val done: Boolean)
+    class Task(val id: String, val title: String, val at: String, val min: Int, val cue: String, val done: Boolean, /** 他自己定的时间，不是排出来的 */ val own: Boolean = false)
 
     /**
      * 某一天的任务，按时间排（没定时间的在后面，跳过的不带）。null = 这份设置里没有任务清单。
@@ -56,7 +56,7 @@ class GuardStore(ctx: Context) {
             if (title.isEmpty() || k.optBoolean("skip")) return@mapNotNull null
             val m = RuleEngine.parseHm(k.optString(if (old) "time" else "at"))
             val at = if (m == null) "" else "%02d:%02d".format(Locale.US, m / 60, m % 60)
-            Task(k.optString("id").ifEmpty { title }, title, at, k.optInt("min"), k.optString("cue").trim(), k.optBoolean("done"))
+            Task(k.optString("id").ifEmpty { title }, title, at, k.optInt("min"), k.optString("cue").trim(), k.optBoolean("done"), k.optBoolean("own"))
         }.sortedBy { it.at.ifEmpty { "99:99" } }
     }
 

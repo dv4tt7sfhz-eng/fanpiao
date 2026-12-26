@@ -73,8 +73,10 @@ const knownApps = <Known>[
   Known('xianyu', '闲鱼', 'shopping', host: ['goofish.com'], title: ['闲鱼']),
   Known('qqnews', '腾讯新闻', 'news', host: ['news.qq.com'], title: ['腾讯新闻', '腾讯网']),
   Known('sina', '新浪新闻', 'news', host: ['news.sina.com.cn', 'sina.com.cn'], title: ['新浪']),
-  Known('163', '网易新闻', 'news', host: ['news.163.com', '163.com'], title: ['网易']),
+  Known('163', '网易新闻', 'news', host: ['news.163.com', 'www.163.com', '3g.163.com', 'c.m.163.com'], title: ['网易新闻', '手机网易网', '网易首页']),
   // 学习、阅读、聊天、工具：从来不拦
+  Known('163edu', '网易公开课', 'study', host: ['open.163.com', 'study.163.com'], title: ['网易公开课', '网易云课堂']),
+  Known('rain', '雨课堂', 'study', host: ['yuketang.cn'], title: ['雨课堂']),
   Known('chaoxing', '学习通', 'study', host: ['chaoxing.com', 'xuexitong.com'], title: ['学习通', '超星']),
   Known('mooc', '中国大学 MOOC', 'study', host: ['icourse163.org', 'icourses.cn'], title: ['中国大学MOOC', 'MOOC']),
   Known('xuetang', '学堂在线', 'study', host: ['xuetangx.com'], title: ['学堂在线']),
@@ -112,7 +114,7 @@ const browsers = {
 /// 系统自己的窗口：桌面、任务栏、锁屏、搜索。不算切换
 const systemExe = {'explorer.exe', 'searchhost.exe', 'shellexperiencehost.exe', 'startmenuexperiencehost.exe', 'lockapp.exe', 'textinputhost.exe', 'applicationframehost.exe', 'taskmgr.exe', 'systemsettings.exe'};
 
-const _adultStrong = ['pornhub', 'xvideos', 'xhamster', 'xnxx', 'onlyfans', 'hentai', '黄片', '成人视频', '成人影片', '里番', 'missav', 'javdb', 'javbus', 'spankbang', 'redtube', 'youporn', 'eporner'];
+const _adultStrong = ['pornhub', 'xvideos', 'xhamster', 'xnxx', 'onlyfans', 'hentai', '黄片', '成人视频', '成人影片', 'missav', 'javdb', 'javbus', 'spankbang', 'redtube', 'youporn', 'eporner'];
 const _adultWeak = ['色情', '18禁', '无码', '福利姬', 'nsfw', 'porn', '成人内容', '约炮', '中文字幕 av', 'av在线'];
 const _study = [
   '学习', '课程', '教程', '讲解', '复习', '考试', '单词', '英语', '数学', '物理', '化学', '编程', '论文', '笔记', '网课', '知识点', '讲座', '习题', '考研', '四级', '六级', '高数', '线代', '微积分', '定理', '公式', '作业', '期末', '公开课', '第一讲', '章节', //
@@ -133,6 +135,9 @@ class Seen {
 }
 
 int _hits(String low, List<String> l) => l.where(low.contains).length;
+
+/// 标题里有没有学习的字。笔记本电脑、抄作业不算
+bool _learn(String low) => _hits(low.replaceAll(RegExp('笔记本(?![里上中])|抄作业|of course'), ''), _study) >= 1;
 
 String exeName(String path) => path.split(RegExp(r'[\\/]')).last.toLowerCase();
 
@@ -161,7 +166,8 @@ bool _under(String host, String domain) => host == domain || host.endsWith('.$do
 Seen judge(String exe, String title, {String url = '', String desc = '', Map<String, String> extra = const {}}) {
   final name = exeName(exe), low = '$title $url'.toLowerCase(), path = exe.toLowerCase();
   final web = browsers.contains(name);
-  final adult = _adultStrong.any(low.contains) || _hits(low, _adultWeak) >= 2;
+  // 「饭店里番茄炒蛋」不是「里番」
+  final adult = _adultStrong.any(low.contains) || RegExp('里番(?![茄外])').hasMatch(low) || _hits(low, _adultWeak) >= 2;
   if (adult && web) return const Seen('adult', '成人内容', 'adult');
   if (!web) {
     for (final k in knownApps) {
@@ -177,6 +183,10 @@ Seen judge(String exe, String title, {String url = '', String desc = '', Map<Str
     return Seen('exe:$name', _nice(desc, name), 'other');
   }
   final h = url.isEmpty ? null : hostOf(url);
+  // 发自己作品的后台是在做事，不算刷
+  if (h != null && const ['creator.douyin.com', 'member.bilibili.com', 'creator.xiaohongshu.com', 'studio.youtube.com'].any((d) => _under(h, d)) || h == null && RegExp('^(创作中心|抖音创作者中心|小红书创作服务平台|创作者服务平台)').hasMatch(title.trim())) {
+    return const Seen('web', '浏览器', 'tool');
+  }
   if (h != null) {
     Known? best;
     for (final k in knownApps) {
@@ -185,7 +195,7 @@ Seen judge(String exe, String title, {String url = '', String desc = '', Map<Str
       }
     }
     if (best != null) return _fix(best, title);
-    return Seen('web', '浏览器', _hits(low, _study) >= 1 && _hits(low, _fun) == 0 ? 'study' : 'other');
+    return Seen('web', '浏览器', _learn(low) && _hits(low, _fun) == 0 ? 'study' : 'other');
   }
   for (final t in _notByTitle.any(low.contains) ? const <String>[] : pageTitles(title)) {
     for (final k in knownApps) {
@@ -210,7 +220,7 @@ String _nice(String desc, String exe) {
 Seen _fix(Known k, String title) {
   if (k.cat == 'video' || k.cat == 'feed' || k.cat == 'shortvideo') {
     final low = title.toLowerCase();
-    if (_hits(low, _study) >= 1 && _hits(low, _fun) == 0) return Seen(k.id, k.label, 'study');
+    if (_learn(low) && _hits(low, _fun) == 0) return Seen(k.id, k.label, 'study');
   }
   return Seen(k.id, k.label, k.cat);
 }

@@ -11,16 +11,19 @@ import 'core/store.dart';
 import 'guard/guard.dart';
 import 'ui/common.dart';
 import 'ui/home.dart';
+import 'win/heal.dart';
 import 'win/watch.dart';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 要在任何人读设置之前
+  if (Guard.win) await heal();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   final store = AppStore();
   // 跟着 Windows 开机起来的：窗口还没露面，灯球先不画。露面时 HomeShell 叫醒它
   if (args.contains('--hide')) Lamp.me.sleep(true);
   runApp(BenwoApp(store: store));
-  SharedPreferences.getInstance().then((p) async {
+  await SharedPreferences.getInstance().then((p) async {
     if (p.getBool('sceneStill') == true) SceneView.stillness.value = true;
     // --demo：打包机器上截图用，当作设置已经走完（安卓上写在设置文件里）
     final demo = args.contains('--demo') || p.getBool('demo') == true;

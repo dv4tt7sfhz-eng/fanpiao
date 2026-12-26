@@ -16,6 +16,7 @@ import '../core/models.dart' show LlmConfig;
 import '../core/more_models.dart';
 import '../guard/guard.dart' show AppInfo, categoryNames;
 import 'cover_pages.dart';
+import 'heal.dart';
 import 'host.dart';
 import 'rain.dart';
 import 'road_flow.dart';
@@ -204,8 +205,10 @@ class Win {
             await WinHost.notify('它还在守着', '收在右下角的小图标里。点一下就出来，右键可以退出。');
           }
         case 'save':
+          await RoadFlowPage.current?.keepNow();
           await _save();
         case 'quit':
+          await RoadFlowPage.current?.keepNow();
           await _save();
           await WinHost.quit();
       }
@@ -276,12 +279,15 @@ class Win {
       }
       final x = _look(s, '');
       // 桌面、任务栏、Alt+Tab 那一层：是你自己在换窗口。文件夹窗口也是 explorer，但算「别的窗口」
-      if (x.app.isEmpty && s.cls != 'CabinetWClass') {
+      // 任务管理器、系统设置也是真窗口：不让开的话，它们会一直压在下面看不见
+      if (x.app.isEmpty && s.cls != 'CabinetWClass' && !const {'taskmgr.exe', 'systemsettings.exe', 'applicationframehost.exe'}.contains(exeName(s.exe))) {
         _shellAt = now;
         return;
       }
+      // 另一块屏幕上也点开了刷的：先从这边让开，下一秒去盖那边
+      if (s.hwnd != _coverHwnd && scrolls(x, now)) return _yield();
       // 你又点回那个窗口，就把它带回来；你去了别的窗口，就让开
-      if (s.hwnd == _coverHwnd || scrolls(x, now)) {
+      if (s.hwnd == _coverHwnd) {
         _awaySince = null;
         if (_grabs++ < 6) await WinHost.front();
         return;
@@ -303,7 +309,8 @@ class Win {
     final key = '${s.hwnd}|${s.title}';
     if (web) url = _urls[key] ?? '';
     var x = _look(s, url);
-    if (x.ask && url.isEmpty && s.title.isNotEmpty) {
+    // 新标签页不问：你还在打字，地址栏自动补出来的不是你要去的地方
+    if (x.ask && url.isEmpty && s.title.isNotEmpty && !RegExp(r'^(新标签页|新建标签页|新标签|新建 ?InPrivate|New [Tt]ab|about:blank)').hasMatch(s.title)) {
       url = await WinHost.url(s.hwnd);
       if (_urls.length > 200 || _urlMiss.length > 200) {
         _urls.clear();
@@ -595,6 +602,7 @@ class Win {
       _taskRemind(now);
       unawaited(_trayNext(now));
     }
+    if (_ticks % 3600 == 0) unawaited(heal(onlyKeep: true)); // 顺手留一份备份
     if (_ticks % 60 == 0) {
       _save();
       unawaited(analyze(now).catchError((Object e) => log('分析出错：$e')));
@@ -652,17 +660,20 @@ class Win {
     final list = roads.today(now);
     if (list == null) return;
     final m = conf['session'], ms = now.millisecondsSinceEpoch;
+    var doing = '';
     if (m is Map) {
       final s = LockSession.fromJson(m);
       if (ms >= s.start && ms < s.end) return; // 专注中（休息那几分钟也算）
+      if (ms < s.end + 1800000) doing = s.taskId; // 刚专注完的就是它，不再叫
     }
-    if (Roads.asleep(roads.sig(now)) || _showing()) return;
+    if (_showing()) return;
+    final asleep = Roads.asleep(roads.sig(now)); // 睡觉那段不响；自己定在那时候的照他说的
     final day = _day(now), nowMin = now.hour * 60 + now.minute;
     if (!_reminded.startsWith('$day;')) _reminded = '$day;';
     for (final k in list) {
       // 带着时间：挪到晚一点再做的，到新的时间再叫一次
       final key = '${k.id.isEmpty ? k.t : k.id}@${k.at}';
-      if (k.done || k.at.isEmpty || _reminded.contains(';$key;')) continue;
+      if (k.done || k.at.isEmpty || asleep && !k.own || k.id.isNotEmpty && k.id == doing || _reminded.contains(';$key;')) continue;
       final late = nowMin - (int.parse(k.at.substring(0, 2)) * 60 + int.parse(k.at.substring(3)));
       if (late < 0 || late > 30) continue;
       _reminded += '$key;';

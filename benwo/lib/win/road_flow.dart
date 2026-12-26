@@ -274,7 +274,7 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
       if (s >= _amount * 60) over = true;
     });
     if (over && !went && h.kind == 'timer' && h.k != 'start' && s > _amount * 60 + 180) _close(away: r.mode == 'gate');
-    if (s > 3600) _close(away: r.mode == 'gate');
+    if (s > 3600) h.k == 'start' && text.text.trim().isNotEmpty ? _finish() : _close(away: r.mode == 'gate');
   }
 
   String get _clock {
@@ -292,8 +292,17 @@ class RoadFlowState extends State<RoadFlowPage> with TickerProviderStateMixin {
   }
 
   /// 写下的字留一份在「文档 / 本我」里
-  String saved = '';
+  String saved = '', _kept = '';
+
+  /// 要退出、要关机了：纸上写了字就先存
+  Future<void> keepNow() async {
+    if (screen == 'do' && _habit.k == 'start' && text.text.trim().isNotEmpty) await _keep();
+  }
+
   Future<void> _keep() async {
+    // 关机取消了又接着写：没多写就不再存一遍
+    if (_kept == text.text.trim()) return;
+    _kept = text.text.trim();
     try {
       final d = Directory('${(await getApplicationDocumentsDirectory()).path}\\本我');
       await d.create(recursive: true);

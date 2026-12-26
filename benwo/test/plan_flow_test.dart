@@ -295,7 +295,7 @@ void main() {
       expect([for (final d in days) d['date']], ['2026-12-25', '2026-12-26', '2026-12-27']);
       expect([for (final k in days[0]['tasks']) k['t']], ['早的', '背 10 个单词', '原来第0天', '没定时间']);
       final k = on(s, d0).last;
-      expect(days[0]['tasks'][1], {'id': k.id, 't': '背 10 个单词', 'at': '19:30', 'min': 10, 'cue': '吃完晚饭', 'done': false});
+      expect(days[0]['tasks'][1], {'id': k.id, 't': '背 10 个单词', 'at': '19:30', 'min': 10, 'cue': '吃完晚饭', 'done': false, 'own': true});
       expect((days[0]['tasks'][0]['done'], days[0]['tasks'][3]['at']), (true, ''));
       expect((m['date'], m['todayDone'], m['todayTotal'], m['nextTask'], (m['tasks'] as List).length), ('2026-12-25', 1, 5, '19:30 背 10 个单词', 5));
       expect(m['behind'], false, reason: '没定时间的不算过了点');

@@ -872,8 +872,16 @@ class GuardService : AccessibilityService() {
     /** 分屏、画中画：你碰的是这一半，另一半在放的也不能漏。返回锁机时不该开着的那个 */
     private fun beside(l: JSONObject): String? {
         if (InterceptActivity.cover.near) return null
-        val apps = try { windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { it.root?.packageName?.toString() }.distinct() } catch (_: Throwable) { return null }
-        return if (apps.size < 2) null else apps.firstOrNull { it != packageName && it !in ignore && !lockAllows(this, l, it) }
+        val all = try { windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { w -> w.root?.packageName?.toString()?.let { it to (Build.VERSION.SDK_INT >= 26 && w.isInPictureInPictureMode) } } } catch (_: Throwable) { return null }
+        if (all.map { it.first }.distinct().size < 2) return null
+        val bad = all.filter { it.first != packageName && it.first !in ignore && !lockAllows(this, l, it.first) }
+        bad.firstOrNull { !it.second }?.let { return it.first }
+        // 画中画的小窗回桌面也还在：一直盖就什么都做不了，五分钟提一次
+        val pip = bad.firstOrNull()?.first ?: return null
+        val st = GuardStore(this)
+        if (!st.cooled("pip_$pip", 300_000L)) return null
+        st.mark("pip_$pip")
+        return pip
     }
 
     /**

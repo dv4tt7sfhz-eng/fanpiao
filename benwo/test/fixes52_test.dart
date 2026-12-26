@@ -7,9 +7,11 @@ import 'package:benwo/core/dates.dart';
 import 'package:benwo/core/free.dart';
 import 'package:benwo/core/models.dart';
 import 'package:benwo/core/store.dart';
+import 'package:benwo/core/more_models.dart';
 import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/bigfive_page.dart';
 import 'package:benwo/ui/common.dart';
+import 'package:benwo/ui/diary.dart';
 import 'package:benwo/ui/guard_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +26,60 @@ String ranges(String t) => busyText(readBusy(t));
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('没有 AI：说了早上、下午没说几点，就放在那一段；今晚就是今天', () {
+    expect(card('明天早上跑步'), 'plan|跑步|明天|07:30|20');
+    expect(card('明天下午写作业'), 'plan|写作业|明天|15:00|20');
+    expect(card('后天上午背单词'), 'plan|背单词|后天|09:00|20');
+    expect(card('今晚跑步'), startsWith('plan|跑步|今天|'));
+    expect(card('从明天开始早上7点背单词'), 'plan|背单词|每天|07:00|10');
+    expect(card('能不能帮我把跑步放到明天早上7点'), 'plan|跑步|明天|07:00|20');
+    expect(card('明天早上7点提醒我背单词吗'), startsWith('plan|'));
+  });
+
+  test('没有 AI：11 点前睡、自习到 9 点，都不是 11 点、9 点开始', () {
+    expect(card('明天晚上9点前交作业'), 'plan|交作业|明天|20:00|20');
+    expect(card('明天晚上11点前睡觉'), 'plan|睡觉|明天|22:30|20');
+    expect(card('明天自习到晚上9点'), startsWith('plan|自习|明天|19:30'));
+  });
+
+  test('没有 AI：在问、在抱怨、说不做的话，不塞进计划', () {
+    for (final q in ['明天怎么安排', '明天不想去跑步', '明天不跑步', '把跑步改到明天', '最近每天都刷到很晚', '每天早上都起不来', '明天要考试了', '取消明天的跑步']) {
+      expect(Talk.guess(AppStore(), q).card?.kind, isNot(CardKind.plan), reason: q);
+    }
+    expect(Talk.guess(AppStore(), '好焦虑').card?.kind, CardKind.rain);
+  });
+
+  test('AI 说了接在哪件事后面的，时间不另外挪', () {
+    final s = AppStore()..profile = Profile(sleep: '23:30', wake: '07:00');
+    final c = Talk.read({'say': '好', 'card': {'kind': 'plan', 'title': '喝水', 'at': '07:05', 'day': '每天', 'min': 5, 'cue': '起床'}}, s, const {}, '每天起床喝水')!.card!;
+    expect((c.at, c.cue), ('07:05', '起床'));
+  });
+
+  test('作息里提到饭、没写几点吃：午饭晚饭的时间还留着', () {
+    FreeDay day(String b) => FreeDay.of(Profile(sleep: '23:30', wake: '07:00', busy: b), '2026-12-28');
+    expect(day('每天 14:00-17:00 在餐厅打工').fits(720, 20), false);
+    expect(day('每天 11:30-12:10 吃饭').fits(735, 10), true);
+    expect(day('每天 11:30-12:10 吃饭').fits(1080, 20), false, reason: '晚饭没写，照样留');
+  });
+
+  testWidgets('日记改了没存，换一天看再回来，字还在；删别的一天也不丢', (t) async {
+    final s = AppStore(), a = DateTime.now().hour < 5 ? addDays(todayStr(), -1) : todayStr();
+    await t.runAsync(() => s.saveDiary(DayDiary(date: a, text: '原来的', t: 1)));
+    await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.dark), home: DiaryPage(store: s)));
+    await t.pump(const Duration(seconds: 1));
+    final field = find.byWidgetPredicate((w) => w is EditableText && w.controller.text == '原来的');
+    await t.enterText(field, '改过的');
+    await t.pump();
+    final other = a == todayStr() ? '昨天' : '今天';
+    await t.scrollUntilVisible(find.text(other).first, -200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text(other).first);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('改过的'), findsNothing);
+    await t.tap(find.text(other == '昨天' ? '今天' : '昨天').first);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('改过的', skipOffstage: false), findsWidgets);
+  });
 
   test('没有 AI：说了哪天几点，就放那一天，不变成每天', () {
     expect(card('明早七点跑步'), 'plan|跑步|明天|07:00|20');
@@ -93,8 +149,8 @@ void main() {
   });
 
   test('建了新目标，随口加的每天固定那件还在计划里', () async {
-    final s = AppStore(), now = DateTime.now(), t = ymd(now);
-    await addSmall(s, title: '背单词', at: '19:30', min: 10, day: '每天');
+    final s = AppStore(), d = DateTime.now(), now = DateTime(d.year, d.month, d.day, 8), t = ymd(now);
+    await addSmall(s, title: '背单词', at: '19:30', min: 10, day: '每天', now: now);
     final g = Goal(id: 'g2', title: '过四级', created: now.millisecondsSinceEpoch)..plan = Plan(by: 'ai', start: t, days: [DayPlan(t, [TaskItem(time: '19:30', title: '听力', min: 20)])]);
     s
       ..adoptSmall(g, now: now)

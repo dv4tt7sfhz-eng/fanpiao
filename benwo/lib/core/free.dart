@@ -102,10 +102,10 @@ class FreeDay {
       // 昨天开始、过了半夜的那一截
       if (b.to > 1440 && b.days.any((d) => days.contains(d % 7 + 1))) f.take(0, b.to - 1440);
     }
-    if (!RegExp('饭|餐').hasMatch(p.busy)) {
-      f.take(720, 750);
-      f.take(1080, 1110);
-    }
+    // 写了几点吃饭就听他的；只提到饭、没写时间的（「在餐厅打工」「饭后散步」），照样留着
+    final own = !RegExp('饭|餐').hasMatch(p.busy) ? const <Busy>[] : readBusy(p.busy, wake: _isHm.hasMatch(p.wake) ? p.wake : '07:00').where((b) => b.to - b.from <= 120).toList();
+    if (!own.any((b) => b.from < 840 && b.to > 660)) f.take(720, 750);
+    if (!own.any((b) => b.from < 1200 && b.to > 1020)) f.take(1080, 1110);
     return f;
   }
 

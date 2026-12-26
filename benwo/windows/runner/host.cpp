@@ -284,7 +284,9 @@ flutter::EncodableValue Host::Snap() {
   MONITORINFO mi{};
   mi.cbSize = sizeof(mi);
   GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi);
-  const bool full = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
+  // 最大化的普通窗口（任务栏自动隐藏时也会铺满）不算全屏，不然提醒一直不发
+  const bool zoomed = IsZoomed(w) && (GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+  const bool full = !zoomed && r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
   o[Value("hwnd")] = Value(static_cast<int64_t>(reinterpret_cast<LONG_PTR>(w)));
   o[Value("own")] = Value(pid == GetCurrentProcessId());
   o[Value("exe")] = Value(Utf8(exe));
@@ -376,6 +378,8 @@ void Host::Uncover(HWND minimize, HWND back, bool stay) {
     Next n{window_, minimize, nullptr};
     EnumWindows(&FindNext, reinterpret_cast<LPARAM>(&n));
     go = n.found;
+    // 用管理员身份开的游戏收不下去，又没有别的窗口：把前面让给桌面，不然它马上又被盖住，走不开
+    if (!go && minimize) go = GetShellWindow();
   }
   if (go) {
     if (was_visible_) SetWindowPos(window_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -419,10 +423,15 @@ void Host::Balloon(const std::wstring& title, const std::wstring& text) {
   NOTIFYICONDATAW n = nid_;
   n.uFlags = NIF_INFO;
   n.dwInfoFlags = NIIF_USER | NIIF_NOSOUND | NIIF_LARGE_ICON;
-  n.hBalloonIcon = nid_.hIcon;
+  // 大图标要用大尺寸的那张，尺寸不对有的系统整条都不显示
+  static HICON big = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0));
+  n.hBalloonIcon = big ? big : nid_.hIcon;
   wcsncpy_s(n.szInfoTitle, title.c_str(), _TRUNCATE);
   wcsncpy_s(n.szInfo, text.c_str(), _TRUNCATE);
-  Shell_NotifyIconW(NIM_MODIFY, &n);
+  if (!Shell_NotifyIconW(NIM_MODIFY, &n)) {
+    n.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+    Shell_NotifyIconW(NIM_MODIFY, &n);
+  }
 }
 
 void Host::Menu() {

@@ -1,8 +1,10 @@
 // Windows 版：认软件和网站、整屏换路页的流程、雨声文件。
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/common.dart';
+import 'package:benwo/win/heal.dart';
 import 'package:benwo/win/rain.dart';
 import 'package:benwo/win/road_flow.dart';
 import 'package:benwo/win/road_store.dart';
@@ -246,5 +248,32 @@ void main() {
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });
+  });
+
+  test('认得更准：饭店里番茄、笔记本电脑、创作后台、网易', () {
+    Seen w(String t, [String u = '']) => judge(r'C:\\chrome.exe', '$t - Google Chrome', url: u);
+    expect(w('这家饭店里番茄炒蛋绝了_哔哩哔哩_bilibili').cat, 'video');
+    expect(w('新番里番推荐').cat, 'adult');
+    expect(w('笔记本电脑开箱_哔哩哔哩_bilibili').cat, 'video');
+    expect(w('考研笔记怎么记_哔哩哔哩_bilibili').cat, 'study');
+    expect(w('学渣抄作业名场面 - 抖音', 'https://www.douyin.com/video/1').cat, 'shortvideo');
+    expect(w('内容管理', 'https://creator.douyin.com/creator-micro/content').cat, 'tool');
+    expect(w('投稿', 'https://member.bilibili.com/platform/upload').cat, 'tool');
+    expect(w('收件箱', 'https://mail.163.com/js6/main.jsp').cat, 'other');
+    expect(w('国内新闻', 'https://www.163.com/news/article/x.html').cat, 'news');
+    expect(w('高数第一讲', 'https://open.163.com/newview/movie/x').cat, 'study');
+  });
+
+  test('设置文件写坏了，用备份顶上', () {
+    final d = Directory.systemTemp.createTempSync('heal'), f = File('${d.path}/shared_preferences.json');
+    addTearDown(() => d.deleteSync(recursive: true));
+    expect(healIn(d.path), 'new');
+    f.writeAsStringSync('{"flutter.a":1}');
+    expect(healIn(d.path), 'kept');
+    f.writeAsStringSync('{"flutter.a":');
+    expect(healIn(d.path, onlyKeep: true), 'skip');
+    expect(healIn(d.path), 'healed');
+    expect(f.readAsStringSync(), '{"flutter.a":1}');
+    expect(File('${d.path}/shared_preferences.bad').existsSync(), true);
   });
 }

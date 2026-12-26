@@ -785,6 +785,30 @@ void main() {
     expect(find.textContaining('现在出来是因为：'), findsOneWidget);
   });
 
+  scenario('刚专注完的就是那件：不再说「该做它了」', (t) async {
+    final now = tenAm(), ms = DateTime.now().add(skew).millisecondsSinceEpoch;
+    await config({
+      'session': {'id': 's9', 'kind': 'focus', 'taskId': 'a', 'start': ms - 1200000, 'end': ms - 60000},
+      'goal': {'days': [{'date': '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}', 'tasks': [task('a', '背单词', '09:55'), task('b', '写作业', '09:56')]}]},
+    });
+    await ticks(t, 40);
+    expect(notes(), ['该写作业了']);
+  });
+
+  scenario('盖着的时候开任务管理器、系统设置：让开', (t) async {
+    await front(t, biliWin);
+    expect(Win.me.covering, true);
+    await leaveTo(t, win(7, r'C:\Windows\System32\Taskmgr.exe', '任务管理器'));
+    expect(Win.me.covering, false);
+  });
+
+  scenario('新标签页不去读网址', (t) async {
+    urlReply = 'https://www.bilibili.com';
+    await front(t, web(300, '新标签页'));
+    expect(named('url'), isEmpty);
+    expect(Win.me.covering, false);
+  });
+
   scenario('到点提醒：每件只发一次，做完的和过了半小时的不发，点了去专注', (t) async {
     final now = tenAm();
     await plan(now, [task('old', '早读', '08:00'), task('ok', '晨跑', '09:50', done: true), task('a', '背单词', '09:55', cue: '喝完水就做'), task('later', '写作业', '11:00')]);

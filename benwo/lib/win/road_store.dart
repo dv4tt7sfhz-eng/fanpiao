@@ -22,7 +22,7 @@ typedef Activity = ({int screen, int study, int switches5, int pickups30});
 typedef Why = ({String title, String why, String ev, int index});
 
 /// 计划里的一件事。at 是 "19:30"，没定时间就是空的
-typedef DayTask = ({String id, String t, String at, int min, String cue, bool done});
+typedef DayTask = ({String id, String t, String at, int min, String cue, bool done, bool own});
 
 class RoadStore {
   final KV kv;
@@ -137,7 +137,7 @@ class RoadStore {
         final m = _hm(k['at']), title = '${k['t'] ?? ''}'.trim();
         if (title.isEmpty) continue;
         final at = m == null ? '' : '${'${m ~/ 60}'.padLeft(2, '0')}:${'${m % 60}'.padLeft(2, '0')}';
-        out.add((id: '${k['id'] ?? ''}', t: title, at: at, min: k['min'] is num ? (k['min'] as num).toInt() : 0, cue: '${k['cue'] ?? ''}'.trim(), done: k['done'] == true));
+        out.add((id: '${k['id'] ?? ''}', t: title, at: at, min: k['min'] is num ? (k['min'] as num).toInt() : 0, cue: '${k['cue'] ?? ''}'.trim(), done: k['done'] == true, own: k['own'] == true));
       }
       String key(DayTask k) => k.at.isEmpty ? '99:99' : k.at;
       return out..sort((a, b) => key(a).compareTo(key(b)));

@@ -337,6 +337,20 @@ class Native51Test {
     }
 
     @Test
+    fun planSkipsTheOneYouJustFocusedOn() {
+        config(day("2026-03-02", task("a", "跑步", "10:00"), task("b", "背单词", "10:05")), extra = night {
+            put("session", JSONObject().put("id", "f9").put("taskId", "a").put("start", at("2026-03-02 09:50")).put("end", at("2026-03-02 10:10")))
+        })
+        assertEquals("刚专注完的就是它，不再叫", listOf("b"), PlanBell.look(st, at("2026-03-02 10:10")).due.map { it.taskId })
+    }
+
+    @Test
+    fun planRingsAtTheHourHePickedHimself() {
+        config(day("2026-03-02", task("a", "跑步", "06:00").put("own", true), task("b", "排出来的", "06:05")), extra = night())
+        assertEquals("自己定在起床前的照样叫，排出来的不叫", listOf("a"), PlanBell.look(st, at("2026-03-02 06:06")).due.map { it.taskId })
+    }
+
+    @Test
     fun planWaitsUntilFocusIsOver() {
         fun with(end: String) = config(day("2026-03-02", task("a", "跑步", "10:00")), extra = night {
             put("session", JSONObject().put("id", "f1").put("start", at("2026-03-02 09:40")).put("end", at("2026-03-02 $end")))

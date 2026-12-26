@@ -233,6 +233,8 @@ class AppStore extends ChangeNotifier {
   /// 要等的时候返回什么时候生效，不用等返回 null。存还是调用的人存
   DateTime? setProfile(Profile next, {DateTime? now}) {
     final old = profile, n = now ?? DateTime.now();
+    // 前面还有一条在等：它之前的时间一直带着，撤回时才回得去
+    final wait = pendingGuard.where((p) => p.path == nightPath).firstOrNull?.value, first = wait is Map && wait['was'] is Map ? wait['was'] as Map : null;
     pendingGuard.removeWhere((p) => p.path == nightPath);
     profile = next;
     if (old == null) return null;
@@ -242,7 +244,7 @@ class AppStore extends ChangeNotifier {
     final kept = _guardSnap?['coolHours'], hours = kept is int && kept > guard.coolHours ? kept : guard.coolHours;
     final at = was.after(n.add(Duration(hours: hours)));
     if (!at.isAfter(n)) return null;
-    pendingGuard.add(PendingChange(nightPath, {'sleep': next.sleep, 'wake': next.wake}, at.millisecondsSinceEpoch,
+    pendingGuard.add(PendingChange(nightPath, {'sleep': next.sleep, 'wake': next.wake, 'was': first ?? {'sleep': old.sleep, 'wake': old.wake}}, at.millisecondsSinceEpoch,
         '睡觉时间从 ${Night.text(old.sleep, old.wake)} 改成 ${Night.text(next.sleep, next.wake)}'));
     // 先用两段拼起来的：早睡的那头、晚起的那头现在就算
     next
@@ -254,6 +256,13 @@ class AppStore extends ChangeNotifier {
   /// 撤回一条还在冷静期里的改松
   Future<void> revokePending(PendingChange p) async {
     pendingGuard.remove(p);
+    // 作息在等的时候先用的是拼起来的一段：撤回就回到改之前的样子
+    final was = p.path == nightPath && p.value is Map ? (p.value as Map)['was'] : null;
+    if (was is Map && was['sleep'] is String && was['wake'] is String) {
+      profile
+        ?..sleep = was['sleep'] as String
+        ..wake = was['wake'] as String;
+    }
     await save();
   }
 
@@ -468,7 +477,7 @@ class AppStore extends ChangeNotifier {
             'date': d,
             'tasks': [
               for (final k in of(d))
-                if (!k.skip) {'id': k.id, 't': k.title, 'at': k.at, 'min': k.min, 'cue': k.cue, 'done': k.done}
+                if (!k.skip) {'id': k.id, 't': k.title, 'at': k.at, 'min': k.min, 'cue': k.cue, 'done': k.done, 'own': k.src != 'plan'}
             ],
           }
       ],

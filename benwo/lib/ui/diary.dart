@@ -49,13 +49,24 @@ class _DiaryPageState extends State<DiaryPage> {
     });
   }
 
+  /// 改了还没存的：换一天看、再换回来，字还在
+  final _draft = <String, (String, String)>{};
+  void _hold() {
+    if (_dirty) {
+      _draft[day] = (text.text, think.text);
+    } else {
+      _draft.remove(day);
+    }
+  }
+
   void _fill() {
-    final x = s.diaryOf(day);
-    text.text = x?.text ?? '';
-    think.text = x?.think ?? '';
+    final x = s.diaryOf(day), d = _draft[day];
+    text.text = d?.$1 ?? x?.text ?? '';
+    think.text = d?.$2 ?? x?.think ?? '';
   }
 
   void _pick(String d) => setState(() {
+        _hold();
         day = d;
         _fill();
       });
@@ -96,19 +107,23 @@ class _DiaryPageState extends State<DiaryPage> {
     }
     final d = day;
     setState(() => busy = true);
-    final old = s.diaryOf(d);
+    // 改了没存的字也算在原来那篇里，放回去的时候才不会少
+    _hold();
+    final kept = s.diaryOf(d), mod = _draft[d];
+    final old = kept == null || mod == null ? kept : DayDiary(date: kept.date, text: mod.$1.trim(), t: kept.t, ai: kept.ai, ask: kept.ask, think: mod.$2.trim());
     final (x, msg) = await Diary.write(s, data, d);
     // 重写的是日记那一段，自己答过的「想一想」连同那个问题留着
-    final mine = day == d ? think.text.trim() : (old?.think ?? '');
+    final mine = day == d ? think.text.trim() : (_draft[d]?.$2.trim() ?? old?.think ?? '');
     if (old != null && mine.isNotEmpty) {
       x.ask = old.ask;
       x.think = mine;
     }
     await s.saveDiary(x);
+    _draft.remove(d);
     if (!mounted) return;
     setState(() {
       busy = false;
-      _fill();
+      if (day == d) _fill();
     });
     if (old == null) {
       if (msg.isNotEmpty) toast(context, msg);
@@ -126,7 +141,8 @@ class _DiaryPageState extends State<DiaryPage> {
           label: '放回原来的',
           onPressed: () async {
             await s.saveDiary(x);
-            if (mounted) _pick(day);
+            _draft.remove(x.date);
+            if (mounted) setState(() => x.date == day ? _fill() : null);
           }),
     ));
 
@@ -135,6 +151,7 @@ class _DiaryPageState extends State<DiaryPage> {
     if (x == null) return;
     if (v.isEmpty && a.isEmpty) return _drop(x);
     await s.saveDiary(DayDiary(date: x.date, text: v, t: DateTime.now().millisecondsSinceEpoch, ai: x.ai, ask: x.ask, think: a));
+    _draft.remove(day);
     if (!mounted) return;
     setState(() {});
     FocusScope.of(context).unfocus();
@@ -145,8 +162,9 @@ class _DiaryPageState extends State<DiaryPage> {
   Future<void> _drop(DayDiary x) async {
     s.diaries.removeWhere((y) => y.date == x.date);
     await s.save();
+    _draft.remove(x.date);
     if (!mounted) return;
-    setState(_fill);
+    setState(() => x.date == day ? _fill() : null);
     _undo('${mdCn(x.date)}的日记删掉了', x);
   }
 

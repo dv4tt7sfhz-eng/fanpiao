@@ -41,7 +41,14 @@ object PlanBell {
         return if (now >= s.optLong("start") && now < s.optLong("end") && !st.ended(s.optString("id"))) s.optLong("end") else 0L
     }
 
+    /** 最近这次专注做的是计划里的哪件；没有、或者中途退出了就是空的 */
+    private fun lately(st: GuardStore): Pair<String, Long> {
+        val s = st.config().optJSONObject("session") ?: return "" to 0L
+        return if (st.ended(s.optString("id"))) "" to 0L else s.optString("taskId") to s.optLong("end")
+    }
+
     fun look(st: GuardStore, now: Long): Look {
+        val (doing, till) = lately(st)
         val prof = st.profile()
         val sleep = RuleEngine.parseHm(prof.optString("sleep")) ?: (23 * 60)
         val wake = RuleEngine.parseHm(prof.optString("wake")) ?: (6 * 60 + 30)
@@ -57,7 +64,9 @@ object PlanBell {
             for (k in st.tasks(date) ?: emptyList()) {
                 if (k.done || k.at.isEmpty()) continue
                 val at = moment(date, k.at) ?: continue
-                if (now - at > LATE || RuleEngine.inWindow(RuleEngine.parseHm(k.at) ?: 0, sleep, wake)) continue
+                // 睡觉那段不响；他自己定在早上 6 点的，就照他说的
+                if (now - at > LATE || !k.own && RuleEngine.inWindow(RuleEngine.parseHm(k.at) ?: 0, sleep, wake)) continue
+                if (k.id == doing && at <= till + LATE) continue // 正在做、或者刚专注完的就是这件
                 val key = keyOf(date, k.id, k.at)
                 if (sent.has(key)) continue
                 // 专注中：等专注完再看；那时已经晚了 30 分钟以上，就不响了

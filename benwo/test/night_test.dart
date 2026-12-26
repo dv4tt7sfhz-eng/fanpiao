@@ -27,7 +27,7 @@ void main() {
       expect(night(s), ('23:00', '07:00'), reason: '$a $b');
       final p = s.pendingGuard.single;
       expect(p.path, AppStore.nightPath);
-      expect(p.value, {'sleep': a, 'wake': b});
+      expect(p.value, {'sleep': a, 'wake': b, 'was': {'sleep': '23:00', 'wake': '07:00'}});
     }
   });
 
@@ -54,6 +54,18 @@ void main() {
     final q = store();
     q.setProfile(Profile(sleep: '00:30', wake: '09:00'), now: late);
     expect(night(q), ('23:00', '09:00'));
+  });
+
+  test('撤回：睡觉时间回到改之前的样子，中间又改过一次也一样', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final s = store();
+    s.setProfile(Profile(sleep: '22:00', wake: '06:00'), now: late);
+    s.setProfile(Profile(sleep: '22:00', wake: '05:00'), now: late);
+    expect(night(s), ('22:00', '07:00'));
+    await s.revokePending(s.pendingGuard.single);
+    expect(night(s), ('23:00', '07:00'));
+    expect(s.pendingGuard, isEmpty);
   });
 
   test('改回原来的，等着的那条就没了；别的几项马上生效', () {

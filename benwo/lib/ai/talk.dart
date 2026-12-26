@@ -264,9 +264,9 @@ review：他想回头看看今天、写几句今天的事。
       _ => null,
     };
     // 它说的话里带着钟点的不改，不然话和卡片对不上
-    if (card != null && card.kind == CardKind.plan && q.isNotEmpty && readWhen(say).at.isEmpty) {
+    if (card != null && card.kind == CardKind.plan && card.cue.isEmpty && q.isNotEmpty && readWhen(say).at.isEmpty) {
       final free = _freeFor(s, card.at, card.min, card.day, q, DateTime.now());
-      return TalkTurn(say, card: TalkCard(CardKind.plan, title: card.title, at: free, day: card.day, cue: free == card.at ? card.cue : '', min: card.min));
+      return TalkTurn(say, card: TalkCard(CardKind.plan, title: card.title, at: free, day: card.day, min: card.min));
     }
     return TalkTurn(say, card: card);
   }
@@ -313,9 +313,36 @@ review：他想回头看看今天、写几句今天的事。
 
   static final _todo = RegExp('想|要|得|打算|每天|计划|目标|学|背|练|跑|写|读|看书|考|交|早起|早睡|锻炼|健身|运动');
 
+  /// 听着是在问、在抱怨、在说不做、在改已经有的：不当成一件新的事
+  static final _notPlan = RegExp(r'怎么|什么|如何|改少|太多|取消|不想|不去|不用|不要|不(?=[跑背写练学读看考])|改到|改成|挪到|推迟|都很|都刷|起不来|睡不着|熬夜|的计划|计划$|[^么]了[。!！~～]*$');
+  static const _parts = '凌晨|早上|早晨|清晨|上午|中午|下午|傍晚|晚上|夜里';
+
+  /// 没说几点，说了是哪一段：从那一段里找空
+  static String _want(String q) => RegExp('早上|早晨|清晨|[明今每]早').hasMatch(q)
+      ? '07:30'
+      : q.contains('上午')
+          ? '09:00'
+          : q.contains('中午')
+              ? '12:40'
+              : q.contains('下午')
+                  ? '15:00'
+                  : q.contains('傍晚')
+                      ? '17:30'
+                      : '19:30';
+
+  /// 从一句话里留下「做什么」：去掉「能不能帮我」「把…放到」「我想」和前面的「早上」
+  static String _name(String t, int n) {
+    var x = t.replaceAll(RegExp('[。！，,.!?？]'), '').trim();
+    x = x.replaceFirst(RegExp('^(你)?(能不能|可不可以|可以|请你?|麻烦你?)?(帮我|给我)?(安排一下|安排|加上|加一个|加个|记一下|记得|提醒我|提醒)?'), '').replaceFirst(RegExp('吗\$'), '');
+    x = RegExp('^把(.+?)(?:放到|排到|放在|排在|放进|排进|安排到|安排在|加到|加进)').firstMatch(x)?[1] ?? x;
+    x = x.replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)(?!法|念)'), '');
+    final y = x.replaceFirst(RegExp('^($_parts)(?!的|自习|好)'), '').replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)(?!法|念)'), '').trim();
+    return _cut(y.isEmpty ? x : y, n);
+  }
+
   /// 他说的是哪一天：今天／明天／后天／每天；没说是空的；这三天里没有的（下周、周日还早）是 null
   static String? _dayIn(String q, DateTime now) {
-    if (RegExp('每天|天天|每晚|每早').hasMatch(q)) return '每天';
+    if (RegExp('每天|天天|每晚|每早|从(?:今天|明天|后天)(?:开始|起)|(?:周|星期|礼拜)[一二三四五六日天]到(?:周|星期|礼拜)?[一二三四五六日天]').hasMatch(q)) return '每天';
     if (RegExp(r'大后天|下个?(?:周|星期|礼拜|月)|每个?(?:周|星期|礼拜|月)|\d+\s*[月号]').hasMatch(q)) return null;
     if (q.contains('后天')) return '后天';
     if (RegExp('明天|明早|明晚').hasMatch(q)) return '明天';
@@ -329,34 +356,37 @@ review：他想回头看看今天、写几句今天的事。
   /// 没有 AI 的时候：认几种固定的话
   static TalkTurn guess(AppStore s, String q) {
     final l = todoToday(s), n = l.firstOrNull;
-    if (RegExp('背完|做完|写完|跑完|读完|完成了|搞定').hasMatch(q) && n != null) {
+    if (RegExp('背完|做完|写完|跑完|读完|完成了|搞定').hasMatch(q) && !RegExp('(要|想|得|打算|没有?|把).{0,8}(背完|做完|写完|跑完|读完|搞定)|明天|后天|每天').hasMatch(q) && n != null) {
       final k = l.where((x) => q.contains(x.title.substring(0, x.title.length.clamp(0, 2)))).firstOrNull ?? n;
       return TalkTurn('记上，今天往前走了一步。', card: TalkCard(CardKind.log, title: k.title));
     }
-    if (RegExp('累|困|烦|难受|头疼').hasMatch(q)) return const TalkTurn('身体要的是休息。先听 1 分钟雨声。', card: TalkCard(CardKind.rain, min: 1));
+    if (RegExp('累|困|烦|难受|头疼|焦虑|压力大').hasMatch(q)) return const TalkTurn('身体要的是休息。先听 1 分钟雨声。', card: TalkCard(CardKind.rain, min: 1));
     if (RegExp('无聊|没意思|没事干').hasMatch(q)) return const TalkTurn('找一件能投入的事，先读 1 页。', card: TalkCard(CardKind.read));
     if (RegExp('拖|不想写|不想做|躲').hasMatch(q)) return const TalkTurn('先开个头，只写 2 分钟，写差一点也行。', card: TalkCard(CardKind.write));
     // 说了哪一天、几点：就放那一天，别变成每天都做
     final now = DateTime.now(), day = _dayIn(q, now);
-    final bare = q.replaceAll(RegExp('今天|明天|后天|每天|天天'), '').replaceAll('明早', '早上').replaceAll(RegExp('明晚|今晚|每晚'), '晚上').replaceAll(RegExp('(?:这|本)?(?:周|星期|礼拜)[一二三四五六日天]'), '').trim();
-    final wake = RegExp(r'^\d{2}:\d{2}$').hasMatch(s.profile?.wake ?? '') ? s.profile!.wake : '07:00', w = readWhen(bare, wake: wake), todo = _todo.hasMatch(q) || w.at.isNotEmpty;
+    final bare = q.replaceAll(RegExp('从?(?:今天|明天|后天)(?:开始|起(?!床))|(?:周|星期|礼拜)[一二三四五六日天]到(?:周|星期|礼拜)?[一二三四五六日天]'), '').replaceAll(RegExp('今天|明天|后天|每天|天天'), '').replaceAll(RegExp('[明今每]早'), '早上').replaceAll(RegExp('明晚|今晚|每晚'), '晚上').replaceAll(RegExp('(?:这|本)?(?:周|星期|礼拜)[一二三四五六日天]'), '').trim();
+    final wake = RegExp(r'^\d{2}:\d{2}$').hasMatch(s.profile?.wake ?? '') ? s.profile!.wake : '07:00';
+    // 「11 点前睡」说的是最晚到什么时候，提前一点叫他；「自习到 9 点」没说几点开始
+    final by = RegExp(r'(点钟?|半|刻|分|\d)\s*(?:之前|以前|前)(?!面|后)').firstMatch(bare), text = by == null ? bare : bare.replaceRange(by.start, by.end, '${by[1]} ');
+    final w = readWhen(text, wake: wake), long = readRanges(bare, wake: wake).isNotEmpty, until = !long && RegExp(r'(?<![放排加])到$').hasMatch(w.title);
+    final clock = w.at.isEmpty || until ? '' : by == null ? w.at : addMin(w.at, RegExp('起床|起来').hasMatch(q) ? 0 : (RegExp('睡|上床').hasMatch(q) ? -30 : -60));
+    final said = until ? w.title.substring(0, w.title.length - 1) : w.title, no = _notPlan.hasMatch(q), todo = _todo.hasMatch(q) || clock.isNotEmpty || until;
     if (day == null && todo) return const TalkTurn('我只排今天、明天、后天。更远的事，先说一小步，比如：今天晚上 8 点背 10 个单词。');
-    final ask = RegExp('干嘛|干什么|做什么|吗|呢|[?？]').hasMatch(q);
-    if (day != null && day.isNotEmpty && !ask && todo && (w.at.isNotEmpty || day != '今天')) {
-      final name = _cut(w.title.replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)(?!法|念)'), '').replaceAll(RegExp('[。！，,.!?？]'), ''), 14), long = readRanges(bare, wake: wake).isNotEmpty;
-      final min = long ? w.min.clamp(5, 180) : (day == '每天' ? 10 : 20), bed = s.profile?.sleep ?? '23:30';
-      final at = w.at.isNotEmpty ? w.at : q.contains('睡前') && RegExp(r'^\d{2}:\d{2}$').hasMatch(bed) ? addMin(bed, -40) : _freeFor(s, '19:30', min, day, q, now);
+    final please = RegExp('帮我|给我|提醒我|能不能|可不可以').hasMatch(q), ask = RegExp(please ? '干嘛|干什么|做什么' : '干嘛|干什么|做什么|吗|呢|[?？]').hasMatch(q);
+    final sit = RegExp('专注|写作业|学习|复习|自习').hasMatch(q);
+    if (day != null && day.isNotEmpty && !ask && !no && todo && (clock.isNotEmpty || day != '今天' || !sit || RegExp('今[晚早]|$_parts').hasMatch(q))) {
+      final name = _name(said, 14), min = long ? w.min.clamp(5, 180) : (day == '每天' ? 10 : 20), bed = s.profile?.sleep ?? '23:30';
+      final at = clock.isNotEmpty ? clock : q.contains('睡前') && RegExp(r'^\d{2}:\d{2}$').hasMatch(bed) ? addMin(bed, -40) : _freeFor(s, _want(q), min, day, bare == text && !until ? q : '', now);
       if (name.isNotEmpty) return TalkTurn(day == '每天' ? '先从小的开始，一天 $min 分钟，放在${at == '19:30' ? '晚上 7 点半' : ' $at'}。' : '好，$day $at。', card: TalkCard(CardKind.plan, title: name, at: at, day: day, min: min));
     }
-    if (RegExp('专注|写作业|学习|复习|自习').hasMatch(q)) return const TalkTurn('好，先来 25 分钟，只做这一件。', card: TalkCard(CardKind.focus, min: 25));
-    if (RegExp('今天|干嘛|做什么|干什么').hasMatch(q) && n != null) return TalkTurn(n.secret ? '先做最近的一件。' : '先做最近的一件：${n.title}。', card: TalkCard(CardKind.start, title: n.title, min: n.min));
+    if (sit) return const TalkTurn('好，先来 25 分钟，只做这一件。', card: TalkCard(CardKind.focus, min: 25));
+    if (!no && RegExp('今天|干嘛').hasMatch(q) && n != null || RegExp('做什么|干什么').hasMatch(q) && n != null) return TalkTurn(n.secret ? '先做最近的一件。' : '先做最近的一件：${n.title}。', card: TalkCard(CardKind.start, title: n.title, min: n.min));
     // 听着不像一件想做的事：不硬塞进计划
-    if (!_todo.hasMatch(q)) {
-      return const TalkTurn('说一件你想做的事，比如：每天背 10 个单词。我帮你放进计划。');
-    }
-    final t = _cut(q.replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)'), '').replaceAll(RegExp('[。！，,.!?？]'), ''), 12);
+    if (no || ask || !_todo.hasMatch(q)) return const TalkTurn('说一件你想做的事，比如：每天背 10 个单词。我帮你放进计划。');
+    final t = _name(said, 12);
     // 说了几点就照他说的；没说就放在晚上 7 点半前后，每天都空着的时候
-    final at = w.at.isEmpty ? _freeFor(s, '19:30', 10, '每天', q, now) : w.at;
+    final at = clock.isEmpty ? _freeFor(s, _want(q), 10, '每天', until ? '' : q, now) : clock;
     return TalkTurn('先从小的开始，一天 10 分钟，放在${at == '19:30' ? '晚上 7 点半' : ' $at'}。', card: TalkCard(CardKind.plan, title: t.isEmpty ? '最想做的那件事' : t, at: at, day: '每天', min: 10));
   }
 }
