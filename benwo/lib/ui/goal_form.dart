@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ai/planner.dart';
 import '../core/care.dart';
+import '../core/dates.dart';
+import '../core/free.dart';
 import '../core/models.dart';
 import '../core/store.dart';
 import 'care.dart';
@@ -21,8 +23,8 @@ class GoalFormPage extends StatefulWidget {
 
 class _GoalFormPageState extends State<GoalFormPage> {
   late final Profile p = widget.store.profile ?? Profile();
-  late final wake = TextEditingController(text: p.wake);
-  late final sleep = TextEditingController(text: p.sleep);
+  late final wake = TextEditingController(text: '${waiting?['wake'] ?? p.wake}');
+  late final sleep = TextEditingController(text: '${waiting?['sleep'] ?? p.sleep}');
   late final busy = TextEditingController(text: p.busy);
   late final notes = TextEditingController(text: p.notes);
   late String focus = p.focus;
@@ -47,16 +49,39 @@ class _GoalFormPageState extends State<GoalFormPage> {
     if (d != null) deadline.text = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
-  void _saveProfile() {
-    widget.store.profile = Profile(wake: wake.text, sleep: sleep.text, busy: busy.text.trim(), focus: focus, notes: notes.text.trim());
+  /// 正等着生效的睡觉时间，格子里显示改后的，不然像没存上
+  late final Map? waiting = widget.store.pendingGuard.where((p) => p.path == AppStore.nightPath).map((p) => p.value).whereType<Map>().firstOrNull;
+
+  DateTime? _saveProfile() {
+    final s = widget.store, busyWas = p.busy;
+    // 睡觉时间没动过：等着生效的那条照旧等，不重新算
+    if (waiting != null && sleep.text == waiting!['sleep'] && wake.text == waiting!['wake']) {
+      s.profile = Profile(wake: p.wake, sleep: p.sleep, busy: busy.text.trim(), focus: focus, notes: notes.text.trim());
+      _refit(busyWas);
+      return null;
+    }
+    final at = s.setProfile(Profile(wake: wake.text, sleep: sleep.text, busy: busy.text.trim(), focus: focus, notes: notes.text.trim()));
+    _refit(busyWas);
+    return at;
+  }
+
+  /// 上课时间变了：已经排好的三天里撞上的挪开
+  void _refit(String was) {
+    final s = widget.store, now = DateTime.now();
+    if (busy.text.trim() == was) return;
+    for (final d in s.active?.plan?.days ?? const <DayPlan>[]) {
+      if (d.date.compareTo(ymd(now)) >= 0) fitDay(s.profile, d, now: now);
+    }
   }
 
   Future<void> _submit() async {
     final s = widget.store;
-    _saveProfile();
+    final late = _saveProfile();
     if (widget.profileOnly) {
       await s.save();
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      if (late != null) toast(context, '新的睡觉时间 ${late.month}月${late.day}日 ${hmOf(late)} 起生效，在那以前按原来的。');
+      Navigator.of(context).pop();
       return;
     }
     if (title.text.trim().isEmpty) {
@@ -123,6 +148,17 @@ class _GoalFormPageState extends State<GoalFormPage> {
         Expanded(child: _field('一般几点睡觉', sleep, onTap: () => _pickTime(sleep))),
       ]),
       _field('固定要做的事（上课、吃饭等）', busy, hint: '比如：周一到周五 8:00-12:00、14:00-17:30 上课', lines: 3),
+      ValueListenableBuilder(
+        valueListenable: busy,
+        builder: (context, v, _) {
+          if (v.text.trim().isEmpty) return const SizedBox.shrink();
+          final got = busyText(readBusy(v.text, wake: wake.text));
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Hint(got.isEmpty ? '没认出几点到几点。写成「周一到周五 8:00-12:00 上课」，计划才能避开。' : '计划会避开：$got'),
+          );
+        },
+      ),
       _chips<String>('精力最好的时段', ['早上', '上午', '下午', '晚上'], focus, (v) => v, (v) => focus = v),
       _field('其他情况（可以不填）', notes, hint: '比如：周三晚上有社团活动'),
       if (!widget.profileOnly) ...[

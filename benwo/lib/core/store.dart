@@ -173,6 +173,15 @@ class AppStore extends ChangeNotifier {
         _schedDue(p);
         continue;
       }
+      if (p.path == nightPath) {
+        final v = p.value;
+        if (v is Map) {
+          (profile ??= Profile())
+            ..sleep = '${v['sleep']}'
+            ..wake = '${v['wake']}';
+        }
+        continue;
+      }
       Cooldown.put(snap, p.path, p.value);
       Cooldown.put(cur, p.path, p.value);
     }
@@ -204,6 +213,31 @@ class AppStore extends ChangeNotifier {
     if (i < 0) return;
     final v = p.value;
     v is Map ? schedules[i] = LockSchedule.fromJson(v) : schedules.removeAt(i);
+  }
+
+  static const nightPath = 'profile.night';
+
+  /// 改作息。睡觉时间决定夜里拦不拦（购物、新闻只在那时候算「刷」），所以改短、挪走算改松：
+  /// 等冷静期，而且最早等这一晚过完，不然半夜把起床时间一改就绕过去了。多出来的那一段马上生效；别的（上课、精力）也马上生效。
+  /// 要等的时候返回什么时候生效，不用等返回 null。存还是调用的人存
+  DateTime? setProfile(Profile next, {DateTime? now}) {
+    final old = profile, n = now ?? DateTime.now();
+    pendingGuard.removeWhere((p) => p.path == nightPath);
+    profile = next;
+    if (old == null) return null;
+    final was = Night.of(old.sleep, old.wake), want = Night.of(next.sleep, next.wake);
+    if (!want.looserThan(was)) return null;
+    // 冷静期按上次存下的算：恢复备份时，备份里写的「没有冷静期」不算数
+    final kept = _guardSnap?['coolHours'], hours = kept is int && kept > guard.coolHours ? kept : guard.coolHours;
+    final at = was.after(n.add(Duration(hours: hours)));
+    if (!at.isAfter(n)) return null;
+    pendingGuard.add(PendingChange(nightPath, {'sleep': next.sleep, 'wake': next.wake}, at.millisecondsSinceEpoch,
+        '睡觉时间从 ${Night.text(old.sleep, old.wake)} 改成 ${Night.text(next.sleep, next.wake)}'));
+    // 先用两段拼起来的：早睡的那头、晚起的那头现在就算
+    next
+      ..sleep = want.has(was.from) ? next.sleep : old.sleep
+      ..wake = want.has((was.to + 1439) % 1440) ? next.wake : old.wake;
+    return at;
   }
 
   /// 撤回一条还在冷静期里的改松
@@ -273,7 +307,7 @@ class AppStore extends ChangeNotifier {
     } catch (_) {
       return '备份内容不完整，没法读出来';
     }
-    final old = _toMap(), ready = roadsReady, ai = llm, on = session, waiting = pendingGuard, step = stepAt;
+    final old = _toMap(), ready = roadsReady, ai = llm, on = session, waiting = pendingGuard, step = stepAt, me = profile;
     final strict = [for (final x in schedules) if (x.on && x.strict) x];
     try {
       if (m['goals'] is! List) throw const FormatException('备份里没有数据');
@@ -288,7 +322,18 @@ class AppStore extends ChangeNotifier {
       return '恢复失败：${'$e'.replaceFirst('FormatException: ', '')}';
     }
     session = on;
-    pendingGuard = waiting;
+    pendingGuard = [...waiting];
+    // 作息也一样：备份里的睡觉时间更短，照样要等
+    if (me != null) {
+      final late = pendingGuard.where((p) => p.path == nightPath).firstOrNull, from = profile;
+      profile = me;
+      if (from != null && (from.sleep != me.sleep || from.wake != me.wake)) {
+        setProfile(from);
+      } else {
+        profile = from ?? me;
+        if (late != null && !pendingGuard.contains(late)) pendingGuard.add(late);
+      }
+    }
     if (step > stepAt) stepAt = step; // 收过的「第一步」不再放一次
     final ids = {for (final x in strict) x.id};
     schedules = [...strict, for (final x in schedules) if (!ids.contains(x.id)) x];

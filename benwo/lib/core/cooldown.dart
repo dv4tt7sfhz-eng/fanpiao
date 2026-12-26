@@ -14,6 +14,31 @@ class PendingChange {
       PendingChange('${m['path']}', m['value'], m['at'] is int ? m['at'] as int : 0, '${m['desc'] ?? ''}');
 }
 
+/// 睡觉的那一段（起、止都是 HH:MM，可以跨过半夜；一样就是没有）
+class Night {
+  final int from, to;
+  const Night(this.from, this.to);
+  factory Night.of(String sleep, String wake) => Night(_hm(sleep, 1410), _hm(wake, 420));
+  static int _hm(String s, int d) {
+    final p = s.split(':').map(int.tryParse).toList();
+    return p.length == 2 && p[0] != null && p[1] != null ? (p[0]! * 60 + p[1]!) % 1440 : d;
+  }
+
+  bool has(int m) => from == to ? false : (from < to ? m >= from && m < to : m >= from || m < to);
+
+  /// 有没有哪一分钟本来算睡觉、改了以后不算了
+  bool looserThan(Night old) => Iterable<int>.generate(1440).any((m) => old.has(m) && !has(m));
+
+  /// [t] 落在这一段里的话，这一段什么时候完；不在里面就是它自己
+  DateTime after(DateTime t) {
+    final m = t.hour * 60 + t.minute;
+    if (!has(m)) return t;
+    return DateTime(t.year, t.month, t.day + (m >= to ? 1 : 0), to ~/ 60, to % 60);
+  }
+
+  static String text(String sleep, String wake) => sleep == wake ? '没有' : '$sleep–$wake';
+}
+
 class Cooldown {
   static const _sens = {'low': 0, 'mid': 1, 'high': 2};
   static const _mode = {'loose': 0, 'normal': 1, 'auto': 1, 'strict': 2};

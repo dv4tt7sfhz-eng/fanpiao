@@ -144,7 +144,7 @@ class BigFiveResultPage extends StatelessWidget {
               ]),
             ),
             const SectionLabel('想发展哪一面？'),
-            const Hint('默认选分数最低的，可以换。小挑战按它出。'),
+            const Hint('默认选和一般人比，低得最多的那一面，可以换。小挑战按它出。'),
             const SizedBox(height: 8),
             Wrap(
                 spacing: 8,

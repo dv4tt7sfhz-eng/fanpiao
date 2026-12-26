@@ -1,5 +1,6 @@
 // AI 定计划：长期安排细到每一周，详细任务只排最近 3 天。AI 不可用时用内置模板。
 import '../core/dates.dart';
+import '../core/free.dart';
 import '../core/models.dart';
 import '../core/store.dart';
 import 'llm.dart';
@@ -10,7 +11,7 @@ const _rules = '''安排规则（来自学习科学和脑科学）：
 1. 任务要具体、做没做完一看就知道，比如「背20个新单词并合上书自测一遍」，不要「学英语」这种空话。
 2. 学新内容后安排主动回忆或自测；按间隔重复，在学过后的第1、3、7天左右复习。
 3. 起步要小，第一周比后面轻松，之后循序渐进。
-4. 任务只能放在空闲时间，避开固定安排、吃饭和睡觉时间；最难的任务放在精力最好的时段。
+4. 任务只能放在「空着的时间」里（给了的话），整段都要放得下，避开固定安排、吃饭和睡觉时间；最难的任务放在精力最好的时段。
 5. 每天总时长不超过用户给的分钟数，每段不超过50分钟。
 6. 按「每周练几天」安排，其余日子 tasks 为空数组，作为休息日。
 7. tip 用一句简单的话说明这样安排的脑科学原因，不超过30个字。
@@ -66,13 +67,15 @@ List<DayPlan> _orTemplate(dynamic a, List<DayPlan> tpl) {
 }
 
 /// 把新排的放进去：只换计划排的。自己加的、每天固定的、已经打勾的都留着。only = 只动这几天
-void _put(AppStore s, Goal g, List<DayPlan> fresh, {Iterable<String>? only}) {
+/// 时间撞上课、吃饭、睡觉的，挪到最近的空档（AI 有时不听话，模板也不知道你几点有课）
+void _put(AppStore s, Goal g, List<DayPlan> fresh, {Iterable<String>? only, DateTime? now}) {
   for (final f in fresh) {
     if (only != null && !only.contains(f.date)) continue;
     final d = s.dayFor(g, f.date);
     d.tasks = [...d.tasks.where((k) => k.src != 'plan' || k.done), ...f.tasks]..sort((a, b) => a.time.compareTo(b.time));
     d.by = f.by;
     s.ease(g, f.date);
+    fitDay(s.profile, d, now: now ?? DateTime.now());
   }
   if (only != null) return;
   // 重新排的时候，再往后的旧安排也不算了
@@ -180,11 +183,18 @@ class PlanResult {
 }
 
 class Planner {
+  static void _fitAll(AppStore s, Goal g, DateTime now) {
+    for (final d in g.plan!.days) {
+      fitDay(s.profile, d, now: now);
+    }
+  }
+
   /// 新目标：生成长期安排 + 最近3天任务
-  static Future<PlanResult> create(AppStore s, Goal g) async {
-    final t = todayStr();
+  static Future<PlanResult> create(AppStore s, Goal g, {DateTime? now}) async {
+    final n = now ?? DateTime.now(), t = ymd(n);
     final user = '''今天是 $t（${weekdayCn(t)}）。
 【用户作息】${_profileText(s)}
+【这3天空着的时间】${freeText(s.profile, [for (var i = 0; i < 3; i++) addDays(t, i)], now: n)}
 【目标】${g.describe()}
 $_rules
 phases 给3到4个阶段，覆盖到截止日期（没定就按3个月）。$_weeks ifthen 针对「最可能拦住我的事」写2到3条。
@@ -203,9 +213,11 @@ $_format''';
         days: normDays(j['days'], t, 3),
       );
       if (g.plan!.weeks.isEmpty) g.plan!.weeks = templateWeeks(g);
+      _fitAll(s, g, n);
       return PlanResult('计划做好了，今天的任务在「目标和计划」里。', true);
     } catch (e) {
       g.plan = templatePlan(s, g, t);
+      _fitAll(s, g, n);
       return PlanResult('$e。已先用内置模板排好计划，填好 AI 设置后可以在「目标和计划」里重新排。', false);
     }
   }
@@ -232,7 +244,7 @@ $_format''';
         await s.save();
         await rollNext(s, g, '', now: n, auto: true);
       } else {
-        _put(s, g, templateDays(s, g, t), only: s.gaps(g, t));
+        _put(s, g, templateDays(s, g, t), only: s.gaps(g, t), now: n);
         if (g.plan!.weeks.isEmpty) g.plan!.weeks = templateWeeks(g);
       }
       await s.save();
@@ -244,7 +256,7 @@ $_format''';
 
   /// 按完成情况排接下来3天（必要时修改每周安排）。auto：自动续上时用，只补缺的那几天，长期安排不动
   static Future<PlanResult> rollNext(AppStore s, Goal g, String extra, {DateTime? now, bool auto = false}) async {
-    final t = ymd(now ?? DateTime.now());
+    final n = now ?? DateTime.now(), t = ymd(n);
     final p = g.plan ??= templatePlan(s, g, t);
     final today = s.dayOf(g, t);
     final start = !auto && today != null && today.tasks.any((x) => x.done) ? addDays(t, 1) : t;
@@ -253,6 +265,7 @@ $_format''';
     final hasW = p.weeks.isNotEmpty && s.weekNo(g, t) <= p.weeks.length;
     final user = '''今天是 $t（${weekdayCn(t)}）。
 【用户作息】${_profileText(s)}
+【这3天空着的时间】${freeText(s.profile, [for (var i = 0; i < 3; i++) addDays(start, i)], now: n)}
 【目标】${g.describe()}
 【原来的整体计划】${p.summary.isEmpty ? '无' : p.summary}；阶段：${p.phases.map((x) => '${x.when} ${x.name}：${x.focus}').join('；')}
 【本周的长期目标】${w == null ? '还没有' : '${w.focus}；目标：${w.target}；检验：${w.check}'}
@@ -271,7 +284,7 @@ $_format''';
       if (auto) {
         // 前面用模板顶着的那几天，还没动过的也换成 AI 排的；今天的不换，正照着做呢
         bool stub(DayPlan d) => d.by == 'tpl' && d.date.compareTo(t) > 0 && !d.tasks.any((k) => k.src == 'plan' && (k.done || k.skip || k.full > 0));
-        _put(s, g, days, only: [...s.gaps(g, t), for (final d in p.days.where(stub)) d.date]);
+        _put(s, g, days, only: [...s.gaps(g, t), for (final d in p.days.where(stub)) d.date], now: n);
         if (!hasW) {
           p.weeks = wk.isEmpty ? templateWeeks(g) : wk;
           p.start = t;
@@ -279,7 +292,7 @@ $_format''';
         if (p.phases.isEmpty) p.phases = ph;
         return PlanResult('接下来3天续上了。', true);
       }
-      _put(s, g, days);
+      _put(s, g, days, now: n);
       if ('${j['summary'] ?? ''}'.isNotEmpty) p.summary = _str(j['summary'], 160);
       if (ph.isNotEmpty) p.phases = ph;
       if (it.isNotEmpty) p.ifthen = it;
@@ -291,7 +304,7 @@ $_format''';
       p.by = 'ai';
       return PlanResult('已根据你的完成情况，排好了接下来3天。', true);
     } catch (e) {
-      _put(s, g, templateDays(s, g, start), only: auto ? s.gaps(g, t) : null);
+      _put(s, g, templateDays(s, g, start), only: auto ? s.gaps(g, t) : null, now: n);
       if (p.weeks.isEmpty) p.weeks = templateWeeks(g);
       return PlanResult('$e。已用内置模板排了接下来3天。', false);
     }
@@ -321,6 +334,7 @@ $_format''';
     // 他刚说了今天有多少时间，按他说的来，不再因为昨天心情低减半
     final d = s.dayFor(g, t)..by = 'plan';
     d.tasks = [...d.tasks.where((x) => x.done || x.src != 'plan'), ...normTasks(j['tasks'])]..sort((a, b) => a.time.compareTo(b.time));
+    fitDay(s.profile, d, now: n, fixed: false);
     return PlanResult('今天剩下的任务已经调整好了。', true);
   }
 }

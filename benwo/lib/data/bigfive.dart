@@ -94,12 +94,17 @@ Map<String, int> bfScore(List<int> answers) {
   return sum.map((k, v) => MapEntry(k, ((v - 10) * 100 / 40).round().clamp(0, 100)));
 }
 
-/// 最不擅长的一面（分数最低的那个）
+/// 每一面大家大概都得多少分。本来就不一样高：体谅别人的分普遍高，情绪稳的分普遍低，直接比分数会冤枉人。
+/// 从 IPIP 大五量表 633 个中国人的数据换算；题目是我们自己翻译的，以后有了自己的数据再换
+const bfMean = {'O': 63, 'C': 60, 'E': 51, 'A': 66, 'S': 44};
+
+/// 最不擅长的一面：和大家的平均比，低得最多的那个
 String bfWeakest(Map<String, int> s) {
   var best = 'C';
   var low = 101;
   for (final k in bfOrder) {
-    final v = s[k] ?? 50;
+    if (s[k] == null) continue;
+    final v = s[k]! - bfMean[k]!;
     if (v < low) {
       low = v;
       best = k;

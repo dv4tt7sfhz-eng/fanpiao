@@ -73,3 +73,26 @@ String? _read(RegExpMatch m, String text, String wake, {bool sure = false}) {
   }
   return (at: '', title: t, min: 20);
 }
+
+/// 一句话里写的每一段时间：「8:00-12:00、14:00-17:30」→ 两段。from、to 是一天里的第几分钟（跨过半夜时 to 比 1440 大），
+/// start、end 是在字里的位置。只写了一个钟点的不算一段
+List<({int from, int to, int start, int end})> readRanges(String text, {String wake = '07:00'}) {
+  final all = _clock.allMatches(text).toList(), out = <({int from, int to, int start, int end})>[];
+  for (var i = 0; i + 1 < all.length; i++) {
+    if (!RegExp(r'^\s*[-–—~～到至]+\s*$').hasMatch(text.substring(all[i].end, all[i + 1].start))) continue;
+    final a = _read(all[i], text, wake, sure: true), b = _read(all[i + 1], text, wake, sure: true);
+    if (a == null || b == null) continue;
+    var from = _mins(a), to = _mins(b);
+    // 「14 点到 5 点半」「晚上 8 点到 9 点」：后面那个省了「下午」；还对不上就是过了半夜
+    if (to <= from && to + 720 > from && all[i + 1][2] == null && from >= 720 && to + 720 <= 1440) to += 720;
+    if (to <= from) to += 1440;
+    // 「2 点到 4 点」这么说的是下午
+    if (all[i][2] == null && all[i][7] == null && !(all[i][3] ?? '').startsWith('0') && from < 360 && a.compareTo(wake) < 0 && to - from < 720) {
+      from += 720;
+      to += 720;
+    }
+    out.add((from: from, to: to, start: all[i].start, end: all[i + 1].end));
+    i++;
+  }
+  return out;
+}

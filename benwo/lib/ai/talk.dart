@@ -2,8 +2,10 @@
 // 用你填的云端模型（或者手机上的本地大脑）；都没有时只认几句固定的话。
 import '../core/care.dart';
 import '../core/dates.dart';
+import '../core/free.dart';
 import '../core/models.dart';
 import '../core/store.dart';
+import '../core/when.dart';
 import 'llm.dart';
 
 /// 卡片能做的事
@@ -62,6 +64,15 @@ Future<void> addSmall(AppStore s, {required String title, required String at, re
   await s.save();
 }
 
+/// 他没说几点，就挑空着的：不撞上课，也不撞已经排好的。day 是 今天／明天／后天／每天
+String _freeFor(AppStore s, String at, int min, String day, String q, DateTime now) {
+  final p = s.profile, i = planDays.indexOf(day), g = s.active, wake = RegExp(r'^\d{2}:\d{2}$').hasMatch(p?.wake ?? '') ? p!.wake : '07:00';
+  if (readWhen(q, wake: wake).at.isNotEmpty) return at;
+  if (i < 0) return freeAt(p, at, min, have: [for (final x in g?.daily ?? const <Daily>[]) TaskItem(time: x.at, min: x.min)]);
+  final d = addDays(ymd(now), i);
+  return freeAt(p, at, min, date: d, have: g == null ? const [] : s.dayOf(g, d)?.tasks ?? const [], now: now);
+}
+
 /// 这三天里还没做的、叫这个名字的事（名字能对上一半就算）
 List<TaskItem> sameName(AppStore s, String title) {
   final g = s.active, t = todayStr();
@@ -93,7 +104,7 @@ class Talk {
       final open = _open(before), said = open.length > 8 ? open.sublist(open.length - 8) : open;
       final j = await Llm.chatJson(s.llm, rules(s, roads, DateTime.now()), [if (said.isNotEmpty) '前面聊过：\n${said.map((x) => '${x.me ? '他' : '你'}：${x.text}').join('\n')}\n', '他现在说：$q', '只回一个 JSON。'].join('\n'),
           timeout: const Duration(seconds: 45));
-      return read(j, s, roads) ?? guess(s, q);
+      return read(j, s, roads, q) ?? guess(s, q);
     } catch (e) {
       final g = guess(s, q);
       return TalkTurn(g.say, card: g.card, trouble: '$e');
@@ -230,7 +241,7 @@ review：他想回头看看今天、写几句今天的事。
   }
 
   /// 看 AI 回的对不对，不对的卡片就不要
-  static TalkTurn? read(Map j, AppStore s, [Map roads = const {}]) {
+  static TalkTurn? read(Map j, AppStore s, [Map roads = const {}, String q = '']) {
     final say = _cut(j['say'], 90), c = j['card'];
     if (say.isEmpty) return null;
     if (say.contains(careLine)) return TalkTurn(say, card: const TalkCard(CardKind.call));
@@ -251,6 +262,11 @@ review：他想回头看看今天、写几句今天的事。
       'calm' when at.isNotEmpty && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day) => TalkCard(CardKind.calm, at: at, day: day, min: _near(c['min'], const [30, 60, 120], 60)),
       _ => null,
     };
+    // 它说的话里带着钟点的不改，不然话和卡片对不上
+    if (card != null && card.kind == CardKind.plan && q.isNotEmpty && readWhen(say).at.isEmpty) {
+      final free = _freeFor(s, card.at, card.min, card.day, q, DateTime.now());
+      return TalkTurn(say, card: TalkCard(CardKind.plan, title: card.title, at: free, day: card.day, cue: free == card.at ? card.cue : '', min: card.min));
+    }
     return TalkTurn(say, card: card);
   }
 
@@ -311,6 +327,8 @@ review：他想回头看看今天、写几句今天的事。
       return const TalkTurn('说一件你想做的事，比如：每天背 10 个单词。我帮你放进计划。');
     }
     final t = _cut(q.replaceFirst(RegExp('^(我)?(想要|想|要|得|打算)'), '').replaceAll(RegExp('[。！，,.!?？]'), ''), 12);
-    return TalkTurn('先从小的开始，一天 10 分钟，放在晚上 7 点半。', card: TalkCard(CardKind.plan, title: t.isEmpty ? '最想做的那件事' : t, at: '19:30', day: '每天', min: 10));
+    // 说了几点就照他说的；没说就放在晚上 7 点半前后，每天都空着的时候
+    final w = readWhen(q, wake: s.profile?.wake ?? '07:00').at, at = w.isEmpty ? _freeFor(s, '19:30', 10, '每天', q, DateTime.now()) : w;
+    return TalkTurn('先从小的开始，一天 10 分钟，放在${at == '19:30' ? '晚上 7 点半' : ' $at'}。', card: TalkCard(CardKind.plan, title: t.isEmpty ? '最想做的那件事' : t, at: at, day: '每天', min: 10));
   }
 }
