@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
     <!-- 晚上复盘、习惯打卡、专注结束的提醒 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 计划里的事到点提醒：准点响（安卓 14 起要你允许，不允许也会响，可能晚几分钟）；重启以后接着提醒 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- 点光球说话时听你说；声音不保存 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- 记录和 API Key 只留在手机里：不让系统自动备份到云端；换手机时面对面传过去可以 -->
@@ -110,6 +113,17 @@
                 android:resource="@xml/benwo_admin"/>
             <intent-filter>
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED"/>
+            </intent-filter>
+        </receiver>
+        <!-- 计划到点提醒 -->
+        <receiver
+            android:name=".PlanReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
             </intent-filter>
         </receiver>
         <!-- 桌面小组件 -->

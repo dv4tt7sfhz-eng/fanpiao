@@ -277,4 +277,121 @@ class Native51Test {
         assertEquals("web:xhs", next()?.getStringExtra("pkg"))
         g.onDestroy()
     }
+
+    // ---------------- 计划到点提醒 ----------------
+
+    private val nm get() = org.robolectric.Shadows.shadowOf(ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
+    private val alarms get() = org.robolectric.Shadows.shadowOf(ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager)
+    private fun night(extra: JSONObject.() -> Unit = {}): JSONObject.() -> Unit = { put("profile", JSONObject().put("sleep", "23:00").put("wake", "07:00")); extra() }
+
+    @Test
+    fun planRingsOnceAtItsTimeAndArmsTheNext() {
+        org.robolectric.Shadows.shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        config(
+            day("2026-03-02", task("a", "跑步", "08:00", cue = "吃完早饭"), task("b", "背 10 个单词", "19:30", min = 10), task("c", "整理", "")),
+            day("2026-03-03", task("d", "写作业", "09:00")), extra = night(),
+        )
+        // 还没到：只定好闹钟
+        PlanBell.run(ctx, at("2026-03-02 07:30"))
+        assertEquals(0, nm.size())
+        assertEquals(at("2026-03-02 08:00"), alarms.scheduledAlarms.single().triggerAtMs)
+        // 到点：响一次，叫两遍也只响一次；下一次是晚上那件
+        PlanBell.run(ctx, at("2026-03-02 08:00"))
+        PlanBell.run(ctx, at("2026-03-02 08:01"))
+        assertEquals(1, nm.size())
+        val n = nm.getNotification(PlanBell.idOf("2026-03-02|a"))
+        assertEquals("该跑步了", n.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertEquals("吃完早饭", n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString())
+        assertEquals("focus:a", org.robolectric.Shadows.shadowOf(n.contentIntent).savedIntent.getStringExtra("route"))
+        assertEquals(at("2026-03-02 19:30"), alarms.scheduledAlarms.single().triggerAtMs)
+        // 晚上那件响完，下一次是明天
+        PlanBell.run(ctx, at("2026-03-02 19:31"))
+        assertEquals("10 分钟就好。", nm.getNotification(PlanBell.idOf("2026-03-02|b")).extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString())
+        assertEquals(at("2026-03-03 09:00"), alarms.scheduledAlarms.single().triggerAtMs)
+    }
+
+    @Test
+    fun planStaysQuietWhenDoneAsleepOrTooLate() {
+        config(day("2026-03-02", task("a", "做完的", "08:00", done = true), task("b", "睡觉时间里的", "23:30"), task("c", "早上的", "09:00")), extra = night())
+        val l = PlanBell.look(st, at("2026-03-02 07:30"))
+        assertTrue(l.due.isEmpty())
+        assertEquals(at("2026-03-02 09:00"), l.next)
+        assertEquals("晚了 30 分钟以内补上", listOf("c"), PlanBell.look(st, at("2026-03-02 09:29")).due.map { it.taskId })
+        assertTrue("晚太久就不补了", PlanBell.look(st, at("2026-03-02 09:31")).due.isEmpty())
+        assertEquals("后面没有了", 0L, PlanBell.look(st, at("2026-03-02 09:31")).next)
+    }
+
+    @Test
+    fun planWaitsUntilFocusIsOver() {
+        fun with(end: String) = config(day("2026-03-02", task("a", "跑步", "10:00")), extra = night {
+            put("session", JSONObject().put("id", "f1").put("start", at("2026-03-02 09:40")).put("end", at("2026-03-02 $end")))
+        })
+        with("10:20")
+        val l = PlanBell.look(st, at("2026-03-02 10:00"))
+        assertTrue("专注的时候不响", l.due.isEmpty())
+        assertEquals("专注完再看", at("2026-03-02 10:20"), l.next)
+        assertEquals(1, PlanBell.look(st, at("2026-03-02 10:20")).due.size)
+        with("10:45")
+        assertEquals("专注完已经晚太久了", 0L, PlanBell.look(st, at("2026-03-02 10:00")).next)
+        st.endLock(JSONObject().put("id", "f1").put("kind", "focus"), "提前结束")
+        assertEquals("提前结束了就照常响", 1, PlanBell.look(st, at("2026-03-02 10:01")).due.size)
+    }
+
+    @Test
+    fun planIsNotMarkedWhenNotificationsAreOff() {
+        config(day("2026-03-02", task("a", "跑步", "10:00")), extra = night())
+        PlanBell.run(ctx, at("2026-03-02 10:00"))
+        assertFalse("没响出来就不算响过", st.belled().has("2026-03-02|a"))
+    }
+
+    // ---------------- 拦截页横过来 ----------------
+
+    private fun x(v: View): Int { var s = 0; var p: View? = v; while (p != null) { s += p.left; p = p.parent as? View }; return s }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lockPageLeavesTheLeftToThePictureInLandscape() {
+        val lock = JSONObject().put("id", "a").put("kind", "focus").put("title", "背单词").put("until", System.currentTimeMillis() + 600_000L)
+        for (kind in listOf("lock", "adult", "guard")) {
+            val c = Robolectric.buildActivity(InterceptActivity::class.java, Intent(ctx, InterceptActivity::class.java).putExtra("pkg", "com.ss.android.ugc.aweme").putExtra("kind", kind).putExtra("lock", lock.toString())).setup()
+            val d = c.get().window.decorView
+            fun size(w: Int, h: Int) {
+                d.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                d.layout(0, 0, w, h)
+            }
+            fun words() = views(d).filterIsInstance<TextView>().filter { it.text.isNotEmpty() && it.visibility == View.VISIBLE }
+            size(1280, 800)
+            for (v in words()) {
+                assertTrue("$kind「${v.text}」压着画面：${x(v)}", x(v) >= 1280 * 0.5)
+                assertTrue("$kind「${v.text}」出了右边", x(v) + v.width <= 1280)
+            }
+            // 横着的手机：字还是够宽
+            size(800, 360)
+            assertTrue(words().maxOf { it.width } >= 400)
+            assertTrue(words().all { x(it) + it.width <= 800 })
+            // 竖过来：回到中间一栏
+            size(800, 1280)
+            val t = words().first()
+            assertEquals("$kind 竖着要居中", 800 / 2f, x(t) + t.width / 2f, 2f)
+            if (kind == "lock") {
+                size(1280, 800)
+                val b = views(d).filterIsInstance<TextView>().first { it.text == "回到本我" }
+                var y = 0
+                var p: View? = b
+                while (p != null) { y += p.top; p = p.parent as? View }
+                assertTrue("主按钮一打开就看得到：$y", y + b.height <= 800)
+            }
+            c.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun statusBarTurnsDarkOnPaper() {
+        val a = open(Roads.BORED)
+        val c = a.window.insetsController!!
+        val bit = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+        assertEquals("画面上是白字", 0, c.systemBarsAppearance and bit)
+        tap(a, "开始")
+        assertEquals("纸上是黑字", bit, c.systemBarsAppearance and bit)
+    }
 }

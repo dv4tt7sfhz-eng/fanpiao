@@ -151,9 +151,12 @@ class RoadActivity : Activity() {
 
         private val art = HashMap<String, Bitmap?>()
         /** 不动的图：手机画不了会动的画面时用；材质（tex/）也从这里拿 */
-        private fun picture(ctx: Context, file: String): Bitmap? = art.getOrPut(file) {
+        internal fun picture(ctx: Context, file: String): Bitmap? = art.getOrPut(file) {
             try { ctx.assets.open("flutter_assets/assets/$file.webp").use { BitmapFactory.decodeStream(it) } } catch (_: Throwable) { null } // 内存不够也算读不出来
         }
+
+        /** 大图用完就放掉（材质留着，下次还要用） */
+        internal fun drop() { art.keys.removeAll { it.startsWith("trip/") || it == "lamp/wide" } }
 
         /** 亮的拉丝（主按钮） */
         internal fun steel(ctx: Context): Drawable = picture(ctx, "lamp/steel")?.let { Slab(it, 101, 361, 1f) } ?: flat(ctx, "#B8B8B8")
@@ -310,7 +313,7 @@ class RoadActivity : Activity() {
         if (raining) Noise.stop()
         Hush.off(this, turn)
         super.onDestroy()
-        if (!showing) art.keys.removeAll { it.startsWith("trip/") }
+        if (!showing) drop()
     }
 
     @Deprecated("返回键 = 回桌面，也算没走旧路")
@@ -471,7 +474,7 @@ class RoadActivity : Activity() {
     private fun penned(s: String, size: Float, color: Int = pen, top: Int = 0) = text(s, size, color, false, top).apply { setShadowLayer(0f, 0f, 0f, 0) }
 
     /** 画面和字之间一层很淡的暗：横屏压右边，竖屏压下边 */
-    private class Shade(ctx: Context) : View(ctx) {
+    internal class Shade(ctx: Context) : View(ctx) {
         private val p = Paint()
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; alpha = 0f }
         private fun dark(a: Int) = Color.argb(a, 11, 12, 14)
@@ -569,6 +572,7 @@ class RoadActivity : Activity() {
     private fun show(name: String, corner: TextView? = null, center: Boolean = false, middle: Boolean = false, paper: Boolean = false, arrived: Boolean = false,
                      fade: Long = 420, drop: Float = 0f, build: LinearLayout.() -> Unit) {
         screen = name
+        darkIcons(window, paper)
         val st = stage()
         // 静止的图跟着改过的路换
         if (st.gl == null && st.still != road) still(st)
@@ -1110,6 +1114,17 @@ internal fun edge(w: android.view.Window) {
         w.navigationBarColor = Color.parseColor("#0B0C0E")
         @Suppress("DEPRECATION")
         w.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+    }
+}
+
+/** 浅色的纸上，顶上的时间、电量和底下的键要用深色的字，不然看不见 */
+internal fun darkIcons(w: android.view.Window, on: Boolean) {
+    if (Build.VERSION.SDK_INT >= 30) {
+        val m = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        w.insetsController?.setSystemBarsAppearance(if (on) m else 0, m)
+    } else @Suppress("DEPRECATION") w.decorView.let {
+        // 旧系统底下的键垫着黑底，只换上面的
+        it.systemUiVisibility = if (on) it.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else it.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
     }
 }
 

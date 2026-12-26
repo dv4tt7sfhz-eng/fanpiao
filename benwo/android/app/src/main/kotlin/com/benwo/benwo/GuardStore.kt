@@ -314,6 +314,15 @@ class GuardStore(ctx: Context) {
     fun notifiedToday(key: String) = sp.getString("nt_$key", "") == today()
     fun markNotified(key: String) = sp.edit().putString("nt_$key", today()).apply()
 
+    // ---------- 计划到点提醒：哪天的哪件响过了 ----------
+    fun belled(): JSONObject = obj("bells")
+    fun markBell(key: String, now: Long) = synchronized(lock) {
+        sp.edit().putString("bells", PlanBell.prune(obj("bells"), now).put(key, now).toString()).apply()
+    }
+
+    /** 这次专注提前结束了没有 */
+    fun ended(id: String) = obj("endedLocks").has(id)
+
     // ---------- 专注 / 见面 / 定时锁机 ----------
     class Phase(val round: Int, val resting: Boolean, val segmentEnd: Long)
 

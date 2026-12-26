@@ -97,6 +97,7 @@ class MainActivity : FlutterActivity() {
                     (call.arguments as? String)?.let { st.setConfig(it) }
                     GuardService.instance?.invalidate()
                     BenwoWidget.refresh(this)
+                    try { PlanBell.run(applicationContext) } catch (_: Throwable) {}
                     result.success(true)
                 }
                 "apps" -> bg(result) {

@@ -2,7 +2,7 @@
 name: 本我 Windows 版
 on:
   push:
-    branches: [benwo-ui]
+    branches: [benwo-ui, benwo-ui-51]
     paths: ['benwo/**', '.github/workflows/benwo-win.yml']
   workflow_dispatch:
 concurrency:

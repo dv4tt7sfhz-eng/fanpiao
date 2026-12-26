@@ -10,7 +10,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.app.Notification
 
-/** 提醒：晚上复盘、习惯打卡、专注结束、大五人格该重测了 */
+/** 提醒：计划到点、晚上复盘、习惯打卡、专注结束、大五人格该重测了 */
 object Notifier {
     private const val CH = "benwo_remind"
 
@@ -22,7 +22,7 @@ object Notifier {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
             nm.createNotificationChannel(NotificationChannel(CH, "本我的提醒", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "晚上复盘、习惯打卡、专注结束等提醒"
+                description = "计划到点、晚上复盘、习惯打卡、专注结束等提醒"
             })
         }
         val pi = PendingIntent.getActivity(
@@ -42,6 +42,8 @@ object Notifier {
 
     /** 守护服务每分钟调用一次：到点就提醒（每件事每天最多一次） */
     fun tick(ctx: Context) {
+        // 计划里的事有自己的闹钟；有的手机会把闹钟收掉，这里再看一眼
+        PlanBell.run(ctx)
         val st = GuardStore(ctx)
         val r = st.remind()
         val now = java.util.Calendar.getInstance()

@@ -113,6 +113,7 @@ class InterceptActivity : Activity() {
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
         super.onDestroy()
+        if (!showing && !RoadActivity.showing) RoadActivity.drop()
     }
 
     @Deprecated("返回键 = 回到桌面，不回到被拦的 App")
@@ -165,12 +166,60 @@ class InterceptActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    /** 一栏最宽 560：平板横过来时字和按钮不会拉满整屏 */
-    private inner class Column : LinearLayout(this) {
-        override fun onMeasure(ws: Int, hs: Int) = super.onMeasure(MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(ws), dp(560)), MeasureSpec.EXACTLY), hs)
+    /**
+     * 一屏放哪：竖着是一栏，横着（平板、手机横过来）时左边留给画面，字和按钮都在右边一栏，自己滚。
+     * 转了屏不重开，所以每次量的时候再决定。
+     */
+    private inner class Frame(col: View, private val lake: Boolean) : android.widget.FrameLayout(this) {
+        /** 横着时左边的画：锁机是灯塔，别的是夜里的湖。竖着不画，也不用读图 */
+        private val art = object : View(this@InterceptActivity) {
+            private val m = android.graphics.Matrix()
+            private val p = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+            override fun onDraw(c: android.graphics.Canvas) {
+                if (!Trip.wide(width, height)) return
+                val b = RoadActivity.picture(context, if (lake) "lamp/wide" else "trip/focus_w") ?: return
+                // 灯塔、湖上的光球都放在左边四分之一的地方，不跟右边的字挤。图再放大一点，移过去也盖得满
+                val fx = if (lake) 0.5f else 0.26f
+                val fy = if (lake) 0.32f else 0.5f
+                val x = 0.25f
+                val w = width.toFloat()
+                val h = height.toFloat()
+                val k = maxOf(h / b.height, x * w / (fx * b.width), (1 - x) * w / ((1 - fx) * b.width))
+                m.setScale(k, k)
+                m.postTranslate(x * w - fx * b.width * k, (h * (if (lake) 0.38f else 0.5f) - fy * b.height * k).coerceIn(h - b.height * k, 0f))
+                c.drawBitmap(b, m, p)
+            }
+        }
+        val scroll = ScrollView(this@InterceptActivity).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(col, LayoutParams(-1, -2))
+        }
+        /** 左右要让开多少（摄像头、三个键） */
+        var sideL = 0
+        var sideR = 0
+        init {
+            setBackgroundColor(back)
+            for (v in listOf(art, RoadActivity.Shade(context).apply { alpha = 1f })) {
+                v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                addView(v, LayoutParams(-1, -1))
+            }
+            addView(scroll, LayoutParams(-1, -1))
+        }
+
+        override fun onMeasure(ws: Int, hs: Int) {
+            val w = MeasureSpec.getSize(ws)
+            val wide = Trip.wide(w, MeasureSpec.getSize(hs))
+            val lp = scroll.layoutParams as LayoutParams
+            // 横着最多占右边六成：再窄的手机，字也不会挤成一条
+            lp.width = if (wide) minOf((w * 0.6f).toInt(), dp(500)) else minOf(w - sideL - sideR, dp(560))
+            lp.gravity = if (wide) Gravity.END else Gravity.CENTER_HORIZONTAL
+            lp.marginEnd = if (wide) maxOf((w * 0.05f).toInt(), sideR) else 0
+            super.onMeasure(ws, hs)
+        }
     }
 
-    private fun column() = Column().apply {
+    private fun column() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(22), dp(28), dp(22), dp(36))
     }
@@ -192,17 +241,16 @@ class InterceptActivity : Activity() {
     }
 
     private fun show(col: LinearLayout) {
-        val v = ScrollView(this).apply {
-            setBackgroundColor(back)
-            isFillViewport = true
-            addView(col, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
-            setOnApplyWindowInsetsListener { v, i ->
-                val (t, b) = bars(i)
-                val (l, r) = sides(i)
-                v.setPadding(l, 0, r, 0)
-                col.setPadding(dp(22), dp(28) + t, dp(22), dp(36) + b)
-                i
-            }
+        val v = Frame(col, kind != "lock" && kind != "protect")
+        v.setOnApplyWindowInsetsListener { _, i ->
+            val (t, b) = bars(i)
+            val (l, r) = sides(i)
+            // 画面铺满，只有字让开摄像头和三个键
+            v.sideL = l
+            v.sideR = r
+            col.setPadding(dp(22), dp(28) + t, dp(22), dp(36) + b)
+            v.requestLayout()
+            i
         }
         setContentView(v)
         v.requestApplyInsets()
@@ -324,6 +372,8 @@ class InterceptActivity : Activity() {
         clock = text("", 52f, ink, true, 16).apply { gravity = Gravity.CENTER_HORIZONTAL; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
         col.addView(clock)
         tickClock(l)
+        // 主要的那个键一打开就看得到，不用往下滑
+        col.addView(button("回到本我", true) { openApp(if (l.optString("kind") == "meet") "meet" else "focus") })
         tipCard(col, rule)
 
         val a = l.optJSONArray("allow")
@@ -339,7 +389,6 @@ class InterceptActivity : Activity() {
             }
         }
         col.addView(text("电话、短信、闹钟随时都能用。", 14f, mute, false, 10))
-        col.addView(button("回到本我", true) { openApp(if (l.optString("kind") == "meet") "meet" else "focus") })
 
         if (kind == "lock") {
             col.addView(text("提前结束", 20f, ink, true, 28))

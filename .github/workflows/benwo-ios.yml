@@ -2,7 +2,7 @@
 name: 本我 苹果版
 on:
   push:
-    branches: [benwo-ios, benwo-ui]
+    branches: [benwo-ios, benwo-ui, benwo-ui-51]
     paths: ['benwo/**', '.github/workflows/benwo-ios.yml']
   workflow_dispatch:
 concurrency:
