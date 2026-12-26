@@ -80,7 +80,7 @@ jobs:
           if [[ "$(git log -1 --pretty=%B)" == *"[fin]"* ]]; then bash shots.sh "$DEV" ../shots "sides train plan"; exit 0; fi   # 只看收工那几项
           if [[ "$(git log -1 --pretty=%B)" == *"[p21]"* ]]; then bash shots.sh "$DEV" ../shots "gyms gymedit turnset turn turnhome past pastedit editpick drop dropped sides over versus drift goal goalset memos records train finish settings today widgets"; for t in moveup movebest; do xcrun simctl terminate "$DEV" com.shanggang.app || true; xcrun simctl launch "$DEV" com.shanggang.app -sgDemo -sgPage move -sgMove squat $t; sleep 8; xcrun simctl io "$DEV" screenshot ../shots/$t.png; done; exit 0; fi   # 1.11：器材、轮着练、改以前的、看进步
           if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* ]]; then bash shots.sh "$DEV" ../shots "flowhome flowset flowplan flowenough flowlesson flowsay flowdone finish template"; exit 0; fi   # 只改了几处：少截几张、少点几遍
-          bash shots.sh "$DEV" ../shots; bash moves.sh "$DEV" ../shots/move; bash films.sh "$DEV" ../shots/film
+          bash shots.sh "$DEV" ../shots; bash moves.sh "$DEV" ../shots/move   # 教程片子单独用 [p23] 拍，一起拍会超过 55 分钟
           SE=$(xcrun simctl create 小屏 "iPhone SE (3rd generation)" 2>/dev/null || true); echo "小屏 $SE"
           if [ -n "$SE" ]; then xcrun simctl shutdown "$DEV"; xcrun simctl boot "$SE"; perl -e 'alarm shift; exec @ARGV' 420 xcrun simctl bootstatus "$SE" -b; xcrun simctl install "$SE" simbuild/Build/Products/Debug-iphonesimulator/Shanggang.app
             bash shots.sh "$SE" ../shots/se "plan template train breath fixset records me widgets month flesh cold warm swap quiet forgot flowset flowplan flowenough flowlesson flowsay flowdone gymedit turnset turn turnhome pastedit editpick drop sides dropped drift goal goalset"; xcrun simctl shutdown "$SE"; fi
