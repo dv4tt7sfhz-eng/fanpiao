@@ -677,8 +677,9 @@ class AppStore extends ChangeNotifier {
       'reviewDone': reviewOf(t) != null ? t : '',
       'retestDue': retestDue,
       'habits': habits
-          .where((h) => !h.archived && h.time.isNotEmpty && h.on(t))
-          .map((h) => {'id': h.id, 'name': h.name, 'cue': h.cue, 'time': h.time, 'done': h.doneOn(t)})
+          // 整份都给，带上哪几天做、哪天做完的：手机第二天没打开本我，也知道今天该不该叫
+          .where((h) => !h.archived && h.time.isNotEmpty)
+          .map((h) => {'id': h.id, 'name': h.name, 'cue': h.cue, 'time': h.time, 'days': h.days, 'doneOn': h.doneOn(t) ? t : ''})
           .toList(),
     };
   }

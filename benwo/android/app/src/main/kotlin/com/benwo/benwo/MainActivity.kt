@@ -28,7 +28,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent?.getStringExtra("route")?.let { route = it }
+        // 从最近任务里回来、系统把页面收掉又重开：不是刚点了通知，别跳回那一页
+        if (savedInstanceState == null && ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) intent?.getStringExtra("route")?.let { route = it }
         // 接了键盘时，系统会给整个画面描一圈绿框：不要
         if (Build.VERSION.SDK_INT >= 26) findViewById<android.view.View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false
     }
@@ -214,6 +215,10 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         voice?.onPermission(requestCode, grantResults)
+        // 拒绝过两次，系统就不再弹窗了：直接带去设置里开
+        if (requestCode == 7 && Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(this) && !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
+            openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        }
     }
 
     override fun onStop() {

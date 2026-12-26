@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -16,8 +18,13 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -121,6 +128,8 @@ class GuardService : AccessibilityService() {
             "无障碍", "卸载", "强行停止", "强制停止", "结束运行", "停用", "关闭", "设备管理", "清除数据", "清除存储", "删除",
             "Accessibility", "Uninstall", "Force stop", "Disable", "Deactivate",
         )
+        /** 只在「日期和时间」那一页里才有的字 */
+        private val clockWords = listOf("自动设置时间", "自动确定时间", "自动确定日期", "使用网络提供的时间", "自动设定时间", "Set time automatically", "Automatic date and time")
         private val safeCats = RuleEngine.SAFE
         private val junkCats = RuleEngine.JUNK
         private val watchCats = setOf("shortvideo", "feed", "video")
@@ -552,10 +561,10 @@ class GuardService : AccessibilityService() {
         return true
     }
 
-    /** 严格锁机时，设置里出现「本我」（比如要关掉无障碍、卸载本我），就先拦下 */
+    /** 严格锁机时，设置里出现「本我」（比如要关掉无障碍、卸载本我），或者打开了改时间的那一页（把钟往前拨锁就没了），就先拦下 */
     private fun protectHit(): Boolean {
-        val root = rootInActiveWindow ?: return false
-        return collectText(root, 3000).contains("本我")
+        val t = collectText(rootInActiveWindow ?: return false, 3000)
+        return t.contains("本我") || clockWords.any { t.contains(it, true) }
     }
 
     // ======================= 画面检查：多久查一次，跟着风险变 =======================
@@ -619,7 +628,10 @@ class GuardService : AccessibilityService() {
 
     /** 一滑动就查（推特、浏览器最快 1.2 秒一次，短视频、信息流最快 3 秒一次） */
     private fun onScroll(p: String?) {
-        if (p == null || p != fg) return
+        if (p == null) return
+        // 换路页、锁机页开着，还在下面（上面）划：是小窗或者分屏的另一半
+        if (RoadActivity.showing || InterceptActivity.showing) leak(p)
+        if (p != fg) return
         roadSwipe(roadId(p))
         if (risk < 2) return
         val gap = if (risk >= 3) 1200L else 3000L
@@ -809,9 +821,7 @@ class GuardService : AccessibilityService() {
         if (now / 60_000L != lastMinute) {
             lastMinute = now / 60_000L
             try { Notifier.tick(this) } catch (_: Throwable) {}
-            lockEndNotice(st, now)
             if (lastMinute % 5 == 0L && lit()) widget()
-            cycleNotice(st, now)
         }
         if (!lit()) {
             Brain.unloadIfIdle(5 * 60_000L)
@@ -822,10 +832,11 @@ class GuardService : AccessibilityService() {
             st.markAnalysis()
             Analyzer.runAsync(applicationContext)
         }
+        val l = st.activeLock()
+        if (l != null) beside(l)?.let { InterceptActivity.startLock(this, it, l); return }
         val root = rootInActiveWindow ?: return
         val p = root.packageName?.toString() ?: return
         if (p == packageName || p in ignore || p == imePackage()) return
-        val l = st.activeLock()
         if (l != null && !lockAllows(this, l, p)) {
             InterceptActivity.startLock(this, p, l)
             return
@@ -856,6 +867,52 @@ class GuardService : AccessibilityService() {
         } else {
             think(st, p, text, r, if (lastScorePkg == p && now - lastScoreAt < 60_000L) lastScore else -1f, null)
         }
+    }
+
+    /** 分屏、画中画：你碰的是这一半，另一半在放的也不能漏。返回锁机时不该开着的那个 */
+    private fun beside(l: JSONObject): String? {
+        if (InterceptActivity.cover.near) return null
+        val apps = try { windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { it.root?.packageName?.toString() }.distinct() } catch (_: Throwable) { return null }
+        return if (apps.size < 2) null else apps.firstOrNull { it != packageName && it !in ignore && !lockAllows(this, l, it) }
+    }
+
+    /**
+     * 小窗浮在换路页上面：页面出来了，人还在小窗里往下划。拿一块板把小窗盖住，点一下回桌面。
+     * 只在真的划了的那一下才盖；页面走了就收。
+     */
+    private var shield: View? = null
+    internal fun shielded() = shield != null
+    private fun leak(p: String) {
+        val since = maxOf(if (RoadActivity.showing) RoadActivity.cover.since else 0L, if (InterceptActivity.showing) InterceptActivity.cover.since else 0L)
+        if (shield != null || since <= 0L || SystemClock.elapsedRealtime() - since < 2000L || p == packageName || current() != p) return
+        val st = GuardStore(this)
+        val l = st.activeLock()
+        if (if (l != null) lockAllows(this, l, p) else !st.scrolls(roadId(p), cfg().conf) || st.isAllowed(roadId(p))) return
+        val box = Rect().also { rootInActiveWindow?.getBoundsInScreen(it) }
+        if (box.isEmpty) return
+        val v = TextView(this).apply {
+            text = "先离开这里\n点一下回桌面"
+            gravity = Gravity.CENTER
+            textSize = 18f
+            setTextColor(0xFFE8ECEF.toInt())
+            setBackgroundColor(0xFF0B0C0E.toInt())
+            setOnClickListener { unshield(); performGlobalAction(GLOBAL_ACTION_HOME) }
+        }
+        val at = WindowManager.LayoutParams(
+            box.width(), box.height(), box.left, box.top, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE,
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        try { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, at); shield = v } catch (_: Throwable) { return }
+        h.postDelayed(object : Runnable {
+            // 页面走了，或者盖了半分钟，就收：宁可再盖一次，也不能一直挡着
+            private var left = 30
+            override fun run() { if (shield !== v) return; if (--left <= 0 || !(RoadActivity.showing || InterceptActivity.showing)) unshield() else h.postDelayed(this, 1000) }
+        }, 1000)
+    }
+    private fun unshield() {
+        val v = shield ?: return
+        shield = null
+        try { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Throwable) {}
     }
 
     // ======================= 本地大脑 =======================
@@ -952,36 +1009,6 @@ class GuardService : AccessibilityService() {
         return true
     }
 
-    /** 番茄钟：一轮专注完了提醒休息，休息完了提醒回来 */
-    private fun cycleNotice(st: GuardStore, now: Long) {
-        val s = st.config().optJSONObject("session") ?: return
-        val id = s.optString("id")
-        if (id.isEmpty() || now >= s.optLong("end")) return
-        val ph = st.cyclePhase(s, now) ?: return
-        val key = "cyc_${id}_${ph.round}_${if (ph.resting) "rest" else "work"}"
-        if (!st.cooled(key, 24 * 3_600_000L)) return
-        if (!ph.resting && ph.round == 1) { st.mark(key); return }
-        st.mark(key)
-        val rounds = s.optInt("rounds")
-        if (ph.resting) {
-            Notifier.show(this, 104, "第 ${ph.round}/$rounds 轮专注完成了", "休息 ${s.optInt("rest")} 分钟：起来走一走、看看远处，让眼睛歇一歇。", "focus")
-        } else {
-            Notifier.show(this, 104, "回来专注：第 ${ph.round}/$rounds 轮", s.optString("title").ifEmpty { "继续刚才的事" }, "focus")
-        }
-    }
-
-    /** 专注 / 见面到时间了：发个通知 */
-    private fun lockEndNotice(st: GuardStore, now: Long) {
-        val s = st.config().optJSONObject("session") ?: return
-        val id = s.optString("id")
-        val end = s.optLong("end")
-        if (id.isEmpty() || now < end || now - end > 15 * 60_000L || !st.cooled("lockend_$id", 24 * 3_600_000L)) return
-        st.mark("lockend_$id")
-        Noise.stop()
-        val meet = s.optString("kind") == "meet"
-        Notifier.show(this, 103, if (meet) "见面时间到了" else "专注结束了", if (meet) "回到本我，花 30 秒记下今天聊了什么。" else "回到本我记一下做完了什么，然后起来走一走。", "focus")
-    }
-
     /** 收集屏幕上能看到的文字（最多 maxChars 个字，最多看 400 个控件），只在内存里用 */
     private fun collectText(root: AccessibilityNodeInfo, maxChars: Int): String {
         val sb = StringBuilder()
@@ -1002,6 +1029,7 @@ class GuardService : AccessibilityService() {
 
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
+        unshield()
         try { unregisterReceiver(screenRx) } catch (_: Throwable) {}
         listening = false
         shotPool.shutdown()

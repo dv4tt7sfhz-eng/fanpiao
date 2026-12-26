@@ -89,7 +89,8 @@ object PlanBell {
         val today = ymd(now)
         val sent = st.belled()
         for (k in st.tasks(today) ?: emptyList()) if (k.done && sent.has(keyOf(today, k.id, k.at))) Notifier.clear(ctx, idOf("$today|${k.id}"))
-        arm(ctx, look(st, now).next)
+        // 别的提醒（专注结束、番茄钟、复盘、习惯）也搭这个闹钟，睡着的平板才叫得醒
+        arm(ctx, listOf(look(st, now).next, Notifier.next(st, now)).filter { it > now }.minOrNull() ?: 0L)
     }
 
     private fun arm(ctx: Context, at: Long) {
@@ -116,6 +117,6 @@ object PlanBell {
 /** 闹钟到了、重启了、更新了 App、改了时间：都重新看一眼 */
 class PlanReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
-        try { PlanBell.run(ctx.applicationContext) } catch (_: Throwable) {}
+        try { Notifier.tick(ctx.applicationContext) } catch (_: Throwable) {}
     }
 }

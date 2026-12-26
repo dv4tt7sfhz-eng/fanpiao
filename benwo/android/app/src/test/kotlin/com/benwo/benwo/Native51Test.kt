@@ -307,6 +307,8 @@ class Native51Test {
         // 晚上那件响完，下一次是明天
         PlanBell.run(ctx, at("2026-03-02 19:31"))
         assertEquals("10 分钟就好。", nm.getNotification(PlanBell.idOf("2026-03-02|b")).extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString())
+        assertEquals("睡着的平板也要叫得醒：晚上复盘搭同一个闹钟", at("2026-03-02 21:30"), alarms.scheduledAlarms.single().triggerAtMs)
+        PlanBell.run(ctx, at("2026-03-02 21:31"))
         assertEquals(at("2026-03-03 09:00"), alarms.scheduledAlarms.single().triggerAtMs)
     }
 
@@ -355,6 +357,57 @@ class Native51Test {
         config(day("2026-03-02", task("a", "跑步", "10:00")), extra = night())
         PlanBell.run(ctx, at("2026-03-02 10:00"))
         assertFalse("没响出来就不算响过", st.belled().has("2026-03-02|a|10:00"))
+    }
+
+    // ---------------- 别的提醒 ----------------
+
+    private fun ymd(days: Int) = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date(System.currentTimeMillis() + days * 86_400_000L))
+    private fun habit(id: String, doneOn: String, vararg days: Int) = JSONObject().put("id", id).put("name", id).put("cue", "").put("time", "00:00")
+        .put("days", JSONArray().also { a -> days.forEach { a.put(it) } }).put("doneOn", doneOn)
+    private fun remind(vararg h: JSONObject) = JSONObject().put("reviewAt", "").put("habits", JSONArray().also { a -> h.forEach { a.put(it) } })
+
+    @Test
+    fun habitsAreJudgedByTodayEvenIfTheListIsOld() {
+        org.robolectric.Shadows.shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val dow = (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 + 1
+        val all = intArrayOf(1, 2, 3, 4, 5, 6, 7)
+        config(extra = { put("remind", remind(habit("昨天做完的", ymd(-1), *all), habit("今天做完的", ymd(0), *all), habit("今天不做的", "", dow % 7 + 1))) })
+        Notifier.tick(ctx)
+        assertEquals(1, nm.size())
+        assertNotNull("昨天做完的，今天还是要叫", nm.getNotification(200))
+    }
+
+    @Test
+    fun endedFocusStopsItsReminders() {
+        org.robolectric.Shadows.shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val now = System.currentTimeMillis()
+        fun focus(id: String) = config(extra = {
+            put("remind", remind()); put("session", JSONObject().put("id", id).put("kind", "focus").put("start", now - 1_800_000L).put("end", now - 60_000L))
+        })
+        focus("f1")
+        st.endLock(JSONObject().put("id", "f1").put("kind", "focus"), "提前结束")
+        Notifier.tick(ctx)
+        assertEquals("提前结束的，到了原来的时间不再说「专注结束了」", 0, nm.size())
+        focus("f2")
+        Notifier.tick(ctx)
+        assertNotNull(nm.getNotification(103))
+    }
+
+    @Test
+    fun focusEndWakesTheTablet() {
+        val now = at("2026-03-02 10:00")
+        config(extra = { put("remind", remind()); put("session", JSONObject().put("id", "f1").put("start", now - 60_000L).put("end", now + 45 * 60_000L)) })
+        assertEquals(now + 45 * 60_000L, Notifier.next(st, now))
+        st.endLock(JSONObject().put("id", "f1").put("kind", "focus"), "提前结束")
+        assertEquals(0L, Notifier.next(st, now))
+    }
+
+    @Test
+    fun turningTheClockBackDoesNotKeepTheDoorOpen() {
+        st.allow("x", 30)
+        assertTrue(st.isAllowed("x"))
+        ctx.getSharedPreferences("benwo_guard", Context.MODE_PRIVATE).edit().putLong("allow_x", System.currentTimeMillis() + 24 * 3_600_000L).commit()
+        assertFalse("放行只剩一天：是把钟拨回去了", st.isAllowed("x"))
     }
 
     // ---------------- 拦截页横过来 ----------------

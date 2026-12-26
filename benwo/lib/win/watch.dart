@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/llm.dart';
+import '../core/dates.dart' show ymd;
 import '../core/models.dart' show LlmConfig;
 import '../core/more_models.dart';
 import '../guard/guard.dart' show AppInfo, categoryNames;
@@ -630,7 +631,7 @@ class Win {
 
     if ('${r['reviewAt']}' == hm && '${r['reviewDone']}'.isEmpty) say('review', '今天过得怎么样？', '写两句复盘，1 分钟。', 'review');
     for (final h in (r['habits'] as List? ?? const []).whereType<Map>()) {
-      if (h['time'] == hm && h['done'] != true) say('h${h['id']}', '${h['name']}', '${h['cue']}'.isEmpty ? '到点了，做最小的那一点。' : '${h['cue']}之后就做。', 'now');
+      if (h['time'] == hm && h['doneOn'] != ymd(now) && (h['days'] is! List || (h['days'] as List).contains(now.weekday))) say('h${h['id']}', '${h['name']}', '${h['cue']}'.isEmpty ? '到点了，做最小的那一点。' : '${h['cue']}之后就做。', 'now');
     }
   }
 

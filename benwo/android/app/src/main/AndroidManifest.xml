@@ -31,7 +31,7 @@
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
             <!-- Specifies an Android theme to apply to this Activity as soon as
@@ -88,7 +88,7 @@
             android:screenOrientation="fullUser"
             android:taskAffinity="com.benwo.benwo.road"
             android:theme="@style/RoadTheme"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale"
+            android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale"
             android:windowSoftInputMode="adjustResize"/>
         <!-- 拦截页（色情内容、锁机）：不进最近任务，返回键回桌面。转屏不重开，等着的倒计时和写了一半的字都留着 -->
         <activity
@@ -100,7 +100,7 @@
             android:screenOrientation="fullUser"
             android:taskAffinity="com.benwo.benwo.intercept"
             android:theme="@style/RoadTheme"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale"
+            android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale"
             android:windowSoftInputMode="adjustResize"/>
         <!-- 防冲动卸载（可选的设备管理，不用任何管理能力） -->
         <receiver
