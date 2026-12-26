@@ -409,7 +409,7 @@ class _GuardPageState extends State<GuardPage> with WidgetsBindingObserver {
       _perm('显示在其他应用上层', '点开刷的 App 时，让换路页出来。${st['popTip'] ?? ''}', overlay, () => Guard.open('overlay')),
       _perm('省电不限制', '把「本我」设为不限制，守护才不会被系统关掉。', st['battery'] == true, () => Guard.open('battery')),
       _perm('使用情况访问', '统计每个 App 用了多久、拿起手机几次。', st['usage'] == true, () => Guard.open('usage')),
-      _perm('通知', '提醒你复盘、打卡、专注结束。', st['notify'] == true, () async {
+      _perm('通知', '计划到点叫你，提醒复盘、打卡、专注结束。', st['notify'] == true, () async {
         await Guard.open('notify');
         await Future.delayed(const Duration(seconds: 2));
         await refresh();

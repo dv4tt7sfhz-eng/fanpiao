@@ -127,7 +127,7 @@ class BigFiveResultPage extends StatelessWidget {
                         child: LinearProgressIndicator(value: v / 100, minHeight: 10, color: k == weak ? kAccent : kNeutral, backgroundColor: kNeutral.withValues(alpha: 0.15)),
                       ),
                       const SizedBox(height: 4),
-                      SizedBox(width: double.infinity, child: Muted('${bfLevel(v)}：${v >= 50 ? t.high : t.low}')),
+                      SizedBox(width: double.infinity, child: Muted(bfSay(t, v))),
                     ]),
                   );
                 }),

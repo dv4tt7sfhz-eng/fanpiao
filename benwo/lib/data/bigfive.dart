@@ -113,4 +113,10 @@ String bfWeakest(Map<String, int> s) {
   return best;
 }
 
-String bfLevel(int v) => v >= 65 ? '偏高' : (v <= 35 ? '偏低' : '中等');
+/// 和一般人比着说：差不到 15 分就说差不多，不硬往哪一头说
+String bfSay(BfTrait t, int v) {
+  final m = bfMean[t.key]!;
+  if (v - m >= 15) return '比一般人高（一般人 $m）：${t.high}';
+  if (m - v >= 15) return '比一般人低（一般人 $m）：${t.low}';
+  return '和一般人差不多（一般人 $m），两边都有一点。';
+}
