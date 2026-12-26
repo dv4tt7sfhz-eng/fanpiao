@@ -1121,6 +1121,7 @@ internal fun edge(w: android.view.Window) {
 internal fun darkIcons(w: android.view.Window, on: Boolean) {
     if (Build.VERSION.SDK_INT >= 30) {
         val m = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        w.decorView // 页面还没铺上时，要先有它，不然下一句会崩
         w.insetsController?.setSystemBarsAppearance(if (on) m else 0, m)
     } else @Suppress("DEPRECATION") w.decorView.let {
         // 旧系统底下的键垫着黑底，只换上面的
