@@ -199,10 +199,15 @@ final class Walk: XCTestCase {
         app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "watch"]; app.launch(); see("自己认动作"); snap("p5-手表"); let m = app.buttons.matching(NSPredicate(format: "label CONTAINS '准吗'")).firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 8)); m.tap(); see("认动作准吗"); app.swipeUp(); app.swipeUp(); snap("p6-认动作准吗")
         app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "move", "-sgMove", "dips"]; app.launch(); see("双杠臂屈伸"); tap("教程"); see("教程片子"); sleep(3); snap("p7-双杠教程")
     }
-    // 1.9：连 AI：一家一家列出来、连一家的四步、谁干什么、整理成一段话
+    // AI 连接：空着的样子、连接页、读写开关、排查方法、连着时的动态、整理成一段话
     func testO_AI() {
-        app.launchArguments = ["-sgDemo", "-sgPage", "ainone"]; app.launch(); see("国内能直接用的"); press("豆包"); see("去它的网站拿一把密钥"); see("火山方舟"); snap("o1-连豆包"); tap("返回"); press("Claude"); see("要能上外网"); tap("返回"); press("不想弄密钥"); see("然后打开一个"); let f = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch; f.tap(); f.typeText("卧推不涨"); app.swipeUp(); snap("o2-整理成一段话")
-        app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", "ailinks"]; app.launch(); see("连好的"); see("谁干什么"); let m = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '排训练'")).firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 6)); m.tap(); app.buttons["豆包"].firstMatch.tap(); sleep(1); XCTAssertTrue(app.buttons["排训练，现在是豆包"].firstMatch.waitForExistence(timeout: 6)); snap("o3-谁干什么")
+        func page(_ p: String) { app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", p]; app.launch() }
+        app.launchArguments = ["-sgDemo", "-sgPage", "ainone"]; app.launch(); see("还没连 AI"); see("最近动态"); snap("o1-还没连")
+        press("连接 AI"); see("能读、能改训练"); sleep(9); snap("o2-连接页"); tap("连接 Claude"); see("现在还连不上"); tap("知道了"); tap("关掉"); see("还没连 AI")
+        press("设置"); see("能做什么"); snap("o3-开关"); tap("返回"); see("还没连 AI")
+        page("ailinks"); see("已连接 1 个 AI"); see("帮你改了模板"); snap("o4-连着")
+        page("aihelp"); see("为什么连不上"); snap("o5-排查")
+        page("aibrief"); see("然后打开一个"); let f = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch; f.tap(); f.typeText("卧推不涨"); app.swipeUp(); snap("o6-整理成一段话")
     }
     // 1.11：器材、轮着练、改以前的、补记、减重量接着做、左右分开、存进计划、体重目标
     func testQ_More() {

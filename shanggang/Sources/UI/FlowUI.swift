@@ -291,7 +291,6 @@ struct SaySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var ear = Ear()
     @State private var words = ""
-    @State private var busy = false
     @State private var trouble = ""
     @State private var got: (ask: Ask, over: Over, swap: (id: String, items: [PlanItem])?)?
     @FocusState private var typing: Bool
@@ -316,25 +315,14 @@ struct SaySheet: View {
             if !trouble.isEmpty || !ear.trouble.isEmpty { Text(trouble.isEmpty ? ear.trouble : trouble).font(.system(size: 15)).foregroundStyle(Color.tired).lineSpacing(4).padding(.top, 12) }
             FlowChips(xs: first == "" ? ["膝盖不舒服", "腰不舒服", "肩膀不舒服"] : ["只有 20 分钟", "只有 30 分钟", "膝盖不舒服", "腰不舒服", "肩膀不舒服", "没有器械", "只有哑铃", "很累", "今天不练了"]) { w in ear.stop(); typing = false; words = w; go() }.padding(.top, 20)
             Spacer(minLength: 0)
-            if busy { HStack(spacing: 10) { ProgressView(); Text("正在想").font(.system(size: 16)) }.frame(maxWidth: .infinity).padding(.bottom, 16) }
-            BigButton(title: "改给我看") { ear.stop(); typing = false; go() }.opacity(words.isEmpty || busy ? 0.4 : 1).disabled(words.isEmpty || busy).padding(.bottom, 12)
+            BigButton(title: "改给我看") { ear.stop(); typing = false; go() }.opacity(words.isEmpty ? 0.4 : 1).disabled(words.isEmpty).padding(.bottom, 12)
         }.padding(.horizontal, 20)
     }
     private func go() {
-        let x = words.trimmingCharacters(in: .whitespacesAndNewlines); guard !x.isEmpty, !busy else { return }
+        let x = words.trimmingCharacters(in: .whitespacesAndNewlines); guard !x.isEmpty else { return }
         trouble = ""
-        let mine = Listen.read(x), s = store.data.settings
-        // 短句子自己就听得懂；长的、听不懂的才问 AI
-        guard AI.ready(s, .hear), !mine.some || x.count > 12 else { use(mine, x); return }
-        busy = true
-        Task { @MainActor in
-            let a = await withTaskGroup(of: Ask?.self) { g -> Ask? in
-                g.addTask { (try? await AI.ask(s, Listen.prompt(x), .hear)).flatMap(Listen.parse) }
-                g.addTask { try? await Task.sleep(for: .seconds(12)); return nil }
-                let r = await g.next() ?? nil; g.cancelAll(); return r
-            }
-            busy = false; use(a.map { $0.some ? $0 : mine } ?? mine, x)
-        }
+        let mine = Listen.read(x)
+        use(mine, x)
     }
     private func use(_ a: Ask, _ x: String) {
         guard a.some else { trouble = Listen.other(x).map { "\($0)不舒服，我还不会避开。会压到它的动作先别做，疼得厉害去看医生。" } ?? "没听懂。说说有多少时间、哪里不舒服、累不累，或者手边有什么器械。"; return }

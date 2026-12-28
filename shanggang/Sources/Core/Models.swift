@@ -171,11 +171,8 @@ struct Settings: Codable, Hashable {
     var sound = true
     var buzz = true
     var opening = true
-    var aiName = ""
-    var aiBase = ""
-    var aiModel = ""
-    var ais: [AILink]?         // 连好的几家 AI
-    var aiJobs: [String: String]?   // 哪件事让谁做
+    var aiRead = true              // 连上的 AI 能不能读
+    var aiWrite = true             // 能不能改
     var voice = true               // 有氧课用说话来提醒
     var sundayFirst = false        // 日历从周日开始
     var health = false             // 连了 Apple 健康
@@ -194,11 +191,8 @@ struct Settings: Codable, Hashable {
         sound = try c.decodeIfPresent(Bool.self, forKey: .sound) ?? z.sound
         buzz = try c.decodeIfPresent(Bool.self, forKey: .buzz) ?? z.buzz
         opening = try c.decodeIfPresent(Bool.self, forKey: .opening) ?? z.opening
-        aiName = try c.decodeIfPresent(String.self, forKey: .aiName) ?? ""
-        aiBase = try c.decodeIfPresent(String.self, forKey: .aiBase) ?? ""
-        aiModel = try c.decodeIfPresent(String.self, forKey: .aiModel) ?? ""
-        ais = try c.decodeIfPresent([AILink].self, forKey: .ais)
-        aiJobs = try c.decodeIfPresent([String: String].self, forKey: .aiJobs)
+        aiRead = try c.decodeIfPresent(Bool.self, forKey: .aiRead) ?? z.aiRead
+        aiWrite = try c.decodeIfPresent(Bool.self, forKey: .aiWrite) ?? z.aiWrite
         voice = try c.decodeIfPresent(Bool.self, forKey: .voice) ?? z.voice
         sundayFirst = try c.decodeIfPresent(Bool.self, forKey: .sundayFirst) ?? z.sundayFirst
         health = try c.decodeIfPresent(Bool.self, forKey: .health) ?? z.health
@@ -225,6 +219,8 @@ struct AppData: Codable {
     var sessions: [Session] = []
     var active: Active?
     var custom: [Exercise] = []
+    var linked: [Linked] = []               // 连着的 AI
+    var aiLog: [AIEvent] = []               // 它们做过的事，新的在前
     var settings = Settings()
     var dates: [String: String] = [:]       // 只改某一天：2026-12-25 → 训练、课的编号，或者 rest
     var liked: [String] = []                // 市场里收藏的
@@ -273,6 +269,8 @@ struct AppData: Codable {
         sessions = try c.decodeIfPresent([Session].self, forKey: .sessions) ?? []
         active = try c.decodeIfPresent(Active.self, forKey: .active)
         custom = try c.decodeIfPresent([Exercise].self, forKey: .custom) ?? []
+        linked = try c.decodeIfPresent([Linked].self, forKey: .linked) ?? []
+        aiLog = try c.decodeIfPresent([AIEvent].self, forKey: .aiLog) ?? []
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         dates = try c.decodeIfPresent([String: String].self, forKey: .dates) ?? [:]
         liked = try c.decodeIfPresent([String].self, forKey: .liked) ?? []

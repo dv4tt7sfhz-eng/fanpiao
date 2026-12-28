@@ -63,7 +63,7 @@ s.apply(dft, avoid: nil); check(s.trainingDays == 3 && s.data.templates.count ==
 s.apply(WeekDraft(why: "", week: Engine.schedule(days: 4, goal: .all), made: [], byAI: false), avoid: .knee); check(s.items(s.template("legs")!).allSatisfy { !Catalog.map[$0.ex]!.stress.contains(.knee) }, "避开膝盖")
 check(!AIPlan.prompt(days: 4, goal: .leg, avoid: .knee, words: "", sessions: s.data.sessions, all: Catalog.all, now: now).contains("squat=深蹲"), "提示词里没有深蹲")
 // ===== 1.1：老数据、日历、有氧、市场、导入 =====
-let old = Store(file: URL(fileURLWithPath: CommandLine.arguments[1])); check(!old.broken, "1.0.0 的数据读得出来"); check(old.data.sessions.count == 13 && old.active?.session.items[0].done.count == 1 && old.data.avoid == .knee && old.data.custom.count == 1 && old.data.settings.aiModel == "x" && old.data.settings.voice && old.data.next["squat"] == 60, "老数据一样都不少 \(old.data.sessions.count)")
+let old = Store(file: URL(fileURLWithPath: CommandLine.arguments[1])); check(!old.broken, "1.0.0 的数据读得出来"); check(old.data.sessions.count == 13 && old.active?.session.items[0].done.count == 1 && old.data.avoid == .knee && old.data.custom.count == 1 && old.data.settings.aiRead && old.data.settings.voice && old.data.next["squat"] == 60, "老数据一样都不少 \(old.data.sessions.count)")
 for c in Cardio.all { check(!c.phases.isEmpty && c.phases.allSatisfy { ($0.seconds > 0) != ($0.km > 0) && (1...4).contains($0.level) }, c.name) }
 check(Set(Cardio.all.map(\.id)).count == Cardio.all.count, "课编号"); check(Cardio.map["r-fartlek"]!.minutes == 33 && Cardio.map["r-60"]!.minutes == 60, "分钟 \(Cardio.map["r-fartlek"]!.minutes)")
 for x in Market.singles { check(x.items.count >= 5 && x.items.allSatisfy { Catalog.map[$0.ex] != nil }, x.name); print(x.name, Engine.minutes(x.items) { Catalog.map[$0] }, "分钟") }
@@ -291,19 +291,13 @@ if CommandLine.arguments.count > 3, let net = RepNet(try? Data(contentsOf: URL(f
         if turn == 0, let r = sets.first { print("数到 \(r.n)，每一次", r.each.map { ($0 * 100).rounded() / 100 }); check(r.each.isEmpty || (r.each.count == r.n && r.each.allSatisfy { $0 > 0.5 && $0 < 8 }), "每一次几秒 \(r.each)"); check(r.tops.allSatisfy { r.wave.indices.contains($0) } && r.wave.allSatisfy { $0 >= 0 && $0 <= 1 }, "线") }
     }
 } else { check(false, "没有模型") }
-// 连好几家 AI
+// AI 连接
 do {
-    check(AIWho.all.count == 14 && Set(AIWho.all.map(\.id)).count == 14 && AIWho.all.allSatisfy { $0.base.hasPrefix("https://") && !$0.base.hasSuffix("/") && $0.home.hasPrefix("https://") && !$0.tips.isEmpty && !$0.how.isEmpty }, "每家都写全了")
-    var s = Settings(); check(s.links.isEmpty && s.link(.plan) == nil, "一开始没连"); s.aiName = "Kimi"; s.aiBase = "https://api.moonshot.cn/v1"; s.aiModel = "moonshot-v1-32k"; check(s.links.count == 1 && s.links[0].id == "kimi" && s.link(.look)?.model == "moonshot-v1-32k", "以前连的那家搬过来")
-    s.ais = [AILink(id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com", model: "deepseek-flash"), AILink(id: "claude", name: "Claude", base: "https://api.anthropic.com/v1", model: "claude-x", claude: true)]; s.aiJobs = ["look": "claude", "hear": "没有了"]
-    check(s.link(.plan)?.id == "deepseek" && s.link(.look)?.id == "claude" && s.link(.hear)?.id == "deepseek", "谁干什么"); let back = try! JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s)); check(back.links == s.links && back.aiJobs == s.aiJobs, "存得下来")
-    check(AITalk.clean("<think>我想想\n再想</think>\n好的") == "好的" && AITalk.clean("想完了</think>好") == "好" && AITalk.clean("<think>没想完") == "" && AITalk.clean(" 直接说 ") == "直接说", "去掉想的过程")
-    let o = Data("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"可以\"}}]}".utf8), c = Data("{\"content\":[{\"type\":\"thinking\",\"thinking\":\"嗯\"},{\"type\":\"text\",\"text\":\"可以的\"}]}".utf8)
-    check(AITalk.read(o, claude: false) == "可以" && AITalk.read(c, claude: true) == "可以的" && AITalk.read(o, claude: true) == nil && AITalk.read(Data("坏".utf8), claude: false) == nil, "两种格式都会读")
-    check(AITalk.models(Data("{\"data\":[{\"id\":\"b\"},{\"id\":\"a\"},{\"id\":\"models/gemini-3.8-flash\"}]}".utf8)) == ["a", "b", "gemini-3.8-flash"] && AITalk.models(Data()).isEmpty, "模型名单")
-    do { var o = Settings(); o.aiName = "DeepSeek"; o.aiBase = "https://api.deepseek.com"; o.aiModel = "deepseek-chat"; check(o.links.first?.model == "deepseek-flash", "停用的老名字自动换"); o.ais = [AILink(id: "silicon", name: "硅基流动", base: "https://api.siliconflow.cn/v1", model: "deepseek-chat")]; check(o.links[0].model == "deepseek-chat", "别家的不动") }
-    check(AIWho.of("openai")!.best(["dall-e-3", "gpt-4o-mini-tts", "gpt-5-mini", "gpt-5", "text-embedding-3-small", "whisper-1"]) == "gpt-5-mini", "ChatGPT 选谁"); check(AIWho.of("deepseek")!.best(["deepseek-v4-pro", "deepseek-flash"]) == "deepseek-flash", "DeepSeek 选谁"); check(AIWho.of("gemini")!.best(["gemini-3.8-flash", "gemini-3.8-flash-image", "gemini-3.8-pro", "gemini-3.8-flash-live"]) == "gemini-3.8-flash", "Gemini 选谁"); check(AIWho.of("claude")!.best(["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"]) == "claude-sonnet-5-6", "Claude 选谁"); check(AIWho.of("qwen")!.best([]) == nil, "没有模型")
-    let b1 = AITalk.body(s.links[1], "你好", jpeg: "QUJD"), b2 = AITalk.body(s.links[0], "你好"); check(b1["max_tokens"] != nil && JSONSerialization.isValidJSONObject(b1) && b2["max_tokens"] == nil && ((b2["messages"] as? [[String: Any]])?.first?["content"] as? String) == "你好" && JSONSerialization.isValidJSONObject(AITalk.body(s.links[0], "看", jpeg: "QUJD")), "发出去的话")
+    var a = AppData(); check(a.linked.isEmpty && a.aiLog.isEmpty && a.settings.aiRead && a.settings.aiWrite, "一开始没连，能读能写")
+    a.linked = [Linked(app: .claude, at: wed)]; a.aiLog = [AIEvent(app: .claude, at: wed, what: "读了记录")]; a.settings.aiWrite = false
+    let b = try! JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(a)); check(b.linked == a.linked && b.aiLog == a.aiLog && !b.settings.aiWrite && b.settings.aiRead, "连接记录存得下来")
+    check(try! JSONDecoder().decode(Settings.self, from: Data("{\"aiName\":\"Kimi\",\"ais\":[]}".utf8)).aiWrite, "以前带密钥设置的存档照样打得开")
+    check(AIApp.allCases.map(\.name) == ["Claude", "ChatGPT", "豆包"], "三家")
     var d = AppData(); d.avoid = .knee; let map = Dictionary(uniqueKeysWithValues: Catalog.all.map { ($0.id, $0) }); check(AITalk.brief(d, all: map, ask: "", now: wed).contains("没有训练记录"), "空的")
     d.sessions = (0..<30).map { i in Session(name: "胸肩三头", look: "push", start: wed.addingTimeInterval(Double(-i) * 86400 - 3000), end: wed.addingTimeInterval(Double(-i) * 86400), items: [ExLog(ex: "bench", sets: 1, reps: 8, rest: 90, kg: 40, doing: 8, done: [SetLog(kg: 40, reps: 8, at: wed)])]) }
     let t = AITalk.brief(d, all: map, ask: "卧推不涨", now: wed); check(t.components(separatedBy: "胸肩三头").count == 13 && t.contains("卧推：40 公斤 8 次") && t.contains("膝盖不太舒服") && t.hasSuffix("我的问题：卧推不涨"), "整理成一段话 \(t.prefix(200))")

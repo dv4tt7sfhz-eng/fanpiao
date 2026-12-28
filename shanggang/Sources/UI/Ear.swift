@@ -1,3 +1,4 @@
+struct EarError: LocalizedError { var text: String; var errorDescription: String? { text } }
 import AVFoundation
 import Speech
 
@@ -35,7 +36,7 @@ import Speech
             let q = SFSpeechAudioBufferRecognitionRequest(); q.shouldReportPartialResults = true; q.taskHint = .dictation; q.requiresOnDeviceRecognition = r.supportsOnDeviceRecognition
             q.contextualStrings = ["膝盖", "半小时", "只有哑铃", "没有器械", "肩膀", "没睡好"]
             let e = AVAudioEngine(), f = e.inputNode.outputFormat(forBus: 0)
-            guard f.sampleRate > 0, f.channelCount > 0 else { throw AIError(text: "没有麦克风") }
+            guard f.sampleRate > 0, f.channelCount > 0 else { throw EarError(text: "没有麦克风") }
             Self.tap(e.inputNode, f, q); e.prepare(); try e.start()
             engine = e; req = q; on = true; wait(6)
             task = r.recognitionTask(with: q) { @Sendable [weak self] res, err in

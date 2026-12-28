@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough, marks, aiLink(String), aiBrief, gyms, turn }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough, marks, aiLog, aiRules, aiHelp, aiBrief, gyms, turn }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
 enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录", me = "我的" }
 
@@ -87,8 +87,10 @@ struct Root: View {
                         case .buds: BudsPage()
                         case .watch: WatchPage()
                         case .desk: DeskPage()
-                        case .ai: AISetupPage()
-                        case .aiLink(let id): AILinkPage(id: id)
+                        case .ai: AIPage()
+                        case .aiLog: AILogPage()
+                        case .aiRules: AIRulesPage()
+                        case .aiHelp: AIHelpPage()
                         case .aiBrief: AIBriefPage()
                         case .grow: FlowSetup()
                         case .enough: EnoughPage()
@@ -190,9 +192,15 @@ struct Root: View {
         case "move": nav.path = [.library, .exercise(a.firstIndex(of: "-sgMove").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } ?? "bench")]
         case "recovery", "flesh", "cold": nav.path = [.recovery]
         case "ai", "aidone": nav.path = [.aiPlan]
-        case "ailinks": store.change { $0.settings.ais = [.init(id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com", model: "deepseek-flash"), .init(id: "doubao", name: "豆包", base: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seed-1-8-251228")]; $0.settings.aiJobs = ["look": "doubao"] }; nav.path = [.ai]
+        case "ailinks", "aiadd": store.change { d in
+                let now = Date()
+                d.linked = [.init(app: .claude, at: now.addingTimeInterval(-86400 * 2))]
+                d.aiLog = [.init(app: .claude, at: now.addingTimeInterval(-120), what: "帮你改了模板：背和二头", wrote: true), .init(app: .claude, at: now.addingTimeInterval(-300), what: "读了你的训练记录"), .init(app: .claude, at: now.addingTimeInterval(-320), what: "读了你的训练模板")]
+            }; nav.path = [.ai]
         case "ainone": nav.path = [.ai]
-        case "ailink": nav.path = [.ai, .aiLink("doubao")]
+        case "ailog": nav.path = [.ai, .aiLog]
+        case "airules": nav.path = [.ai, .aiRules]
+        case "aihelp": nav.path = [.ai, .aiHelp]
         case "aibrief": nav.path = [.ai, .aiBrief]
         case "settings": nav.path = [.settings]
         case "session": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]
