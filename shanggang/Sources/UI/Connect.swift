@@ -21,7 +21,7 @@ struct AIBadge: View {
     var app: AIApp
     var size: CGFloat = 34
     var body: some View {
-        Text(app == .doubao ? "豆" : String(app.name.prefix(1))).font(.system(size: size * 0.48, weight: .heavy)).foregroundStyle(Color.ink)
+        Text(app == .claude ? "C" : app == .chatgpt ? "G" : "豆").font(.system(size: size * 0.48, weight: .heavy)).foregroundStyle(Color.ink)
             .frame(width: size, height: size).background(Color.chalk, in: RoundedRectangle(cornerRadius: size * 0.27))
     }
 }

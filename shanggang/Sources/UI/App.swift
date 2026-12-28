@@ -193,7 +193,7 @@ struct Root: View {
         case "recovery", "flesh", "cold": nav.path = [.recovery]
         case "ai", "aidone": nav.path = [.aiPlan]
         case "ailinks", "aiadd": store.change { d in
-                let now = Date()
+                let now = store.clock()
                 d.linked = [.init(app: .claude, at: now.addingTimeInterval(-86400 * 2))]
                 d.aiLog = [.init(app: .claude, at: now.addingTimeInterval(-120), what: "帮你改了模板：背和二头", wrote: true), .init(app: .claude, at: now.addingTimeInterval(-300), what: "读了你的训练记录"), .init(app: .claude, at: now.addingTimeInterval(-320), what: "读了你的训练模板")]
             }; nav.path = [.ai]
