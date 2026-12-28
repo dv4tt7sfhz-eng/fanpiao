@@ -256,7 +256,7 @@ struct TrainingPage: View {
         }
         if !l.full {
             Section("按 " + (p.kg > 0 ? "\(store.shown(p.kg, e.id)) \(store.unit(e.id)) × " : "") + "\(p.reps) \(word)同步") {
-                Button("同步到这个动作全部组", systemImage: "equal.circle") { wipe("后面的组都一样了") { store.syncSets(i, p) } }
+                Button("同步到全部组", systemImage: "equal.circle") { wipe("后面的组都一样了") { store.syncSets(i, p) } }
                 if a.session.items.count > 1 { Button("次数同步到所有动作", systemImage: "square.stack.3d.up") { wipe("所有动作都做 \(p.reps) \(word)") { store.syncAll(i, reps: p.reps) } } }
                 if store.before(l) != nil { Button("沿用上次", systemImage: "clock.arrow.circlepath") { wipe("照着上次做") { store.likeLast(i) } } }
             }

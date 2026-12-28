@@ -44,14 +44,15 @@ final class Walk: XCTestCase {
         XCTAssertTrue(log.waitForExistence(timeout: 12)); sleep(5); log.tap(); allow(); see("记好了")
         tap("底部加 15 秒"); XCUIDevice.shared.press(.home); sleep(3); snap("t0-灵动岛")
         board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2); sleep(2); snap("t0-展开")
-        let more = board.buttons["+15"].firstMatch; if more.waitForExistence(timeout: 4) { more.tap(); sleep(2); snap("t0-点了加15") }
+        let t0 = Date(); let more = board.buttons["+15"].firstMatch; XCTAssertTrue(more.waitForExistence(timeout: 4)); more.tap(); sleep(6); snap("t0-点了加15")
+        func left() -> Int { let t = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '底部倒计时还有'")).firstMatch; _ = t.waitForExistence(timeout: 6); return Int(t.label.filter(\.isNumber)) ?? -1 }
+        XCUIDevice.shared.press(.home); XCUIDevice.shared.appearance = .light
         for n in 0..<5 {
-            app.terminate(); app.launchArguments = ["-sgLock", "\(n)"]; open(); tap("接着练")
+            XCUIDevice.shared.appearance = n % 2 == 0 ? .light : .dark; app.terminate(); app.launchArguments = ["-sgLock", "\(n)"]; open(); tap("接着练"); if n == 0 { snap("t0-回来还有\(left())秒-过了\(Int(Date().timeIntervalSince(t0)))秒") }
             if !app.buttons["不歇了"].waitForExistence(timeout: 4) { XCTAssertTrue(log.waitForExistence(timeout: 8)); log.tap() }
-            see("记好了"); tap("底部加 15 秒"); XCUIDevice.shared.press(.home); sleep(2)
-            XCUIDevice.shared.appearance = n % 2 == 0 ? .light : .dark; sleep(2)
+            see("记好了"); tap("底部加 15 秒"); XCUIDevice.shared.press(.home); sleep(4)
             board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8))); sleep(3); snap("t\(n + 1)-锁屏")
-            if n == 4 { let go = board.buttons["开始下一组"].firstMatch; if go.waitForExistence(timeout: 4) { go.tap(); sleep(3); snap("t6-点了开始") } }
+            if n == 4 { let go = board.buttons["开始下一组"].firstMatch; if go.waitForExistence(timeout: 4) { go.tap(); sleep(7); snap("t6-点了开始") } }
             XCUIDevice.shared.press(.home)
         }
         XCUIDevice.shared.appearance = .dark; app.activate(); XCTAssertTrue(log.waitForExistence(timeout: 8), "锁屏上点了开始下一组，应该不歇了"); snap("t7-回来")

@@ -51,7 +51,8 @@ private struct LockCard: View {
                     Spacer(minLength: 4); clock.font(Look.num(50)).frame(maxWidth: 128, alignment: .trailing).multilineTextAlignment(.trailing)
                 }
             }
-        }.foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 14).activityBackgroundTint(paper.opacity(0.94)).activitySystemActionForegroundColor(ink)
+        }.foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 14).frame(maxWidth: .infinity).background(paper)      // 底色和字一起换，不会出现白卡白字
+            .activityBackgroundTint(paper).activitySystemActionForegroundColor(ink)
     }
     @ViewBuilder private var clock: some View {
         let s = c.state
