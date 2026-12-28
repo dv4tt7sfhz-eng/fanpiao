@@ -63,7 +63,7 @@ struct LibraryPage: View {
                 PickRow(title: "用什么", all: "都行", items: gearPics, on: gear?.rawValue) { k in withAnimation(.snappy) { gear = k.flatMap(Gear.init) } }.padding(.bottom, 18)
                 if list.isEmpty { Text("没有找到。换个名字，或者点「全身」「都行」。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.horizontal, 20) }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], alignment: .leading, spacing: 20) {
-                    ForEach(list) { e in Button { nav.path.append(.exercise(e.id)) } label: { MoveCard(e: e) }.buttonStyle(Press()) }
+                    ForEach(list) { e in Button { nav.path.append(.exercise(e.id)) } label: { MoveCard(e: e) }.door(.exercise(e.id), 18).buttonStyle(Press()) }
                 }.padding(.horizontal, 20).padding(.bottom, 40)
             }
         }.scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
@@ -82,6 +82,7 @@ struct ExercisePage: View {
     @State private var stage: FigStage
     @State private var tab = Tab.how
     @State private var big: Big?
+    @Namespace private var grow
     @State private var added: String?
     @State private var choose = false
     @State private var remove = false
@@ -98,12 +99,12 @@ struct ExercisePage: View {
                             ZStack(alignment: .bottom) {
                                 if live { FigView(stage: stage, high: 0.52).frame(width: w, height: hero) } else { Pose(e: e, w: w, h: hero, top: top) }
                                 LinearGradient(stops: [stop(0, 0), stop(1, 1)], startPoint: .top, endPoint: .bottom).frame(height: 90).allowsHitTesting(false)
-                                if live, big == nil {
+                                if live {
                                     HStack(spacing: 10) {
-                                        Button { big = .film } label: { Label("教程", systemImage: "play.fill").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 22).frame(height: 50).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()).accessibilityHint("半分钟的片子，教你怎么用上力")
-                                        if FigWords.map[e.id] != nil { Button { big = .lesson } label: { Text("一步一步").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 18).frame(height: 50).glass(Capsule()).contentShape(Capsule()) }.buttonStyle(Press()).accessibilityLabel("一步一步慢慢看") }
+                                        Button { big = .film } label: { Label("教程", systemImage: "play.fill").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 22).frame(height: 50).background(Color.chalk, in: Capsule()) }.matchedTransitionSource(id: "film", in: grow) { $0.clipShape(RoundedRectangle(cornerRadius: 25)) }.buttonStyle(Press()).accessibilityHint("半分钟的片子，教你怎么用上力")
+                                        if FigWords.map[e.id] != nil { Button { big = .lesson } label: { Text("一步一步").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 18).frame(height: 50).glass(Capsule()).contentShape(Capsule()) }.matchedTransitionSource(id: "lesson", in: grow) { $0.clipShape(RoundedRectangle(cornerRadius: 25)) }.buttonStyle(Press()).accessibilityLabel("一步一步慢慢看") }
                                         Spacer()
-                                        GlassButton(icon: "arrow.up.left.and.arrow.down.right", label: "放大看", size: 50) { big = .full }
+                                        GlassButton(icon: "arrow.up.left.and.arrow.down.right", label: "放大看", size: 50) { big = .full }.matchedTransitionSource(id: "full", in: grow) { $0.clipShape(RoundedRectangle(cornerRadius: 25)) }
                                     }.padding(.horizontal, 20).padding(.bottom, 14)
                                 }
                             }.frame(width: w, height: hero)
@@ -134,7 +135,7 @@ struct ExercisePage: View {
                 HStack { BackButton().glass(Circle()); Spacer() }.padding(.horizontal, 14).padding(.top, 2)
             }
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-            .fullScreenCover(item: $big) { b in if let e = store.ex(id) { switch b { case .full: MoveFull(e: e); case .film: FilmPage(e: e); case .lesson: LessonPage(e: e) } } }
+            .fullScreenCover(item: $big) { b in Group { if let e = store.ex(id) { switch b { case .full: MoveFull(e: e); case .film: FilmPage(e: e); case .lesson: LessonPage(e: e) } } }.navigationTransition(.zoom(sourceID: b.id, in: grow)) }
             .onAppear {
                 if arg("movefull") { big = .full }; if arg("lesson") { big = .lesson }; if arg("film") { big = .film }
                 if arg("movemaps") || arg("movepast") || arg("moveup") || arg("movebest") { tab = arg("movepast") ? .past : arg("moveup") ? .up : arg("movebest") ? .best : .how }
@@ -148,7 +149,7 @@ struct ExercisePage: View {
                 HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(i + 1)").font(.num(26)).frame(width: 16); Text(s).font(.system(size: 17)).lineSpacing(6) }
             }
             if let c = FigWords.map[id]?.steps.first(where: { $0.k == "cue" }) {
-                VStack(alignment: .leading, spacing: 6) { Text(c.title).font(.hei(22)); Text(c.line).font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(5) }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20)).padding(.top, 4)
+                VStack(alignment: .leading, spacing: 6) { Text(c.title).font(.hei(22)); Text(c.line).font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(5) }.padding(18).frame(maxWidth: .infinity, alignment: .leading).grouped(RoundedRectangle(cornerRadius: 20)).padding(.top, 4)
             }
             if !e.stress.isEmpty { Text("\(e.stress.map(\.rawValue).joined(separator: "、"))不舒服的时候别做这个。").font(.system(size: 16)).foregroundStyle(Color.tired) }
             if FigStage.has(id) { MuscleMap(id: id).padding(.top, 14) }

@@ -49,7 +49,7 @@ struct MemoSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(memo == nil ? "写一条" : "改这条").font(.hei(30))
-            TextEditor(text: $text).font(.system(size: 18)).lineSpacing(6).scrollContentBackground(.hidden).padding(12).background(Color.slate, in: RoundedRectangle(cornerRadius: 16)).focused($on)
+            TextEditor(text: $text).font(.system(size: 18)).lineSpacing(6).scrollContentBackground(.hidden).padding(12).sunk(RoundedRectangle(cornerRadius: 16)).focused($on)
                 .overlay(alignment: .topLeading) { if text.isEmpty { Text("今天练得怎么样，想起什么写什么").font(.system(size: 18)).foregroundStyle(Color.mute).padding(.horizontal, 17).padding(.vertical, 20).allowsHitTesting(false) } }
             BigButton(title: "存下来", height: 56) { store.memo(text, id: memo?.id); dismiss() }.disabled(memo == nil && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if memo != nil { Button("删掉") { store.memo("", id: memo?.id); dismiss() }.font(.system(size: 16)).foregroundStyle(Color(hex: 0xFF7A70)).frame(maxWidth: .infinity).frame(height: 40) }
@@ -67,7 +67,7 @@ struct MemosPage: View {
             Text("手记").font(.hei(42)).padding(.vertical, 6)
             Text("自己写的，和练的时候给动作写的备注，都在这里。").font(.system(size: 15)).foregroundStyle(Color.mute)
             ScrollView { VStack(spacing: 10) { ForEach(store.said) { x in Button { if let s = x.session { nav.path.append(.session(s)) } else { memo = store.data.memos.first { $0.id == x.id } } } label: { MemoRow(m: Memo(id: x.id, at: x.at, text: x.text), from: x.from) }.buttonStyle(Press()) } }.padding(.vertical, 10) }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(item: $memo) { MemoSheet(memo: $0) }
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor()).sheet(item: $memo) { MemoSheet(memo: $0) }
     }
 }
 // 几点睡、几点起
@@ -99,7 +99,7 @@ struct WeighSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("记体重").font(.hei(30))
             HStack { round("minus", -0.1); Spacer(); HStack(alignment: .firstTextBaseline, spacing: 6) { Text(String(format: "%.1f", kg)).font(.num(84)).contentTransition(.numericText()).monospacedDigit(); Text("公斤").font(.system(size: 18)) }; Spacer(); round("plus", 0.1) }.frame(height: 104)
-            HStack(spacing: 8) { ForEach([-5.0, -1, 1, 5], id: \.self) { d in Button { set(d) } label: { Text((d > 0 ? "+" : "−") + Engine.num(abs(d))).font(.num(22)).frame(maxWidth: .infinity).frame(height: 44).background(Color.slate, in: Capsule()) }.buttonStyle(Press()).accessibilityLabel(d > 0 ? "加 \(Engine.num(d)) 公斤" : "减 \(Engine.num(-d)) 公斤") } }
+            HStack(spacing: 8) { ForEach([-5.0, -1, 1, 5], id: \.self) { d in Button { set(d) } label: { Text((d > 0 ? "+" : "−") + Engine.num(abs(d))).font(.num(22)).frame(maxWidth: .infinity).frame(height: 44).knob(Capsule()) }.buttonStyle(Press()).accessibilityLabel(d > 0 ? "加 \(Engine.num(d)) 公斤" : "减 \(Engine.num(-d)) 公斤") } }
             DatePicker("哪天", selection: $day, in: ...store.clock(), displayedComponents: [.date]).font(.system(size: 17)).frame(height: 56).environment(\.locale, Locale(identifier: "zh_CN"))
             Spacer(minLength: 4)
             BigButton(title: "记下来", height: 56) { if let o = store.odd(kg, on: day) { was = o } else { keep() } }
@@ -158,7 +158,7 @@ struct ShotsPage: View {
                 }.padding(.vertical, 16)
                 Text("按住一张可以删掉。照片只在这台手机里，备份文件里没有。").font(.system(size: 14)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 20)
             }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor())
             .confirmationDialog("删掉这张照片？删了就找不回来。", isPresented: Binding(get: { drop != nil }, set: { if !$0 { drop = nil } }), titleVisibility: .visible) { Button("删掉", role: .destructive) { if let d = drop { Shots.remove(d, store) }; drop = nil } }
     }
     private func side(_ x: Shot, _ isRight: Bool) -> some View {
@@ -192,8 +192,8 @@ struct TrendPage: View {
                     if t == .kg {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) { Text(store.data.goalKg.map { "目标 \(Engine.num($0)) 公斤" } ?? "还没有目标").font(.system(size: 17, weight: .bold)); Text(store.goalWords ?? "设一个，图上会画一条线，还能看一周变多少").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }; Spacer(minLength: 0)
-                            Button { goal = true } label: { Text(store.data.goalKg == nil ? "设目标" : "改").font(.system(size: 15, weight: .bold)).padding(.horizontal, 17).frame(height: 42).background(Color.white.opacity(0.13), in: Capsule()) }.buttonStyle(Press()).accessibilityLabel(store.data.goalKg == nil ? "设目标" : "改目标")
-                        }.padding(16).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20)).padding(.top, 18)
+                            Button { goal = true } label: { Text(store.data.goalKg == nil ? "设目标" : "改").font(.system(size: 15, weight: .bold)).padding(.horizontal, 17).frame(height: 42).knob(Capsule()) }.buttonStyle(Press()).accessibilityLabel(store.data.goalKg == nil ? "设目标" : "改目标")
+                        }.padding(16).grouped(RoundedRectangle(cornerRadius: 20)).padding(.top, 18)
                         HStack { Text("每一次").font(.system(size: 20, weight: .bold)); Spacer(); Button("记体重") { weigh = true }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(height: 44) }.padding(.top, 18)
                         ForEach(store.data.weighs.reversed().prefix(40)) { w in
                             HStack { Text(dayText(w.at, now: store.clock())).font(.system(size: 17)); Spacer(); Text(Engine.num(w.kg)).font(.num(26)); Text("公斤").font(.system(size: 14)).foregroundStyle(Color.mute); Button { withAnimation { store.unweigh(w.id) } } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.mute).frame(width: 40, height: 44) }.accessibilityLabel("删掉这次") }.frame(height: 48)
@@ -201,7 +201,7 @@ struct TrendPage: View {
                     }
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $weigh) { WeighSheet() }.sheet(isPresented: $goal) { GoalSheet() }.onAppear { if arg("goalset") { goal = true } }
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor()).sheet(isPresented: $weigh) { WeighSheet() }.sheet(isPresented: $goal) { GoalSheet() }.onAppear { if arg("goalset") { goal = true } }
     }
     private func words(_ v: [Double], _ avg: Double) -> String {
         let when = days == 28 ? "这四周" : days == 84 ? "这三个月" : "这半年"

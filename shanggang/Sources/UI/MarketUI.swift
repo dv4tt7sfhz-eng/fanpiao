@@ -94,7 +94,7 @@ struct MarketView: View {
                 Text(c.name).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 9)
                 HStack(spacing: 5) { if let d = c.dot { EffortBars(level: d) }; Text(c.sub).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75) }.padding(.top, 2)
             }.contentShape(Rectangle())
-        }.buttonStyle(Press()).turns()
+        }.door(c.route, 18).buttonStyle(Press()).turns()
     }
     @ViewBuilder private func shelf(_ c: Cat) -> some View {
         HStack { Text(c.rawValue).font(.system(size: 20, weight: .bold)); Spacer(); Button("全部") { withAnimation(.snappy) { cat = c } }.font(.system(size: 15)).foregroundStyle(Color.mute).frame(height: 44) }.padding(.top, 14)
@@ -135,7 +135,7 @@ struct SinglePage: View {
             Text(s.name).font(.hei(s.name.count > 6 ? 36 : 48)).kerning(-1).lineLimit(1).minimumScaleFactor(0.6)
             Text("练\(s.part)，\(s.items.count) 个动作，大约 \(Engine.minutes(s.items, store.ex)) 分钟，\(s.level)").font(.system(size: 16)).foregroundStyle(Color.soft).padding(.top, 2)
             Text(s.about).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 12).padding(.bottom, 10)
-            ForEach(s.items) { i in if let e = store.ex(i.ex) { Button { nav.path.append(.exercise(e.id)) } label: { ItemRow(e: e, i: i, kg: store.kg(e.id)) }.buttonStyle(Press()) } }
+            ForEach(s.items) { i in if let e = store.ex(i.ex) { Button { nav.path.append(.exercise(e.id)) } label: { ItemRow(e: e, i: i, kg: store.kg(e.id)) }.door(.exercise(e.id), 18).buttonStyle(Press()) } }
         } bottom: {
             HStack(spacing: 12) {
                 BigButton(title: has ? "已经加了" : "加入我的训练", main: false) { if !has { Feel.tap(store.data.settings); store.add(store.mine(s)) } }.frame(maxWidth: 170)
@@ -160,7 +160,7 @@ struct ProgramPage: View {
                 Text(same ? "每一周都这样" : "第\(Engine.cn(w + 1).replacingOccurrences(of: "两", with: "二"))周").font(.system(size: 18, weight: .bold)).padding(.top, 24).padding(.bottom, 4)
                 ForEach(0..<7, id: \.self) { d in
                     if let p = store.planned(days[d]) {
-                        Button { nav.path.append(open(p)) } label: { HStack { Text(Engine.dayNames[d]).frame(width: 62, alignment: .leading).foregroundStyle(Color.mute); Text(p.name).fontWeight(.medium).lineLimit(1); Spacer(); Text(mins(p)).font(.system(size: 15)).foregroundStyle(Color.mute) }.font(.system(size: 17)).frame(height: 44).contentShape(Rectangle()) }.buttonStyle(Press())
+                        Button { nav.path.append(open(p)) } label: { HStack { Text(Engine.dayNames[d]).frame(width: 62, alignment: .leading).foregroundStyle(Color.mute); Text(p.name).fontWeight(.medium).lineLimit(1); Spacer(); Text(mins(p)).font(.system(size: 15)).foregroundStyle(Color.mute) }.font(.system(size: 17)).frame(height: 44).contentShape(Rectangle()) }.door(open(p), 18).buttonStyle(Press())
                     }
                 }
             }

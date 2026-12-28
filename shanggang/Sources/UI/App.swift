@@ -8,8 +8,23 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
 @Observable final class Nav {
     static var shared: Nav?
     var tab = Tab.today
-    var path: [Route] = []
-    var training = false
+    var path: [Route] = [] { didSet { moved(oldValue) } }
+    var training = false { didSet { if training != oldValue { trained() } } }
+    @ObservationIgnored private var came: [String: String] = [:]     // 这一页是从谁那里飞过来的
+    private func moved(_ old: [Route]) {
+        MainActor.assumeIsolated {
+            let g = Glide.shared
+            if path.count == old.count + 1, case .template(let id)? = path.last, let a = g.next { came[id] = a; g.next = nil; g.go(a, "page-" + id) }
+            else if path.count + 1 == old.count, case .template(let id)? = old.last, let a = came[id], Date().timeIntervalSince(g.tapped) < 0.5 { g.back(a, "page-" + id) }
+            else if path != old { g.next = nil; g.stop() }
+        }
+    }
+    private func trained() {
+        MainActor.assumeIsolated {
+            var a = tab == .today ? "home" : "plan-now"; if case .template(let id)? = path.last { a = "page-" + id } else if !path.isEmpty { a = "" }
+            if training { Glide.shared.go(a, "train") } else { Glide.shared.back(a, "train") }
+        }
+    }
     var cardio = false
     var planTab = PlanTab.week
     var finished: Session?
@@ -51,6 +66,8 @@ struct Root: View {
     @Environment(Nav.self) private var nav
     @State private var opening = true
     @Environment(\.scenePhase) private var phase
+    @Namespace private var doors
+    @State private var covered = false      // 训练页盖严了：底下那页不用再画，省电
     var body: some View {
         @Bindable var nav = nav
         ZStack {
@@ -98,12 +115,18 @@ struct Root: View {
                         case .gyms: GymsPage()
                         case .turn: TurnPage()
                         }
-                    }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden()
+                    }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden().environment(\.doors, doors).through(r, doors)
                 }
-            }
+            }.environment(\.doors, doors).opacity(covered ? 0 : 1).accessibilityHidden(nav.training).allowsHitTesting(!nav.training)
+            // 训练页盖在上面，不用弹出来的那种，标题和按钮才能一路滑过去
+            if nav.training { TrainingPage().transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.32).delay(0.12)), removal: .opacity.animation(.easeOut(duration: 0.26)))).zIndex(1).accessibilityAddTraits(.isModal) }
+            GlideLayer().zIndex(1.5)
             if opening { Opening { withAnimation(.easeOut(duration: 0.45)) { opening = false } }.transition(.opacity).zIndex(2).accessibilityAddTraits(.isModal) }
         }
-        .fullScreenCover(isPresented: $nav.training) { TrainingPage() }
+        .animation(.easeOut(duration: 0.4), value: nav.training)
+        .onChange(of: nav.training) { _, on in
+            if on { Task { try? await Task.sleep(for: .seconds(0.8)); if nav.training { covered = true; SolidClock.shared.covered = true } } } else { covered = false; SolidClock.shared.covered = false }
+        }
         .onAppear(perform: jump)
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if phase == .active { quiet(); turn() } } }
         .onOpenURL { if !Bridge.take($0, store) { Desk.open($0, nav) } }
@@ -144,6 +167,13 @@ struct Root: View {
         case "flowenough": nav.path = [.enough]
         case "flowlesson", "flowsay": nav.path = [.template("flow-1")]
         case "flowhome": break
+        case "glide":
+            Task {
+                let w: (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
+                await w(3); store.start(t("legs")); nav.training = true; await w(2.5); nav.training = false; await w(1.5); store.cancel(); await w(0.8)
+                nav.tab = .plan; await w(1.8); Glide.shared.next = "card-legs"; nav.path.append(.template("legs")); await w(2); Glide.shared.tapped = Date(); nav.path = []; await w(1.6)
+                nav.tab = .me; await w(1.2); nav.path.append(.ai); await w(1.8); nav.path = []; await w(1.2); nav.path.append(.settings); await w(2)
+            }
         case "flowdone":
             store.start(t("flow-1"))
             store.edit { $0.session.start = $0.session.start.addingTimeInterval(-43 * 60); for k in $0.session.items.indices { $0.session.items[k].warm = nil } }
@@ -299,12 +329,12 @@ struct Home: View {
         VStack(spacing: 0) {
             ZStack {
                 switch nav.tab {
-                case .today: TodayPage()
-                case .plan: PlanPage()
-                case .records: RecordsHome()
-                case .me: MePage()
+                case .today: TodayPage().transition(.opacity)
+                case .plan: PlanPage().transition(.opacity)
+                case .records: RecordsHome().transition(.opacity)
+                case .me: MePage().transition(.opacity)
                 }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }.animation(.easeOut(duration: 0.24), value: nav.tab).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             TabBar()

@@ -9,7 +9,7 @@ struct Finder: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.mute)
                 TextField("搜动作，比如 深蹲", text: $q).font(.system(size: 17)).submitLabel(.search).autocorrectionDisabled()
                 if !q.isEmpty { Button { q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.mute).frame(width: 30, height: 44) }.accessibilityLabel("清空") }
-            }.padding(.horizontal, 16).frame(height: 50).background(Color.slate, in: RoundedRectangle(cornerRadius: 14))
+            }.padding(.horizontal, 16).frame(height: 50).knob(RoundedRectangle(cornerRadius: 14))
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     Chip(title: "全部", on: part == nil) { part = nil }
@@ -71,7 +71,7 @@ struct MakeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("自己加一个动作").font(.hei(30))
-            TextField("动作名字", text: $name).font(.system(size: 18)).padding(.horizontal, 16).frame(height: 52).background(Color.slate, in: RoundedRectangle(cornerRadius: 14))
+            TextField("动作名字", text: $name).font(.system(size: 18)).padding(.horizontal, 16).frame(height: 52).sunk(RoundedRectangle(cornerRadius: 14))
             Text("练哪里").font(.system(size: 17, weight: .bold))
             ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Part.allCases, id: \.self) { p in Chip(title: p.rawValue, on: part == p) { part = p } } } }.scrollIndicators(.hidden)
             Text("用什么").font(.system(size: 17, weight: .bold))

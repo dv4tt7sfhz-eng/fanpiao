@@ -331,7 +331,7 @@ struct RecoveryPage: View {
                 Text(a + b + "身上还酸就多歇一天。").font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85)
             }
             Spacer(minLength: 0)
-            if let t = fit.t { Button { nav.path.append(.template(t.id)) } label: { Text("看动作").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 15).frame(height: 40).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()).accessibilityLabel("看\(t.name)的动作") }
+            if let t = fit.t { Button { nav.path.append(.template(t.id)) } label: { Text("看动作").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 15).frame(height: 40).background(Color.chalk, in: Capsule()) }.door(.template(t.id), 18).buttonStyle(Press()).accessibilityLabel("看\(t.name)的动作") }
         }
     }
     // 十六块，最累的排前面

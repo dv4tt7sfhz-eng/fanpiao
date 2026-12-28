@@ -64,7 +64,7 @@ struct ScanPage: View {
                     if found.isEmpty, left.isEmpty {
                         Text("教练写的、本子上抄的、网上截图的都可以。一行一个动作，像「深蹲 4×8」这样最好认。").font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(6).padding(.top, 8)
                     } else {
-                        TextField("给它起个名字", text: $name).font(.system(size: 20, weight: .bold)).padding(.horizontal, 16).frame(height: 54).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)).padding(.top, 14).padding(.bottom, 8)
+                        TextField("给它起个名字", text: $name).font(.system(size: 20, weight: .bold)).padding(.horizontal, 16).frame(height: 54).sunk(RoundedRectangle(cornerRadius: 14)).padding(.top, 14).padding(.bottom, 8)
                         ForEach(found) { f in if let e = store.ex(f.ex) { row(f, e) } }
                         if !left.isEmpty {
                             Text("这几行没认出是什么动作").font(.system(size: 17, weight: .bold)).padding(.top, 18).padding(.bottom, 4)
@@ -80,7 +80,7 @@ struct ScanPage: View {
                 if !found.isEmpty { BigButton(title: "加进我的训练", action: save) }
                 HStack(spacing: 10) {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) { BigButton(title: "拍照", main: found.isEmpty, height: 54) { camera = true } }
-                    PhotosPicker(selection: $item, matching: .images) { Text("选图片").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 54).background(Color.slate, in: Capsule()) }
+                    PhotosPicker(selection: $item, matching: .images) { Text("选图片").font(.system(size: 19, weight: .bold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 54).knob(Capsule()) }
                     BigButton(title: "打字", main: false, height: 54) { typing = true }
                 }
             }.padding(.bottom, 12)
@@ -100,7 +100,7 @@ struct ScanPage: View {
         .sheet(isPresented: $typing) {
             VStack(alignment: .leading, spacing: 14) {
                 Text("打字或者粘贴").font(.hei(30))
-                TextEditor(text: $typed).font(.system(size: 18)).scrollContentBackground(.hidden).padding(10).background(Color.slate, in: RoundedRectangle(cornerRadius: 14))
+                TextEditor(text: $typed).font(.system(size: 18)).scrollContentBackground(.hidden).padding(10).sunk(RoundedRectangle(cornerRadius: 14))
                 Text("一行一个动作，比如：深蹲 4×8 60公斤").font(.system(size: 15)).foregroundStyle(Color.mute)
                 BigButton(title: "认一下", height: 56) { typing = false; image = nil; take(typed) }
             }.padding(24).foregroundStyle(Color.chalk).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)

@@ -66,7 +66,7 @@ struct DoneStrip: View {
                         .buttonStyle(Press()).accessibilityLabel(i == 0 ? "一次都不行了" : i == 3 ? "还能做三次以上" : "还能做 \(i) 次").accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-        }.padding(.horizontal, 12).padding(.vertical, 12).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal, -8)
+        }.padding(.horizontal, 12).padding(.vertical, 12).grouped(RoundedRectangle(cornerRadius: 20)).padding(.horizontal, -8)
     }
 }
 
@@ -179,7 +179,7 @@ struct WatchPage: View {
             Toggle(isOn: Binding(get: { store.data.settings.hand }, set: { v in store.change { $0.settings.hand = v } })) { VStack(alignment: .leading, spacing: 2) { Text("自动数次数").font(.system(size: 18, weight: .medium)); Text("关掉就做完一组点一下").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color.on).frame(height: 68).padding(.top, 12)
             Hair()
             if store.data.settings.hand { Toggle(isOn: Binding(get: { store.data.settings.know }, set: { v in store.change { $0.settings.know = v } })) { VStack(alignment: .leading, spacing: 2) { Text("自己认动作").font(.system(size: 18, weight: .medium)); Text("关掉就照手机上排好的顺序来").font(.system(size: 14)).foregroundStyle(Color.mute) } }.tint(Color.on).frame(height: 68); Hair() }
-            Button { nav.path.append(.marks) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("准不准").font(.system(size: 18, weight: .medium)); Text("数得准吗，认得准吗，哪些做不了").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.frame(height: 68).contentShape(Rectangle()) }.buttonStyle(Press())
+            Button { nav.path.append(.marks) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("准不准").font(.system(size: 18, weight: .medium)); Text("数得准吗，认得准吗，哪些做不了").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.frame(height: 68).contentShape(Rectangle()) }.door(.marks, 18).buttonStyle(Press())
             Hair()
             Text("手表上还能：看今天练什么，歇够了震一下；跑步、走路、骑车看心率和距离，结束自动存回手机。").font(.system(size: 16)).foregroundStyle(Color.mute).lineSpacing(5).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
             Text("怎么装").font(.system(size: 20, weight: .bold)).padding(.top, 24).padding(.bottom, 6)

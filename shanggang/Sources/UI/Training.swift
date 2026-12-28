@@ -5,7 +5,6 @@ import UserNotifications
 struct TrainingPage: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     enum Sheet: String, Identifiable { case add, swap, tip, memo, buds, belt, reps; var id: String { rawValue } }
     @State private var sheet: Sheet?
@@ -25,7 +24,7 @@ struct TrainingPage: View {
 
     var body: some View {
         ZStack {
-            if let s = nav.finished { FinishPage(s: s) { nav.finished = nil; dismiss() } }
+            if let s = nav.finished { FinishPage(s: s) { dismiss(); Task { try? await Task.sleep(for: .seconds(0.45)); if !nav.training { nav.finished = nil } } } }
             else if let a = store.active, a.session.items.indices.contains(a.index), let e = store.ex(a.session.items[a.index].ex) {
                 page(a, a.session.items[a.index], e)
                 if a.pausedAt != nil { paused(a).transition(.opacity).zIndex(1) }
@@ -38,7 +37,7 @@ struct TrainingPage: View {
         .foregroundStyle(Color.chalk).preferredColorScheme(.dark)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true; listen(); heart.start(nil, outdoors: false, store)
-            if let a = store.active, a.session.setCount == 0, a.elapsed(store.clock()) < 3, store.data.settings.count, a.loose != true { count = 3 }
+            if let a = store.active, a.session.setCount == 0, a.elapsed(store.clock()) < 3, store.data.settings.count, a.loose != true { calm = true; Task { try? await Task.sleep(for: .seconds(0.6)); calm = false; guard nav.training, store.active?.pausedAt == nil else { return }; withAnimation(.easeOut(duration: 0.25)) { count = 3 } } }
             if arg("swap") { sheet = .swap }; if arg("reps") { sheet = .reps }
             wrist.eyes = true; if store.data.settings.hand, let a = store.active, a.session.setCount == 0, a.elapsed(store.clock()) < 3 { wrist.wake() }
         }
@@ -85,6 +84,7 @@ struct TrainingPage: View {
             said = ""; if s > -2, phase == .active, store.data.settings.voice { Voice.say("歇够了，" + nextLine) }
         }
     }
+    private func dismiss() { nav.training = false }
     // 倒数完，从零开始计时
     private func begin() { let n = store.clock(); store.edit { $0.session.start = n; $0.session.end = n }; Feel.restOver(store.data.settings); withAnimation(.easeOut(duration: 0.3)) { count = nil } }
 
@@ -135,8 +135,8 @@ struct TrainingPage: View {
                         }.frame(height: hero).turns(rest ? 0 : 1).id("top")
                         if rest, a.restAfter > 0, let j = store.justDone, store.ex(j.ex)?.seconds == false { DoneStrip(ex: j.ex, nth: j.nth, set: j.set) { sheet = .reps }.padding(.horizontal, 18).padding(.bottom, 8).transition(.opacity) }
                         if rest, store.canDrop { Button { Feel.tap(store.data.settings); withAnimation(.snappy) { store.startDrop() } } label: { Label("不歇，减重量接着做", systemImage: "arrow.down.right").font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 46).background(Color.white.opacity(0.08), in: Capsule()) }.buttonStyle(Press()).padding(.horizontal, 18).padding(.bottom, 8) }
-                        sets(l, e).padding(.horizontal, 18)
-                        others(a, l).padding(.horizontal, 18).padding(.top, 6)
+                        sets(l, e).padding(.horizontal, 18).arrive(0)
+                        others(a, l).padding(.horizontal, 18).padding(.top, 6).arrive(3)
                         Color.clear.frame(height: 12)
                     }
                 }.scrollIndicators(.hidden).topFade(56).ignoresSafeArea(edges: .top)
@@ -199,7 +199,7 @@ struct TrainingPage: View {
     private func title(_ a: Active, _ l: ExLog, _ e: Exercise) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text(e.name).font(.hei(46)).kerning(-1).lineLimit(1).minimumScaleFactor(0.5).accessibilityLabel("第 \(a.index + 1) 个动作，\(e.name)")
+                Text(e.name).font(.hei(46)).kerning(-1).lineLimit(1).minimumScaleFactor(0.5).glide("train", .title, e.name, keep: false).accessibilityLabel("第 \(a.index + 1) 个动作，\(e.name)")
                 Button { sheet = .tip } label: { Image(systemName: "questionmark.circle").font(.system(size: 19)).foregroundStyle(Color.soft).frame(width: 38, height: 40).contentShape(Rectangle()) }.accessibilityLabel("这个动作怎么做")
                 Spacer(minLength: 2)
                 Menu { ForEach([30, 45, 60, 90, 120, 150, 180, 240], id: \.self) { s in Button { store.edit { $0.session.items[$0.index].rest = s } } label: { if l.rest == s { Label(long(s), systemImage: "checkmark") } else { Text(long(s)) } } } } label: {
@@ -284,7 +284,7 @@ struct TrainingPage: View {
                 }
             }
             if let p = store.active?.drop { DropCard(p: p, e: e).padding(.horizontal, -8).padding(.vertical, 6).transition(.opacity) }
-            if let h = store.harder(l) { Button { if let k = store.active?.index { withAnimation(.snappy) { store.swap(k, h.id) } } } label: { Label("上次很轻松，换更难的\(h.name)", systemImage: "arrow.up.forward").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 46).background(Color.white.opacity(0.1), in: Capsule()) }.buttonStyle(Press()).padding(.top, 8) }
+            if let h = store.harder(l) { Button { if let k = store.active?.index { withAnimation(.snappy) { store.swap(k, h.id) } } } label: { Label("上次很轻松，换更难的\(h.name)", systemImage: "arrow.up.forward").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 46).knob(Capsule()) }.buttonStyle(Press()).padding(.top, 8) }
             if !l.full, store.active?.drop == nil { Button { sheet = .swap } label: { Label("器械被占了，换一个", systemImage: "arrow.triangle.2.circlepath").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press()) }
             if l.full, pick == nil, store.active?.drop == nil { Button { store.edit { $0.session.items[$0.index].sets = $0.session.items[$0.index].done.count + 1 } } label: { Label("再加一组", systemImage: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press()) }
         }
@@ -302,10 +302,10 @@ struct TrainingPage: View {
                     HStack(alignment: .firstTextBaseline, spacing: 4) { Text(Engine.num(w.kg)).font(.num(42)).monospacedDigit(); Text("公斤").font(.system(size: 13)).foregroundStyle(Color.soft) }
                     HStack(alignment: .firstTextBaseline, spacing: 4) { Text("\(w.reps)").font(.num(42)).monospacedDigit(); Text("次").font(.system(size: 13)).foregroundStyle(Color.soft) }
                     Spacer(minLength: 4)
-                    Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.skipWarm() } } label: { Text("跳过热身").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14).frame(height: 40).background(Color.white.opacity(0.13), in: Capsule()) }.buttonStyle(Press())
+                    Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.skipWarm() } } label: { Text("跳过热身").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14).frame(height: 40).knob(Capsule()) }.buttonStyle(Press())
                 }.lineLimit(1)
                 Text(after(l, all)).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75)
-            }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 12).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity)
+            }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 12).raised(RoundedRectangle(cornerRadius: 20)).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity)
         } else {
             HStack { Text("热身 \(l.warmDone) 组").font(.system(size: 15)).foregroundStyle(Color.mute); Spacer(); Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.mute).frame(width: 26) }.frame(height: 34).accessibilityElement(children: .ignore).accessibilityLabel("热身做完了，\(l.warmDone) 组")
         }
@@ -334,7 +334,7 @@ struct TrainingPage: View {
                     if max(now.sets, now.done.count) > 1 { small("删掉这一组", "trash") { wipe("删掉了第 \(i + 1) 组") { store.removeSet(i) } } }
                 }.padding(.top, 2)
             }
-        }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 13).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20))
+        }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 13).raised(RoundedRectangle(cornerRadius: 20))
     }
     // 左右分开：先改左边，右边跟着；单独改右边就分开记
     private func left(_ i: Int, _ d: Bool, _ s: [Int], _ k: Int) { Feel.tick(store.data.settings); withAnimation(.snappy) { if d { store.setSide(i, 0, s[0] + k) } else { let r = store.active?.right; store.setPlan(i) { $0.reps = max(1, $0.reps + k) }; if let r { store.setRight(r) } } } }
@@ -342,7 +342,7 @@ struct TrainingPage: View {
     private func side(_ t: String, _ n: Int, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
         HStack(spacing: 2) { step("minus", "\(t)边少一次", minus); Spacer(minLength: 0); HStack(alignment: .firstTextBaseline, spacing: 4) { Text(t).font(.system(size: 14, weight: .bold)).foregroundStyle(Color.soft); Text("\(n)").font(.num(34)).monospacedDigit().contentTransition(.numericText()) }.lineLimit(1).fixedSize().accessibilityElement(children: .ignore).accessibilityLabel("\(t)边 \(n) 次"); Spacer(minLength: 0); step("plus", "\(t)边多一次", plus) }.frame(maxWidth: .infinity)
     }
-    private func small(_ t: String, _ i: String, _ f: @escaping () -> Void) -> some View { Button { Feel.tick(store.data.settings); f() } label: { Label(t, systemImage: i).font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 40).background(Color.white.opacity(0.1), in: Capsule()) }.buttonStyle(Press()) }
+    private func small(_ t: String, _ i: String, _ f: @escaping () -> Void) -> some View { Button { Feel.tick(store.data.settings); f() } label: { Label(t, systemImage: i).font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 40).knob(Capsule()) }.buttonStyle(Press()) }
     private func stepper(_ v: String, _ u: String, _ less: String, _ more: String, tap: (() -> Void)?, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
         HStack(spacing: 2) {
             step("minus", less, minus); Spacer(minLength: 0)
@@ -351,7 +351,7 @@ struct TrainingPage: View {
             Spacer(minLength: 0); step("plus", more, plus)
         }.frame(maxWidth: .infinity)
     }
-    private func step(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: i).font(.system(size: 17, weight: .bold)).frame(width: 44, height: 44).background(Color.white.opacity(0.13), in: Circle()) }.buttonStyle(Press()).buttonRepeatBehavior(.enabled).accessibilityLabel(l) }
+    private func step(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: i).font(.system(size: 17, weight: .bold)).frame(width: 44, height: 44).knob(Circle()) }.buttonStyle(Press()).buttonRepeatBehavior(.enabled).accessibilityLabel(l) }
     private func tip(_ kg: Double, _ e: Exercise) -> String {
         switch e.gear {
         case .barbell: plateText(kg, Engine.plates(kg, bar: store.data.settings.bar, stock: store.here))
@@ -363,15 +363,15 @@ struct TrainingPage: View {
     private func change(_ i: Int, _ f: @escaping (inout SetPlan) -> Void) { Feel.tick(store.data.settings); withAnimation(.spring(duration: 0.32, bounce: 0.28)) { store.setPlan(i, f) } }
     private func bottom(_ a: Active, _ l: ExLog, _ e: Exercise, _ rest: Bool) -> some View {
         HStack(spacing: 9) {
-            if counting(l) != nil { MusicButton(size: 60); GlassButton(icon: "plus", label: "加动作", size: 60) { sheet = .add }; Text("放下就记好，不用点").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 62).background(Color.slate, in: Capsule()) }
+            if counting(l) != nil { MusicButton(size: 60); GlassButton(icon: "plus", label: "加动作", size: 60) { sheet = .add }; Text("放下就记好，不用点").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 62).knob(Capsule()) }
             else if pick != nil { BigButton(title: "改好了", height: 62) { withAnimation(.snappy) { pick = nil } } }
             else {
                 MusicButton(size: 60)
                 if a.drop != nil { GlassButton(icon: "xmark", label: "不减了", size: 60) { withAnimation(.snappy) { store.noDrop() } } } else { GlassButton(icon: "plus", label: "加动作", size: 60) { sheet = .add } }
                 if a.drop != nil { BigButton(title: "这一段做完了", height: 62) { Feel.tap(store.data.settings); withAnimation(.snappy) { store.logDrop() }; if let a = store.active, a.loose != true, a.session.items.allSatisfy(\.full) { end() } } }
-                else if rest { BigButton(title: "不歇了", height: 62) { Feel.tap(store.data.settings); withAnimation(.snappy) { store.afterRest() } } }
+                else if rest { BigButton(title: "不歇了", height: 62) { Feel.tap(store.data.settings); withAnimation(.snappy) { store.afterRest() } }.glide("train", .button, "不歇了", keep: false) }
                 else if l.full { if let n = store.nextIndex { BigButton(title: "去做下一个", height: 62) { withAnimation(.snappy) { store.go(n) } } } else { BigButton(title: "练完了", height: 62) { end() } } }
-                else { BigButton(title: l.warmNow != nil ? "热身第 \(l.warmDone + 1) 组做完了" : "第 \(l.done.count + 1) 组做完了", height: 62) { log() }.disabled(calm) }
+                else { BigButton(title: l.warmNow != nil ? "热身第 \(l.warmDone + 1) 组做完了" : "第 \(l.done.count + 1) 组做完了", height: 62) { log() }.disabled(calm).glide("train", .button, l.warmNow != nil ? "热身第 \(l.warmDone + 1) 组做完了" : "第 \(l.done.count + 1) 组做完了", keep: false) }
             }
         }
     }
@@ -443,7 +443,7 @@ struct DropCard: View {
                 part(Engine.num(p.kg), "公斤", "重量") { up in store.editDrop { $0.kg = store.nudge($0.kg, e, up: up) } }
                 part("\(p.reps)", "次", "次数") { up in store.editDrop { $0.reps += up ? 1 : -1 } }.frame(width: 152)
             }
-        }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 13).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20))
+        }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 13).raised(RoundedRectangle(cornerRadius: 20))
     }
     private func part(_ v: String, _ u: String, _ l: String, _ f: @escaping (Bool) -> Void) -> some View {
         HStack(spacing: 2) {
@@ -494,7 +494,7 @@ struct SetMemo: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("备注").font(.hei(30))
-            TextField("比如：座椅调到第 4 格，握宽一点", text: $old, axis: .vertical).font(.system(size: 18)).lineLimit(2...4).padding(16).background(Color.slate, in: RoundedRectangle(cornerRadius: 16)).focused($on)
+            TextField("比如：座椅调到第 4 格，握宽一点", text: $old, axis: .vertical).font(.system(size: 18)).lineLimit(2...4).padding(16).sunk(RoundedRectangle(cornerRadius: 16)).focused($on)
             Text(last.map { "上次写的：\($0)" } ?? "下次练这个动作的时候会显示出来。").font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
             Spacer(minLength: 0)
             BigButton(title: "存下来", height: 56) { save(String(old.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))); dismiss() }
@@ -631,7 +631,7 @@ struct MealRow: View {
                         Text(m.text).font(.system(size: 16, weight: .bold)).lineLimit(2).multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0); Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.mute)
-                }.padding(.horizontal, 14).padding(.vertical, 11).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18)).contentShape(Rectangle())
+                }.padding(.horizontal, 14).padding(.vertical, 11).grouped(RoundedRectangle(cornerRadius: 18)).contentShape(Rectangle())
             }.buttonStyle(Press()).accessibilityElement(children: .combine).accessibilityHint("去饭票")
         }
     }

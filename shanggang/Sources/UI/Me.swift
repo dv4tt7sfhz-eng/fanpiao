@@ -20,24 +20,30 @@ struct MePage: View {
                                 Text(d.person.name.isEmpty ? "你的名字" : d.person.name).font(.hei(44)).kerning(-1).lineLimit(1).minimumScaleFactor(0.5).shadow(color: .black.opacity(0.6), radius: 10)
                                 Text(f.since.map { let c = Engine.cal.dateComponents([.year, .month, .day], from: $0), y = Engine.cal.component(.year, from: store.clock()); return "从 \(c.year == y ? "" : "\(c.year ?? 0) 年 ")\(c.month ?? 1) 月 \(c.day ?? 1) 日练到现在" } ?? "练完第一次，这里就会开始数").font(.system(size: 15)).foregroundStyle(Color.soft)
                             }.contentShape(Rectangle())
-                        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+                        }.door(.person, 18).buttonStyle(Press()).accessibilityElement(children: .combine)
                         HStack(alignment: .top, spacing: 0) { big("\(f.count)", "次训练"); big("\(f.hours)", "小时"); big("\(pr)", "个纪录"); Color.clear.frame(height: 1) }.padding(.top, 18)
                         HStack(spacing: 11) {
                             tile("food", 0.55, "饭票", d.link == nil ? "没连" : "连着", d.link != nil, .fanpiao)
                             tile("pulse", 0.62, "Apple Watch", watch.installed ? "连着" : "没装", watch.installed, .watch)
                             tile("buds", 0.3, "AirPods", d.settings.nod ? "点头记组" : "没开", d.settings.nod, .buds)
                         }.padding(.top, 20)
-                        VStack(spacing: 0) {
+                        Sheaf(title: "我的身体") {
                             go("person", "个人情况", d.body.map { "\(Engine.num($0.cm)) 厘米" } ?? "没填", .person)
-                            go("chart.xyaxis.line", "趋势", "", .trend(.train))
-                            go("chart.bar", "这周练得多不多", l.ratio == nil ? "再练两周" : Vital.words(l).0.replacingOccurrences(of: "\n", with: "").replacingOccurrences(of: "这周练得", with: ""), .load)
-                            go("books.vertical", "动作库", "\(store.exercises.count) 个", .library)
                             go("figure.arms.open", "肌肉恢复", store.fit.t.map { "适合练\($0.name)" } ?? "今天歇着", .recovery)
+                            go("chart.bar", "这周练得多不多", l.ratio == nil ? "再练两周" : Vital.words(l).0.replacingOccurrences(of: "\n", with: "").replacingOccurrences(of: "这周练得", with: ""), .load)
+                            go("chart.xyaxis.line", "趋势", "", .trend(.train))
+                        }
+                        Sheaf(title: "训练") {
+                            go("books.vertical", "动作库", "\(store.exercises.count) 个", .library)
                             go("bell", "提醒", d.remind.any ? remind : "没开", .remind)
+                        }
+                        Sheaf(title: "连着的东西") {
+                            go("sparkles", "AI 连接", d.linked.isEmpty ? "没连" : "连了 \(d.linked.count) 个", .ai)
                             go("heart.text.square", "Apple 健康", d.settings.health ? "连着" : "没连", .health)
                             go("heart", "蓝牙心率", d.settings.belt == nil ? "没连" : "会自己连", .belt)
                             go("square.grid.2x2", "放到桌面", "小组件", .desk)
-                            go("sparkles", "AI 连接", d.linked.isEmpty ? "没连" : "连了 \(d.linked.count) 个", .ai)
+                        }
+                        Sheaf {
                             go("gearshape", "设置", "", .settings)
                         }.padding(.top, 14)
                     }.padding(.horizontal, 18).padding(.bottom, 26)
@@ -46,8 +52,8 @@ struct MePage: View {
         }
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 0) {
-                Button { nav.path.append(.person) } label: { Image(systemName: "pencil").font(.system(size: 18, weight: .semibold)).frame(width: 50, height: 44).contentShape(Rectangle()) }.accessibilityLabel("改名字")
-                Button { nav.path.append(.settings) } label: { Image(systemName: "gearshape").font(.system(size: 18, weight: .semibold)).frame(width: 50, height: 44).contentShape(Rectangle()) }.accessibilityLabel("打开设置")
+                Button { nav.path.append(.person) } label: { Image(systemName: "pencil").font(.system(size: 18, weight: .semibold)).frame(width: 50, height: 44).contentShape(Rectangle()) }.door(.person, 18).accessibilityLabel("改名字")
+                Button { nav.path.append(.settings) } label: { Image(systemName: "gearshape").font(.system(size: 18, weight: .semibold)).frame(width: 50, height: 44).contentShape(Rectangle()) }.door(.settings, 18).accessibilityLabel("打开设置")
             }.buttonStyle(Press()).glass(Capsule()).padding(.trailing, 18).padding(.top, 4)
         }
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(420)
@@ -60,15 +66,12 @@ struct MePage: View {
                 Cover(name: p, y: y).frame(height: 150); LinearGradient(stops: [stop(0, 0.35), stop(0.9, 1)], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 3) { Text(t).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7); HStack(spacing: 5) { Circle().fill(Color.chalk.opacity(on ? 1 : 0.35)).frame(width: 6, height: 6); Text(s).font(.system(size: 13)).foregroundStyle(on ? Color.chalk : Color.mute).lineLimit(1).minimumScaleFactor(0.7) } }.padding(11)
             }.frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 18)).overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.09), lineWidth: 0.8) }.contentShape(RoundedRectangle(cornerRadius: 18))
-        }.buttonStyle(Press()).turns().accessibilityElement(children: .ignore).accessibilityLabel("\(t)，\(s)").accessibilityAddTraits(.isButton)
+        }.door(r, 18).buttonStyle(Press()).turns().accessibilityElement(children: .ignore).accessibilityLabel("\(t)，\(s)").accessibilityAddTraits(.isButton)
     }
     private func go(_ i: String, _ t: String, _ s: String, _ r: Route) -> some View {
-        VStack(spacing: 0) {
-            Hair()
-            Button { nav.path.append(r) } label: {
-                HStack(spacing: 14) { Image(systemName: i).font(.system(size: 18, weight: .regular)).foregroundStyle(Color.soft).frame(width: 26); Text(t).font(.system(size: 17, weight: .medium)).fixedSize(); Spacer(minLength: 8); Text(s).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 57).contentShape(Rectangle())
-            }.buttonStyle(Press()).accessibilityElement(children: .combine)
-        }
+        Button { nav.path.append(r) } label: {
+            HStack(spacing: 14) { Image(systemName: i).font(.system(size: 18, weight: .regular)).foregroundStyle(Color.soft).frame(width: 26); Text(t).font(.system(size: 17, weight: .medium)).fixedSize(); Spacer(minLength: 8); Text(s).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 57).contentShape(Rectangle())
+        }.door(r, 18).buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
 struct MoreRow: View {
@@ -90,9 +93,9 @@ struct PersonPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("个人情况").font(.hei(42)).padding(.top, 6).padding(.bottom, 14)
-                    TextField("怎么称呼你（可以不写）", text: $name).font(.system(size: 18)).padding(.horizontal, 16).frame(height: 52).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)).submitLabel(.done).onChange(of: name) { _, v in store.change { $0.person.name = String(v.prefix(12)) } }
+                    TextField("怎么称呼你（可以不写）", text: $name).font(.system(size: 18)).padding(.horizontal, 16).frame(height: 52).sunk(RoundedRectangle(cornerRadius: 14)).submitLabel(.done).onChange(of: name) { _, v in store.change { $0.person.name = String(v.prefix(12)) } }
                     Button { goal = true } label: { MoreRow(title: "身高、体重、年龄", sub: store.data.body.map { "\($0.male ? "男" : "女")，\(Engine.num($0.cm)) 厘米，\(Engine.num($0.kg)) 公斤，\($0.age) 岁" } ?? "还没填，填了心率区间才算得准") }.buttonStyle(Press()).padding(.top, 6)
-                    Button { nav.path.append(.lifts) } label: { MoreRow(title: "每个动作用多重", sub: "下次训练从这个重量开始") }.buttonStyle(Press())
+                    Button { nav.path.append(.lifts) } label: { MoreRow(title: "每个动作用多重", sub: "下次训练从这个重量开始") }.door(.lifts, 18).buttonStyle(Press())
                     head("练了多久")
                     wrap { ForEach(Vital.years.indices, id: \.self) { i in Chip(title: Vital.years[i], on: p.years == i) { store.change { $0.person.years = i } } } }
                     head("避开哪里")
@@ -112,7 +115,7 @@ struct PersonPage: View {
                     Text("最大心率按年龄估算（208 减去年龄的七成），每个人能差十几下。早上醒来躺着数一分钟脉搏，就是安静心率。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 8)
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).sheet(isPresented: $goal) { BodySheet() }.onAppear { name = store.data.person.name }
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor()).sheet(isPresented: $goal) { BodySheet() }.onAppear { name = store.data.person.name }
     }
     private func set(_ f: (inout Person) -> Void) { store.change { f(&$0.person) } }
     private func head(_ t: String) -> some View { Text(t).font(.system(size: 20, weight: .bold)).padding(.top, 24).padding(.bottom, 12) }
@@ -127,7 +130,7 @@ struct LiftsPage: View {
             Text("用多重").font(.hei(42)).padding(.vertical, 6)
             Text("下次训练从这个重量开始。练完会自己往上加，也可以在这里改。").font(.system(size: 16)).foregroundStyle(Color.mute).lineSpacing(4).padding(.bottom, 8)
             ScrollView { LazyVStack(spacing: 0) { ForEach(xs) { e in let k = max(1, e.step); StepRow(title: e.name, value: Engine.num(store.kg(e.id)), minus: { store.setKg(e.id, store.kg(e.id) - k) }, plus: { store.setKg(e.id, store.kg(e.id) + k) }) } }.padding(.bottom, 30) }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor())
     }
 }
 
@@ -170,7 +173,7 @@ struct RemindPage: View {
                     }
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor())
     }
     private func set(_ f: (inout Remind) -> Void) {
         withAnimation(.snappy) { store.change { f(&$0.remind) } }

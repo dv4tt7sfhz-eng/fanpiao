@@ -87,7 +87,7 @@ struct MuscleTile: View {
                 HStack(alignment: .bottom, spacing: 8) { ForEach(ms, id: \.self) { m in let d = r[m]?.days ?? 0
                     VStack(spacing: 5) { ZStack(alignment: .bottom) { RoundedRectangle(cornerRadius: 6).fill(Color.slate); RoundedRectangle(cornerRadius: 6).fill(Color.chalk.opacity(d > 0 ? 0.42 : 1)).frame(height: 62 * (d == 0 ? 1 : d == 1 ? 0.62 : 0.3)) }.frame(height: 62); Text(m.rawValue).font(.system(size: 13)) } } }
             }
-        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+        }.door(.recovery, 18).buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
 struct RingsTile: View {
@@ -167,7 +167,7 @@ struct LoadTile: View {
                 Spacer(minLength: 6)
                 HStack(alignment: .bottom, spacing: 7) { ForEach(l.days.indices, id: \.self) { i in RoundedRectangle(cornerRadius: 4).fill(Color.chalk.opacity(l.days[i] > 0 ? 1 : 0.2)).frame(maxWidth: .infinity).frame(height: max(5, 74 * l.days[i] / hi)) } }
             }
-        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+        }.door(.load, 18).buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
 
@@ -193,7 +193,7 @@ struct FanpiaoTile: View {
                     Spacer(minLength: 0)
                 }.foregroundStyle(ink).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 13).frame(maxHeight: .infinity).background { Image("tex-paper").resizable().scaledToFill() }.clipShape(Torn()).padding(.horizontal, 14).padding(.vertical, 9).slab()
             }
-        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+        }.door(.fanpiao, 18).buttonStyle(Press()).accessibilityElement(children: .combine)
     }
     private func row(_ a: String, _ b: String) -> some View { HStack { Text(a); Spacer(minLength: 2); Text(b).font(.num(15)) }.font(.system(size: 13)).lineLimit(1) }
 }

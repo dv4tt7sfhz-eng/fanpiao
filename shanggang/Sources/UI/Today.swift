@@ -17,7 +17,7 @@ struct TodayPage: View {
         GeometryReader { g in
         ScrollView {
           ZStack(alignment: .top) {
-            Backdrop(name: photo(look), video: nav.training ? nil : video(look), stops: [stop(0.7, 0), stop(0, 0.16), stop(0, 0.33), stop(0.8, 0.52), stop(1, 0.68)], flat: true).frame(height: g.size.height + g.safeAreaInsets.top)
+            Backdrop(name: photo(look), video: nav.training ? nil : video(look), stops: [stop(0.7, 0), stop(0, 0.16), stop(0, 0.33), stop(0.8, 0.52), stop(1, 0.68)], flat: true).frame(height: g.size.height + g.safeAreaInsets.top).scaleEffect(nav.training ? 1.28 : 1, anchor: .init(x: 0.5, y: 0.25))
             VStack(alignment: .leading, spacing: 0) {
              VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -52,7 +52,7 @@ struct TodayPage: View {
             title(a.session.name)
             line("练到一半，已经做了 \(a.session.setCount) 组")
             line(nav.asking ? "\(store.quiet) 分钟没动静了，还在练吗？过几分钟会自己结束" : a.session.items.isEmpty ? "拿起来就练，做什么记什么" : "接着做\(store.ex(a.session.items[min(a.index, a.session.items.count - 1)].ex)?.name ?? "下一个动作")")
-            BigButton(title: "接着练") { if nav.asking { store.stay(); nav.asking = false }; nav.training = true }.padding(.top, 20)
+            BigButton(title: "接着练") { if nav.asking { store.stay(); nav.asking = false }; nav.training = true }.glide("home", .button, "接着练").padding(.top, 20)
             Button("不要这次训练了") { drop = true }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44)
         } else if let c = store.data.cardio {
             title(c.name)
@@ -62,18 +62,18 @@ struct TodayPage: View {
             title("练完了")
             line(s.run == nil ? "\(s.name)，\(s.setCount) 组，用了 \(s.minutes) 分钟" : "\(s.name)，用了 \(s.minutes) 分钟")
             line(s.records.isEmpty ? "今天够了，好好吃饭睡觉" : "\(s.records.compactMap { store.ex($0)?.name }.prefix(2).joined(separator: "、"))破了纪录")
-            BigButton(title: "看这次练了什么", main: false) { nav.path.append(.session(s.id)) }.padding(.top, 20)
+            BigButton(title: "看这次练了什么", main: false) { nav.path.append(.session(s.id)) }.door(.session(s.id), 30).padding(.top, 20)
         } else if case .t(let t)? = store.todayPlan {
             let it = store.items(t)
-            Button { nav.path.append(.template(t.id)) } label: { title(t.name) }.buttonStyle(Press()).accessibilityHint("看动作")
+            Button { Glide.shared.next = "home"; nav.path.append(.template(t.id)) } label: { title(t.name) }.door(.template(t.id), 18).buttonStyle(Press()).accessibilityHint("看动作")
             line("\(it.count) 个动作，大约 \(store.minutes(t)) 分钟" + (store.turning ? "，轮到第 \(store.turnNow + 1) 套" : ""))
             if let m = moved(t) { line(m) } else if let f = it.first, let e = store.ex(f.ex) { line(firstLine(e)) }
-            BigButton(title: "开始训练") { begin(t) }.padding(.top, 20)
+            BigButton(title: "开始训练") { begin(t) }.glide("home", .button, "开始训练").padding(.top, 20)
         } else if case .c(let c)? = store.todayPlan {
-            Button { nav.path.append(.course(c.id)) } label: { title(c.name) }.buttonStyle(Press()).accessibilityHint("看这节课")
+            Button { nav.path.append(.course(c.id)) } label: { title(c.name) }.door(.course(c.id), 18).buttonStyle(Press()).accessibilityHint("看这节课")
             line("\(c.isTest ? "大约 " : "")\(c.minutes) 分钟，\(effortNames[c.effort - 1])")
             line(c.about)
-            BigButton(title: "去看这节课") { nav.path.append(.course(c.id)) }.padding(.top, 20)
+            BigButton(title: "去看这节课") { nav.path.append(.course(c.id)) }.door(.course(c.id), 30).padding(.top, 20)
         } else {
             title("休息")
             line(store.trainingDays == 0 ? "这周还没安排训练" : "今天不练，让肌肉长一长")
@@ -95,7 +95,7 @@ struct TodayPage: View {
         return "先做\(e.name)，从 \(Engine.num(k)) 公斤开始"
     }
     private func title(_ s: String) -> some View {
-        Text(s).font(.hei(s.count <= 2 ? 92 : s.count == 3 ? 84 : 66)).kerning(-2).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, s.count <= 3 ? -8 : -4)
+        Text(s).font(.hei(s.count <= 2 ? 92 : s.count == 3 ? 84 : 66)).kerning(-2).lineLimit(1).minimumScaleFactor(0.5).glide("home", .title, s).padding(.bottom, s.count <= 3 ? -8 : -4)
     }
     private func line(_ s: String) -> some View { Text(s).font(.system(size: 17)).foregroundStyle(Color.soft).lineSpacing(3).padding(.top, 2) }
 
@@ -106,7 +106,7 @@ struct TodayPage: View {
                 Text("接下来").font(.system(size: 15, weight: .medium)).foregroundStyle(Color(hex: 0xB4BBC0))
                 HStack(spacing: 8) {
                     ForEach(up, id: \.date) { u in
-                        Button { nav.path.append(u.p.route) } label: { NextCard(day: store.turning ? ["下次", "再下次", "第三次"][min(2, max(0, Engine.days(store.clock(), u.date) - 1))] : Engine.days(store.clock(), u.date) == 1 ? "明天" : Engine.dayNames[Engine.weekday(u.date)], name: u.p.name, look: u.p.look) }.buttonStyle(Press())
+                        Button { nav.path.append(u.p.route) } label: { NextCard(day: store.turning ? ["下次", "再下次", "第三次"][min(2, max(0, Engine.days(store.clock(), u.date) - 1))] : Engine.days(store.clock(), u.date) == 1 ? "明天" : Engine.dayNames[Engine.weekday(u.date)], name: u.p.name, look: u.p.look) }.door(u.p.route, 18).buttonStyle(Press())
                     }
                 }
             }

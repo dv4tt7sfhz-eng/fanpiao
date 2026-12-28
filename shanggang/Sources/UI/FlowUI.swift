@@ -109,7 +109,7 @@ struct ShiftCard: View {
         let xs = store.shifts, plain = store.flow?.before != nil && store.plain
         if plain {
             HStack { Text("今天照原来的练").font(.system(size: 17, weight: .bold)); Spacer(); Button("还是改") { Feel.tap(store.data.settings); withAnimation(.snappy) { store.undoOriginal() } }.font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(height: 44) }
-                .padding(.horizontal, 16).padding(.vertical, 4).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+                .padding(.horizontal, 16).padding(.vertical, 4).grouped(RoundedRectangle(cornerRadius: 22))
         } else if !xs.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -117,7 +117,7 @@ struct ShiftCard: View {
                     if store.active == nil, store.todayDone == nil { Button("照原来的") { Feel.tap(store.data.settings); withAnimation(.snappy) { store.keepOriginal() } }.font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(height: 40).contentShape(Rectangle()) }
                 }.frame(height: 42)
                 ForEach(xs) { x in Hair(); row(x) }
-            }.padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 4).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+            }.padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 4).grouped(RoundedRectangle(cornerRadius: 22))
         }
     }
     private func row(_ x: Store.Shift) -> some View {
@@ -143,7 +143,7 @@ struct EnoughRow: View {
                 }
                 Spacer(); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.mute)
             }.padding(.horizontal, 17).frame(height: 70).glass(RoundedRectangle(cornerRadius: 22)).contentShape(RoundedRectangle(cornerRadius: 22))
-        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+        }.door(.enough, 18).buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
 // 还没用会变的课表：请他来排一份
@@ -158,7 +158,7 @@ struct FlowInvite: View {
                 }
                 Spacer(minLength: 0); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.mute)
             }.padding(10).padding(.trailing, 6).glass(RoundedRectangle(cornerRadius: 22)).contentShape(RoundedRectangle(cornerRadius: 22))
-        }.buttonStyle(Press()).accessibilityElement(children: .combine)
+        }.door(.grow, 18).buttonStyle(Press()).accessibilityElement(children: .combine)
     }
 }
 
@@ -184,7 +184,7 @@ struct EnoughPage: View {
                 }.scrollIndicators(.hidden).topFade(20)
                 HStack(spacing: 13) { BackButton().glass(Circle()); Text("这周练够了没有").font(.hei(24)).lineLimit(1).minimumScaleFactor(0.7); Spacer(minLength: 0) }.padding(.horizontal, 18).padding(.top, safe.top + 4)
             }.ignoresSafeArea()
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.foregroundStyle(Color.chalk).background(Floor())
     }
     private func man(_ t: [Double], _ back: Bool, _ s: FleshStage, _ h: CGFloat) -> some View {
         FleshView(tired: t, sel: sel, top: 14, bottom: h - 6, stage: s, glow: true, back: back) { f in Feel.tick(store.data.settings); withAnimation(.snappy) { sel = f == sel ? nil : f } }
@@ -309,7 +309,7 @@ struct SaySheet: View {
             Text(first == "" ? "哪里不舒服" : "今天怎么样").font(.hei(32)).padding(.top, 34)
             Text(ear.on ? "我在听，说完停一下就行" : "说一句，或者打字。比如「只有半小时，膝盖有点酸」").font(.system(size: 15)).foregroundStyle(Color.mute).padding(.top, 5)
             HStack(alignment: .bottom, spacing: 10) {
-                TextField("今天只有……", text: $words, axis: .vertical).font(.system(size: 18)).lineLimit(1...4).focused($typing).submitLabel(.done).padding(.horizontal, 16).padding(.vertical, 14).background(Color.slate, in: RoundedRectangle(cornerRadius: 18))
+                TextField("今天只有……", text: $words, axis: .vertical).font(.system(size: 18)).lineLimit(1...4).focused($typing).submitLabel(.done).padding(.horizontal, 16).padding(.vertical, 14).sunk(RoundedRectangle(cornerRadius: 18))
                 Button { typing = false; if ear.on { ear.stop() } else { words = ""; ear.start() } } label: { Image(systemName: ear.on ? "stop.fill" : "mic.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(ear.on ? Color.ink : Color.chalk).frame(width: 52, height: 52).background(ear.on ? Color.chalk : Color.slate, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(ear.on ? "不听了" : "说话")
             }.padding(.top, 20)
             if !trouble.isEmpty || !ear.trouble.isEmpty { Text(trouble.isEmpty ? ear.trouble : trouble).font(.system(size: 15)).foregroundStyle(Color.tired).lineSpacing(4).padding(.top, 12) }

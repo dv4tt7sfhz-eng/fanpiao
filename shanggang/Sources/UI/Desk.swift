@@ -92,6 +92,6 @@ struct DeskPage: View {
                     Text("训练和跑步的时候，锁屏和灵动岛会自己显示还要歇多久、跑了多久，不用设置。").font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 14)
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor())
     }
 }

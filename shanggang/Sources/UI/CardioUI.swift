@@ -280,7 +280,7 @@ struct CardioPage: View {
                     ForEach(CardioKind.allCases, id: \.self) { k in
                         let cs = Cardio.all.filter { $0.kind == k }
                         Text(k == .run ? "跟着课跑" : k.rawValue).font(.system(size: 18, weight: .bold)).padding(.top, 26).padding(.bottom, 4)
-                        ForEach(cs) { c in Button { nav.path.append(.course(c.id)) } label: { CourseRow(c: c) }.buttonStyle(Press()) }
+                        ForEach(cs) { c in Button { nav.path.append(.course(c.id)) } label: { CourseRow(c: c) }.door(.course(c.id), 18).buttonStyle(Press()) }
                     }
                     BigButton(title: "补记一次", main: false, height: 54) { log = true }.padding(.top, 20)
                 }.padding(.horizontal, 24).padding(.bottom, 30)
@@ -289,7 +289,7 @@ struct CardioPage: View {
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(360).sheet(isPresented: $log) { RunSheet() }
     }
     private func small(_ t: String, _ k: CardioKind, _ out: Bool) -> some View {
-        Button { go(k, out) } label: { Text(t).font(.system(size: 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 50).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press())
+        Button { go(k, out) } label: { Text(t).font(.system(size: 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 50).knob(RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press())
     }
     private func go(_ k: CardioKind, _ out: Bool) { Feel.tap(store.data.settings); if store.data.cardio == nil { store.startCardio(nil, kind: k, outdoors: out) }; nav.cardio = true }
 }
@@ -362,6 +362,6 @@ struct DayMenu: View {
                 let d = Engine.cal.date(byAdding: .day, value: k, to: store.clock()) ?? store.clock(), n = k == 0 ? "今天" : k == 1 ? "明天" : (k == 7 ? "下" : "") + Engine.dayNames[Engine.weekday(d)]
                 Button(n + (store.plan(on: d).map { "（现在是\($0.name)）" } ?? "（现在休息）")) { pick(d, n) }
             }
-        } label: { Text(title).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10).frame(maxWidth: .infinity).frame(height: 60).background(Color.slate, in: Capsule()) }
+        } label: { Text(title).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10).frame(maxWidth: .infinity).frame(height: 60).knob(Capsule()) }
     }
 }

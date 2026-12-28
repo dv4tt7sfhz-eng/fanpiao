@@ -70,7 +70,7 @@ struct FilmPage: View {
                     small(stage.playing ? "pause.fill" : "play.fill", stage.playing ? "停一下" : "接着放") { stage.playing.toggle(); stage.wake() }; Spacer(minLength: 0)
                     small("list.number", "有哪些段") { was = stage.playing; stage.playing = false; listing = true }; Spacer(minLength: 0)
                 }.opacity(tools ? 1 : 0).allowsHitTesting(tools)
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 19, weight: .bold)).frame(width: 56, height: 56).background(Color.white.opacity(0.13), in: Circle()).contentShape(Circle()) }.buttonStyle(Press()).accessibilityLabel("关掉")
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 19, weight: .bold)).frame(width: 56, height: 56).knob(Circle()).contentShape(Circle()) }.buttonStyle(Press()).accessibilityLabel("关掉")
                 Group {
                     Spacer(minLength: 0); small("repeat", stage.loop ? "放完再来，开着" : "放完再来，关着", stage.loop ? 1 : 0.45) { stage.loop.toggle() }; Spacer(minLength: 0)
                     Button { let v: [Float] = [1, 1.5, 0.5]; stage.speed = v[((v.firstIndex(of: stage.speed) ?? 0) + 1) % 3]; touched += 1 } label: { Text(stage.speed == 1 ? "1×" : stage.speed > 1 ? "1.5×" : "0.5×").font(.num(21)).frame(width: 52, height: 52).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel("快慢，现在 \(stage.speed == 1 ? "正常" : stage.speed > 1 ? "快一点" : "慢一半")")
@@ -98,7 +98,7 @@ struct FilmPage: View {
                 if FigWords.map[e.id] != nil {
                     Button { was = false; listing = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { steps = true } } label: {
                         HStack { VStack(alignment: .leading, spacing: 3) { Text("一步一步慢慢看").font(.system(size: 18, weight: .bold)); Text("先找到那块肉，感觉不对怎么办").font(.system(size: 14)).foregroundStyle(Color.soft) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(Color.mute) }
-                            .padding(16).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18)).contentShape(Rectangle())
+                            .padding(16).grouped(RoundedRectangle(cornerRadius: 18)).contentShape(Rectangle())
                     }.buttonStyle(Press())
                 }
             }.padding(24)

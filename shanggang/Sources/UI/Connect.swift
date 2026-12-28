@@ -27,9 +27,23 @@ struct AIBadge: View {
 }
 private struct Panel<V: View>: View {
     @ViewBuilder var content: V
-    var body: some View { VStack(spacing: 0) { content }.padding(.horizontal, 14).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20)) }
+    var body: some View { VStack(spacing: 0) { content }.padding(.horizontal, 14).grouped(RoundedRectangle(cornerRadius: 20)) }
 }
-private struct Head: View { var t: String; var body: some View { Text(t).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.mute).padding(.leading, 4).padding(.top, 22).padding(.bottom, 8).accessibilityAddTraits(.isHeader) } }
+// 动态：一条线串着。改过东西的那条亮，只是看过的暗
+private struct Step: View {
+    var e: AIEvent, now: Date, last: Bool
+    var body: some View {
+        HStack(alignment: .top, spacing: 15) {
+            Circle().fill(e.wrote ? Color.chalk : Color(hex: 0x59626A)).frame(width: 10, height: 10).padding(.top, 6)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(e.app.name) \(e.what)").font(.system(size: e.wrote ? 16 : 15, weight: e.wrote ? .heavy : .regular)).foregroundStyle(e.wrote ? Color.chalk : Color.mute)
+                if e.wrote { Text("已经记到上杠").font(.system(size: 13)).foregroundStyle(Color.mute) }
+            }
+            Spacer(minLength: 6)
+            Text(clockText(e.at, now)).font(.system(size: 13)).foregroundStyle(Color.mute).padding(.top, 2)
+        }.padding(.bottom, 16).background(alignment: .topLeading) { if !last { Rectangle().fill(Color(hex: 0x3A4147)).frame(width: 1.5).padding(.leading, 4.25).padding(.top, 20).padding(.bottom, -3) } }.accessibilityElement(children: .combine)
+    }
+}
 private struct EventRow: View {
     var e: AIEvent
     var now: Date
@@ -59,7 +73,7 @@ private struct TopPill: View {
                 Button("连不上？看排查方法", action: help)
                 if let brief { Button("复制一段话去问别的 AI", action: brief) }
             } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel("更多")
-        }.font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.chalk).background(Color.white.opacity(0.1), in: Capsule())
+        }.font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.chalk).knob(Capsule())
     }
 }
 private struct Bar<L: View, R: View>: View {
@@ -74,6 +88,7 @@ struct AIPage: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
     @State private var add = false
+    @Namespace private var grow
     @Environment(\.openURL) private var open
     var body: some View {
         let d = store.data, now = store.clock()
@@ -83,41 +98,30 @@ struct AIPage: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 14) {
-                        Image("platemark").resizable().scaledToFill().frame(width: 62, height: 62).clipShape(Circle()).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(d.linked.isEmpty ? "还没连 AI" : "已连接 \(d.linked.count) 个 AI").font(.system(size: 22, weight: .heavy))
-                            Text(d.linked.isEmpty ? "连上以后，让它看记录、改模板" : d.aiLog.first.map { "最近一次 \(ago($0.at, now))" } ?? "连着，还没用过").font(.system(size: 14)).foregroundStyle(Color.mute)
-                        }
-                    }.padding(.top, 14)
-                    Head(t: "已连接")
-                    Panel {
-                        ForEach(d.linked) { l in
-                            HStack(spacing: 12) {
-                                AIBadge(app: l.app)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(l.app.name).font(.system(size: 17, weight: .bold))
-                                    Text(d.aiLog.first { $0.app == l.app }.map { "\(ago($0.at, now))，\($0.what)" } ?? "连上了").font(.system(size: 13)).foregroundStyle(Color.mute).lineLimit(1)
-                                }
-                                Spacer(minLength: 6)
-                                Button("打开") { if let u = URL(string: l.app == .claude ? "https://claude.ai/" : l.app == .chatgpt ? "https://chatgpt.com/" : "https://www.doubao.com/chat/") { open(u) } }
-                                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.chalk).padding(.horizontal, 14).frame(height: 32).background(Color.white.opacity(0.1), in: Capsule())
-                            }.frame(height: 62)
-                            Hair()
-                        }
-                        Button { add = true } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).frame(width: 34, height: 34).overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.mute, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
-                                Text(d.linked.isEmpty ? "连接 AI" : "连接更多 AI").font(.system(size: 17, weight: .medium))
-                                Spacer(minLength: 6)
-                                HStack(spacing: -6) { ForEach(AIApp.allCases.filter { a in !d.linked.contains { $0.app == a } }) { AIBadge(app: $0, size: 24).overlay(RoundedRectangle(cornerRadius: 6.5).stroke(Color.ink, lineWidth: 2)) } }
-                            }.frame(height: 62).contentShape(Rectangle())
-                        }.buttonStyle(Press())
-                    }
-                    Head(t: "最近动态")
-                    Panel {
-                        if d.aiLog.isEmpty { Text("AI 读了什么、改了什么，都会记在这里。").font(.system(size: 15)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 62) }
-                        else { ForEach(d.aiLog.prefix(6)) { EventRow(e: $0, now: now) } }
+                    VStack(spacing: 0) {
+                        Text(d.linked.isEmpty ? "还没连 AI" : "已连接 \(d.linked.count) 个 AI").font(.hei(30))
+                        Text(d.linked.isEmpty ? "连上以后，让它看记录、改模板" : d.aiLog.first.map { "最近一次 \(ago($0.at, now))" } ?? "连着，还没用过").font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 5)
+                        VStack(spacing: 10) {
+                            ForEach(d.linked) { l in
+                                HStack(spacing: 12) {
+                                    AIBadge(app: l.app)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(l.app.name).font(.system(size: 17, weight: .bold))
+                                        Text(d.aiLog.first { $0.app == l.app }.map { $0.what } ?? "连上了").font(.system(size: 13)).foregroundStyle(Color.mute).lineLimit(1)
+                                    }
+                                    Spacer(minLength: 6)
+                                    Button("打开") { if let u = URL(string: l.app == .claude ? "https://claude.ai/" : l.app == .chatgpt ? "https://chatgpt.com/" : "https://www.doubao.com/chat/") { open(u) } }
+                                        .font(.system(size: 14, weight: .bold)).foregroundStyle(Color.chalk).padding(.horizontal, 15).frame(height: 34).knob(Capsule())
+                                }.padding(.horizontal, 12).frame(height: 60).sunk(RoundedRectangle(cornerRadius: 18))
+                            }
+                        }.padding(.top, 16)
+                        BigButton(title: d.linked.isEmpty ? "连接 AI" : "连接更多 AI", height: 54) { add = true }.matchedTransitionSource(id: "add", in: grow) { $0.clipShape(RoundedRectangle(cornerRadius: 27)) }.padding(.top, 14)
+                    }.padding(.horizontal, 18).padding(.top, 104).padding(.bottom, 18).frame(maxWidth: .infinity).raised(RoundedRectangle(cornerRadius: 26))
+                        .overlay(alignment: .top) { Image("platemark").resizable().scaledToFill().frame(width: 176, height: 176).clipShape(Circle().inset(by: 11)).brightness(0.05).shadow(color: .black.opacity(0.8), radius: 14, y: 14).offset(y: -76).accessibilityHidden(true) }.padding(.top, 74)
+                    Text("最近动态").font(.system(size: 19, weight: .heavy)).padding(.leading, 4).padding(.top, 26).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                    if d.aiLog.isEmpty { Text("AI 读了什么、改了什么，都会记在这里。").font(.system(size: 15)).foregroundStyle(Color.mute).padding(.leading, 4) }
+                    else {
+                        VStack(alignment: .leading, spacing: 0) { ForEach(Array(d.aiLog.prefix(6).enumerated()), id: \.element.id) { k, e in Step(e: e, now: now, last: k == min(6, d.aiLog.count) - 1) } }.padding(.horizontal, 6)
                     }
                     Panel {
                         Button { nav.path.append(.aiRules) } label: {
@@ -127,12 +131,12 @@ struct AIPage: View {
                                 Text(rules(d.settings)).font(.system(size: 14)).foregroundStyle(Color.mute)
                                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.mute)
                             }.frame(height: 58).contentShape(Rectangle())
-                        }.buttonStyle(Press())
+                        }.door(.aiRules, 18).buttonStyle(Press())
                     }.padding(.top, 16)
-                }.padding(.bottom, 40)
-            }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 18).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-            .fullScreenCover(isPresented: $add) { AIConnect() }
+                }.padding(.bottom, 40).padding(.horizontal, 18)
+            }.scrollIndicators(.hidden).padding(.horizontal, -18)
+        }.padding(.horizontal, 18).foregroundStyle(Color.chalk).background(Floor())
+            .fullScreenCover(isPresented: $add) { AIConnect().navigationTransition(.zoom(sourceID: "add", in: grow)) }
             .onAppear { if arg("aiadd") { add = true } }
     }
     private func rules(_ s: Settings) -> String { s.aiRead && s.aiWrite ? "读取、写入" : s.aiRead ? "只读" : s.aiWrite ? "只写" : "都关了" }
@@ -187,7 +191,7 @@ struct AIConnect: View {
                 }.ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing: 0) {
                     Bar(title: "AI 连接") {
-                        Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).background(Color.white.opacity(0.1), in: Circle()) }.accessibilityLabel("关掉")
+                        Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).knob(Circle()) }.accessibilityLabel("关掉")
                     } right: { TopPill(log: { sheet = .log }, rules: { sheet = .rules }, help: { sheet = .help }, brief: nil) }
                     .padding(.horizontal, 16)
                     Spacer(minLength: 0)
@@ -204,7 +208,7 @@ struct AIConnect: View {
         .preferredColorScheme(.dark)
         .alert("现在还连不上", isPresented: $not) { Button("知道了", role: .cancel) {} } message: { Text("服务器还没接上。页面先做出来给你看。") }
         .sheet(item: $sheet) { p in
-            Group { switch p { case .log: AILogPage(); case .rules: AIRulesPage(); case .help: AIHelpPage() } }.presentationDragIndicator(.visible).padding(.top, 8).background(Color.ink.ignoresSafeArea())
+            Group { switch p { case .log: AILogPage(); case .rules: AIRulesPage(); case .help: AIHelpPage() } }.presentationDragIndicator(.visible).padding(.top, 8).background(Floor())
         }
     }
     private func card(_ a: AIApp, _ height: CGFloat) -> some View {
@@ -230,7 +234,7 @@ private struct Sub<V: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             BackButton().padding(.leading, -12)
             ScrollView { VStack(alignment: .leading, spacing: 0) { Text(title).font(.hei(36)).padding(.top, 6).padding(.bottom, 14); content }.padding(.bottom, 40) }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 22).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.padding(.horizontal, 22).foregroundStyle(Color.chalk).background(Floor())
     }
 }
 struct AILogPage: View {

@@ -84,7 +84,7 @@ struct RecordsHome: View {
                     if let g = store.goalWords { Text(g).font(.system(size: 15)).foregroundStyle(Color.soft).multilineTextAlignment(.leading).lineSpacing(3).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 10) }
                     if xs.count <= 1 { Text("再称一次，这里就会连成一条线。").font(.system(size: 15)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 8) }
                 }.contentShape(Rectangle())
-            }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("体重 \(Engine.num(l.kg)) 公斤，\(store.weighWords)").accessibilityAddTraits(.isButton)
+            }.door(.trend(.kg), 18).buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("体重 \(Engine.num(l.kg)) 公斤，\(store.weighWords)").accessibilityAddTraits(.isButton)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Text("先称一次体重").font(.hei(30)); Text("每周称一两次就够了，这里会画出变化。").font(.system(size: 16)).foregroundStyle(Color.soft)
@@ -104,10 +104,10 @@ struct RecordsHome: View {
                             ShotImage(file: x.file, side: 330).frame(width: 112, height: 146).clipShape(RoundedRectangle(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.1), lineWidth: 0.8) }
                             HStack { Text("\(c.month ?? 1)/\(c.day ?? 1)").font(.system(size: 13)).foregroundStyle(Color.mute); Spacer(); if let w { Text(Engine.num(w)).font(.num(18)) } }.frame(width: 110)
                         }
-                    }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("\(dayText(x.at, now: store.clock()))拍的照片").accessibilityAddTraits(.isButton)
+                    }.door(.shots, 18).buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("\(dayText(x.at, now: store.clock()))拍的照片").accessibilityAddTraits(.isButton)
                 }
                 Menu { Button("拍一张", systemImage: "camera") { if UIImagePickerController.isSourceTypeAvailable(.camera) { camera = true } else { library = true } }; Button("从相册选", systemImage: "photo") { library = true } } label: {
-                    VStack(spacing: 8) { Image(systemName: "camera").font(.system(size: 22, weight: .medium)); Text(xs.isEmpty ? "每个月拍一张\n变化看得清楚" : "加一张").font(.system(size: 14)).multilineTextAlignment(.center) }.foregroundStyle(Color.soft).frame(width: xs.isEmpty ? 168 : 112, height: 146).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                    VStack(spacing: 8) { Image(systemName: "camera").font(.system(size: 22, weight: .medium)); Text(xs.isEmpty ? "每个月拍一张\n变化看得清楚" : "加一张").font(.system(size: 14)).multilineTextAlignment(.center) }.foregroundStyle(Color.soft).frame(width: xs.isEmpty ? 168 : 112, height: 146).grouped(RoundedRectangle(cornerRadius: 16))
                 }.accessibilityLabel("加一张照片")
             }.padding(.horizontal, 18)
         }.scrollIndicators(.hidden).defaultScrollAnchor(xs.count > 3 ? .trailing : .leading)
@@ -175,7 +175,7 @@ struct RecordsHome: View {
             if xs.isEmpty { Text("练完一次，这里就有记录了。").font(.system(size: 16)).foregroundStyle(Color.mute) }
             ForEach(Array(xs.prefix(12).enumerated()), id: \.element.id) { i, s in
                 if i > 0 { Hair() }
-                Button { nav.path.append(.session(s.id)) } label: { SessionRow(s: s) }.buttonStyle(Press())
+                Button { nav.path.append(.session(s.id)) } label: { SessionRow(s: s) }.door(.session(s.id), 18).buttonStyle(Press())
             }
         }
     }
@@ -247,7 +247,7 @@ struct HitCard: View {
                 if !few.isEmpty { Text((most.isEmpty ? "" : "顺带：") + few.prefix(5).joined(separator: "、")).font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(3) }
             }.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-        }.padding(.horizontal, 10).padding(.vertical, 12).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22)).contentShape(Rectangle()).turns().accessibilityElement(children: .combine)
+        }.padding(.horizontal, 10).padding(.vertical, 12).grouped(RoundedRectangle(cornerRadius: 22)).contentShape(Rectangle()).turns().accessibilityElement(children: .combine)
     }
 }
 struct SessionRow: View {
@@ -336,7 +336,7 @@ struct SessionPage: View {
                                         if let m = l.memo { Text(m).font(.system(size: 14)).foregroundStyle(Color.soft) }
                                     }
                                     Spacer(minLength: 0)
-                                    if l.done.contains(where: { $0.note != nil }) { Button { seen = l } label: { Text("每一次多快").font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(height: 36).background(Color.white.opacity(0.13), in: Capsule()) }.buttonStyle(Press()) }
+                                    if l.done.contains(where: { $0.note != nil }) { Button { seen = l } label: { Text("每一次多快").font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(height: 36).knob(Capsule()) }.buttonStyle(Press()) }
                                 }.padding(.vertical, 9)
                             }
                         }

@@ -237,6 +237,8 @@ extension View {
     private var spins: [Spin] = [], link: CADisplayLink?, last: CFTimeInterval = 0
     private let motion = CMMotionManager()
     private(set) var tilt = SIMD2<Double>.zero         // 手机歪了多少：左右、上下
+    var covered = false                                 // 有一页被整个盖住了：看不见的不画
+    private func hidden(_ v: AnyObject) -> Bool { var x = v as? UIView; while let y = x { if y.alpha < 0.01, y !== v { return true }; x = y.superview }; return false }
     private var calm: Bool { UIAccessibility.isReduceMotionEnabled }
     fileprivate func add(_ s: Spin) { if !spins.contains(where: { $0 === s }) { spins.append(s) } }
     func add(_ v: SolidTicks) { views.add(v); start() }
@@ -252,7 +254,7 @@ extension View {
         let k = exp(-dt / 1.9); tilt *= k; tilt.x = max(-1.1, min(1.1, tilt.x)); tilt.y = max(-1.1, min(1.1, tilt.y))
         spins.removeAll { !$0.tick(dt) }
         let all = views.allObjects; if all.isEmpty { stop(); return }
-        for v in all { (v as? SolidTicks)?.tick(now, tilt, calm) }
+        for v in all where !covered || !hidden(v) { (v as? SolidTicks)?.tick(now, tilt, calm) }
     }
 }
 

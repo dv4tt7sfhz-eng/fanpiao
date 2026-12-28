@@ -107,7 +107,7 @@ struct ForgotCard: View {
                 Text("\(whose)忘了点结束。已经帮你记好 \(s.setCount) 组，时间算到最后一组，\(when)。").font(.system(size: 16)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Button { Feel.tap(store.data.settings); if store.reopen() { nav.training = true } } label: { Text("接着练").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 46).background(Color.chalk, in: Capsule()) }
-                    Button { withAnimation(.snappy) { store.forgotSeen() } } label: { Text("知道了").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity).frame(height: 46).background(Color.white.opacity(0.14), in: Capsule()) }
+                    Button { withAnimation(.snappy) { store.forgotSeen() } } label: { Text("知道了").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity).frame(height: 46).knob(Capsule()) }
                 }.buttonStyle(Press())
             }.padding(16).glass(RoundedRectangle(cornerRadius: 22))
         }

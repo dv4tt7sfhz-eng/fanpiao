@@ -32,7 +32,7 @@ struct BigButton: View {
         Button(action: action) {
             Text(title).font(.system(size: 19, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(main ? Color.ink : Color.chalk).frame(maxWidth: .infinity).frame(height: height)
-                .background(main ? Color.chalk : Color.slate, in: Capsule())
+                .background { if main { Capsule().fill(Color.key).shadow(color: .black.opacity(0.5), radius: 10, y: 6) } else { Color.clear.knob(Capsule()) } }
         }.buttonStyle(Press())
     }
 }
@@ -56,7 +56,7 @@ struct RoundButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.chalk).frame(width: w, height: h).background(Color.white.opacity(0.13), in: Capsule())
+            Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.chalk).frame(width: w, height: h).knob(Capsule())
         }.buttonStyle(Press()).buttonRepeatBehavior(.enabled).accessibilityLabel(label)
     }
 }
@@ -65,7 +65,7 @@ struct BackButton: View {
     var label = "返回"
     var action: (() -> Void)?
     var body: some View {
-        Button { if let action { action() } else { dismiss() } } label: {
+        Button { Glide.shared.tapped = Date(); if let action { action() } else { dismiss() } } label: {
             Image(systemName: "chevron.left").font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.chalk).frame(width: 44, height: 44).contentShape(Rectangle())
         }.accessibilityLabel(label)
     }

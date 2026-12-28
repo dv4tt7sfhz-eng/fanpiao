@@ -28,7 +28,7 @@ struct TemplatePage: View {
         return c.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.rawValue < $1.key.rawValue }.prefix(3).map(\.key)
     }
     private func page(_ t: Template) -> some View {
-        Group { if editing { edit(t) } else { look(t) } }
+        Group { if editing { edit(t) } else { look(t) } }.coordinateSpace(.named("page"))
         .overlay(alignment: .top) {
             HStack(spacing: 9) {
                 BackButton().glass(Circle()); Spacer()
@@ -61,7 +61,7 @@ struct TemplatePage: View {
                     map(h, g.size.width, g.safeAreaInsets.top)
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 252 + g.safeAreaInsets.top)
-                        Text(t.name).font(.hei(t.name.count <= 3 ? 58 : 46)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6).shadow(color: .black.opacity(0.6), radius: 10)
+                        Text(t.name).font(.hei(t.name.count <= 3 ? 58 : 46)).kerning(-1.5).lineLimit(1).minimumScaleFactor(0.6).glide("page-" + id, .title, t.name, page: true).shadow(color: .black.opacity(0.6), radius: 10)
                         Text(xs.isEmpty ? "还没有动作，点下面加几个" : "\(xs.count) 个动作，\(sets) 组，大约 \(store.minutes(t)) 分钟，算上热身").font(.system(size: 16)).foregroundStyle(Color.soft).padding(.top, 2)
                         if let n = hint(t) { Text(n).font(.system(size: 14)).foregroundStyle(Color.mute).padding(.top, 3) }
                         if let a = store.data.avoid, Set(xs.map(\.ex)) != Set(t.items.map(\.ex)) { Text("现在避开\(a.rawValue)，换掉了几个动作").font(.system(size: 15)).foregroundStyle(Color.mute).padding(.top, 3) }
@@ -69,7 +69,7 @@ struct TemplatePage: View {
                         ForEach(Array(xs.enumerated()), id: \.element.id) { k, i in
                             if let e = store.ex(i.ex) {
                                 if k > 0 { Hair() }
-                                Button { pick = i } label: { if store.flow != nil, Flow.isLesson(t.id) { LessonRow(i: i, e: e, lesson: t.id) } else { ItemRow(e: e, i: i, kg: store.kg(e.id), last: store.last(e.id)?.done.map(\.kg).max()) } }.buttonStyle(Press())
+                                Button { pick = i } label: { if store.flow != nil, Flow.isLesson(t.id) { LessonRow(i: i, e: e, lesson: t.id) } else { ItemRow(e: e, i: i, kg: store.kg(e.id), last: store.last(e.id)?.done.map(\.kg).max()) } }.buttonStyle(Press()).arrive(k)
                             }
                         }
                         if xs.isEmpty { BigButton(title: "加动作", main: false, height: 54) { adding = true }.padding(.top, 10) }
@@ -82,8 +82,8 @@ struct TemplatePage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !xs.isEmpty {
                 Group {
-                    if store.active == nil { SlideStart { want = t } }
-                    else { BigButton(title: "先接着练刚才那套") { Feel.tap(store.data.settings); nav.training = true } }
+                    if store.active == nil { SlideStart(who: "page-" + id) { want = t } }
+                    else { BigButton(title: "先接着练刚才那套") { Feel.tap(store.data.settings); nav.training = true }.glide("page-" + id, .button, "先接着练刚才那套", page: true) }
                 }.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
                     .background(LinearGradient(stops: [stop(0, 0), stop(0.9, 0.42), stop(1, 0.7)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
             }

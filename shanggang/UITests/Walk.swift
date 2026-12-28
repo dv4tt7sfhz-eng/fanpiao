@@ -97,7 +97,7 @@ final class Walk: XCTestCase {
         XCTAssertTrue(d.waitForExistence(timeout: 12), "没有还没练的臀腿"); for _ in 0..<5 where d.frame.midY > app.frame.height - 130 { app.swipeUp(velocity: .slow) }; d.tap()
         snap("59-准备"); slide(); fresh(); snap("60-倒数"); see("第 1 组做完了")
         // 倒数还在的时候点哪儿都是「跳过倒数」，等它走完
-        let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1)
+        let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; sleep(2); for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1)
         go("更多"); go("暂停"); see("暂停了"); snap("61-暂停"); go("接着练")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '第 3 组'")).firstMatch.tap(); see("改第 3 组"); go("多一点"); snap("62-改一组"); go("改好了")
         go("更多"); go("和下一个连着做"); see("超级组"); go("第 1 组做完了"); allow(); see("超级组"); snap("63-连着做")
@@ -120,7 +120,7 @@ final class Walk: XCTestCase {
     }
     // 上次有没练到的会先问一句
     private func fresh() { let b = app.buttons["不补了，直接开始"].firstMatch; if b.waitForExistence(timeout: 2) { b.tap(); usleep(700_000) } }
-    private func counted() { let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1) }
+    private func counted() { let c = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '倒数'")).firstMatch; sleep(2); for _ in 0..<20 where c.exists { usleep(500_000) }; sleep(1) }
     private func begins(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
     func testK_Smart() {
         app.launchArguments = ["-sgWipe"]; open(); enter(); app.launchArguments = []

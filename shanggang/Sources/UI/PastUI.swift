@@ -31,7 +31,7 @@ struct EditSession: View {
                 }.padding(.horizontal, 20).padding(.bottom, 24)
             }.scrollIndicators(.hidden)
             BigButton(title: "存下来") { store.keep(s); dismiss() }.disabled(s.setCount == 0).opacity(s.setCount == 0 ? 0.4 : 1).padding(.horizontal, 20).padding(.vertical, 10)
-        }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).interactiveDismissDisabled(touched)
+        }.foregroundStyle(Color.chalk).background(Floor()).interactiveDismissDisabled(touched)
             .sheet(isPresented: $add) { PickSheet { xs in for e in xs { let k = store.last(e.id)?.top ?? store.kg(e.id), n = e.seconds ? 30 : 10; change { $0.items.append(ExLog(ex: e.id, sets: 3, reps: n, rest: 60, kg: k, doing: n, done: (0..<3).map { _ in SetLog(kg: k, reps: n, at: s.end) })) } } } }
             .confirmationDialog("改的还没存，不要了吗？", isPresented: $leave, titleVisibility: .visible) { Button("不要了", role: .destructive) { dismiss() }; Button("接着改", role: .cancel) {} }
             .onAppear { if arg("editpick") { pick = s.items.first?.done.first?.id } }
@@ -69,9 +69,9 @@ struct EditSession: View {
                 pill("好了") { withAnimation(.snappy) { pick = nil } }
                 pill("删掉这一组") { withAnimation(.snappy) { pick = nil; touched = true; var v = l.wrappedValue; if v.done.indices.contains(i) { v.done.remove(at: i) }; v.sets = max(1, v.done.count); l.wrappedValue = v } }
             }.padding(.top, 4)
-        }.padding(.horizontal, 12).padding(.vertical, 10).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20)).padding(.vertical, 5)
+        }.padding(.horizontal, 12).padding(.vertical, 10).grouped(RoundedRectangle(cornerRadius: 20)).padding(.vertical, 5)
     }
-    private func pill(_ t: String, _ f: @escaping () -> Void) -> some View { Button { Feel.tick(store.data.settings); f() } label: { Text(t).font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 42).background(Color.white.opacity(0.1), in: Capsule()) }.buttonStyle(Press()) }
+    private func pill(_ t: String, _ f: @escaping () -> Void) -> some View { Button { Feel.tick(store.data.settings); f() } label: { Text(t).font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 42).knob(Capsule()) }.buttonStyle(Press()) }
     private func set(_ l: Binding<ExLog>, _ i: Int, _ f: (inout SetLog) -> Void) { touched = true; withAnimation(.snappy) { f(&l.wrappedValue.done[i]) } }
 }
 // 补记力量训练：先选哪天、哪一套
@@ -118,7 +118,7 @@ struct DriftRow: View {
                         Button("不用") { withAnimation(.snappy) { no = true } }.font(.system(size: 15)).foregroundStyle(Color.soft).frame(minWidth: 40, minHeight: 44)
                         Button { store.keep(d); Feel.tap(store.data.settings); withAnimation(.snappy) { kept = true } } label: { Text("存").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 18).frame(height: 42).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()).accessibilityLabel("存进计划")
                     }
-                }.padding(.horizontal, 14).padding(.vertical, 11).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+                }.padding(.horizontal, 14).padding(.vertical, 11).grouped(RoundedRectangle(cornerRadius: 18))
             }
         }.onAppear { if d == nil { d = store.drift(s) } }
     }
@@ -186,7 +186,7 @@ struct GymEdit: View {
             .confirmationDialog("删掉「\(g.name)」？", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { store.remove(gym: g.id); dismiss() } }
     }
     private func set(_ k: Double, _ d: Int) { let n = max(0, min(10, g.pairs(k) + d)); g.plates[Engine.num(k)] = n == 0 ? nil : n }
-    private func quick(_ t: String, _ f: @escaping () -> Void) -> some View { Button { Feel.tick(store.data.settings); f() } label: { Text(t).font(.system(size: 15, weight: .semibold)).padding(.horizontal, 16).frame(height: 40).background(Color.white.opacity(0.1), in: Capsule()) }.buttonStyle(Press()) }
+    private func quick(_ t: String, _ f: @escaping () -> Void) -> some View { Button { Feel.tick(store.data.settings); f() } label: { Text(t).font(.system(size: 15, weight: .semibold)).padding(.horizontal, 16).frame(height: 40).knob(Capsule()) }.buttonStyle(Press()) }
 }
 
 // MARK: 轮着练
@@ -219,7 +219,7 @@ struct TurnPage: View {
             }.scrollIndicators(.hidden)
             BigButton(title: store.turning ? "改好了" : xs.isEmpty ? "先点一套" : "就这样轮着练") { let now = store.turnNext()?.id; store.startTurn(xs); if let now, let k = store.data.turn?.firstIndex(of: now) { store.change { $0.turnAt = k } }; Feel.tap(store.data.settings); nav.path = []; nav.tab = .plan; nav.planTab = .week }.disabled(xs.isEmpty).opacity(xs.isEmpty ? 0.4 : 1)
             if store.turning { Button("不轮了，回到按星期几练") { store.stopTurn(); dismiss() }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 48) }
-        }.padding(.horizontal, 24).padding(.bottom, 8).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).onAppear { xs = store.data.turn ?? [] }
+        }.padding(.horizontal, 24).padding(.bottom, 8).foregroundStyle(Color.chalk).background(Floor()).onAppear { xs = store.data.turn ?? [] }
     }
 }
 // 计划页上：轮到哪一套
@@ -235,7 +235,7 @@ struct TurnRow: View {
                     HStack(spacing: 7) { Text("\(i + 1)").font(.num(18)); Text(t.name).font(.system(size: 15, weight: .semibold)).lineLimit(1) }.foregroundStyle(i == now ? Color.ink : Color.soft).padding(.horizontal, 15).frame(height: 40).background(i == now ? Color.chalk : Color.white.opacity(0.08), in: Capsule())
                 } }
             }.scrollIndicators(.hidden)
-        }.padding(14).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22)).contentShape(Rectangle()).onTapGesture { nav.path.append(.turn) }.accessibilityElement(children: .contain)
+        }.padding(14).grouped(RoundedRectangle(cornerRadius: 22)).contentShape(Rectangle()).onTapGesture { nav.path.append(.turn) }.accessibilityElement(children: .contain)
     }
 }
 
@@ -262,9 +262,9 @@ struct StrongRow: View {
                 HStack { Text("刚开始"); Spacer(); Text("比赛里最强的一成") }.font(.system(size: 13)).foregroundStyle(Color.mute)
                 if let n = s.next { Text(s.beat == 0 ? "最多能举 \(Engine.num(n.rounded())) 公斤，就到比赛里最轻的那一成，还差 \(Engine.num((n - most).rounded(.up))) 公斤。" : "再多 \(Engine.num((n - most).rounded(.up))) 公斤，就再比过一个。").font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(4) }
                 Text("这些人是专门练力量举、去比赛的，比平时去健身房的人强很多，排在后面很正常。18 到 35 岁\(b.male ? "男" : "女")生，和体重比。数据：van den Hoek 等 2024，80 万条比赛成绩，CC BY 4.0。").font(.system(size: 13)).foregroundStyle(Color.mute).lineSpacing(4)
-            }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22)).padding(.bottom, 10).accessibilityElement(children: .combine)
+            }.padding(18).frame(maxWidth: .infinity, alignment: .leading).grouped(RoundedRectangle(cornerRadius: 22)).padding(.bottom, 10).accessibilityElement(children: .combine)
         } else {
-            Button { nav.path.append(.person) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("看看练到什么水平").font(.system(size: 17, weight: .bold)); Text("要先填男女和体重").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.padding(18).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22)) }.buttonStyle(Press()).padding(.bottom, 10)
+            Button { nav.path.append(.person) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("看看练到什么水平").font(.system(size: 17, weight: .bold)); Text("要先填男女和体重").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }.padding(18).grouped(RoundedRectangle(cornerRadius: 22)) }.door(.person, 18).buttonStyle(Press()).padding(.bottom, 10)
         }
     }
 }

@@ -12,7 +12,7 @@ struct OutsideSteps: View {
             step(1, "复制这段话") { BigButton(title: copied ? "复制好了" : "复制", main: !copied, height: 52) { UIPasteboard.general.string = prompt; withAnimation(.snappy) { copied = true } } }
             step(2, "打开一个 AI，粘贴，发送") {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) { ForEach(AIBriefPage.sites, id: \.0) { n, u in
-                    Button { if let l = URL(string: u) { open(l) } } label: { Text(n).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 50).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press())
+                    Button { if let l = URL(string: u) { open(l) } } label: { Text(n).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 50).knob(RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press())
                 } }
             }
             step(3, "把它的回答整段复制，回到这里") { BigButton(title: "粘贴回答", main: copied, height: 52) { let t = UIPasteboard.general.string ?? ""; if t.isEmpty { say = "剪贴板是空的，先去复制它的回答" } else if t == prompt { say = "这还是刚才那段话，先去复制它的回答" } else { say = ""; got(t) } } }
@@ -79,7 +79,7 @@ struct AIPlanPage: View {
             group("最想练哪里") { ForEach(Engine.Goal.allCases, id: \.self) { g in box(g.rawValue, goal == g) { goal = g } } }
             group("哪里不舒服，要避开") { box("没有", avoid == nil) { avoid = nil }; ForEach(Joint.allCases, id: \.self) { j in box(j.rawValue, avoid == j) { avoid = j } } }
             if outside {
-                TextField("还有什么想说的（可以不写）", text: $words, axis: .vertical).font(.system(size: 17)).lineLimit(1...3).padding(16).background(Color.slate, in: RoundedRectangle(cornerRadius: 14))
+                TextField("还有什么想说的（可以不写）", text: $words, axis: .vertical).font(.system(size: 17)).lineLimit(1...3).padding(16).sunk(RoundedRectangle(cornerRadius: 14))
             } else {
                 Text("这里按固定的规则来排。").font(.system(size: 15)).foregroundStyle(Color.mute)
             }
@@ -140,21 +140,21 @@ struct AIBriefPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("拿去别的 AI 问").font(.hei(38)).padding(.top, 6)
                     Text("最近四周练了什么，整理成一段话。复制过去就能问，不花钱。").font(.system(size: 16)).foregroundStyle(Color.soft).lineSpacing(5).padding(.top, 8).padding(.bottom, 20)
-                    TextField("想问什么？比如：我卧推为什么一直不涨", text: $ask, axis: .vertical).font(.system(size: 17)).lineLimit(2...4).padding(16).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)).onChange(of: ask) { _, _ in copied = false }
-                    Text(t).font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(4).lineLimit(9).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14)).padding(.top, 12)
+                    TextField("想问什么？比如：我卧推为什么一直不涨", text: $ask, axis: .vertical).font(.system(size: 17)).lineLimit(2...4).padding(16).sunk(RoundedRectangle(cornerRadius: 14)).onChange(of: ask) { _, _ in copied = false }
+                    Text(t).font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(4).lineLimit(9).padding(16).frame(maxWidth: .infinity, alignment: .leading).grouped(RoundedRectangle(cornerRadius: 14)).padding(.top, 12)
                     HStack(spacing: 10) {
                         BigButton(title: copied ? "复制好了" : "复制这段话", main: !copied, height: 54) { UIPasteboard.general.string = t; withAnimation(.snappy) { copied = true } }
-                        ShareLink(item: t) { Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 60, height: 54).background(Color.slate, in: Capsule()) }.accessibilityLabel("发到别的 App")
+                        ShareLink(item: t) { Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 60, height: 54).knob(Capsule()) }.accessibilityLabel("发到别的 App")
                     }.padding(.top, 14)
                     Text("然后打开一个，粘贴，发送").font(.system(size: 18, weight: .bold)).padding(.top, 28).padding(.bottom, 12)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) { ForEach(Self.sites, id: \.0) { n, u in
-                        Button { if let l = URL(string: u) { open(l) } } label: { Text(n).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 50).background(Color.slate, in: RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press())
+                        Button { if let l = URL(string: u) { open(l) } } label: { Text(n).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 50).knob(RoundedRectangle(cornerRadius: 14)) }.buttonStyle(Press())
                     } }
                     Hair().padding(.top, 28)
-                    Button { nav.path.append(.askWeek) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("让它帮你排一周").font(.system(size: 17, weight: .bold)); Text("把它的回答粘贴回来，直接变成课表").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 70).contentShape(Rectangle()) }.buttonStyle(Press())
+                    Button { nav.path.append(.askWeek) } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text("让它帮你排一周").font(.system(size: 17, weight: .bold)); Text("把它的回答粘贴回来，直接变成课表").font(.system(size: 14)).foregroundStyle(Color.mute) }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.mute) }.frame(height: 70).contentShape(Rectangle()) }.door(.askWeek, 18).buttonStyle(Press())
                 }.padding(.bottom, 40)
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor())
     }
 }
 
@@ -181,7 +181,7 @@ struct AIOnePage: View {
                         Text(steps ? "拿去问一下" : "让 AI 做一套").font(.hei(42)).kerning(-0.5).padding(.bottom, 18)
                         if steps { OutsideSteps(prompt: prompt) { read($0) } } else {
                             Text("想练什么").font(.system(size: 18, weight: .bold)).padding(.bottom, 10)
-                            TextField("比如：半小时，练肩，只有哑铃", text: $words, axis: .vertical).font(.system(size: 17)).lineLimit(2...4).padding(16).background(Color.slate, in: RoundedRectangle(cornerRadius: 14))
+                            TextField("比如：半小时，练肩，只有哑铃", text: $words, axis: .vertical).font(.system(size: 17)).lineLimit(2...4).padding(16).sunk(RoundedRectangle(cornerRadius: 14))
                             ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(["半小时", "只有哑铃", "不用器械", "练肩", "练背", "练臀", "今天很累，轻一点"], id: \.self) { w in Chip(title: w, on: words.contains(w)) { if words.contains(w) { words = words.replacingOccurrences(of: "，" + w, with: "").replacingOccurrences(of: w, with: "") } else { words += (words.isEmpty ? "" : "，") + w } } } }.padding(.horizontal, 24) }.scrollIndicators(.hidden).padding(.horizontal, -24).padding(.top, 12)
                         }
                     }
