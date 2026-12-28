@@ -33,6 +33,11 @@ final class Walk: XCTestCase {
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2); sleep(2); snap("2d-展开")
         let more = board.buttons["+15"]; if more.waitForExistence(timeout: 4) { more.tap(); sleep(2); snap("2e-点了加15") }
+        // 从左上往下拉，看锁屏样子的那张卡：浅色、深色各一张
+        XCUIDevice.shared.press(.home); sleep(1)
+        let pull = { board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8))); sleep(3) }
+        pull(); snap("2f-锁屏卡片")
+        XCUIDevice.shared.appearance = .dark; sleep(3); snap("2g-锁屏卡片深色"); XCUIDevice.shared.appearance = .light
         XCUIDevice.shared.press(.home); app.activate(); see("第 1 组记好了")
         tap("多歇 15 秒"); tap("少歇 15 秒"); tap("不歇了")
         tap("第 2 组做完了"); see("第 2 组记好了")

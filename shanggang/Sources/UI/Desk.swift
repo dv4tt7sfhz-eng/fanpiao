@@ -54,7 +54,8 @@ extension Store {
         let l = a.session.items[a.index], w = l.warmNow, kg: Double = w?.kg ?? l.kg, reps: Int = w?.reps ?? l.doing
         let load: String = (w == nil ? "" : "热身 ") + (kg > 0 ? "\(Engine.num(kg)) 公斤，" : ""), what: String = load + "\(reps) " + (e.seconds ? "秒" : "次")
         let nth: String = w != nil ? "\(l.warmDone + 1)/\(l.warm?.count ?? 1)" : "\(min(l.done.count + 1, max(l.sets, 1)))/\(l.sets)"
-        if let u = a.restUntil, u > Date() { show(a.session.name, .init(title: "歇一会儿", sub: l.full ? "\(e.name)做完了" : "下一组：\(e.name) \(what)", from: u.addingTimeInterval(-a.restTotal), until: u)) }
+        let short: String = (kg > 0 ? "\(Engine.num(kg)) 公斤 × " : "") + "\(reps) " + (e.seconds ? "秒" : "次")
+        if let u = a.restUntil, u > Date() { show(a.session.name, .init(title: "歇一会儿", sub: l.full ? "\(e.name)做完了" : "下一组：\(e.name) \(what)", from: u.addingTimeInterval(-a.restTotal), until: u, next: l.full ? "\(e.name)做完了" : "下一组 \(short)")) }
         else { show(a.session.name, .init(title: e.name, sub: what, big: nth)) }
     }
     static func cardio(_ s: Store, km: Double) {

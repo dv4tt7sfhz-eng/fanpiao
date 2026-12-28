@@ -23,6 +23,7 @@ struct LiftAttributes: ActivityAttributes {
         var until: Date?
         var since: Date?           // 正着数：从什么时候开始
         var big: String?           // 不走字的时候写这个
+        var next: String?          // 歇着：下一组多少公斤 × 多少次（锁屏用）
     }
     var name: String
 }
