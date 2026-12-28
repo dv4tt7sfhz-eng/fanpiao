@@ -96,12 +96,12 @@ enum Engine {
 
     // 以前最好的成绩（不算这一次）
     static func best(_ ex: String, in sessions: [Session]) -> (kg: Double, reps: Int)? {
-        let logs = sessions.flatMap(\.items).filter { $0.ex == ex && !$0.done.isEmpty }
+        let logs = sessions.flatMap(\.items).filter { $0.ex == ex && $0.timed != true && !$0.done.isEmpty }
         guard !logs.isEmpty else { return nil }
         return (logs.map(\.top).max() ?? 0, logs.map(\.topReps).max() ?? 0)
     }
     static func isRecord(_ log: ExLog, _ e: Exercise, before: [Session]) -> Bool {
-        guard !log.done.isEmpty, let b = best(log.ex, in: before) else { return false }
+        guard !log.done.isEmpty, log.timed != true, let b = best(log.ex, in: before) else { return false }
         if e.gear == .body && log.top == 0 { return b.kg == 0 && log.topReps > b.reps }
         return log.top > b.kg + 0.001
     }
@@ -141,7 +141,7 @@ enum Engine {
     struct Point: Hashable { var date: Date; var v: Double }
     enum Kind { case kg, reps, seconds; var word: String { switch self { case .kg: "公斤"; case .reps: "次"; case .seconds: "秒" } } }
     static func curve(_ e: Exercise, _ sessions: [Session]) -> (points: [Point], kind: Kind) {
-        let logs = sessions.flatMap { s in s.items.filter { $0.ex == e.id && !$0.done.isEmpty }.map { (s.end, $0) } }
+        let logs = sessions.flatMap { s in s.items.filter { $0.ex == e.id && $0.timed != true && !$0.done.isEmpty }.map { (s.end, $0) } }
         let kind: Kind = e.seconds ? .seconds : (e.gear == .body && !logs.contains { $0.1.top > 0 }) ? .reps : .kg
         var byDay: [Date: Double] = [:]
         for (d, l) in logs { let k = cal.startOfDay(for: d); byDay[k] = max(byDay[k] ?? 0, kind == .kg ? l.top : Double(l.topReps)) }

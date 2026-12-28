@@ -183,7 +183,7 @@ struct GymEdit: View {
             }.scrollIndicators(.hidden)
             BigButton(title: "存下来") { let n = g.name.trimmingCharacters(in: .whitespacesAndNewlines); g.name = n.isEmpty ? "健身房" : String(n.prefix(12)); store.save(g); store.go(gym: g.id); dismiss() }.padding(.horizontal, 24).padding(.vertical, 10)
         }.foregroundStyle(Color.chalk).background(Color(hex: 0x0E1113).ignoresSafeArea()).presentationDetents([.large]).presentationDragIndicator(.visible)
-            .confirmationDialog("删掉「\(g.name)」？", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { store.remove(gym: g.id); dismiss() } }
+            .confirmationDialog("删掉「\(g.name)」？", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { store.undoableAll("「\(g.name)」删掉了") { store.remove(gym: g.id) }; dismiss() } }
     }
     private func set(_ k: Double, _ d: Int) { let n = max(0, min(10, g.pairs(k) + d)); g.plates[Engine.num(k)] = n == 0 ? nil : n }
     private func quick(_ t: String, _ f: @escaping () -> Void) -> some View { Button { Feel.tick(store.data.settings); f() } label: { Text(t).font(.system(size: 15, weight: .semibold)).padding(.horizontal, 16).frame(height: 40).knob(Capsule()) }.buttonStyle(Press()) }

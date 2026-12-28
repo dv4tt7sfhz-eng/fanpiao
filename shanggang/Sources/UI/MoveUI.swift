@@ -127,7 +127,7 @@ struct ExercisePage: View {
                         }
                     } message: { if store.data.templates.allSatisfy({ t in t.items.contains { $0.ex == id } }) { Text("每一套里都已经有它了") } }
                     .confirmationDialog("删掉「\(e.name)」？以前练它的记录也看不到了。", isPresented: $remove, titleVisibility: .visible) {
-                        Button("删掉", role: .destructive) { dismiss(); store.change { d in d.custom.removeAll { $0.id == id }; for k in d.templates.indices { d.templates[k].items.removeAll { $0.ex == id } } } }
+                        Button("删掉", role: .destructive) { dismiss(); store.undoableAll("「\(e.name)」删掉了") { store.change { d in d.custom.removeAll { $0.id == id }; for k in d.templates.indices { d.templates[k].items.removeAll { $0.ex == id } } } } }
                     }
                 }
                 // 往下翻的时候，字不要钻到时间和返回键底下

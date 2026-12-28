@@ -114,7 +114,7 @@ struct MarketView: View {
                             Text(p.map { $0.now >= c.goal ? "做到了" : $0.left == 0 ? "时间到了，做到 \(Engine.num($0.now))" : "\(Engine.num($0.now)) / \(Engine.num(c.goal))，还有 \($0.left) 天" } ?? c.about).font(.system(size: 15)).foregroundStyle(Color.mute).lineLimit(2).minimumScaleFactor(0.85)
                         }
                         Spacer(minLength: 0)
-                        Button { Feel.tick(store.data.settings); if let p, p.left > 0, p.now < c.goal { store.leave(c) } else { store.join(c) } } label: {
+                        Button { Feel.tick(store.data.settings); if let p, p.left > 0, p.now < c.goal { store.undoableAll("退出活动了") { store.leave(c) } } else { store.join(c) } } label: {
                             Text(p == nil ? "参加" : p!.now >= c.goal || p!.left == 0 ? "再来" : "退出").font(.system(size: 15, weight: .bold)).foregroundStyle(p == nil ? Color.ink : Color.chalk).padding(.horizontal, 14).frame(height: 36).background(p == nil ? Color.chalk : Color.slate, in: Capsule())
                         }.buttonStyle(Press())
                     }

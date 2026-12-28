@@ -56,6 +56,19 @@ final class Walk: XCTestCase {
         }
         XCUIDevice.shared.appearance = .dark; app.activate(); XCTAssertTrue(log.waitForExistence(timeout: 8), "锁屏上点了开始下一组，应该不歇了"); snap("t7-回来")
     }
+    // 2.3：点错了都能退回来；每个动作的「…」
+    func testU_Undo() {
+        app.launchArguments = ["-sgWipe"]; open(); enter()
+        if app.buttons["开始训练"].waitForExistence(timeout: 6) { app.buttons["开始训练"].tap() } else { tap("今天还是想练"); tap("臀腿") }
+        XCTAssertTrue(app.buttons["第 1 组做完了"].waitForExistence(timeout: 12)); sleep(5)
+        tap("勾上第 1 组"); allow(); see("第 1 组记好了"); snap("u1-勾上"); tap("取消第 1 组的勾"); see("第 1 组的勾取消了"); snap("u2-取消勾"); XCTAssertTrue(app.buttons["第 1 组做完了"].waitForExistence(timeout: 5)); tap("撤回"); see("第 1 组记好了")
+        tap("不歇了"); see("第 2 组做完了"); tap("撤回"); see("第 1 组记好了"); tap("不歇了")
+        tap("这个动作的更多做法"); sleep(1); snap("u3-菜单"); tap("递增组"); tap("每组加 5 公斤"); see("30 公斤"); snap("u4-递增"); tap("撤回")
+        tap("这个动作的更多做法"); tap("排序"); see("换前后"); sleep(1); snap("u5-排序"); tap("好了")
+        tap("这个动作的更多做法"); sleep(1); app.swipeUp(); sleep(1); snap("u6-菜单下面"); let kg = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '重量显示'")).firstMatch; XCTAssertTrue(kg.waitForExistence(timeout: 5)); kg.tap(); tap("磅"); see("磅"); sleep(1); snap("u7-磅")
+        tap("完成"); tap("练到这里，记下来"); see("点错了，接着练"); snap("u8-练完"); tap("点错了，接着练"); see("第 2 组做完了")
+        tap("完成"); tap("不记了，直接退出"); see("这次没记"); snap("u9-没记"); tap("撤回"); see("第 2 组做完了")
+    }
     func testB_Finish() {
         app.launchArguments = []
         open()

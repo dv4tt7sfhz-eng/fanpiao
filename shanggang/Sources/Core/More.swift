@@ -80,6 +80,7 @@ extension Store {
             guard let p = a.drop, a.session.items.indices.contains(a.index), !a.session.items[a.index].done.isEmpty else { a.drop = nil; return }
             let k = a.session.items[a.index].done.count - 1; a.session.items[a.index].done[k].drops = (a.session.items[a.index].done[k].drops ?? []) + [p]
             a.drop = nil; a.session.end = now
+            let l = a.session.items[a.index]; if let e = self.ex(l.ex), let n = self.fallNow(l, e) { a.drop = n; return }
             if a.session.items.allSatisfy(\.full), a.loose != true { a.restUntil = nil } else { a.restTotal = Double(max(15, a.session.items[a.index].rest)); a.restUntil = now.addingTimeInterval(a.restTotal) }
         }
     }

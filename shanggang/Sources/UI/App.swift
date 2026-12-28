@@ -28,6 +28,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
     var cardio = false
     var planTab = PlanTab.week
     var finished: Session?
+    @ObservationIgnored var before: AppData?       // 收工以前的样子，点错了能回去
     var asking = false                  // 很久没动静，正在问「还在练吗」
 }
 
@@ -130,6 +131,7 @@ struct Root: View {
             // 训练页盖在上面，不用弹出来的那种，标题和按钮才能一路滑过去
             if nav.training { TrainingPage().transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.32).delay(0.12)), removal: .opacity.animation(.easeOut(duration: 0.26)))).zIndex(1).accessibilityAddTraits(.isModal) }
             GlideLayer().zIndex(1.5)
+            UndoBar().zIndex(1.8)
             if opening { Opening { withAnimation(.easeOut(duration: 0.45)) { opening = false } }.transition(.opacity).zIndex(2).accessibilityAddTraits(.isModal) }
         }
         .animation(.easeOut(duration: 0.4), value: nav.training)
@@ -364,5 +366,25 @@ enum Demo18 {
             for i in d.sessions.indices { for j in d.sessions[i].items.indices { let id = d.sessions[i].items[j].ex; guard ["squat", "rdl", "bench", "row", "dbpress"].contains(id) else { continue }
                 for k in d.sessions[i].items[j].done.indices { let r = d.sessions[i].items[j].done[k].reps, off = (i * 7 + j * 3 + k * 5) % 3 == 0 ? [1, -1][k % 2] : 0; d.sessions[i].items[j].done[k].note = RepNote(raw: r + off, each: [], line: [], tops: [], saw: id == "row" && k == 0 ? "rdl" : id) } } }
         }
+    }
+}
+
+// 底下那条「撤回」
+struct UndoBar: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    @State private var u = Undo.shared
+    var body: some View {
+        let x = u.now.flatMap { $0.ok() && nav.finished == nil ? $0 : nil }
+        VStack {
+            Spacer()
+            if let x {
+                HStack(spacing: 4) {
+                    Text(x.text).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Button { Feel.tap(store.data.settings); withAnimation(.snappy) { _ = u.undo() } } label: { Label("撤回", systemImage: "arrow.uturn.backward").font(.system(size: 16, weight: .black)).padding(.horizontal, 14).frame(height: 46).contentShape(Rectangle()) }.accessibilityLabel("撤回")
+                }.foregroundStyle(Color.ink).padding(.leading, 20).padding(.trailing, 6).frame(height: 48).background(Color.chalk, in: Capsule()).shadow(color: .black.opacity(0.5), radius: 14, y: 6).padding(.horizontal, 24)
+                    .padding(.bottom, nav.training ? (store.active?.restUntil != nil ? 166 : 94) : 92).transition(.move(edge: .bottom).combined(with: .opacity)).id(x.id)
+            }
+        }.animation(.snappy, value: x?.id).task(id: u.now?.id) { guard let id = u.now?.id else { return }; try? await Task.sleep(for: .seconds(7)); if !Task.isCancelled { u.clear(id) } }
     }
 }

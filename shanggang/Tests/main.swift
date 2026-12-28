@@ -525,4 +525,45 @@ do {
 // 存坏了也不丢
 try! Data("坏的".utf8).write(to: f); let b = Store(file: f); check(b.broken && b.data.sessions.isEmpty, "坏文件"); check((try! FileManager.default.contentsOfDirectory(atPath: dir.path)).contains { $0.hasPrefix("读不出来") }, "留一份")
 check(b.restore(s.export()) && b.data.sessions.count == s.data.sessions.count, "导入"); check(!b.restore(Data("x".utf8)), "乱导入")
+// 2.3：点错了都能退回来
+do {
+    var now = day(2026, 12, 28, 18); let s = Store(file: nil); s.clock = { now }; s.change { $0.settings.warm = false }; s.start(s.template("legs")!)
+    let k = s.active!.index; s.setPlan(0) { $0.kg = 60; $0.reps = 8 }; s.logSet(); now += 60; s.endRest(); s.setPlan(1) { $0.kg = 70; $0.reps = 6 }; s.logSet(); now += 5
+    let two = s.active!; check(two.session.items[k].done.map(\.kg) == [60, 70], "先做两组")
+    s.undoable("取消") { s.untick(1) }; var l = s.active!.session.items[k]
+    check(l.done.map(\.kg) == [60] && l.kg == 70 && l.doing == 6 && s.active!.restUntil == nil, "取消最后一组，数字还在，不歇了"); s.logSet(); check(s.active!.session.items[k].done.map(\.kg) == [60, 70] && s.active!.session.items[k].done[1].reps == 6, "再勾上一样")
+    s.change { $0.active = two }; s.untick(0); l = s.active!.session.items[k]; check(l.done.map(\.kg) == [70] && l.kg == 60 && l.doing == 8 && s.active!.restUntil == two.restUntil, "取消中间一组，接着歇"); check(l.sets == two.session.items[k].sets, "组数不变")
+    s.change { $0.active = two }; s.undoable("不歇了") { s.afterRest() }; check(s.active!.restUntil == nil, "不歇了"); check(Undo.shared.undo() && s.active == two, "撤回，接着歇")
+    s.undoable("不歇了") { s.afterRest() }; s.setPlan(2) { $0.reps = 3 }; check(!Undo.shared.undo() && s.active!.restUntil == nil, "后来又改了，就不撤")
+    s.change { $0.active = two }; s.undoable("不要了") { s.cancel() }; check(s.active == nil && Undo.shared.undo() && s.active == two, "不要了也能撤")
+    let b = s.data; let f = s.finish()!; check(s.active == nil && s.data.sessions.count == 1 && b.active!.session.id == f.id, "收工"); s.setEffort(f.id, 3); s.unfinish(b); check(s.data.sessions.isEmpty && s.active!.session.items == two.session.items && s.data.next == b.next, "点错了接着练")
+    for i in s.active!.session.items.indices { s.go(i); while !s.active!.session.items[i].full { now += 60; s.logSet(); s.endRest() } }
+    let full = s.data, n = s.active!.session.setCount; s.finish(); s.unfinish(full); check(s.active!.session.setCount == n - 1, "最后一组误点，勾也拿掉")
+    s.finish(); let id = s.data.sessions[0].id; s.undoableAll("删") { s.removeSession(id) }; check(s.data.sessions.isEmpty && Undo.shared.undo() && s.data.sessions.count == 1, "删记录能撤")
+    s.change { $0.settings.warm = true }; s.start(s.template("legs")!); s.edit { $0.session.items[0].warm = [SetPlan(kg: 20, reps: 5)] }; s.logSet(); check(s.active!.session.items[0].warmNow == nil, "热完"); s.unwarm(); check(s.active!.session.items[0].warmNow != nil && s.active!.restUntil == nil, "热身退回来")
+    print("撤回：过了")
+}
+// 2.3：每个动作的「…」
+do {
+    var now = day(2026, 12, 28, 18); let s = Store(file: nil); s.clock = { now }; s.change { $0.settings.warm = false }; s.start(s.template("legs")!)
+    func l(_ i: Int) -> ExLog { s.active!.session.items[i] }; let ids = s.active!.session.items.map(\.ex)
+    s.setPlan(0) { $0.kg = 60; $0.reps = 8 }; s.setPlan(2) { $0.kg = 80; $0.reps = 5 }; s.syncSets(0, SetPlan(kg: 60, reps: 8)); check((0..<4).allSatisfy { l(0).plan($0) == SetPlan(kg: 60, reps: 8) }, "同步全部组")
+    let k1 = l(1).kg; s.syncAll(0, reps: 7); check(l(1).doing == 7 && l(1).kg == k1 && l(0).doing == 7, "次数同步，重量不动")
+    s.climb(0, add: 5); check((0..<4).map { l(0).plan($0).kg } == [60, 65, 70, 75], "每组加 5"); s.climb(0, add: 10, percent: true); check((0..<4).map { l(0).plan($0).kg } == [60, 65, 72.5, 80], "每组加 10% \((0..<4).map { l(0).plan($0).kg })")
+    s.move(from: 0, to: 3); check(s.active!.session.items.map(\.ex).prefix(3) == [ids[1], ids[2], ids[0]] && s.active!.index == 2, "排序，正在做的还是它"); s.move(from: 2, to: 0); check(s.active!.session.items.map(\.ex) == ids && s.active!.index == 0, "排回来")
+    s.pair(0, 4); check(l(1).ex == ids[4] && l(0).link == true && l(1).link == nil && Store.group(s.active!.session.items, 0) == 0...1, "超级组"); s.move(from: 1, to: 5); check(l(0).link == nil, "拖开就不连了"); s.pair(0, 4); s.unpair(0); check(l(0).link == nil && s.active!.session.items.count == ids.count, "拆开")
+    s.cut(3); check(s.active!.session.items.count == ids.count - 1 && s.active!.index == 0, "去掉别的")
+    // 递减：最后一组做完自己开始，减两次
+    s.syncSets(0, SetPlan(kg: 60, reps: 8)); s.setFall(0, Fall(cut: 20, times: 2)); for _ in 0..<3 { s.logSet(); check(s.active!.drop == nil && s.active!.restUntil != nil, "前面照样歇"); now += 60; s.endRest() }
+    s.logSet(); check(s.active!.drop?.kg == 47.5 && s.active!.restUntil == nil, "减到 \(s.active!.drop?.kg ?? 0)"); s.logDrop(); check(s.active!.drop?.kg == 37.5, "再减"); s.logDrop(); check(s.active!.drop == nil && s.active!.restUntil != nil && l(0).done[3].drops?.count == 2, "减完歇")
+    // 按时间记：不混进次数的记录
+    s.go(1); let id = l(1).ex; check(s.canTime(1), "能换"); s.setTimed(1, true); check(l(1).doing == 30 && s.ex(l(1))!.seconds && !s.ex(id)!.seconds, "按秒"); s.setPlan(0) { $0.reps = 45 }; s.logSet(); check(!s.canTime(1), "做过就不能换"); s.setTail(Tail(kind: .run)); now += 60
+    let nx = s.data.next[id]; let f = s.finish()!; check(f.items.contains { $0.ex == id && $0.timed == true } && s.last(id) == nil && s.lastTimed(id)?.done[0].reps == 45 && Engine.best(id, in: s.data.sessions) == nil && s.data.next[id] == nx && !f.records.contains(id), "秒数单独放")
+    now += 86400 * 3; s.start(s.template("legs")!); s.likeLast(0); check(l(0).sets == 4 && l(0).kg == 60 && l(0).doing == 8, "沿用上次")
+    // 磅
+    s.setPound("squat", true); check(s.shown(60, "squat") == "132.5" && s.unit("squat") == "磅" && s.shown(60, "rdl") == "60", "60 公斤是 132.5 磅"); let e = s.ex("squat")!; var w = s.typed(135, "squat"); w = s.nudge(w, e, up: true); check(s.shown(w, "squat") == "140", "加 5 磅"); w = s.nudge(w, e, up: false); check(s.shown(w, "squat") == "135", "减 5 磅")
+    let d = try! JSONDecoder().decode(ExLog.self, from: JSONEncoder().encode(l(0))); check(d == l(0), "存得下")
+    print("动作菜单：过了")
+}
 print("对 \(good) 个，不对 \(bad) 个"); exit(bad == 0 ? 0 : 1)
+

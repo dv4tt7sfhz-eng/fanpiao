@@ -181,7 +181,7 @@ struct CardioRunPage: View {
         }.turns(420)
         .confirmationDialog("到这里结束？", isPresented: $ending, titleVisibility: .visible) {
             Button("结束，记下来") { if a.pausedAt == nil { t.pause() }; saving = true }
-            Button("不记了，直接丢掉", role: .destructive) { t.stop(); store.cancelCardio(); dismiss() }
+            Button("不记了，直接丢掉", role: .destructive) { t.stop(); store.undoableAll("这次没记", then: { nav.cardio = true }) { store.cancelCardio() }; dismiss() }
             Button("接着来", role: .cancel) {}
         }
     }

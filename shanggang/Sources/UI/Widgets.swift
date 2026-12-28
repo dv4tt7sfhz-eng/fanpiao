@@ -20,7 +20,7 @@ struct WidgetBoard: View {
         }.foregroundStyle(Color.chalk)
         .confirmationDialog("加哪一个", isPresented: $add, titleVisibility: .visible) { ForEach(Self.names.filter { !ws.contains($0.id) }, id: \.id) { n in Button(n.name) { withAnimation(.snappy) { store.change { $0.widgets.append(n.id) } } } } }
     }
-    private func drop(_ w: String) { withAnimation(.snappy) { store.change { $0.widgets.removeAll { $0 == w } } } }
+    private func drop(_ w: String) { store.undoableAll("小组件拿掉了") { withAnimation(.snappy) { store.change { $0.widgets.removeAll { $0 == w } } } } }
     private func move(_ w: String, _ by: Int) { withAnimation(.snappy) { store.change { d in if let i = d.widgets.firstIndex(of: w), d.widgets.indices.contains(i + by) { d.widgets.swapAt(i, i + by) } } } }
     private func tools(_ w: String, _ ws: [String]) -> some View {
         ZStack { Color.ink.opacity(0.72)

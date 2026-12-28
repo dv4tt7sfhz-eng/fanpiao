@@ -348,7 +348,7 @@ struct SessionPage: View {
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(330)
             .fullScreenCover(item: $fix) { EditSession(fresh: false, s: $0) }.onAppear { if arg("pastedit") || arg("editpick") { fix = store.data.sessions.first { $0.id == id } } }
             .sheet(item: $seen) { l in RepsPage(l: l, i: l.done.lastIndex { $0.note != nil } ?? 0) }
-            .confirmationDialog("删掉这次记录？删了就找不回来。", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { dismiss(); store.removeSession(id) } }
+            .confirmationDialog("删掉这次记录？", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { dismiss(); store.undoableAll("记录删掉了") { store.removeSession(id) } } }
     }
 }
 // 57.5 公斤：8、8、8、8 次

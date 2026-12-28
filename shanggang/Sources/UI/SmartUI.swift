@@ -72,7 +72,7 @@ struct SwapSheet: View {
             }
         } else { Color.clear.onAppear { dismiss() } }
     }
-    private func pick(_ x: Exercise) { Feel.tap(store.data.settings); withAnimation(.snappy) { store.replace(i, x.id) }; dismiss() }
+    private func pick(_ x: Exercise) { Feel.tap(store.data.settings); store.undoable("换成了别的动作") { withAnimation(.snappy) { store.replace(i, x.id) } }; dismiss() }
 }
 
 // 还在练吗：四十五分钟没动静，盖在训练页上问一句

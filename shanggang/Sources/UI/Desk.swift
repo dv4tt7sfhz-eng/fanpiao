@@ -49,12 +49,12 @@ extension Store {
     static func end() { for a in Activity<LiftAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } } }
     // 训练：歇着就倒计时，练着就写第几组
     static func train(_ s: Store) {
-        guard let a = s.active, a.session.items.indices.contains(a.index), let e = s.ex(a.session.items[a.index].ex) else { end(); return }
+        guard let a = s.active, a.session.items.indices.contains(a.index), let e = s.ex(a.session.items[a.index]) else { end(); return }
         if a.pausedAt != nil { show(a.session.name, .init(title: "暂停了", sub: a.session.name, big: clockText(a.elapsed(Date())))); return }
         let l = a.session.items[a.index], w = l.warmNow, kg: Double = w?.kg ?? l.kg, reps: Int = w?.reps ?? l.doing
-        let load: String = (w == nil ? "" : "热身 ") + (kg > 0 ? "\(Engine.num(kg)) 公斤，" : ""), what: String = load + "\(reps) " + (e.seconds ? "秒" : "次")
+        let load: String = (w == nil ? "" : "热身 ") + (kg > 0 ? "\(s.shown(kg, e.id)) \(s.unit(e.id))，" : ""), what: String = load + "\(reps) " + (e.seconds ? "秒" : "次")
         let nth: String = w != nil ? "\(l.warmDone + 1)/\(l.warm?.count ?? 1)" : "\(min(l.done.count + 1, max(l.sets, 1)))/\(l.sets)"
-        let short: String = (kg > 0 ? "\(Engine.num(kg)) 公斤 × " : "") + "\(reps) " + (e.seconds ? "秒" : "次")
+        let short: String = (kg > 0 ? "\(s.shown(kg, e.id)) \(s.unit(e.id)) × " : "") + "\(reps) " + (e.seconds ? "秒" : "次")
         if let u = a.restUntil, u > Date() { show(a.session.name, .init(title: "歇一会儿", sub: l.full ? "\(e.name)做完了" : "下一组：\(e.name) \(what)", from: u.addingTimeInterval(-a.restTotal), until: u, next: l.full ? "去做下一个动作" : "下一组 \(short)", name: e.name, look: UIImage(named: "x-" + e.id) == nil ? nil : "x-" + e.id, done: l.done.count, sets: max(l.sets, l.done.count), style: s.data.settings.lock)) }
         else { show(a.session.name, .init(title: e.name, sub: what, big: nth)) }
     }

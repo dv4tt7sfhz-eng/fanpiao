@@ -7,11 +7,11 @@ extension Engine {
         var kg: [String: Double] = [:], reps: [String: Int] = [:], out: [UUID: [String]] = [:]
         for s in ss.sorted(by: { $0.end < $1.end }) where s.run == nil {
             var hit: [String] = []
-            for l in s.items where !l.done.isEmpty {
+            for l in s.items where !l.done.isEmpty && l.timed != true {
                 guard let e = find(l.ex), let b = kg[l.ex] else { continue }
                 if e.gear == .body && l.top == 0 ? (b == 0 && l.topReps > reps[l.ex] ?? 0) : l.top > b + 0.001, !hit.contains(l.ex) { hit.append(l.ex) }
             }
-            for l in s.items where !l.done.isEmpty { kg[l.ex] = max(kg[l.ex] ?? 0, l.top); reps[l.ex] = max(reps[l.ex] ?? 0, l.topReps) }
+            for l in s.items where !l.done.isEmpty && l.timed != true { kg[l.ex] = max(kg[l.ex] ?? 0, l.top); reps[l.ex] = max(reps[l.ex] ?? 0, l.topReps) }
             out[s.id] = hit
         }
         return out

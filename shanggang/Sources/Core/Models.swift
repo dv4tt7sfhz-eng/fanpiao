@@ -72,6 +72,8 @@ struct ExLog: Codable, Identifiable, Hashable {
     var warm: [SetPlan]?       // 热身：几组轻的，不算成绩
     var warmed: [Date]?        // 热身做完了几组、什么时候
     var lead: Bool?            // 上次没练到，今天先补上的
+    var timed: Bool?           // 这次按时间记：次数那一格是秒
+    var fall: Fall?            // 最后一组做完马上减重量接着做
     // 第 i 组（从 0 数）打算做的
     func plan(_ i: Int) -> SetPlan { later?[i] ?? SetPlan(kg: kg, reps: doing) }
     var top: Double { done.map(\.kg).max() ?? 0 }
@@ -163,6 +165,7 @@ struct Active: Codable, Hashable {
     var over: Date?            // 歇够了是什么时候：还没开始就接着往上数
     var right: Int?            // 左右分开做的：右边打算做几次，和左边一样就是空的
     var drop: SetPlan?         // 正在做减重的那一段
+    var tail: Tail?            // 练完接着做的有氧
     func elapsed(_ now: Date) -> Double { max(0, (pausedAt ?? now).timeIntervalSince(session.start) - (session.paused ?? 0)) }
 }
 
@@ -184,6 +187,7 @@ struct Settings: Codable, Hashable {
     var hand = true                // 手表自动数次数
     var know = true                // 手表自己认动作
     var alive = true               // 练的时候上面那个人会动
+    var lb: Set<String> = []       // 哪些动作用磅显示
     var lock = 0                   // 锁屏倒计时用哪一套样子
     init() {}
     init(from d: Decoder) throws {
@@ -206,6 +210,7 @@ struct Settings: Codable, Hashable {
         know = try c.decodeIfPresent(Bool.self, forKey: .know) ?? z.know
         alive = try c.decodeIfPresent(Bool.self, forKey: .alive) ?? z.alive
         lock = try c.decodeIfPresent(Int.self, forKey: .lock) ?? z.lock
+        lb = try c.decodeIfPresent(Set<String>.self, forKey: .lb) ?? z.lb
     }
 }
 

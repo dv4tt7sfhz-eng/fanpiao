@@ -46,7 +46,7 @@ struct TemplatePage: View {
         .onAppear { if arg("flowsay") { saying = Saying(text: "今天只有半小时，膝盖有点酸") } }
         .sheet(isPresented: $adding) { PickSheet { xs in change { x in for e in xs { x.items.append(PlanItem(ex: e.id, sets: 3, reps: e.seconds ? 30 : 10, rest: 60)) } } } }
         .confirmationDialog("删掉「\(t.name)」？练过的记录还在。", isPresented: $remove, titleVisibility: .visible) {
-            Button("删掉", role: .destructive) { store.change { d in d.templates.removeAll { $0.id == id }; d.week = d.week.map { $0 == id ? nil : $0 }; d.dates = d.dates.filter { $0.value != id }; d.turn?.removeAll { $0 == id }; if d.turn?.isEmpty == true { d.turn = nil } }; dismiss() }
+            Button("删掉", role: .destructive) { store.undoableAll("「\(t.name)」删掉了") { store.change { d in d.templates.removeAll { $0.id == id }; d.week = d.week.map { $0 == id ? nil : $0 }; d.dates = d.dates.filter { $0.value != id }; d.turn?.removeAll { $0 == id }; if d.turn?.isEmpty == true { d.turn = nil } } }; dismiss() }
         }
         .confirmationDialog("用哪张照片", isPresented: $swap, titleVisibility: .visible) {
             ForEach([("扛杠铃", "legs"), ("举哑铃", "push"), ("引体向上", "pull"), ("侧平举", "shoulder"), ("弯举", "arm"), ("俯卧撑", "pushup"), ("拉伸", "stretch"), ("跳绳", "rope")], id: \.1) { n, k in Button(n) { change { $0.look = k } } }
@@ -143,7 +143,7 @@ struct TemplatePage: View {
                 if let e = store.ex(i.ex) { Button { pick = i } label: { ItemRow(e: e, i: i, kg: store.kg(e.id)) }.buttonStyle(.plain).plain() }
             }
             .onMove { a, b in change { $0.items.move(fromOffsets: a, toOffset: b) } }
-            .onDelete { a in change { $0.items.remove(atOffsets: a) } }
+            .onDelete { a in store.undoableAll("动作去掉了") { change { $0.items.remove(atOffsets: a) } } }
             BigButton(title: "加动作", main: false, height: 54) { adding = true }.padding(.top, 12).plain()
             VStack(spacing: 0) {
                 Button("换一张照片") { swap = true }.frame(maxWidth: .infinity).frame(height: 50)

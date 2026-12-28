@@ -41,7 +41,7 @@ struct TodayPage: View {
         }
         .starter($want)
         .confirmationDialog("不要这次训练了？已经记的组也会没有。", isPresented: $drop, titleVisibility: .visible) {
-            Button("不要了", role: .destructive) { store.cancel() }
+            Button("不要了", role: .destructive) { store.undoable("这次训练不要了") { store.cancel() } }
             Button("留着", role: .cancel) {}
         }
     }

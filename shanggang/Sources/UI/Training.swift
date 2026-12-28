@@ -6,10 +6,11 @@ struct TrainingPage: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
     @Environment(\.scenePhase) private var phase
-    enum Sheet: String, Identifiable { case add, swap, tip, memo, buds, belt, reps; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case add, swap, tip, memo, buds, belt, reps, order; var id: String { rawValue } }
     @State private var sheet: Sheet?
     @State private var ending = false
     @State private var typing = false
+    @State private var aim: Int?               // 给哪个动作换：不是现在这个的时候
     @State private var typed = ""
     @State private var pick: Int?              // 正在改第几组，nil 就是现在这组
     @State private var count: Int?             // 倒数
@@ -17,18 +18,16 @@ struct TrainingPage: View {
     @State private var heart = Heart.shared
     @State private var wrist = Wrist.shared
     @State private var flash = ""
-    @State private var back: Gone?             // 刚删掉的，还能放回去
-    struct Gone: Equatable { var id = UUID(); var text: String; var log: ExLog; var at: Int; var after: [ExLog] }
     @State private var said = ""               // 刚报过的下一组，改歇多久的时候不重复念
     @State private var calm = false            // 刚歇完那一下：先不让点，免得多记一组
 
     var body: some View {
         ZStack {
             if let s = nav.finished { FinishPage(s: s) { dismiss(); Task { try? await Task.sleep(for: .seconds(0.45)); if !nav.training { nav.finished = nil } } } }
-            else if let a = store.active, a.session.items.indices.contains(a.index), let e = store.ex(a.session.items[a.index].ex) {
+            else if let a = store.active, a.session.items.indices.contains(a.index), let e = store.ex(a.session.items[a.index]) {
                 page(a, a.session.items[a.index], e)
                 if a.pausedAt != nil { paused(a).transition(.opacity).zIndex(1) }
-                if nav.asking { QuietPage(stay: { withAnimation { store.stay(); nav.asking = false } }, end: { nav.asking = false; if a.session.setCount == 0 { RestNotice.cancel(); store.cancel(); dismiss() } else { end() } }).transition(.opacity).zIndex(3) }
+                if nav.asking { QuietPage(stay: { withAnimation { store.stay(); nav.asking = false } }, end: { nav.asking = false; if a.session.setCount == 0 { RestNotice.cancel(); store.undoable("这次没记", then: { nav.training = true }) { store.cancel() }; dismiss() } else { end() } }).transition(.opacity).zIndex(3) }
                 if let count { CountDown(n: count) { begin() }.transition(.opacity).zIndex(2) }
             }
             else if let a = store.active, a.loose == true { LooseWait(a: a) { dismiss() } }
@@ -48,11 +47,12 @@ struct TrainingPage: View {
         .onChange(of: store.active?.restUntil) { a, b in if a != nil, b == nil { calm = true; Task { try? await Task.sleep(for: .seconds(0.6)); calm = false } } }
         .onChange(of: store.active?.pausedAt) { _, p in if p != nil { RestNotice.cancel() } }
         .onChange(of: store.data.settings.nod) { _, _ in listen() }
-        .sheet(item: $sheet, onDismiss: listen) { s in
+        .sheet(item: $sheet, onDismiss: { aim = nil; listen() }) { s in
             if let a = store.active, a.session.items.indices.contains(a.index), let e = store.ex(a.session.items[a.index].ex) {
                 switch s {
                 case .add: PickSheet { xs in withAnimation(.snappy) { store.addToActive(xs.map(\.id)) } }
-                case .swap: SwapSheet(i: a.index)
+                case .swap: SwapSheet(i: aim.flatMap { a.session.items.indices.contains($0) ? $0 : nil } ?? a.index)
+                case .order: OrderSheet()
                 case .tip: HowSheet(e: e)
                 case .memo: SetMemo(old: a.session.items[a.index].memo ?? "", last: store.last(e.id)?.memo) { t in store.edit { $0.session.items[$0.index].memo = t.isEmpty ? nil : t } }
                 case .buds: BudsPage(sheet: true)
@@ -62,14 +62,6 @@ struct TrainingPage: View {
             }
         }
         .overlay(alignment: .top) { if !flash.isEmpty { Text(flash).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 20).frame(height: 44).background(Color.chalk, in: Capsule()).padding(.top, 52).transition(.move(edge: .top).combined(with: .opacity)) } }
-        .overlay(alignment: .top) {
-            if let g = back, store.active?.session.items == g.after {
-                HStack(spacing: 4) {
-                    Text(g.text).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    Button { Feel.tap(store.data.settings); withAnimation(.snappy) { back = nil; pick = nil; store.putBack(g.log, at: g.at) } } label: { Text("撤回").font(.system(size: 16, weight: .black)).padding(.horizontal, 14).frame(height: 44).contentShape(Rectangle()) }
-                }.foregroundStyle(Color.ink).padding(.leading, 20).padding(.trailing, 6).frame(height: 46).background(Color.chalk, in: Capsule()).padding(.horizontal, 24).padding(.top, 52).transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
         // 歇够了：前台响一下震一下，后台由通知来提醒
         .task(id: store.active?.restUntil) {
             guard let a = store.active, let u = a.restUntil, a.pausedAt == nil else { RestNotice.cancel(); return }
@@ -100,14 +92,8 @@ struct TrainingPage: View {
             tell(l.warmNow != nil ? "热身第 \(l.warmDone + 1) 组好了" : "第 \(l.done.count + 1) 组记好了"); log()
         }
     }
-    // 删：先记住原来的样子，几秒里能撤回
-    private func wipe(_ text: String, _ f: () -> Void) {
-        guard let a = store.active, a.session.items.indices.contains(a.index) else { return }
-        let l = a.session.items[a.index], i = a.index; withAnimation(.snappy) { pick = nil; f() }
-        guard let now = store.active?.session.items, now != a.session.items else { return }
-        let g = Gone(text: text, log: l, at: i, after: now); withAnimation(.snappy) { back = g }
-        Task { try? await Task.sleep(for: .seconds(6)); if back?.id == g.id { withAnimation(.snappy) { back = nil } } }
-    }
+    // 删：几秒里能撤回
+    private func wipe(_ text: String, _ f: () -> Void) { store.undoable(text) { withAnimation(.snappy) { pick = nil; f() } } }
     private func tell(_ s: String) {
         if store.data.settings.voice { Voice.say(s) }
         withAnimation(.snappy) { flash = s }; Task { try? await Task.sleep(for: .seconds(1.8)); withAnimation(.snappy) { if flash == s { flash = "" } } }
@@ -116,7 +102,7 @@ struct TrainingPage: View {
         guard let a = store.active, a.session.items.indices.contains(a.index), let e = store.ex(a.session.items[a.index].ex) else { return "" }
         let l = a.session.items[a.index]
         if let w = l.warmNow { return "热身第 \(l.warmDone + 1) 组，\(Engine.num(w.kg)) 公斤，\(w.reps) 次" }
-        return l.full ? "去做下一个动作" : "\(e.name)第 \(l.done.count + 1) 组" + (l.kg > 0 ? "，\(Engine.num(l.kg)) 公斤" : "")
+        return l.full ? "去做下一个动作" : "\(e.name)第 \(l.done.count + 1) 组" + (l.kg > 0 ? "，\(store.shown(l.kg, l.ex)) \(store.unit(l.ex))" : "")
     }
 
     private func page(_ a: Active, _ l: ExLog, _ e: Exercise) -> some View {
@@ -152,21 +138,22 @@ struct TrainingPage: View {
                 .background(LinearGradient(stops: [stop(0, 0), stop(0.9, 0.42), stop(1, 0.7)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         }
         .background(Color.ink.ignoresSafeArea())
-        .alert(e.gear == .body ? "挂多少公斤" : "多少公斤", isPresented: $typing) {
-            TextField("公斤", text: $typed).keyboardType(.decimalPad)
-            Button("好了") { if let v = Double(typed.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "。", with: ".")), v >= 0, v <= 500 { let i = at(l); store.setPlan(i) { $0.kg = v } } }
+        .alert((e.gear == .body ? "挂多少" : "多少") + store.unit(e.id), isPresented: $typing) {
+            TextField(store.unit(e.id), text: $typed).keyboardType(.decimalPad)
+            Button("好了") { if let v = Double(typed.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "。", with: ".")), v >= 0, v <= 500 { let i = at(l); store.setPlan(i) { $0.kg = store.typed(v, e.id) } } }
             Button("取消", role: .cancel) {}
         }
         .confirmationDialog(a.session.setCount == 0 ? "正式的一组都没做，直接离开？" : "练到这里？做了 \(a.session.setCount) 组。", isPresented: $ending, titleVisibility: .visible) {
             if a.session.setCount > 0 { Button("练到这里，记下来") { end() } }
-            Button(a.session.setCount == 0 ? "离开" : "不记了，直接退出", role: .destructive) { RestNotice.cancel(); store.cancel(); dismiss() }
+            Button(a.session.setCount == 0 ? "离开" : "不记了，直接退出", role: .destructive) { RestNotice.cancel(); store.undoable("这次没记", then: { nav.training = true }) { store.cancel() }; dismiss() }
             Button("接着练", role: .cancel) {}
         }
     }
     // 手表正在数这个动作
     private func counting(_ l: ExLog) -> WristLive? { guard let x = wrist.live, x.id == l.ex, store.active?.restUntil == nil, l.warmNow == nil else { return nil }; return x }
+    private func untick(_ i: Int) { Feel.tick(store.data.settings); store.undoable("第 \(i + 1) 组的勾取消了") { withAnimation(.snappy) { pick = nil; store.untick(i) } } }
     private func at(_ l: ExLog) -> Int { min(pick ?? l.done.count, max(l.sets, l.done.count) - 1) }
-    private func end() { RestNotice.cancel(); if let s = store.finish(hr: heart.average) { nav.finished = s } else { dismiss() } }
+    private func end() { RestNotice.cancel(); Undo.shared.clear(); nav.before = store.data; if let s = store.finish(hr: heart.average) { nav.finished = s } else { dismiss() } }
 
     // 最上面一行：练了多久、心率、放歌、更多、完成
     private func bar(_ a: Active, _ l: ExLog, _ e: Exercise) -> some View {
@@ -179,15 +166,16 @@ struct TrainingPage: View {
                 Button("暂停", systemImage: "pause.fill") { withAnimation { store.pause() } }
                 Section(e.name) {
                     if !l.full { Button("换成别的动作", systemImage: "arrow.triangle.2.circlepath") { sheet = .swap } }
-                    if l.warmNow != nil { Button("跳过热身", systemImage: "forward.end") { withAnimation(.snappy) { store.skipWarm() } } }
+                    if l.warmNow != nil { Button("跳过热身", systemImage: "forward.end") { store.undoable("跳过热身了") { withAnimation(.snappy) { store.skipWarm() } } } }
                     Button("再加一组", systemImage: "plus") { store.edit { $0.session.items[$0.index].sets = max($0.session.items[$0.index].sets, $0.session.items[$0.index].done.count) + 1 } }
-                    if l.sets > max(1, l.done.count) { Button("少做一组", systemImage: "minus") { store.edit { $0.session.items[$0.index].sets -= 1 }; pick = nil } }
+                    if l.sets > max(1, l.done.count) { Button("少做一组", systemImage: "minus") { wipe("少做一组") { store.edit { $0.session.items[$0.index].sets -= 1 } } } }
                     Button("再加几个动作", systemImage: "plus") { sheet = .add }
                     if a.index < a.session.items.count - 1 { Button(l.link == true ? "和下一个拆开" : "和下一个连着做", systemImage: l.link == true ? "link.badge.minus" : "link") { withAnimation(.snappy) { store.toggleLink(a.index) } } }
                     Button(l.memo == nil ? "写备注" : "改备注", systemImage: "square.and.pencil") { sheet = .memo }
-                    if a.session.setCount > 0 || a.session.items.contains(where: { $0.warmDone > 0 }) { Button("撤回上一组", systemImage: "arrow.uturn.backward") { withAnimation(.snappy) { _ = store.undoSet() } } }
+                    if a.session.setCount > 0 || a.session.items.contains(where: { $0.warmDone > 0 }) { Button("撤回上一组", systemImage: "arrow.uturn.backward") { store.undoable("撤回了上一组") { withAnimation(.snappy) { _ = store.undoSet() } } } }
                     if a.session.items.count > 1 { Button("这个不做了", systemImage: "trash", role: .destructive) { wipe("去掉了\(store.ex(a.session.items[a.index].ex)?.name ?? "")") { store.removeFromActive(a.index) } } }
                 }
+                if rest(a) { Menu("更多做法", systemImage: "slider.horizontal.3") { moveMenu(a, a.index, e) } }
                 if !store.data.gyms.isEmpty { Menu("在哪里练：\(store.here?.name ?? "什么都有")") { Button("什么都有") { store.go(gym: nil) }; ForEach(store.data.gyms) { g in Button(g.name) { store.go(gym: g.id) } } } }
                 Section("设备和提示") {
                     Button("AirPods 点头记组", systemImage: "airpodspro") { sheet = .buds }
@@ -198,6 +186,7 @@ struct TrainingPage: View {
             Button { ending = true } label: { Text("完成").font(.system(size: 16, weight: .bold)).padding(.horizontal, 18).frame(height: 44).glass(Capsule()) }.buttonStyle(Press())
         }.frame(height: 46)
     }
+    private func rest(_ a: Active) -> Bool { a.restUntil != nil }
     // 名字、上次怎么样、歇多久
     private func title(_ a: Active, _ l: ExLog, _ e: Exercise) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -211,7 +200,9 @@ struct TrainingPage: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(a.drop != nil ? "一口气接着做，不歇" : subLine(a, l, e)).font(.system(size: 15)).foregroundStyle(Color.soft).lineLimit(2).minimumScaleFactor(0.85)
-                if let o = a.over, a.drop == nil, counting(l) == nil { Spacer(minLength: 0); OverClock(from: o) }
+                Spacer(minLength: 0)
+                if let o = a.over, a.drop == nil, counting(l) == nil { OverClock(from: o) }
+                Menu { moveMenu(a, a.index, e) } label: { Image(systemName: "ellipsis").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 30).contentShape(Rectangle().inset(by: -8)) }.accessibilityLabel("这个动作的更多做法")
             }
         }.shadow(color: .black.opacity(0.55), radius: 8)
     }
@@ -222,7 +213,7 @@ struct TrainingPage: View {
         return VStack(spacing: 0) {
             ForEach(order, id: \.self) { i in
                 let x = a.session.items[i]
-                if let e = store.ex(x.ex) {
+                if let e = store.ex(x) {
                     Hair()
                     Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.go(i) } } label: {
                         HStack(spacing: 12) {
@@ -231,22 +222,83 @@ struct TrainingPage: View {
                                 if l.full, i == store.nextIndex { Text("下一个").font(.system(size: 13)).foregroundStyle(Color.mute) }
                                 Text(e.name).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
                                 if x.full { Text("做完了").font(.system(size: 14)).foregroundStyle(Color.mute) }
-                                else { Text((a.loose == true ? "做了 \(x.done.count) 组，" : "\(x.sets) 组，") + "\(x.doing) \(e.seconds ? "秒" : "次")" + (x.kg > 0 ? "，\(Engine.num(x.kg)) 公斤" : "")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8) }
+                                else { Text((a.loose == true ? "做了 \(x.done.count) 组，" : "\(x.sets) 组，") + "\(x.doing) \(e.seconds ? "秒" : "次")" + (x.kg > 0 ? "，\(store.shown(x.kg, e.id)) \(store.unit(e.id))" : "")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8) }
                                 HStack(spacing: 4) { ForEach(0..<max(x.sets, x.done.count), id: \.self) { k in Capsule().fill(Color.chalk.opacity(k < x.done.count ? 1 : 0.2)).frame(width: 22, height: 3) } }.padding(.top, 3)
                             }
                             Spacer(minLength: 0)
                             if x.full { Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }
                             else if x.link == true || (i > 0 && a.session.items[i - 1].link == true) { Image(systemName: "link").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.mute) }
-                        }.frame(minHeight: 84).opacity(x.full ? 0.55 : 1).contentShape(Rectangle())
+                        }.padding(.trailing, 40).frame(minHeight: 84).opacity(x.full ? 0.55 : 1).contentShape(Rectangle())
                     }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("第 \(i + 1) 个动作，\(e.name)，做了 \(x.done.count) 组" + (a.loose == true ? "" : "，共 \(x.sets) 组")).accessibilityAddTraits(.isButton)
+                        .overlay(alignment: .trailing) { Menu { Button("现在做这个", systemImage: "play.fill") { withAnimation(.snappy) { store.go(i) } }; moveMenu(a, i, e) } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(Color.mute).frame(width: 44, height: 60).contentShape(Rectangle()) }.accessibilityLabel("\(e.name)的更多做法") }
                 }
+            }
+            if let t = a.tail {
+                Hair()
+                HStack(spacing: 14) {
+                    Image(systemName: "figure.run").font(.system(size: 22, weight: .semibold)).frame(width: 60)
+                    VStack(alignment: .leading, spacing: 3) { Text(t.name).font(.system(size: 17, weight: .bold)); Text("力量练完接着做").font(.system(size: 14)).foregroundStyle(Color.mute) }
+                    Spacer(minLength: 0)
+                    Button { store.undoable("有氧去掉了") { withAnimation(.snappy) { store.setTail(nil) } } } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.mute).frame(width: 44, height: 60).contentShape(Rectangle()) }.accessibilityLabel("去掉有氧")
+                }.frame(minHeight: 76)
             }
         }
     }
+    // 每个动作的「…」。都能撤回
+    @ViewBuilder private func moveMenu(_ a: Active, _ i: Int, _ e: Exercise) -> some View {
+        let l = a.session.items[i], cur = i == a.index, p = cur ? (pick.map { $0 < l.done.count ? SetPlan(kg: l.done[$0].kg, reps: l.done[$0].reps) : l.plan($0) } ?? SetPlan(kg: l.kg, reps: l.doing)) : SetPlan(kg: l.kg, reps: l.doing)
+        let g = Store.group(a.session.items, i), word = e.seconds ? "秒" : "次", others = a.session.items.indices.filter { !g.contains($0) && !a.session.items[$0].full }
+        if a.session.items.count > 1 {
+            ControlGroup {
+                Button("排序", systemImage: "arrow.up.arrow.down") { sheet = .order }
+                Button("删除", systemImage: "trash", role: .destructive) { wipe("去掉了\(e.name)") { store.cut(i) } }
+            }
+        }
+        if !l.full {
+            Section("按 " + (p.kg > 0 ? "\(store.shown(p.kg, e.id)) \(store.unit(e.id)) × " : "") + "\(p.reps) \(word)同步") {
+                Button("同步到这个动作全部组", systemImage: "equal.circle") { wipe("后面的组都一样了") { store.syncSets(i, p) } }
+                if a.session.items.count > 1 { Button("次数同步到所有动作", systemImage: "square.stack.3d.up") { wipe("所有动作都做 \(p.reps) \(word)") { store.syncAll(i, reps: p.reps) } } }
+                if store.before(l) != nil { Button("沿用上次", systemImage: "clock.arrow.circlepath") { wipe("照着上次做") { store.likeLast(i) } } }
+            }
+            Section {
+                if store.canTime(i) { Button(l.timed == true ? "改回按次数记" : "按时间记", systemImage: "timer") { wipe(l.timed == true ? "按次数记" : "按时间记") { store.setTimed(i, l.timed != true) } } }
+                if !e.seconds, p.kg > 0 {
+                    Menu(l.fall.map { "递减组：−\($0.cut)%，减 \($0.times) 次" } ?? "递减组", systemImage: "arrow.down.circle") {
+                        Section("最后一组做完，马上减重量接着做") {
+                            Menu("每次减多少") { ForEach([10, 20, 30], id: \.self) { k in tick("−\(k)%", l.fall?.cut == k) { wipe("递减组 −\(k)%") { store.setFall(i, Fall(cut: k, times: l.fall?.times ?? 1)) } } } }
+                            Menu("减几次") { ForEach(1...3, id: \.self) { k in tick("减 \(k) 次", l.fall?.times == k) { wipe("递减组减 \(k) 次") { store.setFall(i, Fall(cut: l.fall?.cut ?? 20, times: k)) } } } }
+                            if l.fall == nil { Button("加上，−20%", systemImage: "plus") { wipe("递减组 −20%") { store.setFall(i, Fall()) } } } else { Button("不要递减组", systemImage: "xmark") { wipe("不要递减组了") { store.setFall(i, nil) } } }
+                        }
+                    }
+                    if l.done.count + 1 < l.sets { Menu("递增组", systemImage: "arrow.up.circle") { Section("后面每组比前一组重") {
+                        Button("每组加 2.5 公斤") { wipe("每组加 2.5 公斤") { store.climb(i, add: 2.5) } }; Button("每组加 5 公斤") { wipe("每组加 5 公斤") { store.climb(i, add: 5) } }; Button("每组加 10%") { wipe("每组加 10%") { store.climb(i, add: 10, percent: true) } }
+                    } } }
+                }
+                if a.loose != true, !others.isEmpty || g.count > 1 { Menu("超级组", systemImage: "link") { Section("挑一个连着做，一轮完了再歇") {
+                    ForEach(others, id: \.self) { j in Button(store.ex(a.session.items[j].ex)?.name ?? "") { wipe("连着做了") { store.pair(i, j) } } }
+                    if g.count > 1 { Button("拆开", systemImage: "link.badge.minus") { wipe("拆开了") { store.unpair(i) } } }
+                } } }
+            }
+        }
+        Section {
+            if !l.full { Button("替换动作", systemImage: "arrow.left.arrow.right") { aim = i; sheet = .swap } }
+            if e.gear != .body || p.kg > 0 { Menu("重量显示：\(store.unit(e.id))", systemImage: "scalemass") { tick("公斤", !store.pound(e.id)) { store.setPound(e.id, false) }; tick("磅", store.pound(e.id)) { store.setPound(e.id, true) } } }
+        }
+        Section {
+            Menu(a.tail.map { "有氧：\($0.name)" } ?? "添加有氧", systemImage: "figure.run") { Section("力量练完接着做") {
+                ForEach([Tail(kind: .run), Tail(kind: .run, out: true), Tail(kind: .walk), Tail(kind: .bike), Tail(kind: .stairs), Tail(kind: .rope)], id: \.self) { t in tick(t.name, a.tail == t) { wipe("练完接着\(t.name)") { store.setTail(t) } } }
+                if a.tail != nil { Button("不做有氧了", systemImage: "xmark") { wipe("有氧去掉了") { store.setTail(nil) } } }
+            } }
+            Button("添加动作", systemImage: "plus.circle") { sheet = .add }
+        }
+    }
+    @ViewBuilder private func tick(_ t: String, _ on: Bool, _ f: @escaping () -> Void) -> some View { Button(action: f) { if on { Label(t, systemImage: "checkmark") } else { Text(t) } } }
     private func subLine(_ a: Active, _ l: ExLog, _ e: Exercise) -> String {
         let g = Store.group(a.session.items, a.index)
         if g.count > 1 { return "超级组：" + g.compactMap { store.ex(a.session.items[$0].ex)?.name }.joined(separator: "、") + "连着做，一轮完了再歇" }
         if let m = l.memo { return "备注：" + m }
+        if let f = l.fall { return "最后一组做完，减 \(f.cut)% 接着做" + (f.times > 1 ? "，减 \(f.times) 次" : "") }
+        if l.timed == true { return "按时间记，\(l.sets) 组，每组 \(l.doing) 秒" }
         if let m = store.last(e.id)?.memo { return "上次写的：" + m }
         if let n = store.data.note[e.id] { return n }
         if Engine.best(e.id, in: store.data.sessions) == nil {
@@ -257,7 +309,7 @@ struct TrainingPage: View {
 
     // 每一组一行：做完的打勾；现在这组展开，能改重量和次数。点哪行就改哪组
     private func sets(_ l: ExLog, _ e: Exercise) -> some View {
-        let n = max(l.sets, l.done.count), sel = store.active?.drop != nil ? -1 : pick == nil && (l.full || l.warmNow != nil) ? -1 : at(l), old = store.last(e.id)?.done ?? []
+        let n = max(l.sets, l.done.count), sel = store.active?.drop != nil ? -1 : pick == nil && (l.full || l.warmNow != nil) ? -1 : at(l), old = store.before(l)?.done ?? []
         return VStack(spacing: 0) {
             if l.warm != nil { warm(l, e) }
             ForEach(0..<n, id: \.self) { i in
@@ -270,31 +322,32 @@ struct TrainingPage: View {
                     Button { Feel.tick(store.data.settings); withAnimation(.snappy) { pick = i == l.done.count && l.warmNow == nil ? nil : i } } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Text("\(i + 1)").font(.num(20)).foregroundStyle(Color.mute).frame(width: 29, alignment: .leading)
-                            Group { if p.kg == 0 { Text("自重").font(.system(size: 17, weight: .medium)) } else { unit(Engine.num(p.kg), "公斤") } }.frame(width: 112, alignment: .leading)
+                            Group { if p.kg == 0 { Text("自重").font(.system(size: 17, weight: .medium)) } else { unit(store.shown(p.kg, e.id), store.unit(e.id)) } }.frame(width: 112, alignment: .leading)
                             if d, let s = l.done[i].sides { HStack(alignment: .firstTextBaseline, spacing: 4) { Text("左").font(.system(size: 13)).foregroundStyle(Color.mute); Text("\(s[0])").font(.num(26)); Text("右").font(.system(size: 13)).foregroundStyle(Color.mute).padding(.leading, 4); Text("\(s[1])").font(.num(26)) }.monospacedDigit().fixedSize() } else { unit("\(p.reps)", e.seconds ? "秒" : "次") }
                             Spacer(minLength: 4)
                             if let was {
                                 let v = d ? Engine.versus(l.done[i], was) : nil
                                 if let v { Image(systemName: v > 0 ? "arrow.up" : v < 0 ? "arrow.down" : "equal").font(.system(size: 12, weight: .black)).foregroundStyle(v > 0 ? Color.chalk : Color.mute).padding(.trailing, 6).accessibilityHidden(true) }
-                                Text("上次 " + (was.kg > 0 && (abs(was.kg - p.kg) > 0.01 || v == 0 || !d) ? Engine.num(was.kg) : "\(was.reps) \(e.seconds ? "秒" : "次")")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.6)
+                                Text("上次 " + (was.kg > 0 && (abs(was.kg - p.kg) > 0.01 || v == 0 || !d) ? store.shown(was.kg, e.id) : "\(was.reps) \(e.seconds ? "秒" : "次")")).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.6)
                             }
                             ZStack { Circle().fill(d ? Color.chalk : .clear).overlay { Circle().strokeBorder(Color.chalk.opacity(d ? 1 : 0.34), lineWidth: 1.6) }; if d { Image(systemName: "checkmark").font(.system(size: 12, weight: .black)).foregroundStyle(Color.ink) } }.frame(width: 26, height: 26).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 6 }.padding(.leading, 14)
                         }.foregroundStyle(d ? Color.chalk : Color.soft.opacity(0.75)).frame(height: 46).contentShape(Rectangle())
                     }.buttonStyle(Press()).contextMenu { Button("改这一组", systemImage: "pencil") { withAnimation(.snappy) { pick = i } }; Button("照着再来一组", systemImage: "plus.square.on.square") { withAnimation(.snappy) { store.againSet(i) } }; if n > 1 { Button("删掉这一组", systemImage: "trash", role: .destructive) { wipe("删掉了第 \(i + 1) 组") { store.removeSet(i) } } } }
-                    .accessibilityElement(children: .ignore).accessibilityLabel("第 \(i + 1) 组，\(p.kg == 0 ? "" : "\(Engine.num(p.kg)) 公斤，")\(p.reps) \(e.seconds ? "秒" : "次")\(d ? "，做完了" + (was.map { w in let v = Engine.versus(l.done[i], w); return v > 0 ? "，比上次多" : v < 0 ? "，比上次少" : "，和上次一样" } ?? "") : "")").accessibilityHint("点一下改这组").accessibilityAddTraits(.isButton)
+                    .accessibilityElement(children: .ignore).accessibilityLabel("第 \(i + 1) 组，\(p.kg == 0 ? "" : "\(store.shown(p.kg, e.id)) \(store.unit(e.id))，")\(p.reps) \(e.seconds ? "秒" : "次")\(d ? "，做完了" + (was.map { w in let v = Engine.versus(l.done[i], w); return v > 0 ? "，比上次多" : v < 0 ? "，比上次少" : "，和上次一样" } ?? "") : "")").accessibilityHint("点一下改这组").accessibilityAddTraits(.isButton)
+                        .overlay(alignment: .trailing) { if d, store.active?.drop == nil { Button { untick(i) } label: { Color.clear.frame(width: 52, height: 46).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("取消第 \(i + 1) 组的勾") } }
                     }
                     if d, let ds = l.done[i].drops { Text("接着减到 " + ds.map { "\(Engine.num($0.kg)) 公斤 \($0.reps) 次" }.joined(separator: "，")).font(.system(size: 14)).foregroundStyle(Color.soft).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 29).padding(.bottom, 9) }
                 }
             }
             if let p = store.active?.drop { DropCard(p: p, e: e).padding(.horizontal, -8).padding(.vertical, 6).transition(.opacity) }
-            if let h = store.harder(l) { Button { if let k = store.active?.index { withAnimation(.snappy) { store.swap(k, h.id) } } } label: { Label("上次很轻松，换更难的\(h.name)", systemImage: "arrow.up.forward").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 46).knob(Capsule()) }.buttonStyle(Press()).padding(.top, 8) }
+            if let h = store.harder(l) { Button { if let k = store.active?.index { store.undoable("换成了\(h.name)") { withAnimation(.snappy) { store.swap(k, h.id) } } } } label: { Label("上次很轻松，换更难的\(h.name)", systemImage: "arrow.up.forward").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 46).knob(Capsule()) }.buttonStyle(Press()).padding(.top, 8) }
             if !l.full, store.active?.drop == nil { Button { sheet = .swap } label: { Label("器械被占了，换一个", systemImage: "arrow.triangle.2.circlepath").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press()) }
             if l.full, pick == nil, store.active?.drop == nil { Button { store.edit { $0.session.items[$0.index].sets = $0.session.items[$0.index].done.count + 1 } } label: { Label("再加一组", systemImage: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press()) }
         }
     }
     private func after(_ l: ExLog, _ all: [SetPlan]) -> String {
-        let more: [String] = all.dropFirst(l.warmDone + 1).map { "\(Engine.num($0.kg)) 公斤 \($0.reps) 次" }
-        return more.isEmpty ? "热完就上正式的 \(Engine.num(l.kg)) 公斤。热身不算成绩。" : "接着 " + more.joined(separator: "，")
+        let more: [String] = all.dropFirst(l.warmDone + 1).map { "\(store.shown($0.kg, l.ex)) \(store.unit(l.ex)) \($0.reps) 次" }
+        return more.isEmpty ? "热完就上正式的 \(store.shown(l.kg, l.ex)) \(store.unit(l.ex))。热身不算成绩。" : "接着 " + more.joined(separator: "，")
     }
     // 热身：现在这组放大，后面的写成一行；做完收成一条
     @ViewBuilder private func warm(_ l: ExLog, _ e: Exercise) -> some View {
@@ -302,15 +355,17 @@ struct TrainingPage: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline) { Text("热身第 \(l.warmDone + 1) 组").font(.system(size: 15, weight: .bold)); Text("一共 \(all.count) 组").font(.system(size: 14)).foregroundStyle(Color.mute); Spacer(minLength: 8); Text(tip(w.kg, e)).font(.system(size: 14)).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8) }
                 HStack(alignment: .firstTextBaseline, spacing: 18) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) { Text(Engine.num(w.kg)).font(.num(42)).monospacedDigit(); Text("公斤").font(.system(size: 13)).foregroundStyle(Color.soft) }
+                    HStack(alignment: .firstTextBaseline, spacing: 4) { Text(store.shown(w.kg, e.id)).font(.num(42)).monospacedDigit(); Text(store.unit(e.id)).font(.system(size: 13)).foregroundStyle(Color.soft) }
                     HStack(alignment: .firstTextBaseline, spacing: 4) { Text("\(w.reps)").font(.num(42)).monospacedDigit(); Text("次").font(.system(size: 13)).foregroundStyle(Color.soft) }
                     Spacer(minLength: 4)
-                    Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.skipWarm() } } label: { Text("跳过热身").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14).frame(height: 40).knob(Capsule()) }.buttonStyle(Press())
+                    Button { Feel.tick(store.data.settings); store.undoable("跳过热身了") { withAnimation(.snappy) { store.skipWarm() } } } label: { Text("跳过热身").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14).frame(height: 40).knob(Capsule()) }.buttonStyle(Press())
                 }.lineLimit(1)
                 Text(after(l, all)).font(.system(size: 14)).foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.75)
             }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 12).raised(RoundedRectangle(cornerRadius: 20)).padding(.horizontal, -8).padding(.vertical, 5).transition(.opacity)
         } else {
-            HStack { Text("热身 \(l.warmDone) 组").font(.system(size: 15)).foregroundStyle(Color.mute); Spacer(); Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.mute).frame(width: 26) }.frame(height: 34).accessibilityElement(children: .ignore).accessibilityLabel("热身做完了，\(l.warmDone) 组")
+            Button { store.undoable("退回一组热身") { withAnimation(.snappy) { store.unwarm() } } } label: {
+                HStack { Text("热身 \(l.warmDone) 组").font(.system(size: 15)).foregroundStyle(Color.mute); Spacer(); Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.mute).frame(width: 26) }.frame(height: 34).contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel("热身做完了，\(l.warmDone) 组")
+            }.buttonStyle(.plain).disabled(!l.done.isEmpty)
         }
     }
     private func unit(_ v: String, _ u: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 4) { Text(v).font(.num(26)).monospacedDigit(); Text(u).font(.system(size: 13)).foregroundStyle(Color.mute) }.fixedSize() }
@@ -318,10 +373,12 @@ struct TrainingPage: View {
     private func editor(_ i: Int, _ p: SetPlan, _ d: Bool, _ e: Exercise, _ now: ExLog) -> some View {   // now 要传进来：收工的那一下 store.active 已经空了，这里还会再算一遍
         let r = e.seconds ? 5 : 1, body = e.gear == .body, two = e.perSide && !e.seconds, s = d && now.done.indices.contains(i) ? now.done[i].sides ?? [p.reps, p.reps] : [p.reps, store.active?.right ?? p.reps]
         return VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(pick == nil ? "第 \(i + 1) 组" : d ? "改第 \(i + 1) 组，做完的" : "改第 \(i + 1) 组").font(.system(size: 15, weight: .bold)); Spacer(minLength: 8); Text(tip(p.kg, e)).font(.system(size: 14)).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8) }
+            HStack { Text(pick == nil ? "第 \(i + 1) 组" : d ? "改第 \(i + 1) 组，做完的" : "改第 \(i + 1) 组").font(.system(size: 15, weight: .bold)); Spacer(minLength: 8); Text(tip(p.kg, e)).font(.system(size: 14)).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8)
+                // 勾：没做的点一下记好，做完的点一下取消
+                if d || i == now.done.count { Button { if d { untick(i) } else { pick = nil; log() } } label: { ZStack { Circle().fill(d ? Color.chalk : .clear).overlay { Circle().strokeBorder(Color.chalk.opacity(d ? 1 : 0.5), lineWidth: 1.6) }; Image(systemName: "checkmark").font(.system(size: 12, weight: .black)).foregroundStyle(d ? Color.ink : Color.chalk.opacity(0.5)) }.frame(width: 26, height: 26).padding(.leading, 8).contentShape(Rectangle().inset(by: -9)) }.buttonStyle(.plain).disabled(calm).accessibilityLabel(d ? "取消第 \(i + 1) 组的勾" : "勾上第 \(i + 1) 组") } }
             HStack(spacing: 12) {
                 if !body || e.step > 0 {
-                    stepper(p.kg == 0 && body ? "不挂" : Engine.num(p.kg), p.kg == 0 && body ? "" : "公斤", "少一点", "多一点", tap: { typed = ""; typing = true }, minus: { change(i) { $0.kg = store.nudge($0.kg, e, up: false) } }, plus: { change(i) { $0.kg = store.nudge($0.kg, e, up: true) } })
+                    stepper(p.kg == 0 && body ? "不挂" : store.shown(p.kg, e.id), p.kg == 0 && body ? "" : store.unit(e.id), "少一点", "多一点", tap: { typed = ""; typing = true }, minus: { change(i) { $0.kg = store.nudge($0.kg, e, up: false) } }, plus: { change(i) { $0.kg = store.nudge($0.kg, e, up: true) } })
                 }
                 if !two { stepper("\(p.reps)", e.seconds ? "秒" : "次", "次数少一点", "次数多一点", tap: nil, minus: { change(i) { $0.reps = max(1, $0.reps - r) } }, plus: { change(i) { $0.reps = min(600, $0.reps + r) } }).frame(width: !body || e.step > 0 ? 152 : nil) }
             }
@@ -356,7 +413,8 @@ struct TrainingPage: View {
     }
     private func step(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: i).font(.system(size: 17, weight: .bold)).frame(width: 44, height: 44).knob(Circle()) }.buttonStyle(Press()).buttonRepeatBehavior(.enabled).accessibilityLabel(l) }
     private func tip(_ kg: Double, _ e: Exercise) -> String {
-        switch e.gear {
+        if store.pound(e.id), kg > 0 { return "合 \(Engine.num((kg * 10).rounded() / 10)) 公斤" }
+        return switch e.gear {
         case .barbell: plateText(kg, Engine.plates(kg, bar: store.data.settings.bar, stock: store.here))
         case .dumbbell: e.id == "sumo" || e.id == "overhead" ? "两手一起拿一个" : e.perSide ? "每只的重量，换边再做" : "每只的重量"
         case .machine: "插销插到这个重量"
@@ -370,9 +428,9 @@ struct TrainingPage: View {
             else if pick != nil { BigButton(title: "改好了", height: 62) { withAnimation(.snappy) { pick = nil } } }
             else {
                 MusicButton(size: 60)
-                if a.drop != nil { GlassButton(icon: "xmark", label: "不减了", size: 60) { withAnimation(.snappy) { store.noDrop() } } } else { GlassButton(icon: "plus", label: "加动作", size: 60) { sheet = .add } }
-                if a.drop != nil { BigButton(title: "这一段做完了", height: 62) { Feel.tap(store.data.settings); withAnimation(.snappy) { store.logDrop() }; if let a = store.active, a.loose != true, a.session.items.allSatisfy(\.full) { end() } } }
-                else if rest { BigButton(title: "不歇了", height: 62) { Feel.tap(store.data.settings); withAnimation(.snappy) { store.afterRest() } }.glide("train", .button, "不歇了", keep: false) }
+                if a.drop != nil { GlassButton(icon: "xmark", label: "不减了", size: 60) { store.undoable("不减了") { withAnimation(.snappy) { store.noDrop() } } } } else { GlassButton(icon: "plus", label: "加动作", size: 60) { sheet = .add } }
+                if a.drop != nil { BigButton(title: "这一段做完了", height: 62) { Feel.tap(store.data.settings); withAnimation(.snappy) { store.logDrop() }; if let a = store.active, a.loose != true, a.drop == nil, a.session.items.allSatisfy(\.full) { end() } } }
+                else if rest { BigButton(title: "不歇了", height: 62) { Feel.tap(store.data.settings); store.undoable("不歇了") { withAnimation(.snappy) { store.afterRest() } } }.glide("train", .button, "不歇了", keep: false) }
                 else if l.full { if let n = store.nextIndex { BigButton(title: "去做下一个", height: 62) { withAnimation(.snappy) { store.go(n) } } } else { BigButton(title: "练完了", height: 62) { end() } } }
                 else { BigButton(title: l.warmNow != nil ? "热身第 \(l.warmDone + 1) 组做完了" : "第 \(l.done.count + 1) 组做完了", height: 62) { log() }.disabled(calm).glide("train", .button, l.warmNow != nil ? "热身第 \(l.warmDone + 1) 组做完了" : "第 \(l.done.count + 1) 组做完了", keep: false) }
             }
@@ -382,8 +440,10 @@ struct TrainingPage: View {
         Feel.tap(store.data.settings)
         RestNotice.ask()
         let i = store.active?.index
-        withAnimation(.snappy) { _ = store.logSet() }
+        if let a = store.active, a.session.items.indices.contains(a.index), a.session.items[a.index].warmNow != nil { store.undoable("热身第 \(a.session.items[a.index].warmDone + 1) 组记好了") { withAnimation(.snappy) { _ = store.logSet() } } }
+        else { withAnimation(.snappy) { _ = store.logSet() } }
         guard let a = store.active else { return }
+        if a.drop != nil { tell("减重量，接着做"); return }
         if a.session.items.allSatisfy(\.full) { end(); return }
         if a.index != i, a.restUntil == nil, let e = store.ex(a.session.items[a.index].ex) { tell("接着做\(e.name)") }       // 超级组
     }
@@ -462,7 +522,7 @@ struct DropCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack { Text("减重量，接着做").font(.system(size: 15, weight: .bold)); Spacer(minLength: 8); Text(e.gear == .barbell ? "拆两片就行" : e.gear == .machine ? "插销往上挪" : "换轻一点的").font(.system(size: 14)).foregroundStyle(Color.soft) }
             HStack(spacing: 12) {
-                part(Engine.num(p.kg), "公斤", "重量") { up in store.editDrop { $0.kg = store.nudge($0.kg, e, up: up) } }
+                part(store.shown(p.kg, e.id), store.unit(e.id), "重量") { up in store.editDrop { $0.kg = store.nudge($0.kg, e, up: up) } }
                 part("\(p.reps)", "次", "次数") { up in store.editDrop { $0.reps += up ? 1 : -1 } }.frame(width: 152)
             }
         }.padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 13).raised(RoundedRectangle(cornerRadius: 20))
@@ -606,6 +666,7 @@ struct FinishPage: View {
                         Text("说了以后，下次的重量会跟着变").font(.system(size: 13)).foregroundStyle(Color.mute).padding(.top, 2).padding(.bottom, 9)
                         EffortPick(value: $effort).onChange(of: effort) { _, e in withAnimation(.snappy) { store.setEffort(s.id, e) } }
                         MealRow().padding(.top, 16)
+                        tail; wrong
                         Button("再来一段有氧") { close(); nav.path.append(.cardio) }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 50).padding(.top, 6)
                     }.padding(.horizontal, 18)
                 }
@@ -613,6 +674,13 @@ struct FinishPage: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { BigButton(title: "好了", action: close).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8).background(Color.ink.ignoresSafeArea()) }
         .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).turns(330)
+    }
+    // 排好的有氧：练完直接接着做
+    @ViewBuilder private var tail: some View {
+        if let t = nav.before?.active?.tail, nav.before?.active?.session.id == s.id { Button { Feel.tap(store.data.settings); close(); Task { try? await Task.sleep(for: .seconds(0.6)); if store.data.cardio == nil { store.startCardio(nil, kind: t.kind, outdoors: t.out) }; nav.cardio = true } } label: { Label("接着做\(t.name)", systemImage: "figure.run").font(.system(size: 17, weight: .bold)).frame(maxWidth: .infinity).frame(height: 54).knob(Capsule()) }.buttonStyle(Press()).padding(.top, 10) }
+    }
+    @ViewBuilder private var wrong: some View {
+        if let b = nav.before, b.active?.session.id == s.id { Button { Feel.tap(store.data.settings); withAnimation(.snappy) { store.unfinish(b); nav.before = nil; nav.finished = nil } } label: { Label("点错了，接着练", systemImage: "arrow.uturn.backward").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.chalk).frame(maxWidth: .infinity).frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press()) }
     }
     private var plain: some View {
         let pr = !s.records.isEmpty
@@ -630,6 +698,7 @@ struct FinishPage: View {
                 Text("这次感觉怎么样").font(.system(size: 17, weight: .bold)).padding(.top, 18).padding(.bottom, 10)
                 EffortPick(value: $effort).onChange(of: effort) { _, e in store.setEffort(s.id, e) }
                 BigButton(title: "好了", height: 64, action: close).padding(.top, 20)
+                tail; wrong
                 Button("再来一段有氧") { close(); nav.path.append(.cardio) }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 44)
             }.padding(.horizontal, 24).padding(.bottom, 16)
         }.background(Color.ink.ignoresSafeArea()).turns()
@@ -702,5 +771,28 @@ enum RestNotice {
     }
     static func cancel() {
         let c = UNUserNotificationCenter.current(); c.removePendingNotificationRequests(withIdentifiers: [id]); c.removeDeliveredNotifications(withIdentifiers: [id])
+    }
+}
+
+// 按住拖着换前后
+struct OrderSheet: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack { Text("换前后").font(.hei(30)); Spacer(); Button("好了") { dismiss() }.font(.system(size: 17, weight: .bold)).frame(width: 60, height: 44) }.padding(.horizontal, 24).padding(.top, 24)
+            Text("按住右边的三条线拖").font(.system(size: 15)).foregroundStyle(Color.mute).padding(.horizontal, 24).padding(.bottom, 8)
+            if let a = store.active {
+                List {
+                    ForEach(Array(a.session.items.enumerated()), id: \.element.id) { i, x in
+                        HStack(spacing: 12) {
+                            if let e = store.ex(x) { Fig(e: e, h: 56); Text(e.name).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                            Spacer(minLength: 0)
+                            if i == a.index { Text("正在做").font(.system(size: 13)).foregroundStyle(Color.mute) } else if x.full { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.mute) }
+                        }.listRowBackground(Color.clear).listRowSeparatorTint(.white.opacity(0.12))
+                    }.onMove { f, t in if let k = f.first { store.undoable("换了前后") { store.move(from: k, to: t) } } }
+                }.listStyle(.plain).scrollContentBackground(.hidden).environment(\.editMode, .constant(.active))
+            }
+        }.foregroundStyle(Color.chalk).presentationDetents([.large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
     }
 }

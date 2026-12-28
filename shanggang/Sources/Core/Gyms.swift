@@ -69,6 +69,7 @@ extension Store {
     func remove(gym id: UUID) { change { d in d.gyms.removeAll { $0.id == id }; if d.gym == id { d.gym = d.gyms.first?.id; if let g = d.here { d.settings.bar = g.bar } } } }
     // 重量加一点、少一点：有器材表就跳到下一个有的
     func nudge(_ kg: Double, _ e: Exercise, up: Bool) -> Double {
+        if pound(e.id) { return nudgePound(kg, up: up) }
         let ws = data.weights(e), s = e.gear == .barbell ? 2.5 : max(0.5, e.step), low = e.gear == .body ? 0 : e.gear == .barbell ? data.settings.bar : 0.5
         if let ws { return (up ? Engine.nextUp(kg, ws) : Engine.nextDown(kg, ws)) ?? kg }
         return up ? min(500, kg + s) : max(min(low, kg), kg - s)

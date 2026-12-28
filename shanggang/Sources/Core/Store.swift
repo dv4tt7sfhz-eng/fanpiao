@@ -31,7 +31,8 @@ enum Planned: Hashable {
     static let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .secondsSince1970; e.outputFormatting = [.sortedKeys]; return e }()
 
     // 先改副本再放回去：改的时候还要读别的数据，直接改会闪退
-    func change(_ f: (inout AppData) -> Void) { var d = data; f(&d); data = d; save() }
+    private(set) var rev = 0              // 改过几次：撤回以前看看有没有再改别的
+    func change(_ f: (inout AppData) -> Void) { var d = data; f(&d); data = d; rev += 1; save() }
     func save() {
         changed?()
         guard let file, let d = try? Self.encoder.encode(data) else { return }
@@ -109,7 +110,7 @@ enum Planned: Hashable {
     // MARK: 训练中
     var active: Active? { data.active }
     // 上一次练这个动作的记录
-    func last(_ id: String) -> ExLog? { data.sessions.last { $0.items.contains { $0.ex == id && !$0.done.isEmpty } }?.items.last { $0.ex == id && !$0.done.isEmpty } }
+    func last(_ id: String) -> ExLog? { data.sessions.last { $0.items.contains { $0.ex == id && $0.timed != true && !$0.done.isEmpty } }?.items.last { $0.ex == id && $0.timed != true && !$0.done.isEmpty } }
     func fresh(_ id: String, sets: Int, reps: Int, rest: Int, link: Bool? = nil) -> ExLog {
         var l = ExLog(ex: id, sets: sets, reps: reps, rest: rest, kg: kg(id), doing: reps, link: link)
         // 撑时间的动作：上次都撑满了，这次多 5 秒（会变的课表自己会加，不用管）
@@ -197,6 +198,7 @@ enum Planned: Hashable {
             if a.session.items.allSatisfy(\.full) { a.restUntil = nil }                       // 整场最后一组做完就不用歇了
             else if let n = g.first(where: { $0 > i && !a.session.items[$0].full && a.session.items[$0].done.count < l.done.count }) { a.index = n; a.restUntil = nil }   // 超级组：马上做下一个
             else { a.restTotal = Double(max(15, l.rest)); a.restUntil = now.addingTimeInterval(a.restTotal); rest = true }
+            if let e = self.ex(l.ex), let p = self.fallNow(l, e) { a.index = i; a.drop = p; a.restUntil = nil; rest = false }       // 排好了递减：不歇，马上减重量
         }
         return rest
     }
@@ -253,10 +255,10 @@ enum Planned: Hashable {
         change { d in
             if lesson {
                 d.flow!.back = Flow.Back(id: s.id, next: d.next, note: d.note, aim: d.flow!.aim, slip: d.flow!.slip, loose: free)
-                Self.settle(&d, s, loose: free, effort: nil, self.ex); d.flow!.before = nil
+                var t = s; t.items = s.items.filter { $0.timed != true }; Self.settle(&d, t, loose: free, effort: nil, self.ex); d.flow!.before = nil
             }
             if let t = s.template { d.over[t] = nil }
-            for l in s.items where !lesson {
+            for l in s.items where !lesson && l.timed != true {
                 guard let e = self.ex(l.ex), let p = Engine.progress(l, e, fails: d.fails[l.ex] ?? 0, bar: d.settings.bar, d.weights(e)) else { continue }
                 let z = Engine.land(p.kg, from: l.top, d.weights(e)); d.next[l.ex] = z.kg; d.fails[l.ex] = p.fails; d.note[l.ex] = z.note ?? p.note
             }
