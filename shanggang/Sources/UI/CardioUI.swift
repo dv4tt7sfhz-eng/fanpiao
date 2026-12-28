@@ -120,6 +120,7 @@ enum CardioNotice {
 
 // 正在做有氧
 struct CardioRunPage: View {
+    @Environment(Nav.self) private var nav
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
