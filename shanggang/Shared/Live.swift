@@ -11,7 +11,7 @@ struct RestIntent: LiveActivityIntent {
     @Parameter(title: "秒") var delta: Int          // 0 是不歇了
     init() {}
     init(_ d: Int) { delta = d }
-    @MainActor func perform() async throws -> some IntentResult { NSLog("sgRest %d %@", delta, LiveHook.run == nil ? "没接上" : "接上了"); await LiveHook.run?(delta); return .result() }
+    @MainActor func perform() async throws -> some IntentResult { await LiveHook.run?(delta); return .result() }
 }
 
 // 锁屏和灵动岛：歇多久、第几组、跑了多久
@@ -29,6 +29,7 @@ struct LiftAttributes: ActivityAttributes {
         var done: Int?             // 做完几组、一共几组
         var sets: Int?
         var style: Int?            // 锁屏用哪一套样子
+        var light: Bool?           // 手机现在是浅色。锁屏上那张卡自己分不出来，要 App 告诉它
     }
     var name: String
 }

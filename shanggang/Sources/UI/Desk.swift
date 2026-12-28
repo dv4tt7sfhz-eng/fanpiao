@@ -43,6 +43,7 @@ extension Store {
     static var job: Task<Void, Never>?
     static func show(_ name: String, _ s: LiftAttributes.ContentState) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled, !arg("-sgDemo") else { return }
+        var s = s; s.light = UIScreen.main.traitCollection.userInterfaceStyle == .light
         let c = ActivityContent(state: s, staleDate: s.until ?? Date().addingTimeInterval(3600 * 3))     // 过了时间，岛上换成「歇够了」
         if let a = now { job = Task { await a.update(c) } } else { _ = try? Activity.request(attributes: LiftAttributes(name: name), content: c) }
     }

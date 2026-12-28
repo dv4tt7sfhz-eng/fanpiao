@@ -41,7 +41,7 @@ struct DayWidget: Widget {
 private struct LockCard: View {
     let c: ActivityViewContext<LiftAttributes>
     var body: some View {
-        let ink = Color.primary, paper = Color(uiColor: .systemBackground)      // 系统的颜色：底、字、按钮一起跟着浅色深色变
+        let light = c.state.light == true, ink: Color = light ? .black : .white, paper: Color = light ? .white : .black
         Group {
             if c.state.until != nil { LockFace(s: c.state, over: c.isStale, ink: ink, paper: paper) }
             else {
@@ -50,7 +50,7 @@ private struct LockCard: View {
                     Spacer(minLength: 4); clock.font(Look.num(50)).frame(maxWidth: 128, alignment: .trailing).multilineTextAlignment(.trailing)
                 }
             }
-        }.foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 14)
+        }.foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 14).activityBackgroundTint(paper.opacity(0.92)).activitySystemActionForegroundColor(ink)
     }
     @ViewBuilder private var clock: some View {
         let s = c.state
