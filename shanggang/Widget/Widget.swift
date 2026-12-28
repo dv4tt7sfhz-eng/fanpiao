@@ -40,17 +40,45 @@ struct DayWidget: Widget {
 struct LiftLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LiftAttributes.self) { c in
-            HStack(alignment: .center, spacing: 14) {
-                VStack(alignment: .leading, spacing: 3) { Text(c.state.title).font(Look.hei(22)).lineLimit(1).minimumScaleFactor(0.6); Text(c.state.sub).font(.system(size: 14)).foregroundStyle(Look.soft).lineLimit(2) }
-                Spacer(minLength: 4); clock(c.state).font(Look.num(50)).frame(maxWidth: 128, alignment: .trailing).multilineTextAlignment(.trailing)
+            VStack(spacing: 10) {
+                HStack(alignment: .center, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 3) { Text(title(c)).font(Look.hei(22)).lineLimit(1).minimumScaleFactor(0.6); Text(c.state.sub).font(.system(size: 14)).foregroundStyle(Look.soft).lineLimit(2) }
+                    Spacer(minLength: 4); if !over(c) { clock(c.state).font(Look.num(50)).frame(maxWidth: 128, alignment: .trailing).multilineTextAlignment(.trailing) }
+                }
+                if c.state.until != nil { rest(c) }
             }.foregroundStyle(Look.chalk).padding(18).activityBackgroundTint(Look.ink.opacity(0.86)).activitySystemActionForegroundColor(Look.chalk)
         } dynamicIsland: { c in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { VStack(alignment: .leading, spacing: 2) { Text(c.state.title).font(Look.hei(19)).lineLimit(1).minimumScaleFactor(0.6); Text(c.state.sub).font(.system(size: 13)).foregroundStyle(Look.soft).lineLimit(2) }.padding(.leading, 6) }
-                DynamicIslandExpandedRegion(.trailing) { clock(c.state).font(Look.num(40)).frame(maxWidth: 104, alignment: .trailing).multilineTextAlignment(.trailing).padding(.trailing, 6) }
-            } compactLeading: { Image(systemName: c.state.since != nil ? "figure.run" : "dumbbell.fill").font(.system(size: 13)) } compactTrailing: { clock(c.state).font(Look.num(17)).frame(maxWidth: 46).multilineTextAlignment(.trailing) } minimal: { Image(systemName: c.state.since != nil ? "figure.run" : "dumbbell.fill").font(.system(size: 12)) }
+                DynamicIslandExpandedRegion(.leading) { VStack(alignment: .leading, spacing: 2) { Text(title(c)).font(Look.hei(19)).lineLimit(1).minimumScaleFactor(0.6); Text(c.state.sub).font(.system(size: 13)).foregroundStyle(Look.soft).lineLimit(2) }.padding(.leading, 6) }
+                DynamicIslandExpandedRegion(.trailing) { if !over(c) { clock(c.state).font(Look.num(40)).frame(maxWidth: 104, alignment: .trailing).multilineTextAlignment(.trailing).padding(.trailing, 6) } }
+                DynamicIslandExpandedRegion(.bottom) { if c.state.until != nil { rest(c).padding(.horizontal, 6).foregroundStyle(Look.chalk) } }
+            } compactLeading: { ring(c).padding(.leading, 2) } compactTrailing: { if over(c) { Text("开练").font(.system(size: 13, weight: .bold)) } else { clock(c.state).font(Look.num(17)).frame(maxWidth: 46).multilineTextAlignment(.trailing) } } minimal: { ring(c) }
                 .keylineTint(Look.chalk)
         }
+    }
+    // 到点了（App 在后台没法自己改内容，靠系统的「过期」来换字）
+    private func over(_ c: ActivityViewContext<LiftAttributes>) -> Bool { c.state.until != nil && c.isStale }
+    private func title(_ c: ActivityViewContext<LiftAttributes>) -> String { over(c) ? "歇够了" : c.state.title }
+    // 歇着：一圈走着的环
+    @ViewBuilder private func ring(_ c: ActivityViewContext<LiftAttributes>) -> some View {
+        if let a = c.state.from, let b = c.state.until, b > a, !c.isStale {
+            ProgressView(timerInterval: a...b, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }.progressViewStyle(.circular).tint(Look.chalk).frame(width: 20, height: 20)
+        } else { Image(systemName: c.state.since != nil ? "figure.run" : "dumbbell.fill").font(.system(size: 13)) }
+    }
+    // 进度条和三个按钮
+    private func rest(_ c: ActivityViewContext<LiftAttributes>) -> some View {
+        VStack(spacing: 9) {
+            if let a = c.state.from, let b = c.state.until, b > a, !c.isStale {
+                ProgressView(timerInterval: a...b, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }.progressViewStyle(.linear).tint(Look.chalk)
+            }
+            HStack(spacing: 8) {
+                if !c.isStale { key("−15", -15); key("+15", 15) }
+                Button(intent: RestIntent(0)) { Text(c.isStale ? "开始下一组" : "不歇了").font(.system(size: 15, weight: .bold)).foregroundStyle(Look.ink).frame(maxWidth: .infinity).frame(height: 36).background(Look.chalk, in: Capsule()) }.buttonStyle(.plain)
+            }
+        }
+    }
+    private func key(_ t: String, _ d: Int) -> some View {
+        Button(intent: RestIntent(d)) { Text(t).font(Look.num(19)).frame(width: 68, height: 36).background(Color.white.opacity(0.18), in: Capsule()) }.buttonStyle(.plain)
     }
     @ViewBuilder private func clock(_ s: LiftAttributes.ContentState) -> some View {
         if let a = s.from, let b = s.until, b > a { Text(timerInterval: a...b, countsDown: true).monospacedDigit() } else if let a = s.since { Text(a, style: .timer).monospacedDigit() } else { Text(s.big ?? "") }

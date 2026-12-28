@@ -145,7 +145,10 @@ struct TrainingPage: View {
         }
         .overlay(alignment: .top) { bar(a, l, e).padding(.horizontal, 14).padding(.top, 2) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottom(a, l, e, rest).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+            VStack(spacing: 10) {
+                if rest, pick == nil { restBar(a, e).transition(.move(edge: .bottom).combined(with: .opacity)) }
+                bottom(a, l, e, rest)
+            }.animation(.snappy, value: rest).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
                 .background(LinearGradient(stops: [stop(0, 0), stop(0.9, 0.42), stop(1, 0.7)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         }
         .background(Color.ink.ignoresSafeArea())
@@ -407,6 +410,25 @@ struct TrainingPage: View {
             }
             Text(l.full || l.warmNow != nil ? nextLine : subLine(a, l, e)).font(.system(size: 15)).foregroundStyle(Color.soft).lineLimit(2).padding(.top, 9)
         }.shadow(color: .black.opacity(0.5), radius: 8)
+    }
+    // 悬在底下的那条倒计时：往下翻看别的动作时也看得到
+    private func restBar(_ a: Active, _ e: Exercise) -> some View {
+        HStack(spacing: 8) {
+            Menu { ForEach([30, 60, 90, 120, 150, 180, 240, 300], id: \.self) { k in Button("歇 \(long(k))") { withAnimation(.snappy) { store.rest(for: Double(k)) } } } } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) { Text("组间休息").font(.system(size: 13, weight: .semibold)); Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)) }.foregroundStyle(Color.soft)
+                    Text(e.name).font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                }.foregroundStyle(Color.chalk).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+                let s = Int(max(0, (a.restUntil ?? store.clock()).timeIntervalSince(a.pausedAt ?? store.clock())).rounded(.up))
+                Text(String(format: "%d:%02d", s / 60, s % 60)).font(.num(32)).monospacedDigit().accessibilityLabel("底部倒计时还有 \(s) 秒")
+            }
+            small15("−15", "底部减 15 秒", -15); small15("+15", "底部加 15 秒", 15)
+        }.padding(.leading, 20).padding(.trailing, 7).frame(height: 60).glass(Capsule())
+    }
+    private func small15(_ t: String, _ l: String, _ s: Double) -> some View {
+        Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.moreRest(s) } } label: { Text(t).font(.num(20)).frame(width: 50, height: 46).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel(l)
     }
     private func skip(_ t: String, _ l: String, _ s: Double) -> some View {
         Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.moreRest(s) } } label: { Text(t).font(.num(22)).frame(width: 56, height: 50).glass(Capsule()) }.buttonStyle(Press()).accessibilityLabel(l)

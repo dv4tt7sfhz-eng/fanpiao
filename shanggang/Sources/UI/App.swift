@@ -55,6 +55,13 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
             _store = State(initialValue: s); Store.shared = s
         }
         let n = Nav(); _nav = State(initialValue: n); Nav.shared = n
+        // 灵动岛上点 −15、+15、不歇了。App 在后台被叫起来也走这里
+        LiveHook.run = { d in
+            guard let s = Store.shared, s.active?.restUntil != nil else { return }
+            if d == 0 { s.afterRest(); RestNotice.cancel() }
+            else { s.moreRest(Double(d)); if let u = s.active?.restUntil, s.active?.pausedAt == nil { RestNotice.plan(u, now: s.clock(), next: "接着做下一组") } }
+            Live.train(s); await Live.job?.value
+        }
     }
     var body: some Scene {
         WindowGroup { Root().environment(store).environment(nav).preferredColorScheme(.dark).tint(Color.chalk).dynamicTypeSize(...DynamicTypeSize.xxLarge) }

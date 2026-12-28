@@ -40,10 +40,11 @@ extension Store {
 // 灵动岛和锁屏
 @MainActor enum Live {
     private static var now: Activity<LiftAttributes>? { Activity<LiftAttributes>.activities.first }
+    static var job: Task<Void, Never>?
     static func show(_ name: String, _ s: LiftAttributes.ContentState) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled, !arg("-sgDemo") else { return }
-        let c = ActivityContent(state: s, staleDate: s.until?.addingTimeInterval(120) ?? Date().addingTimeInterval(3600 * 3))
-        if let a = now { Task { await a.update(c) } } else { _ = try? Activity.request(attributes: LiftAttributes(name: name), content: c) }
+        let c = ActivityContent(state: s, staleDate: s.until ?? Date().addingTimeInterval(3600 * 3))     // 过了时间，岛上换成「歇够了」
+        if let a = now { job = Task { await a.update(c) } } else { _ = try? Activity.request(attributes: LiftAttributes(name: name), content: c) }
     }
     static func end() { for a in Activity<LiftAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } } }
     // 训练：歇着就倒计时，练着就写第几组

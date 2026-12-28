@@ -1,6 +1,18 @@
 import Foundation
 #if os(iOS)
 import ActivityKit
+import AppIntents
+
+// 灵动岛和锁屏上的按钮：点了在 App 进程里做
+@MainActor enum LiveHook { static var run: ((Int) async -> Void)? }
+struct RestIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "调整组间休息"
+    static let isDiscoverable = false
+    @Parameter(title: "秒") var delta: Int          // 0 是不歇了
+    init() {}
+    init(_ d: Int) { delta = d }
+    func perform() async throws -> some IntentResult { await LiveHook.run?(delta); return .result() }
+}
 
 // 锁屏和灵动岛：歇多久、第几组、跑了多久
 struct LiftAttributes: ActivityAttributes {

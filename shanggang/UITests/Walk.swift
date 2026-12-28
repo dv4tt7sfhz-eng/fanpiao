@@ -27,6 +27,13 @@ final class Walk: XCTestCase {
         snap("1-训练")
         tap("多一点"); tap("第 1 组做完了"); allow()
         see("第 1 组记好了"); snap("2-歇着")
+        // 底下那条：往下翻还在；回到桌面，灵动岛上也在走
+        tap("底部加 15 秒"); app.swipeUp(); sleep(1); snap("2b-往下翻"); app.swipeDown()
+        XCUIDevice.shared.press(.home); sleep(3); snap("2c-灵动岛")
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2); sleep(2); snap("2d-展开")
+        let more = board.buttons["+15"]; if more.waitForExistence(timeout: 4) { more.tap(); sleep(2); snap("2e-点了加15") }
+        XCUIDevice.shared.press(.home); app.activate(); see("第 1 组记好了")
         tap("多歇 15 秒"); tap("少歇 15 秒"); tap("不歇了")
         tap("第 2 组做完了"); see("第 2 组记好了")
         // 先回去，再接着练，组数还在
