@@ -49,7 +49,7 @@ final class Walk: XCTestCase {
         XCUIDevice.shared.press(.home); XCUIDevice.shared.appearance = .light
         for n in 0..<5 {
             XCUIDevice.shared.appearance = n % 2 == 0 ? .light : .dark; app.terminate(); app.launchArguments = ["-sgLock", "\(n)"]; open(); tap("接着练")
-            if n == 0 { snap("t0-回来还有\(left())秒-过了\(Int(Date().timeIntervalSince(t0)))秒"); tap("完成"); sleep(1); snap("t0-浅色时弹出来的"); tap("接着练"); tap("加动作"); sleep(2); snap("t0-浅色时的页"); app.swipeDown(velocity: .fast); sleep(1) }
+            if n == 0 { snap("t0-回来还有\(left())秒-过了\(Int(Date().timeIntervalSince(t0)))秒"); tap("完成"); sleep(1); snap("t0-浅色时弹出来的"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.28)).tap(); sleep(1); tap("加动作"); sleep(2); snap("t0-浅色时的页"); app.swipeDown(velocity: .fast); sleep(1) }
             // 剩得不多就先不歇了，再记一组，免得拍到一半歇完
             if app.buttons["不歇了"].waitForExistence(timeout: 4) { if n > 0 { app.buttons["不歇了"].tap(); sleep(1) } }
             if !app.buttons["不歇了"].exists { XCTAssertTrue(log.waitForExistence(timeout: 8)); sleep(1); log.tap() }
