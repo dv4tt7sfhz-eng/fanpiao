@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough, marks, aiLog, aiRules, aiHelp, aiBrief, gyms, turn }
+enum Route: Hashable { case template(String), library, recovery, aiPlan, askWeek, aiOne, scan, exercise(String), session(UUID), settings, ai, cardio, course(String), single(String), program(String), article(String), trend(Trend), load, person, lifts, health, remind, shots, memos, buds, watch, desk, belt, fanpiao, grow, enough, marks, aiLog, aiRules, aiHelp, aiBrief, gyms, turn, lock }
 enum PlanTab: String, CaseIterable { case week = "计划", month = "日历", market = "市场" }
 enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records = "记录", me = "我的" }
 
@@ -49,6 +49,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
             let s = Store(file: dir.appendingPathComponent("上杠.json"))
             #if DEBUG
             if a.contains("-sgWipe") { s.wipe() }                                  // 测试用：从头开始
+            if let i = a.firstIndex(of: "-sgLock"), i + 1 < a.count, let n = Int(a[i + 1]) { s.change { $0.settings.lock = n } }      // 测试用：换锁屏样子
             if let i = a.firstIndex(of: "-sgLater"), i + 1 < a.count, let m = Double(a[i + 1]) { s.clock = { Date().addingTimeInterval(m * 60) } }     // 测试用：假装过了几分钟
             #endif
             s.changed = { [weak s] in Task { @MainActor in if let s { Desk.changed(s) } } }
@@ -120,6 +121,7 @@ struct Root: View {
                         case .enough: EnoughPage()
                         case .marks: MarksPage()
                         case .gyms: GymsPage()
+                        case .lock: LockPage()
                         case .turn: TurnPage()
                         }
                     }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden().environment(\.doors, doors).through(r, doors)
@@ -240,6 +242,7 @@ struct Root: View {
         case "aihelp": nav.path = [.ai, .aiHelp]
         case "aibrief": nav.path = [.ai, .aiBrief]
         case "settings": nav.path = [.settings]
+        case "lock": nav.path = [.lock]
         case "session": nav.path = [.session(store.data.sessions.last { $0.template == "legs" }!.id)]
         case "warm", "warmrest", "swap":
             store.change { $0.settings.count = false }; store.start(t("legs")); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-94) }

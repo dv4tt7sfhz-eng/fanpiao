@@ -55,7 +55,7 @@ extension Store {
         let load: String = (w == nil ? "" : "热身 ") + (kg > 0 ? "\(Engine.num(kg)) 公斤，" : ""), what: String = load + "\(reps) " + (e.seconds ? "秒" : "次")
         let nth: String = w != nil ? "\(l.warmDone + 1)/\(l.warm?.count ?? 1)" : "\(min(l.done.count + 1, max(l.sets, 1)))/\(l.sets)"
         let short: String = (kg > 0 ? "\(Engine.num(kg)) 公斤 × " : "") + "\(reps) " + (e.seconds ? "秒" : "次")
-        if let u = a.restUntil, u > Date() { show(a.session.name, .init(title: "歇一会儿", sub: l.full ? "\(e.name)做完了" : "下一组：\(e.name) \(what)", from: u.addingTimeInterval(-a.restTotal), until: u, next: l.full ? "\(e.name)做完了" : "下一组 \(short)")) }
+        if let u = a.restUntil, u > Date() { show(a.session.name, .init(title: "歇一会儿", sub: l.full ? "\(e.name)做完了" : "下一组：\(e.name) \(what)", from: u.addingTimeInterval(-a.restTotal), until: u, next: l.full ? "去做下一个动作" : "下一组 \(short)", name: e.name, look: UIImage(named: "x-" + e.id) == nil ? nil : "x-" + e.id, done: l.done.count, sets: max(l.sets, l.done.count), style: s.data.settings.lock)) }
         else { show(a.session.name, .init(title: e.name, sub: what, big: nth)) }
     }
     static func cardio(_ s: Store, km: Double) {
@@ -95,5 +95,33 @@ struct DeskPage: View {
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden)
         }.padding(.horizontal, 24).foregroundStyle(Color.chalk).background(Floor())
+    }
+}
+
+// 锁屏倒计时：五套样子挑一套
+struct LockPage: View {
+    @Environment(Store.self) private var store
+    @State private var light = false
+    var body: some View {
+        let now = store.data.settings.lock, ink: Color = light ? .black : .white, paper: Color = light ? .white : .black
+        VStack(alignment: .leading, spacing: 0) {
+            BackButton().padding(.leading, -12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("锁屏倒计时").font(.hei(42)).padding(.top, 6).padding(.bottom, 6)
+                    Text("歇着的时候锁屏上显示哪一套。颜色跟着手机走，浅色是白卡，深色是黑卡。").font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4).padding(.bottom, 14)
+                    HStack(spacing: 10) { Chip(title: "看深色", on: !light) { withAnimation(.snappy) { light = false } }; Chip(title: "看浅色", on: light) { withAnimation(.snappy) { light = true } } }
+                    ForEach(0..<LockFace.names.count, id: \.self) { i in
+                        Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.change { $0.settings.lock = i } }; if store.active != nil { Live.train(store) } } label: {
+                            VStack(alignment: .leading, spacing: 9) {
+                                HStack { Text(LockFace.names[i]).font(.system(size: 18, weight: .bold)); Spacer(); Image(systemName: now == i ? "checkmark.circle.fill" : "circle").font(.system(size: 23)).foregroundStyle(now == i ? Color.chalk : Color.mute) }
+                                LockFace(s: .init(title: "", sub: "", next: "下一组 60 公斤 × 8 次", name: "深蹲", look: "x-squat", done: 2, sets: 4, style: i), ink: ink, paper: paper, still: true)
+                                    .padding(.horizontal, 16).padding(.vertical, 14).background(paper, in: RoundedRectangle(cornerRadius: 24)).overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(now == i ? 0.9 : 0.14), lineWidth: now == i ? 2 : 0.8) }
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel("样子：\(LockFace.names[i])").accessibilityAddTraits(now == i ? [.isButton, .isSelected] : .isButton).padding(.top, 22)
+                    }
+                }.padding(.bottom, 30)
+            }.scrollIndicators(.hidden)
+        }.padding(.horizontal, 18).foregroundStyle(Color.chalk).background(Floor())
     }
 }

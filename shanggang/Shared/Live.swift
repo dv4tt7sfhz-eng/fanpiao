@@ -24,6 +24,11 @@ struct LiftAttributes: ActivityAttributes {
         var since: Date?           // 正着数：从什么时候开始
         var big: String?           // 不走字的时候写这个
         var next: String?          // 歇着：下一组多少公斤 × 多少次（锁屏用）
+        var name: String?          // 哪个动作
+        var look: String?          // 动作照片
+        var done: Int?             // 做完几组、一共几组
+        var sets: Int?
+        var style: Int?            // 锁屏用哪一套样子
     }
     var name: String
 }

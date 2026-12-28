@@ -37,6 +37,7 @@ struct SettingsPage: View {
                         toggle("声音", "拍手、铁片、歇够了的提示", \.sound)
                         toggle("震动", "记一组、歇够了的时候", \.buzz)
                         toggle("说话提醒", "歇够了、有氧换段、每满一公里", \.voice)
+                        Button { nav.path.append(.lock) } label: { row("锁屏倒计时的样子", "现在用「\(LockFace.names[min(max(s.lock, 0), 4)])」") }.door(.lock, 18).buttonStyle(Press())
                     }
                     Sheaf(title: "平时") {
                         Button { nav.path.append(.ai) } label: { row("AI 连接", "让 Claude 这类 AI 读记录、改模板") }.door(.ai, 18).buttonStyle(Press())

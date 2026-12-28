@@ -27,24 +27,34 @@ final class Walk: XCTestCase {
         snap("1-训练")
         tap("多一点"); tap("第 1 组做完了"); allow()
         see("第 1 组记好了"); snap("2-歇着")
-        // 底下那条：往下翻还在；回到桌面，灵动岛上也在走
-        tap("底部加 15 秒"); app.swipeUp(); sleep(1); snap("2b-往下翻"); app.swipeDown()
-        XCUIDevice.shared.press(.home); sleep(3); snap("2c-灵动岛")
-        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2); sleep(2); snap("2d-展开")
-        let more = board.buttons["+15"]; if more.waitForExistence(timeout: 4) { more.tap(); sleep(2); snap("2e-点了加15") }
-        // 从左上往下拉，看锁屏样子的那张卡：浅色、深色各一张
-        XCUIDevice.shared.press(.home); sleep(1)
-        let pull = { board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8))); sleep(3) }
-        pull(); snap("2f-锁屏卡片")
-        XCUIDevice.shared.appearance = .dark; sleep(3); snap("2g-锁屏卡片深色"); XCUIDevice.shared.appearance = .light
-        XCUIDevice.shared.press(.home); app.activate(); see("第 1 组记好了")
+        // 底下那条：往下翻还在
+        tap("底部加 15 秒"); app.swipeUp(); sleep(1); snap("2b-往下翻"); XCTAssertTrue(app.buttons["底部加 15 秒"].isHittable); app.swipeDown()
         tap("多歇 15 秒"); tap("少歇 15 秒"); tap("不歇了")
         tap("第 2 组做完了"); see("第 2 组记好了")
         // 先回去，再接着练，组数还在
         app.buttons["先回去，训练还留着"].tap(); see("已经做了 2 组"); snap("3-练到一半"); tap("接着练")
         see("第 2 组记好了"); tap("不歇了")
         see("第 1 个动作")
+    }
+    // 2.3：灵动岛和锁屏，五套样子都拍
+    func testT_Lock() {
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard"), log = app.buttons.matching(NSPredicate(format: "label ENDSWITH '组做完了'")).firstMatch
+        app.launchArguments = ["-sgWipe"]; open(); enter()
+        if app.buttons["开始训练"].waitForExistence(timeout: 6) { app.buttons["开始训练"].tap() } else { tap("今天还是想练"); tap("臀腿") }
+        XCTAssertTrue(log.waitForExistence(timeout: 12)); sleep(5); log.tap(); allow(); see("记好了")
+        tap("底部加 15 秒"); XCUIDevice.shared.press(.home); sleep(3); snap("t0-灵动岛")
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2); sleep(2); snap("t0-展开")
+        let more = board.buttons["+15"].firstMatch; if more.waitForExistence(timeout: 4) { more.tap(); sleep(2); snap("t0-点了加15") }
+        for n in 0..<5 {
+            app.terminate(); app.launchArguments = ["-sgLock", "\(n)"]; open(); tap("接着练")
+            if !app.buttons["不歇了"].waitForExistence(timeout: 4) { XCTAssertTrue(log.waitForExistence(timeout: 8)); log.tap() }
+            see("记好了"); tap("底部加 15 秒"); XCUIDevice.shared.press(.home); sleep(2)
+            XCUIDevice.shared.appearance = n % 2 == 0 ? .light : .dark; sleep(2)
+            board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8))); sleep(3); snap("t\(n + 1)-锁屏")
+            if n == 4 { let go = board.buttons["开始下一组"].firstMatch; if go.waitForExistence(timeout: 4) { go.tap(); sleep(3); snap("t6-点了开始") } }
+            XCUIDevice.shared.press(.home)
+        }
+        XCUIDevice.shared.appearance = .dark; app.activate(); XCTAssertTrue(log.waitForExistence(timeout: 8), "锁屏上点了开始下一组，应该不歇了"); snap("t7-回来")
     }
     func testB_Finish() {
         app.launchArguments = []

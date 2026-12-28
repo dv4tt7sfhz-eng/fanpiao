@@ -44,38 +44,18 @@ private struct LockCard: View {
     var body: some View {
         let dark = scheme == .dark, ink: Color = dark ? .white : .black, paper: Color = dark ? .black : .white
         Group {
-            if c.state.until != nil { rest(ink, paper) }
+            if c.state.until != nil { LockFace(s: c.state, over: c.isStale, ink: ink, paper: paper) }
             else {
                 HStack(alignment: .center, spacing: 14) {
                     VStack(alignment: .leading, spacing: 3) { Text(c.state.title).font(Look.hei(22)).lineLimit(1).minimumScaleFactor(0.6); Text(c.state.sub).font(.system(size: 14)).opacity(0.6).lineLimit(2) }
                     Spacer(minLength: 4); clock.font(Look.num(50)).frame(maxWidth: 128, alignment: .trailing).multilineTextAlignment(.trailing)
                 }
             }
-        }.foregroundStyle(ink).padding(18).activityBackgroundTint(paper.opacity(0.94)).activitySystemActionForegroundColor(ink)
+        }.foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 14).activityBackgroundTint(paper.opacity(0.94)).activitySystemActionForegroundColor(ink)
     }
     @ViewBuilder private var clock: some View {
         let s = c.state
         if let a = s.from, let b = s.until, b > a { Text(timerInterval: a...b, countsDown: true).monospacedDigit() } else if let a = s.since { Text(a, style: .timer).monospacedDigit() } else { Text(s.big ?? "") }
-    }
-    // 左边大圆环，大号倒计时，下面两个大按钮
-    private func rest(_ ink: Color, _ paper: Color) -> some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 18) {
-                ZStack {
-                    if let a = c.state.from, let b = c.state.until, b > a, !c.isStale {
-                        ProgressView(timerInterval: a...b, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }.progressViewStyle(.circular).tint(ink)
-                    } else { Circle().strokeBorder(ink.opacity(0.2), lineWidth: 7); Image(systemName: "checkmark").font(.system(size: 26, weight: .bold)) }
-                }.frame(width: 70, height: 70)
-                VStack(alignment: .leading, spacing: 0) {
-                    if c.isStale { Text("歇够了").font(Look.hei(34)) } else { clock.font(Look.num(52)) }
-                    Text(c.isStale ? (c.state.next ?? "") : "组间休息 · " + (c.state.next ?? "")).font(.system(size: 14)).opacity(0.6).lineLimit(1).minimumScaleFactor(0.7)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            HStack(spacing: 12) {
-                Button(intent: RestIntent(0)) { Text("开始下一组").font(.system(size: 17, weight: .bold)).foregroundStyle(paper).frame(maxWidth: .infinity).frame(height: 46).background(ink, in: Capsule()) }.buttonStyle(.plain)
-                if !c.isStale { Button(intent: RestIntent(30)) { Text("+30 秒").font(.system(size: 17, weight: .bold)).frame(maxWidth: .infinity).frame(height: 46).background(ink.opacity(0.1), in: Capsule()) }.buttonStyle(.plain) }
-            }
-        }
     }
 }
 struct LiftLive: Widget {
