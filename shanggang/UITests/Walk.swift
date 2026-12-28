@@ -49,7 +49,9 @@ final class Walk: XCTestCase {
         XCUIDevice.shared.press(.home); XCUIDevice.shared.appearance = .light
         for n in 0..<5 {
             XCUIDevice.shared.appearance = n % 2 == 0 ? .light : .dark; app.terminate(); app.launchArguments = ["-sgLock", "\(n)"]; open(); tap("接着练"); if n == 0 { snap("t0-回来还有\(left())秒-过了\(Int(Date().timeIntervalSince(t0)))秒") }
-            if !app.buttons["不歇了"].waitForExistence(timeout: 4) { XCTAssertTrue(log.waitForExistence(timeout: 8)); log.tap() }
+            // 剩得不多就先不歇了，再记一组，免得拍到一半歇完
+            if app.buttons["不歇了"].waitForExistence(timeout: 4) { if n > 0 { app.buttons["不歇了"].tap(); sleep(1) } }
+            if !app.buttons["不歇了"].exists { XCTAssertTrue(log.waitForExistence(timeout: 8)); sleep(1); log.tap() }
             see("记好了"); tap("底部加 15 秒"); XCUIDevice.shared.press(.home); sleep(4)
             board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8))); sleep(3); snap("t\(n + 1)-锁屏")
             if n == 4 { let go = board.buttons["开始下一组"].firstMatch; if go.waitForExistence(timeout: 4) { go.tap(); sleep(7); snap("t6-点了开始") } }
