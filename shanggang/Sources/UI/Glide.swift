@@ -44,7 +44,8 @@ enum GlidePart: Hashable { case title, button }
     struct Spot: Equatable { var f: CGRect; var text: String; var icon: String? }
     struct Key: Hashable { var who: String; var part: GlidePart }
     private(set) var spots: [Key: Spot] = [:]
-    private(set) var from = "", to = ""                  // 正在从谁飞到谁；空的就是没在飞
+    private(set) var from = ""                           // 正在从谁飞到谁；空的就是没在飞
+    private(set) var to = ""
     private(set) var p = 0.0
     @ObservationIgnored private var turn = 0
     @ObservationIgnored var next: String?                // 下一页从谁那里飞
