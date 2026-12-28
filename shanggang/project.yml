@@ -38,7 +38,6 @@ targets:
           UIColorName: Ink
         UIAppFonts: [ShanggangHei-Black.ttf, BarlowCondensed-SemiBold.ttf]
         CADisableMinimumFrameDurationOnPhone: true
-        UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: 拍手写或者打印的训练计划，认出里面的动作；拍身体变化的照片。

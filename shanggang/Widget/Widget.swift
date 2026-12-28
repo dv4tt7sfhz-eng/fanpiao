@@ -40,9 +40,8 @@ struct DayWidget: Widget {
 // 锁屏那张卡。颜色跟着系统：浅色时白卡黑字，深色时黑卡白字
 private struct LockCard: View {
     let c: ActivityViewContext<LiftAttributes>
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        let dark = scheme == .dark, ink: Color = dark ? .white : .black, paper: Color = dark ? .black : .white
+        let ink = Color.primary, paper = Color(uiColor: .systemBackground)      // 系统的颜色：底、字、按钮一起跟着浅色深色变
         Group {
             if c.state.until != nil { LockFace(s: c.state, over: c.isStale, ink: ink, paper: paper) }
             else {
@@ -51,8 +50,7 @@ private struct LockCard: View {
                     Spacer(minLength: 4); clock.font(Look.num(50)).frame(maxWidth: 128, alignment: .trailing).multilineTextAlignment(.trailing)
                 }
             }
-        }.foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 14).frame(maxWidth: .infinity).background(paper)      // 底色和字一起换，不会出现白卡白字
-            .activityBackgroundTint(paper).activitySystemActionForegroundColor(ink)
+        }.foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 14)
     }
     @ViewBuilder private var clock: some View {
         let s = c.state

@@ -37,7 +37,7 @@ final class Walk: XCTestCase {
         see("第 1 个动作")
     }
     // 2.3：灵动岛和锁屏，五套样子都拍
-    func testT_Lock() {
+    func testZ_Lock() {
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard"), log = app.buttons.matching(NSPredicate(format: "label ENDSWITH '组做完了'")).firstMatch
         app.launchArguments = ["-sgWipe"]; open(); enter()
         if app.buttons["开始训练"].waitForExistence(timeout: 6) { app.buttons["开始训练"].tap() } else { tap("今天还是想练"); tap("臀腿") }
@@ -52,7 +52,7 @@ final class Walk: XCTestCase {
             // 剩得不多就先不歇了，再记一组，免得拍到一半歇完
             if app.buttons["不歇了"].waitForExistence(timeout: 4) { if n > 0 { app.buttons["不歇了"].tap(); sleep(1) } }
             if !app.buttons["不歇了"].exists { XCTAssertTrue(log.waitForExistence(timeout: 8)); sleep(1); log.tap() }
-            see("记好了"); tap("底部加 15 秒"); XCUIDevice.shared.press(.home); sleep(4)
+            tap("底部加 15 秒"); XCUIDevice.shared.press(.home); sleep(4)
             board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8))); sleep(3); snap("t\(n + 1)-锁屏")
             if n == 4 { let go = board.buttons["开始下一组"].firstMatch; if go.waitForExistence(timeout: 4) { go.tap(); sleep(7); snap("t6-点了开始") } }
             XCUIDevice.shared.press(.home)
