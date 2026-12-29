@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.4.0"
-    CURRENT_PROJECT_VERSION: "19"
+    MARKETING_VERSION: "2.5.0"
+    CURRENT_PROJECT_VERSION: "20"
 targets:
   Shanggang:
     type: application
@@ -50,6 +50,7 @@ targets:
         NSAppleMusicUsageDescription: 训练的时候控制 Apple Music 放歌。
         NSBluetoothAlwaysUsageDescription: 连心率胸带、手环，练的时候看心率。
         LSApplicationQueriesSchemes: [fanpiao]
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
         NSSupportsLiveActivities: true
         CFBundleURLTypes: [{CFBundleURLName: com.shanggang.app, CFBundleURLSchemes: [shanggang]}]
         UIBackgroundModes: [location, audio]

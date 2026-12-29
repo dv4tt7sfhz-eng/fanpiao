@@ -297,7 +297,7 @@ do {
     a.linked = [Linked(app: .claude, at: wed)]; a.aiLog = [AIEvent(app: .claude, at: wed, what: "读了记录")]; a.settings.aiWrite = false
     let b = try! JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(a)); check(b.linked == a.linked && b.aiLog == a.aiLog && !b.settings.aiWrite && b.settings.aiRead, "连接记录存得下来")
     check(try! JSONDecoder().decode(Settings.self, from: Data("{\"aiName\":\"Kimi\",\"ais\":[]}".utf8)).aiWrite, "以前带密钥设置的存档照样打得开")
-    check(AIApp.allCases.map(\.name) == ["Claude", "ChatGPT", "豆包"], "三家")
+    check(AIApp.allCases.map(\.name) == ["Claude", "豆包", "元宝", "千问", "ChatGPT", "DeepSeek", "Kimi", "Gemini"], "八家")
     var d = AppData(); d.avoid = .knee; let map = Dictionary(uniqueKeysWithValues: Catalog.all.map { ($0.id, $0) }); check(AITalk.brief(d, all: map, ask: "", now: wed).contains("没有训练记录"), "空的")
     d.sessions = (0..<30).map { i in Session(name: "胸肩三头", look: "push", start: wed.addingTimeInterval(Double(-i) * 86400 - 3000), end: wed.addingTimeInterval(Double(-i) * 86400), items: [ExLog(ex: "bench", sets: 1, reps: 8, rest: 90, kg: 40, doing: 8, done: [SetLog(kg: 40, reps: 8, at: wed)])]) }
     let t = AITalk.brief(d, all: map, ask: "卧推不涨", now: wed); check(t.components(separatedBy: "胸肩三头").count == 13 && t.contains("卧推：40 公斤 8 次") && t.contains("膝盖不太舒服") && t.hasSuffix("我的问题：卧推不涨"), "整理成一段话 \(t.prefix(200))")
@@ -564,6 +564,47 @@ do {
     s.setPound("squat", true); check(s.shown(60, "squat") == "132.5" && s.unit("squat") == "磅" && s.shown(60, "rdl") == "60", "60 公斤是 132.5 磅"); let e = s.ex("squat")!; var w = s.typed(135, "squat"); w = s.nudge(w, e, up: true); check(s.shown(w, "squat") == "140", "加 5 磅"); w = s.nudge(w, e, up: false); check(s.shown(w, "squat") == "135", "减 5 磅")
     let d = try! JSONDecoder().decode(ExLog.self, from: JSONEncoder().encode(l(0))); check(d == l(0), "存得下")
     print("动作菜单：过了")
+}
+// 2.5：连 AI
+do {
+    var now = day(2026, 12, 29, 20); let s = Store(file: nil); s.clock = { now }
+    func todo(_ kind: String, _ body: String, _ id: UUID = UUID(), app: String = "doubao") -> AITodo { try! JSONDecoder().decode(AITodo.self, from: Data("{\"id\":\"\(id.uuidString)\",\"app\":\"\(app)\",\"kind\":\"\(kind)\",\"body\":\(body),\"at\":\(now.timeIntervalSince1970)}".utf8)) }
+    let a = UUID(); let w = todo("workout", #"{"date":"2026-12-29","name":"胸","minutes":45,"effort":3,"items":[{"move":"bench","sets":[[60,8],[60,8],[62.5,6]]}]}"#, a)
+    let k0 = s.data.next["bench"]
+    check(s.aiDo(w).first?.ok == true && s.data.sessions.count == 1 && s.data.sessions[0].id == a && s.data.sessions[0].items[0].done.count == 3 && s.data.sessions[0].minutes == 45, "记一次")
+    check(s.aiDo(w).first?.ok == true && s.data.sessions.count == 1, "再来一遍不会记两次")
+    check(s.data.aiLog.first?.canUndo == true, "能撤")
+    var j = s.aiSnap(); check(JSONSerialization.isValidJSONObject(j), "能变成 JSON"); let tr = j["train"] as! [String: Any]; check(((tr["sessions"] as! [[String: Any]])[0]["by"] as? String) == "豆包", "知道是谁记的"); check(j["body"] == nil, "身体默认不给")
+    check(s.aiUndo(a.uuidString) && s.data.sessions.isEmpty && s.data.next["bench"] == k0 && s.data.aiLog[0].undone == true && !s.aiUndo(a.uuidString), "撤回")
+    // 改过以后不能撤
+    let b = UUID(); s.aiDo(todo("workout", #"{"date":"2026-12-28","name":"胸","minutes":30,"items":[{"move":"bench","sets":[[60,8]]}]}"#, b)); let e = UUID()
+    check(s.aiDo(todo("edit_workout", "{\"target\":\"\(b.uuidString)\",\"date\":\"2026-12-28\",\"name\":\"胸\",\"minutes\":30,\"items\":[{\"move\":\"bench\",\"sets\":[[65,8]]}]}", e)).first?.ok == true && s.data.sessions[0].items[0].done[0].kg == 65 && s.data.sessions.count == 1, "改一次")
+    check(!s.aiUndo(b.uuidString), "后来改过，前面那次撤不了"); check(s.aiUndo(e.uuidString) && s.data.sessions[0].items[0].done[0].kg == 60, "改的撤了"); check(s.aiUndo(b.uuidString) && s.data.sessions.isEmpty, "再撤前面那次")
+    // 体重
+    s.weigh(66); let c = UUID(); check(s.aiDo(todo("weight", #"{"date":"2026-12-29","kg":65.2}"#, c)).first?.ok == true && s.data.weighs.count == 1 && s.data.weighs[0].kg == 65.2 && s.data.weighs[0].id == c, "记体重"); check(s.aiUndo(c.uuidString) && s.data.weighs.count == 1 && s.data.weighs[0].kg == 66, "撤了回到原来的")
+    // 健康来的不给
+    s.weigh(70, on: now.addingTimeInterval(-86400 * 3), from: "健康"); s.change { $0.settings.aiBody = true; $0.health[Store.key(now)] = ["steps": 9999, "sleep": 7] }; s.setLog { $0.mood = 4; $0.bed = 1380; $0.wake = 420 }
+    j = s.aiSnap(); let bd = j["body"] as! [String: Any]; check((bd["weights"] as! [Any]).count == 1 && (bd["sleep"] as! [Any]).count == 1 && (bd["mood"] as! [Any]).count == 1, "只给自己记的"); let txt = String(data: try! JSONSerialization.data(withJSONObject: j), encoding: .utf8)!; check(!txt.contains("9999"), "步数没出去")
+    s.change { $0.settings.aiRead = false }; check(s.aiSnap()["train"] == nil, "关了就不给训练")
+    // 模板、排日子、删
+    let t = UUID(); check(s.aiDo(todo("template", #"{"id":"aip-x1","name":"上肢","items":[{"move":"bench","sets":4,"reps":8,"rest":120,"kg":55},{"move":"row","sets":3,"reps":10,"rest":90}]}"#, t)).first?.ok == true && s.template("aip-x1")?.items.count == 2 && s.data.next["bench"] == 55, "加一套")
+    let d = UUID(); check(s.aiDo(todo("days", #"{"days":{"2026-12-30":"aip-x1","2026-12-31":"rest"}}"#, d)).first?.ok == true && s.plan(on: day(2026, 12, 30))?.id == "aip-x1" && s.plan(on: day(2026, 12, 31)) == nil, "排日子")
+    check(s.aiDo(todo("delete", #"{"type":"template","target":"legs"}"#)).first?.ok == false && s.template("legs") != nil, "不是它写的不能删")
+    let x = UUID(); check(s.aiDo(todo("delete", #"{"type":"template","target":"aip-x1"}"#, x)).first?.ok == true && s.template("aip-x1") == nil && s.data.dates["2026-12-30"] == nil, "删它自己的"); check(s.aiUndo(x.uuidString) && s.template("aip-x1") != nil && s.data.dates["2026-12-30"] == "aip-x1", "删了也能撤")
+    let u = UUID(); let r = s.aiDo(todo("undo", "{\"target\":\"\(d.uuidString)\"}", u)); check(r.count == 2 && r[1].undone == true && s.data.dates["2026-12-31"] == nil, "AI 说撤也能撤")
+    // 设置
+    let g = UUID(); let old = s.data.settings.warm; check(s.aiDo(todo("setting", "{\"key\":\"warm\",\"value\":\(!old)}", g)).first?.ok == true && s.data.settings.warm == !old && s.aiUndo(g.uuidString) && s.data.settings.warm == old, "设置"); check(s.aiDo(todo("setting", #"{"key":"forget","value":45}"#)).first?.ok == true && s.data.settings.forget == 45, "数字的设置")
+    // 开关关了、不认识的
+    s.change { $0.settings.aiNote = false }; check(s.aiDo(todo("workout", #"{"date":"2026-12-29","name":"胸","items":[{"move":"bench","sets":[[60,8]]}]}"#)).first?.ok == false && s.data.sessions.isEmpty, "关了就不记"); s.change { $0.settings.aiNote = true }
+    check(s.aiDo(todo("workout", #"{"date":"2026-12-29","name":"胸","items":[{"move":"nope","sets":[[60,8]]}]}"#)).first?.ok == false && s.aiDo(todo("fly", "{}")).first?.ok == false, "乱来的不做")
+    s.aiHeard([AIEvent(app: .doubao, at: now, what: "看了训练记录"), AIEvent(app: .doubao, at: now, what: "加了一套训练：上肢", wrote: true, act: t.uuidString)]); check(s.data.aiLog.filter { $0.act == t.uuidString }.count == 1 && s.data.aiLog.first { $0.act == t.uuidString }?.what == "加了一套训练：上肢" && s.data.aiLog.first { $0.act == t.uuidString }?.canUndo == true, "记录对得上")
+    now += 86400 * 40; s.aiHeard([AIEvent(app: .claude, at: now, what: "看了计划")]); check(s.data.aiLog.allSatisfy { !$0.canUndo }, "一个月后不留")
+    let back = try! JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(s.data)); check(back.aiLog == s.data.aiLog && back.settings.aiBody, "存得下")
+    if let f = ProcessInfo.processInfo.environment["SG_SNAP"] {      // 给服务器的测试用：真的一份
+        let z = Store(file: nil); z.clock = { day(2026, 12, 29, 20) }; z.change { $0.settings.aiBody = true }; z.weigh(65); z.start(z.template("legs")!); for _ in 0..<4 { z.logSet() }; _ = z.finish()
+        try! JSONSerialization.data(withJSONObject: z.aiSnap()).write(to: URL(fileURLWithPath: f))
+    }
+    print("连 AI：过了")
 }
 print("对 \(good) 个，不对 \(bad) 个"); exit(bad == 0 ? 0 : 1)
 

@@ -175,7 +175,9 @@ struct Settings: Codable, Hashable {
     var buzz = true
     var opening = true
     var aiRead = true              // 连上的 AI 能不能读
-    var aiWrite = true             // 能不能改
+    var aiWrite = true             // 能不能改计划
+    var aiNote = true              // 能不能帮忙记训练、记体重
+    var aiBody = false             // 能不能看体重、睡觉、心情
     var voice = true               // 有氧课用说话来提醒
     var sundayFirst = false        // 日历从周日开始
     var health = false             // 连了 Apple 健康
@@ -198,6 +200,8 @@ struct Settings: Codable, Hashable {
         opening = try c.decodeIfPresent(Bool.self, forKey: .opening) ?? z.opening
         aiRead = try c.decodeIfPresent(Bool.self, forKey: .aiRead) ?? z.aiRead
         aiWrite = try c.decodeIfPresent(Bool.self, forKey: .aiWrite) ?? z.aiWrite
+        aiNote = try c.decodeIfPresent(Bool.self, forKey: .aiNote) ?? z.aiNote
+        aiBody = try c.decodeIfPresent(Bool.self, forKey: .aiBody) ?? z.aiBody
         voice = try c.decodeIfPresent(Bool.self, forKey: .voice) ?? z.voice
         sundayFirst = try c.decodeIfPresent(Bool.self, forKey: .sundayFirst) ?? z.sundayFirst
         health = try c.decodeIfPresent(Bool.self, forKey: .health) ?? z.health
@@ -228,6 +232,7 @@ struct AppData: Codable {
     var custom: [Exercise] = []
     var linked: [Linked] = []               // 连着的 AI
     var aiLog: [AIEvent] = []               // 它们做过的事，新的在前
+    var aiDone: [String] = []               // AI 让做的事，做过的编号，免得做两遍
     var settings = Settings()
     var dates: [String: String] = [:]       // 只改某一天：2026-12-25 → 训练、课的编号，或者 rest
     var liked: [String] = []                // 市场里收藏的
@@ -278,6 +283,7 @@ struct AppData: Codable {
         custom = try c.decodeIfPresent([Exercise].self, forKey: .custom) ?? []
         linked = try c.decodeIfPresent([Linked].self, forKey: .linked) ?? []
         aiLog = try c.decodeIfPresent([AIEvent].self, forKey: .aiLog) ?? []
+        aiDone = try c.decodeIfPresent([String].self, forKey: .aiDone) ?? []
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         dates = try c.decodeIfPresent([String: String].self, forKey: .dates) ?? [:]
         liked = try c.decodeIfPresent([String].self, forKey: .liked) ?? []

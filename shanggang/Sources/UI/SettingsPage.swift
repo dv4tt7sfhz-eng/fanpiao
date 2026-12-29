@@ -66,7 +66,7 @@ struct SettingsPage: View {
             .confirmationDialog("用这个备份换掉现在所有的记录？", isPresented: Binding(get: { incoming != nil }, set: { if !$0 { incoming = nil } }), titleVisibility: .visible) {
                 Button("换掉", role: .destructive) { let ok = store.restore(incoming ?? Data()); if ok { store.change { $0.shots.removeAll { !$0.file.hasPrefix("asset:") && !FileManager.default.fileExists(atPath: Shots.dir.appendingPathComponent($0.file).path) } } }; say = ok ? "恢复好了" : "这不是上杠的备份，什么都没改"; incoming = nil }
             }
-            .confirmationDialog("全部清空？照片也会删掉，没有备份的话找不回来。", isPresented: $wipe, titleVisibility: .visible) { Button("清空", role: .destructive) { for x in store.data.shots { Shots.remove(x, store) }; store.wipe(); Notices.sync(store); say = "清空了" } }
+            .confirmationDialog("全部清空？照片也会删掉，没有备份的话找不回来。", isPresented: $wipe, titleVisibility: .visible) { Button("清空", role: .destructive) { for x in store.data.shots { Shots.remove(x, store) }; AILink.shared.bye(store); store.wipe(); Notices.sync(store); say = "清空了" } }
     }
     private func set(_ f: (inout Settings) -> Void) { store.change { f(&$0.settings) } }
     private func bar(_ d: Double) { store.change { x in x.settings.bar = min(30, max(5, x.settings.bar + d)); if let k = x.gyms.firstIndex(where: { $0.id == x.gym }) { x.gyms[k].bar = x.settings.bar } } }

@@ -53,7 +53,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
             if let i = a.firstIndex(of: "-sgLock"), i + 1 < a.count, let n = Int(a[i + 1]) { s.change { $0.settings.lock = n } }      // 测试用：换锁屏样子
             if let i = a.firstIndex(of: "-sgLater"), i + 1 < a.count, let m = Double(a[i + 1]) { s.clock = { Date().addingTimeInterval(m * 60) } }     // 测试用：假装过了几分钟
             #endif
-            s.changed = { [weak s] in Task { @MainActor in if let s { Desk.changed(s) } } }
+            s.changed = { [weak s] in Task { @MainActor in if let s { Desk.changed(s); AILink.shared.dirty = true } } }
             _store = State(initialValue: s); Store.shared = s
         }
         let n = Nav(); _nav = State(initialValue: n); Nav.shared = n
@@ -155,13 +155,17 @@ struct Root: View {
             if w || nav.training { bright = w } else { Task { try? await Task.sleep(for: .seconds(0.3)); if !want { bright = false } } }      // 等训练页退完再变黑
         }
         .preferredColorScheme(bright ? .light : .dark).tint(Color.chalk)
-        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if phase == .active { sky.look(); quiet(); turn() } } }
+        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if phase == .active { sky.look(); quiet(); turn(); await AILink.shared.sync(store) } } }
         .onOpenURL { if !Bridge.take($0, store) { Desk.open($0, nav) } }
         // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
         .onChange(of: phase, initial: true) { _, p in
             if p == .active { sky.look(); quiet(); turn() }
             guard p != .inactive else { return }
             Notices.sync(store)
+            if AILink.shared.live {
+                let bg = p == .background ? UIApplication.shared.beginBackgroundTask() : .invalid
+                Task { await AILink.shared.sync(store); if bg != .invalid { UIApplication.shared.endBackgroundTask(bg) } }
+            }
             if !ProcessInfo.processInfo.arguments.contains("-sgDemo") { Wrist.shared.start(store); Bridge.pull(store); Desk.flush(store) }
             if store.data.settings.health {
                 let id = p == .background ? UIApplication.shared.beginBackgroundTask() : .invalid

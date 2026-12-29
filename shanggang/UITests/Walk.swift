@@ -243,13 +243,31 @@ final class Walk: XCTestCase {
     }
     // AI 连接：空着的样子、连接页、读写开关、排查方法、连着时的动态、整理成一段话
     func testO_AI() {
-        func page(_ p: String) { app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", p]; app.launch() }
-        app.launchArguments = ["-sgDemo", "-sgPage", "ainone"]; app.launch(); see("还没连 AI"); see("最近动态"); snap("o1-还没连")
-        press("连接 AI"); see("能读、能改训练"); sleep(9); snap("o2-连接页"); tap("连接 Claude"); see("现在还连不上"); tap("知道了"); tap("关掉"); see("还没连 AI")
-        press("设置"); see("能做什么"); snap("o3-开关"); tap("返回"); see("还没连 AI")
-        page("ailinks"); see("已连接 1 个 AI"); see("帮你改了模板"); snap("o4-连着")
-        page("aihelp"); see("为什么连不上"); snap("o5-排查")
-        page("aibrief"); see("然后打开一个"); let f = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch; f.tap(); f.typeText("卧推不涨"); app.swipeUp(); snap("o6-整理成一段话")
+        let srv = "http://127.0.0.1:8791"
+        func page(_ p: String, _ more: [String] = []) { app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", p] + more; app.launch() }
+        func post(_ path: String, _ key: String, _ body: [String: Any]) -> String {
+            var r = URLRequest(url: URL(string: srv + path)!); r.httpMethod = "POST"; r.httpBody = try! JSONSerialization.data(withJSONObject: body); r.setValue("Bearer " + key, forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            var out = ""; let e = expectation(description: path); URLSession.shared.dataTask(with: r) { d, _, x in out = d.map { String(decoding: $0, as: UTF8.self) } ?? "\(String(describing: x))"; e.fulfill() }.resume(); wait(for: [e], timeout: 20); return out
+        }
+        page("ainone", ["-sgServer", srv]); see("还没连 AI"); snap("o1-还没连")
+        press("连接 AI"); see("发给你信得过的"); sleep(9); snap("o2-连接页"); tap("连接 Claude"); see("先选好"); snap("o3-先选"); tap("好，连接"); see("加到 Claude"); snap("o4-加到Claude")
+        let u = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'http'")).firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 10)); let key = u.identifier.components(separatedBy: "/").last ?? ""
+        let s = post("/ai/summary", key, [:]); XCTAssertTrue(s.contains("synced_at"), s)
+        let w = post("/ai/workout", key, ["ex": "卧推*3*8*60", "date": "today", "minutes": 40]); XCTAssertTrue(w.contains("✅"), w)
+        let t = post("/ai/template", key, ["name": "AI 推", "ex": "卧推*4*8*50"]); XCTAssertTrue(t.contains("✅"), t)
+        app.swipeDown(velocity: .fast); sleep(2)
+        // 豆包：弹出分享
+        app.swipeLeft(); sleep(1); tap("发文件给豆包"); sleep(6); snap("o5-弹分享"); app.terminate()
+        page("ainone", ["-sgServer", srv]); press("连接 AI"); sleep(2); tap("连接 Claude"); tap("好，连接"); see("加到 Claude")
+        let u2 = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'http'")).firstMatch; XCTAssertTrue(u2.waitForExistence(timeout: 10)); let k2 = u2.identifier.components(separatedBy: "/").last ?? ""
+        let w2 = post("/ai/workout", k2, ["ex": "卧推*3*8*60", "date": "today", "minutes": 40]); XCTAssertTrue(w2.contains("✅"), w2); app.swipeDown(velocity: .fast); sleep(2); tap("关掉"); see("已连接 1 个 AI")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '已经记到上杠' OR label CONTAINS '卧推'")).firstMatch.waitForExistence(timeout: 40) || app.otherElements.matching(NSPredicate(format: "label CONTAINS '已经记到上杠'")).firstMatch.waitForExistence(timeout: 10)); snap("o6-写进来了")
+        tap("记录"); tap("撤回"); see("撤回了"); snap("o7-撤回"); tap("返回"); see("已连接 1 个 AI")
+        press("设置"); see("能做什么"); snap("o8-开关"); app.swipeUp(); press("全部断开，删掉服务器上的"); tap("断开并删掉"); see("删干净了"); tap("知道了")
+        XCTAssertTrue(post("/ai/summary", k2, [:]).contains("作废"))
+        page("ailinks"); see("已连接 1 个 AI"); see("帮你改了模板"); snap("o9-连着")
+        page("aihelp"); see("连不上"); snap("o10-排查")
+        page("aibrief"); see("然后打开一个"); let f = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch; f.tap(); f.typeText("卧推不涨"); app.swipeUp(); snap("o11-整理成一段话")
     }
     // 1.11：器材、轮着练、改以前的、补记、减重量接着做、左右分开、存进计划、体重目标
     func testQ_More() {
