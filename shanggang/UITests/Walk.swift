@@ -68,7 +68,7 @@ final class Walk: XCTestCase {
         tap("勾上第 1 组"); allow(); see("第 1 组记好了"); snap("u1-勾上"); tap("取消第 1 组的勾"); see("第 1 组的勾取消了"); snap("u2-取消勾"); XCTAssertTrue(app.buttons["第 1 组做完了"].waitForExistence(timeout: 5)); tap("撤回"); see("第 1 组记好了")
         tap("不歇了"); see("第 2 组做完了"); tap("撤回"); see("第 1 组记好了"); tap("不歇了")
         if app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '个动作，引体向上'")).firstMatch.exists {      // 今天从引体开始：没有重量，递增组不出来，换到有杠铃的那个
-            let bar = app.buttons.matching(NSPredicate(format: "label CONTAINS '个动作，杠铃划船'")).firstMatch; for _ in 0..<3 where !bar.isHittable { app.swipeUp() }; bar.tap(); sleep(2)
+            let bar = app.buttons.matching(NSPredicate(format: "label CONTAINS '个动作，杠铃划船'")).firstMatch; app.swipeUp(); sleep(1); bar.tap(); sleep(2)
             if app.buttons["跳过热身"].exists { tap("跳过热身") }; tap("第 1 组做完了"); tap("不歇了"); see("第 2 组做完了") }
         tap("这个动作的更多做法"); sleep(1); snap("u3-菜单"); tap("递增组"); tap("每组加 5 公斤"); see("30 公斤"); snap("u4-递增"); tap("撤回")
         tap("这个动作的更多做法"); tap("排序"); see("换前后"); sleep(1); snap("u5-排序"); tap("好了")
