@@ -88,10 +88,10 @@ struct Root: View {
     @State private var opening = true
     @Environment(\.scenePhase) private var phase
     @Namespace private var doors
-    @State private var day = Day.shared
+    @State private var sky = Day.shared
     @State private var bright = false       // 现在这一页用白天那套
     // 白天那套先做了训练页，别的页还是黑的
-    private var want: Bool { nav.training && day.light && nav.finished == nil && !nav.asking && store.active.map { !$0.session.items.isEmpty } == true }
+    private var want: Bool { nav.training && sky.light && nav.finished == nil && !nav.asking && store.active.map { !$0.session.items.isEmpty } == true }
     @State private var covered = false      // 训练页盖严了：底下那页不用再画，省电
     var body: some View {
         @Bindable var nav = nav
@@ -154,7 +154,7 @@ struct Root: View {
         .onChange(of: nav.training) { _, on in
             if on { Task { try? await Task.sleep(for: .seconds(0.8)); if nav.training { covered = true; SolidClock.shared.covered = true } } } else { covered = false; SolidClock.shared.covered = false }
         }
-        .onAppear { day.look() }
+        .onAppear { sky.look() }
         .onAppear(perform: jump)
         .onChange(of: want, initial: true) { _, w in
             if w || nav.training { bright = w } else { Task { try? await Task.sleep(for: .seconds(0.3)); if !want { bright = false } } }      // 等训练页退完再变黑
@@ -164,7 +164,7 @@ struct Root: View {
         .onOpenURL { if !Bridge.take($0, store) { Desk.open($0, nav) } }
         // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
         .onChange(of: phase, initial: true) { _, p in
-            if p == .active { day.look(); quiet(); turn() }
+            if p == .active { sky.look(); quiet(); turn() }
             guard p != .inactive else { return }
             Notices.sync(store)
             if !ProcessInfo.processInfo.arguments.contains("-sgDemo") { Wrist.shared.start(store); Bridge.pull(store); Desk.flush(store) }
