@@ -72,6 +72,8 @@ jobs:
             for p in breath today finish; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p; sleep 14; kill -INT $R; wait $R || true; done
             for p in today plan records session fanpiao me widgets; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/spin-$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p -sgSpin; sleep 14; kill -INT $R; wait $R || true; done; ls -la ../shots/video; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* || "${{ matrix.part }}" == walk ]]; then echo "这次不截图"; exit 0; fi
+          if [[ "$(git log -1 --pretty=%B)" == *"[p26]"* ]]; then xcrun simctl ui "$DEV" appearance light   # 2.4：白天那套，先只有训练页
+            bash shots.sh "$DEV" ../shots "train breath warm swap fixset bodyw dumbbell super sides counting drop dropped pausing over count today finish addsheet order"; xcrun simctl ui "$DEV" appearance dark; bash shots.sh "$DEV" ../shots/dark "train breath"; exit 0; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[p25]"* ]]; then bash shots.sh "$DEV" ../shots "lock settings session"; exit 0; fi   # 2.3：锁屏样子
           if [[ "$(git log -1 --pretty=%B)" == *"[p24]"* ]]; then mkdir -p ../shots/video; I=com.shanggang.app   # 2.2：一镜到底录下来，改了层次的页面截下来
             xcrun simctl launch "$DEV" $I -sgDemo -sgPage today; sleep 25; xcrun simctl terminate "$DEV" $I || true
@@ -93,7 +95,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 25
         run: |
-          if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* || "$(git log -1 --pretty=%B)" == *"[p19]"* || "$(git log -1 --pretty=%B)" == *"[p23]"* || "$(git log -1 --pretty=%B)" == *"[p24]"* || "$(git log -1 --pretty=%B)" == *"[p25]"* || "$(git log -1 --pretty=%B)" == *"[fin]"* || "${{ matrix.part }}" == walk ]]; then exit 0; fi
+          if [[ "$(git log -1 --pretty=%B)" == *"[quick]"* || "$(git log -1 --pretty=%B)" == *"[p19]"* || "$(git log -1 --pretty=%B)" == *"[p23]"* || "$(git log -1 --pretty=%B)" == *"[p24]"* || "$(git log -1 --pretty=%B)" == *"[p25]"* || "$(git log -1 --pretty=%B)" == *"[p26]"* || "$(git log -1 --pretty=%B)" == *"[fin]"* || "${{ matrix.part }}" == walk ]]; then exit 0; fi
           cd shanggang; mkdir -p ../shots/watch
           xcodebuild -project Shanggang.xcodeproj -scheme ShanggangWatch -configuration Debug -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' -derivedDataPath watchsim CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) build > ../watchsim.log 2>&1 || { grep -E "error:" ../watchsim.log | sort -u; exit 1; }
           W=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k,v in d.items() if 'watchOS' in k for x in v];print(sorted(c,key=lambda t:t[0])[-1][1]['udid'] if c else '')"); echo "手表 $W"; test -n "$W"

@@ -38,7 +38,7 @@ struct LiveCard: View {
             HStack { Text(x.side > 0 ? "第 \(nth) 组，另一边" : "第 \(nth) 组").font(.system(size: 15, weight: .bold)); Spacer(); Image(systemName: "applewatch").font(.system(size: 14, weight: .semibold)); Text("手表正在数").font(.system(size: 14)) }.foregroundStyle(Color.soft)
             HStack(alignment: .lastTextBaseline, spacing: 8) { Text("\(x.n)").font(.num(112)).monospacedDigit().contentTransition(.numericText()).frame(height: 100); Text("次，要做 \(goal) 次").font(.system(size: 15)).foregroundStyle(Color.mute) }.padding(.top, 4)
             HandLine(y: x.line.map { Double(min(1, max(0, $0))) }, tops: tops).frame(height: 62).padding(.trailing, -16).opacity(x.line.count > 6 ? 1 : 0)
-        }.padding(.horizontal, 16).padding(.top, 13).padding(.bottom, 15).background(Color(hex: 0x171B1E), in: RoundedRectangle(cornerRadius: 22)).clipped()
+        }.padding(.horizontal, 16).padding(.top, 13).padding(.bottom, 15).background(Color.two(0xF6F7F7, 0x171B1E), in: RoundedRectangle(cornerRadius: 22)).clipped()
             .accessibilityElement(children: .ignore).accessibilityLabel("手表正在数，第 \(nth) 组，\(x.n) 次")
     }
 }

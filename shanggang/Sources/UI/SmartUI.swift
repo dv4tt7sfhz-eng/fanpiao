@@ -68,7 +68,7 @@ struct SwapSheet: View {
                     Hair()
                     Button { withAnimation(.snappy) { all = true } } label: { Text(xs.isEmpty ? "自己找一个" : "都不合适，自己找").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 56).contentShape(Rectangle()) }.buttonStyle(Press())
                     Spacer(minLength: 0)
-                }.padding(.horizontal, 24).foregroundStyle(Color.chalk).presentationDetents([.height(CGFloat(rows) * 105 + 226), .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+                }.padding(.horizontal, 24).foregroundStyle(Color.chalk).presentationDetents([.height(CGFloat(rows) * 105 + 226), .large]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
             }
         } else { Color.clear.onAppear { dismiss() } }
     }

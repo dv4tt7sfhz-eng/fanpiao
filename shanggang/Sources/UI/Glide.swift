@@ -61,7 +61,7 @@ enum GlidePart: Hashable { case title, button }
         return (a, b)
     }
     func go(_ a: String, _ b: String) {
-        guard !UIAccessibility.isReduceMotionEnabled, spots.keys.contains(where: { $0.who == a }) else { return }
+        guard !UIAccessibility.isReduceMotionEnabled, !(b == "train" && Day.shared.light), spots.keys.contains(where: { $0.who == a }) else { return }
         for k in spots.keys where k.who == b { spots[k] = nil }
         turn += 1; let n = turn; from = a; to = b; p = 0
         Task {
@@ -72,7 +72,7 @@ enum GlidePart: Hashable { case title, button }
         }
     }
     func back(_ a: String, _ b: String) {
-        guard !UIAccessibility.isReduceMotionEnabled, spots.keys.contains(where: { $0.who == a }), spots.keys.contains(where: { $0.who == b }) else { stop(); return }
+        guard !UIAccessibility.isReduceMotionEnabled, !(a == "train" && Day.shared.light), spots.keys.contains(where: { $0.who == a }), spots.keys.contains(where: { $0.who == b }) else { stop(); return }
         turn += 1; let n = turn
         if from != a || to != b { from = a; to = b; p = 1 }
         Task { try? await Task.sleep(for: .milliseconds(16)); guard turn == n else { return }; withAnimation(Self.spring, completionCriteria: .logicallyComplete) { p = 0 } completion: { self.end(n) } }
@@ -160,7 +160,7 @@ private struct Arrive: ViewModifier {
 extension View { func arrive(_ i: Int = 0) -> some View { modifier(Arrive(i: i)) } }
 
 // MARK: 层次。光从上面来：底最暗，分组浮一层，最要紧的那张最亮、影子最深，凹槽往下陷
-extension Color { static let key = LinearGradient(colors: [.white, Color(hex: 0xE4E5E0)], startPoint: .top, endPoint: .bottom) }
+extension Color { static let key = LinearGradient(colors: [.two(0x17191B, 0xFFFFFF), .two(0x0B0C0D, 0xE4E5E0)], startPoint: .top, endPoint: .bottom) }
 struct Floor: View {
     var body: some View {
         ZStack { Color(hex: 0x07090A); RadialGradient(colors: [Color(hex: 0x23282D), Color(hex: 0x0D1013), Color(hex: 0x07090A)], center: .init(x: 0.5, y: -0.06), startRadius: 0, endRadius: 620) }.ignoresSafeArea()
@@ -168,19 +168,19 @@ struct Floor: View {
 }
 extension View {
     func raised<S: InsettableShape>(_ s: S) -> some View {
-        background { s.fill(LinearGradient(colors: [Color(hex: 0x2D3338), Color(hex: 0x1D2125)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.24, 0.05) }.shadow(color: .black.opacity(0.6), radius: 14, y: 10).shadow(color: .black.opacity(0.4), radius: 3, y: 2) }
+        background { s.fill(LinearGradient(colors: [.two(0xFAFBFB, 0x2D3338), .two(0xF3F5F5, 0x1D2125)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.24, 0.05) }.shadow(color: .shade(0.6), radius: 14, y: 10).shadow(color: .shade(0.4), radius: 3, y: 2) }
     }
     func grouped<S: InsettableShape>(_ s: S) -> some View {
-        background { s.fill(LinearGradient(colors: [Color(hex: 0x1C2024), Color(hex: 0x15181B)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.13, 0.03) }.shadow(color: .black.opacity(0.5), radius: 8, y: 6) }
+        background { s.fill(LinearGradient(colors: [.two(0xF4F6F6, 0x1C2024), .two(0xEEF0F1, 0x15181B)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.13, 0.03) }.shadow(color: .shade(0.5), radius: 8, y: 6) }
     }
     func sunk<S: InsettableShape>(_ s: S) -> some View {
-        background { s.fill(.shadow(.inner(color: .black.opacity(0.65), radius: 4, y: 2))).foregroundStyle(Color(hex: 0x090B0D)).overlay { s.strokeBorder(LinearGradient(colors: [.clear, .white.opacity(0.11)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8) } }
+        background { s.fill(.shadow(.inner(color: .shade(0.65), radius: 4, y: 2))).foregroundStyle(Color.two(0xD8DBDD, 0x090B0D)).overlay { s.strokeBorder(LinearGradient(colors: [.clear, .veil(0.11)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8) } }
     }
     // 次要的小按钮：比卡片再高一点点
     func knob<S: InsettableShape>(_ s: S) -> some View {
-        background { s.fill(LinearGradient(colors: [Color(hex: 0x363C42), Color(hex: 0x272C31)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.26, 0.04) }.shadow(color: .black.opacity(0.4), radius: 4, y: 3) }
+        background { s.fill(LinearGradient(colors: [.two(0xFFFFFF, 0x363C42), .two(0xF2F4F4, 0x272C31)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.26, 0.04) }.shadow(color: .shade(0.4), radius: 4, y: 3) }
     }
-    private func rim<S: InsettableShape>(_ s: S, _ a: Double, _ b: Double) -> some View { s.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(a), location: 0), .init(color: .white.opacity(b), location: 0.35), .init(color: .white.opacity(b), location: 1)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8).allowsHitTesting(false) }
+    private func rim<S: InsettableShape>(_ s: S, _ a: Double, _ b: Double) -> some View { s.strokeBorder(LinearGradient(stops: [.init(color: .two(0, 0xFFFFFF, 0.05, a), location: 0), .init(color: .two(0, 0xFFFFFF, 0.08, b), location: 0.35), .init(color: .two(0, 0xFFFFFF, 0.08, b), location: 1)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8).allowsHitTesting(false) }
 }
 // 一组：标题在外面，几行装在一块浮起来的板子里
 struct Sheaf<V: View>: View {

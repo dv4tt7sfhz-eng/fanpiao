@@ -360,7 +360,7 @@ struct ItemSheet: View {
             }
             Spacer(minLength: 8)
             BigButton(title: "好了", height: 56) { dismiss() }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(next == nil ? 470 : 530)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(next == nil ? 470 : 530)]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
     }
     private func set(_ f: (inout PlanItem) -> Void) { f(&item); save(item) }
 }

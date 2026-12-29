@@ -91,7 +91,7 @@ struct PastSheet: View {
                     row("都不是", "自己一个一个加", nil) { pick(nil) }
                 }
             }.scrollIndicators(.hidden)
-        }.padding(.horizontal, 24).padding(.top, 26).foregroundStyle(Color.chalk).presentationDetents([.large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible).onAppear { day = Engine.cal.date(byAdding: .day, value: -1, to: store.clock()) ?? store.clock() }
+        }.padding(.horizontal, 24).padding(.top, 26).foregroundStyle(Color.chalk).presentationDetents([.large]).presentationBackground(Color.sheet).presentationDragIndicator(.visible).onAppear { day = Engine.cal.date(byAdding: .day, value: -1, to: store.clock()) ?? store.clock() }
     }
     private func pick(_ t: Template?) { let s = store.blank(t, on: day); dismiss(); go(s) }
     private func row(_ t: String, _ d: String, _ m: [Flesh: Double]?, _ f: @escaping () -> Void) -> some View {
@@ -182,7 +182,7 @@ struct GymEdit: View {
                 }.padding(.horizontal, 24).padding(.bottom, 20)
             }.scrollIndicators(.hidden)
             BigButton(title: "存下来") { let n = g.name.trimmingCharacters(in: .whitespacesAndNewlines); g.name = n.isEmpty ? "健身房" : String(n.prefix(12)); store.save(g); store.go(gym: g.id); dismiss() }.padding(.horizontal, 24).padding(.vertical, 10)
-        }.foregroundStyle(Color.chalk).background(Color(hex: 0x0E1113).ignoresSafeArea()).presentationDetents([.large]).presentationDragIndicator(.visible)
+        }.foregroundStyle(Color.chalk).background(Color.sheet.ignoresSafeArea()).presentationDetents([.large]).presentationDragIndicator(.visible)
             .confirmationDialog("删掉「\(g.name)」？", isPresented: $remove, titleVisibility: .visible) { Button("删掉", role: .destructive) { store.undoableAll("「\(g.name)」删掉了") { store.remove(gym: g.id) }; dismiss() } }
     }
     private func set(_ k: Double, _ d: Int) { let n = max(0, min(10, g.pairs(k) + d)); g.plates[Engine.num(k)] = n == 0 ? nil : n }
@@ -282,7 +282,7 @@ struct GoalSheet: View {
             Spacer(minLength: 4)
             BigButton(title: "就这个", height: 56) { store.aim(kg); dismiss() }
             if store.data.goalKg != nil { Button("不要目标了") { store.aim(nil); dismiss() }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 40) }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(360)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(360)]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
             .onAppear { kg = store.data.goalKg ?? ((store.data.weighs.last?.kg ?? 65) * 2).rounded() / 2 }
     }
     private func set(_ d: Double) { withAnimation(.snappy) { kg = min(200, max(store.leanest ?? 35, kg + d)) } }

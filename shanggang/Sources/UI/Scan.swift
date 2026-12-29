@@ -103,7 +103,7 @@ struct ScanPage: View {
                 TextEditor(text: $typed).font(.system(size: 18)).scrollContentBackground(.hidden).padding(10).sunk(RoundedRectangle(cornerRadius: 14))
                 Text("一行一个动作，比如：深蹲 4×8 60公斤").font(.system(size: 15)).foregroundStyle(Color.mute)
                 BigButton(title: "认一下", height: 56) { typing = false; image = nil; take(typed) }
-            }.padding(24).foregroundStyle(Color.chalk).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+            }.padding(24).foregroundStyle(Color.chalk).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
         }
         .onAppear { if ProcessInfo.processInfo.arguments.contains("scan"), ProcessInfo.processInfo.arguments.contains("-sgDemo") { take("练腿\n深蹲 4×8 60kg\n罗马尼亚硬拉 4×10\n臀推 3组12次\n龙门架后踢 3x15") } }
     }

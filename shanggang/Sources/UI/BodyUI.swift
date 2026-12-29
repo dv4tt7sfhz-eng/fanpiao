@@ -53,7 +53,7 @@ struct MemoSheet: View {
                 .overlay(alignment: .topLeading) { if text.isEmpty { Text("今天练得怎么样，想起什么写什么").font(.system(size: 18)).foregroundStyle(Color.mute).padding(.horizontal, 17).padding(.vertical, 20).allowsHitTesting(false) } }
             BigButton(title: "存下来", height: 56) { store.memo(text, id: memo?.id); dismiss() }.disabled(memo == nil && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if memo != nil { Button("删掉") { store.undoableAll("手记删掉了") { store.memo("", id: memo?.id) }; dismiss() }.font(.system(size: 16)).foregroundStyle(Color(hex: 0xFF7A70)).frame(maxWidth: .infinity).frame(height: 40) }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
         .onAppear { text = memo?.text ?? ""; on = true }
     }
 }
@@ -85,7 +85,7 @@ struct SleepSheet: View {
             Spacer(minLength: 8)
             BigButton(title: "记下来", height: 56) { store.setLog { $0.bed = bed; $0.wake = wake }; dismiss() }.disabled(h == 0)
             if store.todayLog.hours != nil { Button("去掉自己记的") { store.setLog { $0.bed = nil; $0.wake = nil }; dismiss() }.font(.system(size: 16)).foregroundStyle(Color.mute).frame(maxWidth: .infinity).frame(height: 40) }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(430)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(430)]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
         .onAppear { let s = store.slept(on: store.clock()); bed = ((s?.bed ?? store.data.goals.sleep) / 5) * 5; wake = ((s?.wake ?? 450) / 5) * 5 }
     }
 }
@@ -103,7 +103,7 @@ struct WeighSheet: View {
             DatePicker("哪天", selection: $day, in: ...store.clock(), displayedComponents: [.date]).font(.system(size: 17)).frame(height: 56).environment(\.locale, Locale(identifier: "zh_CN"))
             Spacer(minLength: 4)
             BigButton(title: "记下来", height: 56) { if let o = store.odd(kg, on: day) { was = o } else { keep() } }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(430)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(430)]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
         .onAppear { kg = store.data.weighs.last?.kg ?? store.data.body?.kg ?? 65; day = store.clock() }
         .confirmationDialog("上次是 \(Engine.num(was ?? 0)) 公斤，这次 \(Engine.num(kg)) 公斤，差得有点多。没写错吧？", isPresented: Binding(get: { was != nil }, set: { if !$0 { was = nil } }), titleVisibility: .visible) { Button("没错，记下来") { keep() }; Button("改一下", role: .cancel) {} }
     }

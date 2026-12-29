@@ -375,6 +375,6 @@ struct LessonPage: View {
                     }.buttonStyle(Press()); Hair()
                 } }
             }.padding(24)
-        }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
     }
 }

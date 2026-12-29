@@ -66,7 +66,19 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
         }
     }
     var body: some Scene {
-        WindowGroup { Root().environment(store).environment(nav).preferredColorScheme(.dark).tint(Color.chalk).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
+        WindowGroup { Root().environment(store).environment(nav).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
+    }
+}
+
+// 手机现在是浅色还是深色。我们自己的页面会改掉这个值，所以要问最外面的窗口场景
+@MainActor @Observable final class Day {
+    static let shared = Day()
+    private(set) var light = false
+    @ObservationIgnored private var watch: UITraitChangeRegistration?
+    func look() {
+        guard let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let l = s.traitCollection.userInterfaceStyle == .light; if l != light { light = l }
+        if watch == nil { watch = s.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (x: UIWindowScene, _: UITraitCollection) in let v = x.traitCollection.userInterfaceStyle == .light; if Day.shared.light != v { withAnimation(.easeInOut(duration: 0.3)) { Day.shared.light = v } } } }
     }
 }
 
@@ -76,6 +88,10 @@ struct Root: View {
     @State private var opening = true
     @Environment(\.scenePhase) private var phase
     @Namespace private var doors
+    @State private var day = Day.shared
+    @State private var bright = false       // 现在这一页用白天那套
+    // 白天那套先做了训练页，别的页还是黑的
+    private var want: Bool { nav.training && day.light && nav.finished == nil && !nav.asking && store.active.map { !$0.session.items.isEmpty } == true }
     @State private var covered = false      // 训练页盖严了：底下那页不用再画，省电
     var body: some View {
         @Bindable var nav = nav
@@ -127,7 +143,7 @@ struct Root: View {
                         }
                     }.toolbar(.hidden, for: .navigationBar).navigationBarBackButtonHidden().environment(\.doors, doors).through(r, doors)
                 }
-            }.environment(\.doors, doors).opacity(covered ? 0 : 1).accessibilityHidden(nav.training).allowsHitTesting(!nav.training)
+            }.environment(\.doors, doors).environment(\.colorScheme, .dark).opacity(covered ? 0 : 1).accessibilityHidden(nav.training).allowsHitTesting(!nav.training)
             // 训练页盖在上面，不用弹出来的那种，标题和按钮才能一路滑过去
             if nav.training { TrainingPage().transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.32).delay(0.12)), removal: .opacity.animation(.easeOut(duration: 0.26)))).zIndex(1).accessibilityAddTraits(.isModal) }
             GlideLayer().zIndex(1.5)
@@ -138,12 +154,17 @@ struct Root: View {
         .onChange(of: nav.training) { _, on in
             if on { Task { try? await Task.sleep(for: .seconds(0.8)); if nav.training { covered = true; SolidClock.shared.covered = true } } } else { covered = false; SolidClock.shared.covered = false }
         }
+        .onAppear { day.look() }
         .onAppear(perform: jump)
+        .onChange(of: want, initial: true) { _, w in
+            if w || nav.training { bright = w } else { Task { try? await Task.sleep(for: .seconds(0.3)); if !want { bright = false } } }      // 等训练页退完再变黑
+        }
+        .preferredColorScheme(bright ? .light : .dark).tint(Color.chalk)
         .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if phase == .active { quiet(); turn() } } }
         .onOpenURL { if !Bridge.take($0, store) { Desk.open($0, nav) } }
         // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
         .onChange(of: phase, initial: true) { _, p in
-            if p == .active { quiet(); turn() }
+            if p == .active { day.look(); quiet(); turn() }
             guard p != .inactive else { return }
             Notices.sync(store)
             if !ProcessInfo.processInfo.arguments.contains("-sgDemo") { Wrist.shared.start(store); Bridge.pull(store); Desk.flush(store) }
@@ -287,7 +308,7 @@ struct Root: View {
         case "marks": Demo18.fill(store); nav.path = [.marks]
         case "watch0": nav.path = [.marks]
         case "count": store.start(t("legs")); nav.training = true
-        case "train", "breath", "dumbbell", "bodyw", "finish", "record", "resume", "super", "fixset", "pausing":
+        case "train", "addsheet", "order", "breath", "dumbbell", "bodyw", "finish", "record", "resume", "super", "fixset", "pausing":
             let id = a[i + 1] == "bodyw" ? "pull" : "legs"
             store.change { $0.settings.count = false; $0.settings.warm = false }
             store.start(t(id))

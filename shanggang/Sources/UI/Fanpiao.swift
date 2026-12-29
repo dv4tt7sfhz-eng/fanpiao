@@ -59,7 +59,7 @@ struct BodySheet: View {
             StepRow(title: "几岁", value: "\(b.age)", minus: { b.age = max(12, b.age - 1) }, plus: { b.age = min(90, b.age + 1) })
             Spacer(minLength: 8)
             BigButton(title: "好了", height: 56) { let old = store.data.body?.kg; store.change { $0.body = b }; if old != b.kg { store.weigh(b.kg) }; dismiss() }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(430)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(430)]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
         .onAppear { b = store.data.body ?? BodyInfo(); if let k = store.data.weighs.last?.kg { b.kg = k } }
     }
 }

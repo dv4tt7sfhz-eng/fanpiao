@@ -62,7 +62,7 @@ import MetalKit
         o.fib = float3(v.f.xyz) / 127.0; float sh = float(v.p.w) / 32767.0; float gain = mix(u.heat.x, u.heat.y, smoothstep(-0.015, 0.015, p.x));
         o.hot = mix(float(ha[i]), float(hb[i]), u.heat.z) / 255.0 * gain;
         float3 c = v.n.w == 1 ? float3(0.285, 0.292, 0.297) : float3(0.200, 0.209, 0.218); c *= pow(0.32 + 0.68 * sh, 1.15);
-        o.col = mix(c, float3(0.40, 0.0025, 0.0045) * (0.32 + 0.68 * sh), saturate(o.hot)); o.a = float4(0.52 + 0.10 * saturate(o.hot), 0, 1, 0.45 + 0.55 * sh); return o;
+        o.col = mix(c, float3(0.40, 0.0025, 0.0045) * (0.32 + 0.68 * sh), saturate(o.hot)); if (u.fm.w < -0.5) o.col = mix(c * 2.5, float3(0.66, 0.012, 0.012) * (0.35 + 0.65 * sh), pow(saturate(o.hot), 0.55)); o.a = float4(0.52 + 0.10 * saturate(o.hot), 0, 1, 0.45 + 0.55 * sh); return o;
     }
     // 片子里的人：表面抹平，颜色只留明暗
     vertex SO vFilm(uint i [[vertex_id]], const device BV *vs [[buffer(0)]], const device uchar *ha [[buffer(1)]], constant float4 *m [[buffer(3)]], constant Uni &u [[buffer(4)]], const device packed_char4 *sm [[buffer(5)]]) {
@@ -80,10 +80,10 @@ import MetalKit
     }
     constant float3 MC[13] = { float3(.62,.63,.65), float3(.72,.73,.75), float3(.55,.56,.58), float3(.018,.019,.021), float3(.030,.031,.034), float3(.032,.034,.038), float3(.060,.063,.069), float3(.020,.021,.024), float3(.11,.112,.118), float3(.036,.039,.043), float3(.16,.165,.17), float3(.55,.56,.57), float3(.045,.047,.052) };
     constant float3 MM[13] = { float3(.24,1,3), float3(.12,1,0), float3(.38,1,4), float3(.62,0,2), float3(.55,0,2), float3(.38,.55,0), float3(.42,.5,0), float3(.44,0,2), float3(.6,0,0), float3(.85,0,2), float3(.35,.7,0), float3(.5,0,0), float3(.45,.5,0) };
-    vertex SO vProp(uint i [[vertex_id]], const device PV *vs [[buffer(0)]], constant float4x4 &t [[buffer(3)]], constant Uni &u [[buffer(4)]]) {
+    vertex SO vProp(uint i [[vertex_id]], const device PV *vs [[buffer(0)]], constant float4x4 &t [[buffer(3)]], constant Uni &u [[buffer(4)]], constant float &pl [[buffer(5)]]) {
         float3 p = float3(short3(short4(vs[i].p).xyz)) / 12288.0; char4 nn = char4(vs[i].n); float3 n = float3(nn.xyz) / 127.0; int k = clamp(int(nn.w), 0, 12);
         SO o; o.w = (t * float4(p, 1)).xyz; o.n = normalize(t[0].xyz / dot(t[0].xyz, t[0].xyz) * n.x + t[1].xyz / dot(t[1].xyz, t[1].xyz) * n.y + t[2].xyz / dot(t[2].xyz, t[2].xyz) * n.z);
-        o.at = u.vp * float4(o.w, 1); o.rest = p; o.fib = 0; o.col = MC[k]; o.a = float4(MM[k], 1); o.hot = 0; return o;
+        o.at = u.vp * float4(o.w, 1); o.rest = p; o.fib = 0; o.col = MC[k]; if (pl > 0.5 && k == 3 && u.fa.w > 0.5) o.col = u.fa.xyz; o.a = float4(MM[k], 1); o.hot = 0; return o;
     }
     vertex ShO sBody(uint i [[vertex_id]], const device BV *vs [[buffer(0)]], constant float4 *m [[buffer(3)]], constant Uni &u [[buffer(4)]]) { BV v = vs[i]; ShO o; o.at = u.sp * float4(skin(float3(v.p.xyz) / 16384.0, i, v, m), 1); return o; }
     vertex ShO sProp(uint i [[vertex_id]], const device PV *vs [[buffer(0)]], constant float4x4 &t [[buffer(3)]], constant Uni &u [[buffer(4)]]) { ShO o; o.at = u.sp * (t * float4(float3(short3(short4(vs[i].p).xyz)) / 12288.0, 1)); return o; }
@@ -102,6 +102,12 @@ import MetalKit
         constexpr sampler sm(coord::normalized, filter::linear, address::clamp_to_edge, compare_func::less_equal);
         float4 q = u.sp * float4(P + N * 0.006, 1); float2 uv = float2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5); if (any(uv < 0) || any(uv > 1)) return 1; float s = 0, e = 1.7 / float(map.get_width());
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) s += map.sample_compare(sm, uv + float2(i, j) * e, q.z - 0.0012); return s / 9; }
+    // 影子边上糊一点，白天的地面用
+    static float wide(float3 P, constant Uni &u, depth2d<float> map) {
+        constexpr sampler sm(coord::normalized, filter::linear, address::clamp_to_edge, compare_func::less_equal);
+        float4 q = u.sp * float4(P + float3(0, 0.006, 0), 1); float2 uv = float2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5); if (any(uv < 0) || any(uv > 1)) return 1; float s = 0, e = 0.0032;
+        for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) s += map.sample_compare(sm, uv + float2(i, j) * e, q.z - 0.0012); return s / 49; }
+    constant float3 PAPER = float3(228, 230, 231) / 255;
     static float3 tone(float3 x) { x = saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); return select(1.055 * pow(x, 1.0 / 2.4) - 0.055, x * 12.92, x <= 0.0031308); }
     static float3 paper(float2 p, constant Uni &u) { float2 q = float2((p.x - 0.5) / 0.75, (p.y - u.lit.w) / 0.5); float g = pow(saturate(1 - length(q)), 2.0) * (u.fm.w > 0.5 ? 0.019 : 0.0105); return g * float3(0.85, 0.95, 1.08); }
     static float4 done(float3 c) { float3 ink = float3(5, 6, 7) / 255; c = tone(c); return float4(ink + c * (1 - ink), 1); }
@@ -119,6 +125,12 @@ import MetalKit
         else if (det > 6.5) { float a = sin(i.rest.y * 5200) * sin((i.rest.x + i.rest.z) * 3600); N = normalize(N + float3(a * 0.05, a * 0.05, (vn(i.rest * 700) - 0.5) * 0.10)); col *= 0.94 + 0.12 * vn(i.rest * 520); }
         else if (det > 3.5) { float a = sin((i.rest.x + i.rest.y + i.rest.z) * 2600), b = sin((i.rest.x - i.rest.y - i.rest.z) * 2600), k = fine ? 1 : 0.3; N = normalize(N + float3(a * 0.18, b * 0.18, a * b * 0.1) * k); col *= 1 - 0.2 * k + 0.2 * k * a * b; }
         float sh = shade(P, N, u, map), nv = saturate(dot(N, V)), up = N.y * 0.5 + 0.5; float3 L = u.L.xyz;
+        if (u.fm.w < -0.5) {      // 白天：亮的棚，灰白的人，影子落在地上
+            bool sk = det > 0.5 && det < 1.5; float3 k = lit(N, V, L, col, met, rough, sk ? 0.12 : 0.05) * 1.75 * (0.12 + 0.88 * sh);
+            float3 am = col * mix(float3(0.34, 0.35, 0.37), float3(0.92, 0.94, 0.97), up) * 0.62 * (1 - met) * (0.25 + 0.75 * ao), rf = 2 * dot(N, V) * N - V, F0 = mix(float3(0.04), col, met);
+            float3 ev = (env(float3(dot(rf, u.R.xyz), rf.y, -dot(rf, u.F.xyz)), rough) * 1.1 + float3(0.30, 0.31, 0.32)) * (F0 + pow(1 - nv, 5.0) * (1 - rough * 0.7) * 0.30) * ao;
+            float3 c = (k + am + ev + lit(N, V, u.L1.xyz, col, met, rough, 0) * 0.55) * (0.45 + 0.55 * ao) * 0.86; return float4(mix(PAPER, tone(c), u.lit.y), 1);
+        }
         float3 c = lit(N, V, L, col, met, rough, det > 0.5 && det < 1.5 ? 0.18 : 0.05) * u.L.w * sh;
         float3 amb = col * mix(float3(0.10, 0.105, 0.115), float3(0.36, 0.38, 0.41), up) * u.lit.x * (1 - met) * ao;
         float3 rf = 2 * dot(N, V) * N - V, F0 = mix(float3(0.04), col, met); float fr = pow(1 - nv, 5.0) * (1 - rough * 0.7); float3 ev = env(float3(dot(rf, u.R.xyz), rf.y, -dot(rf, u.F.xyz)), rough) * (F0 + fr * 0.35) * ao;
@@ -138,12 +150,13 @@ import MetalKit
     struct FO { float4 at [[position]]; float3 w; };
     vertex FO vFloor(uint i [[vertex_id]], constant Uni &u [[buffer(4)]]) { float2 q = float2(i & 1 ? 1 : -1, i & 2 ? 1 : -1) * 2.0; FO o; o.w = float3(u.mid.x + q.x, 0, u.mid.z + q.y); o.at = u.vp * float4(o.w, 1); return o; }
     fragment float4 fFloor(FO i [[stage_in]], constant Uni &u [[buffer(0)]], depth2d<float> map [[texture(0)]]) {
+        if (u.fm.w < -0.5) { float k = 1 - 0.30 * (1 - wide(i.w, u, map)) * (1 - smoothstep(0.55, 1.7, length(i.w.xz - u.mid.xz))) * u.lit.y; return float4(PAPER * k, 1); }
         float3 V = normalize(u.eye.xyz - i.w); float r = length(i.w.xz - u.mid.xz), fa = 1 - smoothstep(0.25, 1.55, r), sh = shade(i.w, float3(0, 1, 0), u, map), gl = pow(saturate(normalize(u.L.xyz + V).y), 18.0) * 0.25;
         float3 c = float3(0.052, 0.056, 0.062) * (0.35 + 0.65 * sh) * (1 + gl * 3) * fa * (0.9 + 0.2 * vn(float3(i.w.x, 0, i.w.z - u.heat.w) * 240)) * u.L.w * 0.42; c *= smoothstep(-0.01, 0.06, V.y) * (u.fm.w > 0.5 ? 0.35 : 1.0);
         return done((c + paper(i.at.xy / u.mid.w / float2(u.eye.w, 1), u)) * u.lit.y);
     }
     vertex FO vBack(uint i [[vertex_id]]) { FO o; float2 q = float2(i & 1 ? 3 : -1, i & 2 ? 3 : -1); o.at = float4(q, 0.999, 1); o.w = 0; return o; }
-    fragment float4 fBack(FO i [[stage_in]], constant Uni &u [[buffer(0)]]) { return done(paper(i.at.xy / u.mid.w / float2(u.eye.w, 1), u) * u.lit.y); }
+    fragment float4 fBack(FO i [[stage_in]], constant Uni &u [[buffer(0)]]) { if (u.fm.w < -0.5) return float4(PAPER, 1); return done(paper(i.at.xy / u.mid.w / float2(u.eye.w, 1), u) * u.lit.y); }
     """
 }
 
@@ -217,18 +230,22 @@ struct FigView: UIViewRepresentable {
     var stage: FigStage
     var fps = 60
     var high: CGFloat = 0.5                       // 人的中间在画面多高的地方
+    var day = false                               // 白天那套灯
+    var plate: V3?                                // 杠铃片什么颜色
+    var side: CGFloat = 0                         // 往右挪多少
     func makeCoordinator() -> FigEye { FigEye(stage) }
     func makeUIView(context: Context) -> MTKView {
         let v = MTKView(frame: .zero, device: FigGPU.shared?.dev); v.colorPixelFormat = .bgra8Unorm; v.depthStencilPixelFormat = .depth32Float; v.sampleCount = 4; v.clearColor = MTLClearColor(red: 5 / 255, green: 6 / 255, blue: 7 / 255, alpha: 1); v.backgroundColor = UIColor(Color.ink)
-        v.preferredFramesPerSecond = fps; v.isUserInteractionEnabled = stage.look != .card && stage.look != .map; context.coordinator.high = Float(high); context.coordinator.start(v); return v
+        v.preferredFramesPerSecond = fps; v.isUserInteractionEnabled = stage.look != .card && stage.look != .map; context.coordinator.high = Float(high); dress(v, context.coordinator); context.coordinator.start(v); return v
     }
-    func updateUIView(_ v: MTKView, context: Context) { let e = context.coordinator; if e.stage !== stage { e.stage = stage; stage.view = v; e.fresh() }; e.high = Float(high); v.preferredFramesPerSecond = fps; v.isPaused = false }
+    func updateUIView(_ v: MTKView, context: Context) { let e = context.coordinator; if e.stage !== stage { e.stage = stage; stage.view = v; e.fresh() }; e.high = Float(high); dress(v, e); v.preferredFramesPerSecond = fps; v.isPaused = false }
+    private func dress(_ v: MTKView, _ e: FigEye) { e.day = day; e.plate = plate; e.side = Float(side); v.clearColor = day ? MTLClearColor(red: 228 / 255, green: 230 / 255, blue: 231 / 255, alpha: 1) : MTLClearColor(red: 5 / 255, green: 6 / 255, blue: 7 / 255, alpha: 1); v.backgroundColor = UIColor(Color.ink) }
     static func dismantleUIView(_ v: MTKView, coordinator: FigEye) { v.isPaused = true; v.delegate = nil }
 }
 
 @MainActor final class FigEye: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate {
     fileprivate struct Uni { var vp = matrix_identity_float4x4, sp = matrix_identity_float4x4; var eye = SIMD4<Float>.zero, R = SIMD4<Float>.zero, U = SIMD4<Float>.zero, F = SIMD4<Float>.zero, L = SIMD4<Float>.zero, L1 = SIMD4<Float>.zero, L2 = SIMD4<Float>.zero, mid = SIMD4<Float>.zero, heat = SIMD4<Float>.zero, lit = SIMD4<Float>.zero, fa = SIMD4<Float>.zero, fb = SIMD4<Float>.zero, fm = SIMD4<Float>.zero }
-    var stage: FigStage, high: Float = 0.5
+    var stage: FigStage, high: Float = 0.5, day = false, plate: V3?, side: Float = 0
     private weak var view: MTKView?
     private var last = CACurrentMediaTime(), heatA: MTLBuffer?, heatB: MTLBuffer?, heatOf = -9, near: Float = 0, spin: Float = 0, shown: Float = 0
     init(_ s: FigStage) { stage = s }
@@ -295,13 +312,14 @@ struct FigView: UIViewRepresentable {
         let w = Float(v.bounds.width), h = Float(v.bounds.height), fo = min(w * (shot == nil ? 2.69 : 3.317), h * 1.866), ya = cam.yaw * .pi / 180, pa = cam.pitch * .pi / 180
         let dir = V3(sin(ya) * cos(pa), sin(pa), cos(ya) * cos(pa)), eye = cam.at + dir * cam.dist, F = -dir, R = unit3(cross3(F, V3(0, 1, 0))), U = cross3(R, F), nz: Float = 0.08, fz: Float = 14
         let view4 = simd_float4x4(rows: [SIMD4(R, -dot3(R, eye)), SIMD4(U, -dot3(U, eye)), SIMD4(F, -dot3(F, eye)), SIMD4(0, 0, 0, 1)])
-        let sy = 1 - 2 * high, proj = simd_float4x4(rows: [SIMD4(fo * 2 / w, 0, 0, 0), SIMD4(0, fo * 2 / h, sy, 0), SIMD4(0, 0, fz / (fz - nz), -nz * fz / (fz - nz)), SIMD4(0, 0, 1, 0)])
+        let sy = 1 - 2 * high, proj = simd_float4x4(rows: [SIMD4(fo * 2 / w, 0, side * 2, 0), SIMD4(0, fo * 2 / h, sy, 0), SIMD4(0, 0, fz / (fz - nz), -nz * fz / (fz - nz)), SIMD4(0, 0, 1, 0)])
         var u = Uni(); u.vp = proj * view4
-        let up = V3(0, 1, 0), B = dir, L = unit3(R * -0.55 + up * 0.95 + B * 0.75), la = unit3(cross3(up, L)), lb = cross3(L, la), mid = V3(move.cam.at.x, 0.92, move.cam.at.z + (move.stride > 0 ? move.stride * x - 0.12 : 0)), br: Float = 1.6
+        let up = V3(0, 1, 0), B = dir, L = day ? unit3(R * -0.75 + up + B * 0.45) : unit3(R * -0.55 + up * 0.95 + B * 0.75), la = unit3(cross3(up, L)), lb = cross3(L, la), mid = V3(move.cam.at.x, 0.92, move.cam.at.z + (move.stride > 0 ? move.stride * x - 0.12 : 0)), br: Float = 1.6
         u.sp = simd_float4x4(rows: [SIMD4(la / br, -dot3(la, mid) / br), SIMD4(lb / br, -dot3(lb, mid) / br), SIMD4(-L / (br * 2.4), dot3(L, mid) / (br * 2.4) + 0.5), SIMD4(0, 0, 0, 1)])
         let s = Float(v.drawableSize.height), fine = stage.look != .card && stage.look != .map
         u.eye = SIMD4(eye, w / h); u.R = SIMD4(R, 0); u.U = SIMD4(U, 0); u.F = SIMD4(F, 0); u.L = SIMD4(L, 1.95); u.L1 = SIMD4(unit3(R * 0.75 + up * 0.35 - B * 0.75), 1.25); u.L2 = SIMD4(unit3(R * -0.95 + up * 0.15 - B * 0.55), 0.6)
         u.mid = SIMD4(mid.x, 0, mid.z, s); u.heat = SIMD4(gain.0, gain.1, mix, roll); u.lit = SIMD4(0.42, dim * soft(shown), fine ? 1 : 0, high - 0.04)
+        if day { u.fm.w = -1; if let p = plate { u.fa = SIMD4(p, 1) } }
         if let q = shot { u.fa = SIMD4(q.a, q.r); u.fb = SIMD4(q.b, q.on); u.fm = SIMD4(0.26, 1 + 1.2 * q.flash, 1, gpu.film == nil ? 0 : 1) }
 
         // 骨头
@@ -335,7 +353,7 @@ struct FigView: UIViewRepresentable {
         } else { e.drawIndexedPrimitives(type: .triangle, indexCount: gpu.book.ni, indexType: .uint16, indexBuffer: gpu.index, indexBufferOffset: 0) }
         guard !things.isEmpty else { return }
         e.setRenderPipelineState(main ? gpu.prop : gpu.propShade)
-        for (i, m) in things { var t = m; let p = gpu.props[i]; e.setVertexBuffer(p.v, offset: 0, index: 0); e.setVertexBytes(&t, length: 64, index: 3); e.drawIndexedPrimitives(type: .triangle, indexCount: p.n, indexType: .uint16, indexBuffer: p.i, indexBufferOffset: 0) }
+        for (i, m) in things { var t = m, pl: Float = gpu.book.props[i].name.hasPrefix("barbell") ? 1 : 0; let p = gpu.props[i]; e.setVertexBuffer(p.v, offset: 0, index: 0); e.setVertexBytes(&t, length: 64, index: 3); if main { e.setVertexBytes(&pl, length: 4, index: 5) }; e.drawIndexedPrimitives(type: .triangle, indexCount: p.n, indexType: .uint16, indexBuffer: p.i, indexBufferOffset: 0) }
     }
     // 片子里的光线和字
     private func show(_ f: FilmReel, _ q: FilmReel.Frame, _ u: Uni, _ w: Float, _ h: Float) {

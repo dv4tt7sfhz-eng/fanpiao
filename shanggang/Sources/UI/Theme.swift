@@ -4,13 +4,21 @@ import UIKit
 
 extension Color {
     init(hex: UInt32) { self.init(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, opacity: 1) }
-    static let ink = Color(hex: 0x050607)      // 底
-    static let chalk = Color(hex: 0xF1F2EE)    // 粉笔白：字和主要按钮
-    static let slate = Color(hex: 0x1E2327)    // 次要按钮
-    static let soft = Color(hex: 0xD5D9DB)
-    static let mute = Color(hex: 0xA3ACB3)
-    static let tired = Color(hex: 0xB4BBC0)    // 还没歇好、要留意的话
-    static let on = Color(hex: 0x99A1A7)       // 开关打开
+    // 两套颜色：前面是白天（手机浅色），后面是深色。名字按深色那套叫
+    static func two(_ light: UInt32, _ dark: UInt32, _ a: Double = 1, _ b: Double = 1) -> Color {
+        func c(_ h: UInt32, _ o: Double) -> UIColor { UIColor(red: CGFloat(h >> 16 & 255) / 255, green: CGFloat(h >> 8 & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: CGFloat(o)) }
+        let l = c(light, a), d = c(dark, b); return Color(UIColor { $0.userInterfaceStyle == .light ? l : d })
+    }
+    static let ink = two(0xE4E6E7, 0x050607)      // 底
+    static let chalk = two(0x0B0C0D, 0xF1F2EE)    // 字和主要按钮
+    static let slate = two(0xD2D6D8, 0x1E2327)    // 次要按钮
+    static let soft = two(0x34393C, 0xD5D9DB)
+    static let mute = two(0x5A6064, 0xA3ACB3)
+    static let tired = two(0x40464A, 0xB4BBC0)    // 还没歇好、要留意的话
+    static let on = two(0x2A2E31, 0x99A1A7)       // 开关打开
+    static let sheet = two(0xE4E6E7, 0x0E1113)    // 从底下弹上来的
+    static func veil(_ o: Double) -> Color { two(0x000000, 0xFFFFFF, o * 0.8, o) }       // 很淡的一层
+    static func shade(_ o: Double) -> Color { two(0x000000, 0x000000, o * 0.16, o) }     // 影子
 }
 extension Font {
     static func hei(_ s: CGFloat) -> Font { .custom("ShanggangHei-Black", fixedSize: s) }
@@ -32,7 +40,7 @@ struct BigButton: View {
         Button(action: action) {
             Text(title).font(.system(size: 19, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(main ? Color.ink : Color.chalk).frame(maxWidth: .infinity).frame(height: height)
-                .background { if main { Capsule().fill(Color.key).shadow(color: .black.opacity(0.5), radius: 10, y: 6) } else { Color.clear.knob(Capsule()) } }
+                .background { if main { Capsule().fill(Color.key).shadow(color: .shade(0.5), radius: 10, y: 6) } else { Color.clear.knob(Capsule()) } }
         }.buttonStyle(Press())
     }
 }
@@ -203,7 +211,7 @@ func whole(_ v: Double) -> String { Engine.num(v.rounded()) }
 struct Slab<V: View>: View {   // 深色卡片
     var pad: CGFloat = 16
     @ViewBuilder var content: V
-    var body: some View { content.padding(pad).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: 0x101417), in: RoundedRectangle(cornerRadius: 20)).foregroundStyle(Color.chalk) }
+    var body: some View { content.padding(pad).frame(maxWidth: .infinity, alignment: .leading).background(Color.two(0xF4F5F5, 0x101417), in: RoundedRectangle(cornerRadius: 20)).foregroundStyle(Color.chalk) }
 }
 struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: .init(x: r.minX, y: r.midY)); $0.addLine(to: .init(x: r.maxX, y: r.midY)) } } }
 struct Torn: Shape {   // 下边撕成锯齿

@@ -374,6 +374,6 @@ struct RunSheet: View {
             DatePicker("哪天", selection: $day, in: ...store.clock(), displayedComponents: [.date]).font(.system(size: 17)).frame(height: 56).environment(\.locale, Locale(identifier: "zh_CN"))
             Spacer(minLength: 8)
             BigButton(title: "记下来", height: 56) { store.addRun(km: kind.hasDistance ? km : 0, minutes: min, on: day, kind: kind); dismiss() }
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(460)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible).onAppear { day = store.clock() }
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(460)]).presentationBackground(Color.sheet).presentationDragIndicator(.visible).onAppear { day = store.clock() }
     }
 }

@@ -13,8 +13,8 @@ struct Wall: View {
 // 磨砂玻璃：浮在照片上面的按钮、底栏
 extension View {
     func glass<S: InsettableShape>(_ s: S) -> some View {
-        background(Color(hex: 0x3A3C42).opacity(0.42), in: s).background(.ultraThinMaterial, in: s)
-            .overlay { s.strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8).allowsHitTesting(false) }
+        background(Color.two(0xFFFFFF, 0x3A3C42, 0.5, 0.42), in: s).background(.ultraThinMaterial, in: s)
+            .overlay { s.strokeBorder(LinearGradient(colors: [.two(0, 0xFFFFFF, 0.10, 0.28), .two(0, 0xFFFFFF, 0.05, 0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8).allowsHitTesting(false) }
     }
 }
 struct GlassIcon: View {
@@ -33,7 +33,14 @@ func exPhoto(_ e: Exercise) -> String { Catalog.map[e.id] == nil ? "gear-" + e.p
 struct Fig: View {                      // 列表里的小图：动作库里那个 3D 人，四边化进背景
     var e: Exercise
     var h: CGFloat = 78
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
+        if scheme == .light {      // 白天：浅底的小图；自己加的动作还是照片，切成圆角
+            if Catalog.map[e.id] == nil { Pic(exPhoto(e)).scaledToFill().frame(width: h * 1.1, height: h * 0.86).clipShape(RoundedRectangle(cornerRadius: 12)).frame(width: h * 1.22, height: h).accessibilityHidden(true) }
+            else { Image("l-" + e.id).resizable().scaledToFill().frame(width: h * 1.22, height: h).clipped().accessibilityHidden(true) }
+        } else { dark }
+    }
+    private var dark: some View {
         Pic(Catalog.map[e.id] == nil ? exPhoto(e) : "f-" + e.id).scaledToFill().frame(width: h * 1.22, height: h).clipped()
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16), .init(color: .black, location: 0.84), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12), .init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)) }
@@ -53,7 +60,7 @@ struct BodyMap: View {
             .accessibilityElement(children: .ignore).accessibilityLabel(hits.isEmpty ? "" : "练到" + hits.sorted { $0.value > $1.value }.prefix(3).map(\.key.name).joined(separator: "、"))
     }
 }
-struct Hair: View { var body: some View { Rectangle().fill(Color.white.opacity(0.09)).frame(height: 0.7) } }
+struct Hair: View { var body: some View { Rectangle().fill(Color.two(0, 0xFFFFFF, 0.16, 0.09)).frame(height: 0.7) } }
 
 // 大照片卡片：字压在左下角
 struct PhotoCard<T: View>: View {

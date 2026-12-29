@@ -59,7 +59,7 @@ struct PickSheet: View {
                 }.padding(.bottom, 20)
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
             if !chosen.isEmpty { BigButton(title: "加上这 \(chosen.count) 个", height: 58) { pick(chosen.compactMap(store.ex)); dismiss() }.padding(.bottom, 10) }
-        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(.horizontal, 24).foregroundStyle(Color.chalk).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
     }
 }
 struct MakeSheet: View {
@@ -84,6 +84,6 @@ struct MakeSheet: View {
                 store.change { $0.custom.append(Exercise(id: "my-\(UUID().uuidString.prefix(8))", name: String(n.prefix(12)), part: part, what: part.rawValue, main: [m[part]!], gear: gear, photo: look[gear]!, start: gear == .barbell ? 20 : gear == .body ? 0 : 5, step: gear == .body ? 0 : gear == .dumbbell ? 1 : 2.5, custom: true)) }
                 dismiss()
             }.disabled(n.isEmpty).opacity(n.isEmpty ? 0.4 : 1)
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(440)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(440)]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
     }
 }

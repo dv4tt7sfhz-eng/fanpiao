@@ -156,7 +156,7 @@ struct MusicSheet: View {
             Text("别的 App 只能帮你打开，在那边点播放再回来，歌会接着放。").font(.system(size: 15)).foregroundStyle(Color.mute).lineSpacing(4)
             ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(apps, id: \.0) { a in Chip(title: a.0, on: false) { if let u = URL(string: a.1) { openURL(u) } } } }.padding(.horizontal, 24) }.scrollIndicators(.hidden).padding(.horizontal, -24)
             Spacer(minLength: 0)
-        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(390)]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.padding(24).foregroundStyle(Color.chalk).presentationDetents([.height(390)]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
         .onAppear { read(); p.beginGeneratingPlaybackNotifications() }.onDisappear { p.endGeneratingPlaybackNotifications() }
         .onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerNowPlayingItemDidChange)) { _ in read() }.onReceive(NotificationCenter.default.publisher(for: .MPMusicPlayerControllerPlaybackStateDidChange)) { _ in read() }
     }

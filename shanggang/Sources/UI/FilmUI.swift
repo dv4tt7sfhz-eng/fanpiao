@@ -36,7 +36,7 @@ struct FilmPage: View {
             }.padding(.horizontal, 22).padding(.top, 8).padding(.bottom, 6)
         }
         .simultaneousGesture(TapGesture().onEnded { withAnimation(.easeOut(duration: 0.25)) { tools = true }; touched += 1 })
-        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).preferredColorScheme(.dark).statusBarHidden()
+        .foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea()).environment(\.colorScheme, .dark).preferredColorScheme(.dark).statusBarHidden()
         .task(id: "\(touched)\(stage.playing)\(listing)") {
             guard stage.playing, !listing, !UIAccessibility.isVoiceOverRunning, !arg("filmtools") else { return }
             try? await Task.sleep(for: .seconds(3.6)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.5)) { tools = false } }
@@ -102,6 +102,6 @@ struct FilmPage: View {
                     }.buttonStyle(Press())
                 }
             }.padding(24)
-        }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color(hex: 0x0E1113)).presentationDragIndicator(.visible)
+        }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
     }
 }
