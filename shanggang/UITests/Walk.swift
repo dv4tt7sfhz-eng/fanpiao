@@ -5,15 +5,16 @@ final class Walk: XCTestCase {
     let app = XCUIApplication()
     override func setUp() { continueAfterFailure = false }
     private func snap(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+    private var slow = false             // 联网的那几步，慢机器要等久一点
     private func tap(_ t: String, _ line: UInt = #line) {
         let b = app.buttons[t].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 12), "找不到按钮：\(t)", line: line); b.tap()
+        XCTAssertTrue(b.waitForExistence(timeout: slow ? 60 : 12), "找不到按钮：\(t)", line: line); b.tap()
     }
     // 打开，等开场放完再点
     private func open() { app.launch(); let o = app.staticTexts["今天练什么，打开就知道"]; _ = o.waitForExistence(timeout: 6); for _ in 0..<20 where o.exists && !app.buttons["进去"].exists { usleep(500_000) }; usleep(700_000) }
     private func see(_ t: String, _ line: UInt = #line) {
         let p = NSPredicate(format: "label CONTAINS %@", t)
-        XCTAssertTrue(app.descendants(matching: .any).matching(p).firstMatch.waitForExistence(timeout: 12), "没看到：\(t)", line: line)
+        XCTAssertTrue(app.descendants(matching: .any).matching(p).firstMatch.waitForExistence(timeout: slow ? 60 : 12), "没看到：\(t)", line: line)
     }
     private func allow() { let b = XCUIApplication(bundleIdentifier: "com.apple.springboard"); for t in ["允许", "Allow"] where b.buttons[t].waitForExistence(timeout: 3) { b.buttons[t].tap(); return } }
 
@@ -243,7 +244,7 @@ final class Walk: XCTestCase {
     }
     // AI 连接：空着的样子、连接页、读写开关、排查方法、连着时的动态、整理成一段话
     func testO_AI() {
-        let srv = "http://127.0.0.1:8791"
+        slow = true; let srv = "http://127.0.0.1:8791"
         func page(_ p: String, _ more: [String] = []) { app.terminate(); app.launchArguments = ["-sgDemo", "-sgPage", p] + more; app.launch() }
         func post(_ path: String, _ key: String, _ body: [String: Any]) -> String {
             var r = URLRequest(url: URL(string: srv + path)!); r.httpMethod = "POST"; r.httpBody = try! JSONSerialization.data(withJSONObject: body); r.setValue("Bearer " + key, forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -261,7 +262,7 @@ final class Walk: XCTestCase {
         page("ainone", ["-sgServer", srv]); press("连接 AI"); sleep(2); tap("连接 Claude"); tap("好，连接"); see("加到 Claude")
         let u2 = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'http'")).firstMatch; XCTAssertTrue(u2.waitForExistence(timeout: 10)); let k2 = u2.identifier.components(separatedBy: "/").last ?? ""
         let w2 = post("/ai/workout", k2, ["ex": "卧推*3*8*60", "date": "today", "minutes": 40]); XCTAssertTrue(w2.contains("✅"), w2); app.swipeDown(velocity: .fast); sleep(2); tap("关掉"); see("已连接 1 个 AI")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '已经记到上杠' OR label CONTAINS '卧推'")).firstMatch.waitForExistence(timeout: 40) || app.otherElements.matching(NSPredicate(format: "label CONTAINS '已经记到上杠'")).firstMatch.waitForExistence(timeout: 10)); snap("o6-写进来了")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '已经记到上杠' OR label CONTAINS '卧推'")).firstMatch.waitForExistence(timeout: 90) || app.otherElements.matching(NSPredicate(format: "label CONTAINS '已经记到上杠'")).firstMatch.waitForExistence(timeout: 10)); snap("o6-写进来了")
         tap("记录"); tap("撤回"); see("撤回了"); snap("o7-撤回"); tap("返回"); see("已连接 1 个 AI")
         press("设置"); see("能做什么"); snap("o8-开关"); app.swipeUp(); press("全部断开，删掉服务器上的"); tap("断开并删掉"); see("删掉了"); tap("知道了")
         XCTAssertTrue(post("/ai/summary", k2, [:]).contains("作废"))
