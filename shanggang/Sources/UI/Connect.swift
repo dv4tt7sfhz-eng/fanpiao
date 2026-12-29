@@ -313,7 +313,7 @@ private struct AIAllow: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("先选好\n让它做什么").font(.hei(34)).lineSpacing(4).padding(.top, 34).padding(.bottom, 14)
                     AISwitches()
-                    Text("开着的那几样会传到上杠的服务器，\(app.name)要用的时候从那里拿。Apple 健康里的数不会传。\n它写的每一样都能撤回。最后一家断开以后，服务器上的就删掉。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 14)
+                    Text("开着的那几样会传到上杠的服务器，\(app.name)要用的时候从那里拿。Apple 健康里的数不会传。\n它写的每一样都能撤回。最后一家断开以后，服务器上的就删掉，备份三天后也清掉。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 14)
                 }
             }.scrollIndicators(.hidden)
             BigButton(title: "好，连接", height: 56, action: ok).padding(.vertical, 12)
@@ -384,7 +384,7 @@ struct AIRulesPage: View {
             if !store.data.linked.isEmpty { BigButton(title: "全部断开，删掉服务器上的", main: false, height: 54) { sure = true }.padding(.top, 26) }
         }
         .confirmationDialog("连着的 AI 都会断开，服务器上的数据删光。手机里的不动。", isPresented: $sure, titleVisibility: .visible) {
-            Button("断开并删掉", role: .destructive) { Task { do { try await AILink.shared.erase(store); say = "删干净了" } catch { say = "没删掉：\(error.localizedDescription)" } } }
+            Button("断开并删掉", role: .destructive) { Task { do { try await AILink.shared.erase(store); say = "删掉了。备份里的三天后也会清掉" } catch { say = "没删掉：\(error.localizedDescription)" } } }
         }
         .alert(say ?? "", isPresented: Binding(get: { say != nil }, set: { if !$0 { say = nil } })) { Button("知道了", role: .cancel) {} }
     }

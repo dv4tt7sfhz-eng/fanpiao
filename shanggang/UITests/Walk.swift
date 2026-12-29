@@ -263,7 +263,7 @@ final class Walk: XCTestCase {
         let w2 = post("/ai/workout", k2, ["ex": "卧推*3*8*60", "date": "today", "minutes": 40]); XCTAssertTrue(w2.contains("✅"), w2); app.swipeDown(velocity: .fast); sleep(2); tap("关掉"); see("已连接 1 个 AI")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '已经记到上杠' OR label CONTAINS '卧推'")).firstMatch.waitForExistence(timeout: 40) || app.otherElements.matching(NSPredicate(format: "label CONTAINS '已经记到上杠'")).firstMatch.waitForExistence(timeout: 10)); snap("o6-写进来了")
         tap("记录"); tap("撤回"); see("撤回了"); snap("o7-撤回"); tap("返回"); see("已连接 1 个 AI")
-        press("设置"); see("能做什么"); snap("o8-开关"); app.swipeUp(); press("全部断开，删掉服务器上的"); tap("断开并删掉"); see("删干净了"); tap("知道了")
+        press("设置"); see("能做什么"); snap("o8-开关"); app.swipeUp(); press("全部断开，删掉服务器上的"); tap("断开并删掉"); see("删掉了"); tap("知道了")
         XCTAssertTrue(post("/ai/summary", k2, [:]).contains("作废"))
         page("ailinks"); see("已连接 1 个 AI"); see("帮你改了模板"); snap("o9-连着")
         page("aihelp"); see("连不上"); snap("o10-排查")
