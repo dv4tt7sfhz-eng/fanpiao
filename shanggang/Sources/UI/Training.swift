@@ -51,7 +51,7 @@ struct TrainingPage: View {
         .onChange(of: store.data.settings.nod) { _, _ in listen() }
         .sheet(item: $sheet, onDismiss: { aim = nil; listen() }) { s in
             if let a = store.active, a.session.items.indices.contains(a.index), let e = store.ex(a.session.items[a.index].ex) {
-                switch s {
+                Group { switch s {
                 case .add: PickSheet { xs in withAnimation(.snappy) { store.addToActive(xs.map(\.id)) } }
                 case .swap: SwapSheet(i: aim.flatMap { a.session.items.indices.contains($0) ? $0 : nil } ?? a.index)
                 case .order: OrderSheet()
@@ -60,7 +60,7 @@ struct TrainingPage: View {
                 case .buds: BudsPage(sheet: true)
                 case .belt: BeltPage(sheet: true)
                 case .reps: if let j = store.justDone, let l = a.session.items.last(where: { $0.ex == j.ex && !$0.done.isEmpty }) { RepsPage(l: l, i: j.nth - 1) }
-                }
+                }}.preferredColorScheme(day ? .light : .dark).tint(Color.chalk).environment(\.colorScheme, day ? .light : .dark)
             }
         }
         .overlay(alignment: .top) { if !flash.isEmpty { Text(flash).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.ink).padding(.horizontal, 20).frame(height: 44).background(Color.chalk, in: Capsule()).padding(.top, 52).transition(.move(edge: .top).combined(with: .opacity)) } }
@@ -110,7 +110,7 @@ struct TrainingPage: View {
     private func page(_ a: Active, _ l: ExLog, _ e: Exercise) -> some View {
         let rest = a.restUntil != nil
         return GeometryReader { g in
-            let top = g.safeAreaInsets.top, hero = min(392, max(270, g.size.height * 0.43)) + top - 30
+            let top = g.safeAreaInsets.top, hero = day ? min(500, max(330, g.size.height * 0.62)) : min(392, max(270, g.size.height * 0.43)) + top - 30
             ScrollViewReader { sc in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -326,7 +326,7 @@ struct TrainingPage: View {
                     Button { Feel.tick(store.data.settings); withAnimation(.snappy) { pick = i == l.done.count && l.warmNow == nil ? nil : i } } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Text("\(i + 1)").font(.num(20)).foregroundStyle(Color.mute).frame(width: 29, alignment: .leading)
-                            Group { if p.kg == 0 { Text("自重").font(.system(size: 17, weight: .medium)) } else { unit(store.shown(p.kg, e.id), store.unit(e.id)) } }.frame(width: 112, alignment: .leading)
+                            Group { if p.kg == 0 { Text("自重").font(.system(size: 17, weight: .medium)) } else { unit(store.shown(p.kg, e.id), store.unit(e.id)) } }.frame(width: day ? 150 : 112, alignment: .leading)
                             if d, let s = l.done[i].sides { HStack(alignment: .firstTextBaseline, spacing: 4) { Text("左").font(.system(size: 13)).foregroundStyle(Color.mute); Text("\(s[0])").font(.num(26)); Text("右").font(.system(size: 13)).foregroundStyle(Color.mute).padding(.leading, 4); Text("\(s[1])").font(.num(26)) }.monospacedDigit().fixedSize() } else { unit("\(p.reps)", e.seconds ? "秒" : "次") }
                             Spacer(minLength: 4)
                             if let was {
@@ -406,9 +406,9 @@ struct TrainingPage: View {
             DayName(name: e.name).accessibilityElement(children: .ignore).accessibilityLabel("第 \(a.index + 1) 个动作，\(e.name)")
             Spacer(minLength: 0)
             HStack(alignment: .center, spacing: 2) {
-                Text(a.drop != nil ? "一口气接着做，不歇" : subLine(a, l, e)).font(.system(size: 14)).foregroundStyle(Color.soft).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                if let o = a.over, a.drop == nil, counting(l) == nil, store.clock().timeIntervalSince(o) < 1800 { OverClock(from: o) }
+                else { Text(a.drop != nil ? "一口气接着做，不歇" : subLine(a, l, e)).font(.system(size: 14)).foregroundStyle(Color.soft).lineLimit(2).minimumScaleFactor(0.8) }
                 Spacer(minLength: 6)
-                if let o = a.over, a.drop == nil, counting(l) == nil { OverClock(from: o) }
                 Menu { ForEach([30, 45, 60, 90, 120, 150, 180, 240], id: \.self) { s in Button { store.edit { $0.session.items[$0.index].rest = s } } label: { if l.rest == s { Label(long(s), systemImage: "checkmark") } else { Text(long(s)) } } } } label: {
                     HStack(spacing: 4) { Text("歇 \(long(l.rest))"); Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)) }.font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.chalk).fixedSize().frame(height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("每组歇 \(long(l.rest))，点一下改")
@@ -442,7 +442,7 @@ struct TrainingPage: View {
             Rectangle().fill(Color.chalk).frame(height: 3)
             HStack(alignment: .top, spacing: 0) {
                 Text("\(i + 1)").font(.num(26)).frame(width: 29, alignment: .leading).padding(.top, 12).accessibilityLabel(pick == nil ? "第 \(i + 1) 组" : "改第 \(i + 1) 组")
-                if load { huge(p.kg == 0 && body ? "不挂" : store.shown(p.kg, e.id), p.kg == 0 && body ? "" : store.unit(e.id), "少一点", "多一点", tap: { typed = ""; typing = true }, minus: { change(i) { $0.kg = store.nudge($0.kg, e, up: false) } }, plus: { change(i) { $0.kg = store.nudge($0.kg, e, up: true) } }) }
+                if load { huge(p.kg == 0 && body ? "不挂" : store.shown(p.kg, e.id), p.kg == 0 && body ? "" : store.unit(e.id), "少一点", "多一点", tap: { typed = ""; typing = true }, minus: { change(i) { $0.kg = store.nudge($0.kg, e, up: false) } }, plus: { change(i) { $0.kg = store.nudge($0.kg, e, up: true) } }).frame(width: split ? nil : 150, alignment: .leading) }
                 if !split { huge("\(p.reps)", e.seconds ? "秒" : "次", "次数少一点", "次数多一点", tap: nil, minus: { change(i) { $0.reps = max(1, $0.reps - r) } }, plus: { change(i) { $0.reps = min(600, $0.reps + r) } }).frame(width: load ? 132 : nil, alignment: .leading) }
                 Spacer(minLength: 0)
                 if d || i == now.done.count { Button { if d { untick(i) } else { pick = nil; log() } } label: { ZStack { Circle().fill(d ? Color.chalk : .clear).overlay { Circle().strokeBorder(Color.chalk.opacity(d ? 1 : 0.6), lineWidth: 1.8) }; Image(systemName: "checkmark").font(.system(size: 13, weight: .black)).foregroundStyle(d ? Color.ink : Color.chalk.opacity(0.6)) }.frame(width: 28, height: 28).contentShape(Rectangle().inset(by: -10)) }.buttonStyle(.plain).disabled(calm).padding(.top, 14).accessibilityLabel(d ? "取消第 \(i + 1) 组的勾" : "勾上第 \(i + 1) 组") }
@@ -464,7 +464,7 @@ struct TrainingPage: View {
     private func huge(_ v: String, _ u: String, _ less: String, _ more: String, tap: (() -> Void)?, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
         func b(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: i).font(.system(size: 22, weight: .medium)).frame(width: 40, height: 38).contentShape(Rectangle()) }.buttonStyle(Press()).buttonRepeatBehavior(.enabled).accessibilityLabel(l) }
         return HStack(alignment: .bottom, spacing: 3) {
-            Text(v).font(.num(v.count > 4 ? 78 : v.count > 3 ? 92 : 104)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.45).frame(height: 92).contentShape(Rectangle()).onTapGesture { tap?() }
+            Text(v).font(v == "不挂" ? .hei(46) : .num(v.count > 4 ? 78 : v.count > 3 ? 92 : 104)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.45).frame(height: 92).contentShape(Rectangle()).onTapGesture { tap?() }
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(v) \(u)").accessibilityHint(tap == nil ? "" : "点一下直接输入").accessibilityAddTraits(tap == nil ? [] : .isButton)
             VStack(alignment: .leading, spacing: 0) { b("plus", more, plus); b("minus", less, minus); Text(u.isEmpty ? " " : u).font(.system(size: 14)).padding(.leading, 6).padding(.bottom, 9).fixedSize() }
         }.padding(.top, 6)
@@ -691,12 +691,13 @@ struct DayHero<V: View>: View {
     @State private var stage: FigStage?
     static func tint(_ kg: Double) -> V3 { switch kg { case 25: V3(0.55, 0.012, 0.015); case 20: V3(0.012, 0.10, 0.42); case 15: V3(0.74, 0.40, 0.01); case 10: V3(0.008, 0.20, 0.065); case 5: V3(0.62, 0.62, 0.60); case 2.5: V3(0.24, 0.01, 0.012); default: V3(0.28, 0.29, 0.30) } }
     private var plate: V3? { guard e.gear == .barbell else { return nil }; return Engine.plates(kg, bar: store.data.settings.bar, stock: store.here).side.map(\.kg).max().map(Self.tint) }
+    private var head: CGFloat { top + (DayName.tall(e.name) ? 50 : 102) }      // 人的头顶最多到这里，不碰上面的按钮和长名字
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.ink
             if !rest {
                 Group {
-                    if let stage { FigView(stage: stage, fps: 30, high: min(0.62, (top + 30 + (h - top - 90) * 0.5) / h), day: true, plate: plate, side: DayName.tall(e.name) ? 0.075 : 0) }
+                    if let stage { FigView(stage: stage, fps: 30, high: (head + (h - 52 - head) * 0.52) / h, day: true, plate: plate, side: DayName.tall(e.name) ? 0.06 : 0) }
                     else if !FigStage.has(e.id) { Pic(exPhoto(e), live: true).scaledToFill().frame(width: w - 40, height: max(80, h - top - 170)).clipShape(RoundedRectangle(cornerRadius: 20)).padding(.leading, 20).padding(.top, top + 104) }
                 }.contentShape(Rectangle()).onTapGesture(perform: tap).transition(.opacity)
             }
@@ -704,7 +705,7 @@ struct DayHero<V: View>: View {
         }.frame(width: w, height: h).clipped().animation(.easeInOut(duration: 0.35), value: rest)
             .task(id: e.id) {
                 guard FigStage.has(e.id) else { stage = nil; return }
-                let s = FigStage(e.id, .page); s.zoom = Pose.flat.contains(e.id) ? 1.0 : 1.14; if e.id == "squat" || e.id == "frontsquat" { s.back = 18 }
+                let s = FigStage(e.id, .page); s.zoom = Float((h - 52 - head) / h) * (Pose.flat.contains(e.id) ? 1.36 : 1.2); if e.id == "squat" || e.id == "frontsquat" { s.back = 18 }
                 if !store.data.settings.alive { s.playing = false }; stage = s
             }
             .onChange(of: store.data.settings.alive) { _, on in stage?.playing = on; stage?.wake() }
@@ -715,8 +716,8 @@ struct DayName: View {
     var name: String
     static func tall(_ n: String) -> Bool { n.count <= 4 && n.unicodeScalars.allSatisfy { $0.value > 0x2E80 } }
     var body: some View {
-        if Self.tall(name) { VStack(spacing: 0) { ForEach(Array(name.enumerated()), id: \.offset) { _, c in Text(String(c)).font(.hei(name.count <= 2 ? 66 : name.count == 3 ? 56 : 46)) } }.fixedSize() }
-        else { Text(name).font(.hei(44)).kerning(-1).lineLimit(1).minimumScaleFactor(0.5) }
+        if Self.tall(name) { VStack(spacing: 0) { ForEach(Array(name.enumerated()), id: \.offset) { _, c in let z: CGFloat = name.count <= 2 ? 66 : name.count == 3 ? 58 : 50; Text(String(c)).font(.hei(z)).fixedSize().frame(width: z, height: z * 1.02) } }.fixedSize() }
+        else { Text(name).font(.hei(38)).kerning(-0.5).lineLimit(1).minimumScaleFactor(0.5).frame(height: 42) }
     }
 }
 

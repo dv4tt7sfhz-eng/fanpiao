@@ -18,7 +18,7 @@ extension Color {
     static let on = two(0x2A2E31, 0x99A1A7)       // 开关打开
     static let sheet = two(0xE4E6E7, 0x0E1113)    // 从底下弹上来的
     static func veil(_ o: Double) -> Color { two(0x000000, 0xFFFFFF, o * 0.8, o) }       // 很淡的一层
-    static func shade(_ o: Double) -> Color { two(0x000000, 0x000000, o * 0.16, o) }     // 影子
+    static func shade(_ o: Double) -> Color { two(0x000000, 0x000000, o * 0.07, o) }     // 影子
 }
 extension Font {
     static func hei(_ s: CGFloat) -> Font { .custom("ShanggangHei-Black", fixedSize: s) }

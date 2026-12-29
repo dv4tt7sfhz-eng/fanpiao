@@ -168,7 +168,7 @@ struct Floor: View {
 }
 extension View {
     func raised<S: InsettableShape>(_ s: S) -> some View {
-        background { s.fill(LinearGradient(colors: [.two(0xFAFBFB, 0x2D3338), .two(0xF3F5F5, 0x1D2125)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.24, 0.05) }.shadow(color: .shade(0.6), radius: 14, y: 10).shadow(color: .shade(0.4), radius: 3, y: 2) }
+        background { s.fill(LinearGradient(colors: [.two(0xF4F6F6, 0x2D3338), .two(0xF1F3F3, 0x1D2125)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.24, 0.05) }.shadow(color: .shade(0.6), radius: 14, y: 10).shadow(color: .shade(0.4), radius: 3, y: 2) }
     }
     func grouped<S: InsettableShape>(_ s: S) -> some View {
         background { s.fill(LinearGradient(colors: [.two(0xF4F6F6, 0x1C2024), .two(0xEEF0F1, 0x15181B)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.13, 0.03) }.shadow(color: .shade(0.5), radius: 8, y: 6) }
@@ -178,7 +178,7 @@ extension View {
     }
     // 次要的小按钮：比卡片再高一点点
     func knob<S: InsettableShape>(_ s: S) -> some View {
-        background { s.fill(LinearGradient(colors: [.two(0xFFFFFF, 0x363C42), .two(0xF2F4F4, 0x272C31)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.26, 0.04) }.shadow(color: .shade(0.4), radius: 4, y: 3) }
+        background { s.fill(LinearGradient(colors: [.two(0xD8DCDE, 0x363C42), .two(0xD2D6D8, 0x272C31)], startPoint: .top, endPoint: .bottom)).overlay { rim(s, 0.26, 0.04) }.shadow(color: .shade(0.4), radius: 4, y: 3) }
     }
     private func rim<S: InsettableShape>(_ s: S, _ a: Double, _ b: Double) -> some View { s.strokeBorder(LinearGradient(stops: [.init(color: .two(0, 0xFFFFFF, 0.05, a), location: 0), .init(color: .two(0, 0xFFFFFF, 0.08, b), location: 0.35), .init(color: .two(0, 0xFFFFFF, 0.08, b), location: 1)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8).allowsHitTesting(false) }
 }
