@@ -30,7 +30,7 @@ import CryptoKit
 
     private init() {
         guard !demo, let d = try? Data(contentsOf: file), let b = try? JSONDecoder().decode(Box.self, from: d), b.host == host else { return }
-        box = b
+        box = b; try? FileManager.default.removeItem(at: AIConnect.out)      // 上次发出去的文件里有钥匙，打开的时候清掉
     }
     // 钥匙单独存：锁着的手机读不出来，也不进备份
     private func save() {

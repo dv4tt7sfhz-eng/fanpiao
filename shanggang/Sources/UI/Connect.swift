@@ -227,14 +227,14 @@ struct AIConnect: View {
                     }.scrollTargetBehavior(.viewAligned).scrollPosition(id: $at).contentMargins(.horizontal, (g.size.width - min(290, g.size.width - 80)) / 2, for: .scrollContent).scrollIndicators(.hidden).frame(height: short ? 268 : 306)
                     HStack(spacing: 7) { ForEach(AIApp.allCases) { a in Capsule().fill(Color.white.opacity(at == a ? 0.95 : 0.3)).frame(width: at == a ? 18 : 6, height: 6) } }.animation(.snappy, value: at).padding(.vertical, short ? 10 : 16).accessibilityHidden(true)
                     Button("连不上？看排查方法") { sheet = .help }.font(.system(size: 14, weight: .semibold)).frame(height: 30)
-                    Text("地址和文件里有钥匙和你的数据，只发给你信得过的 AI").font(.system(size: 12)).foregroundStyle(Color.mute).padding(.top, 4)
+                    Text("地址和文件里有钥匙和你的数据，只发给你信得过的 AI").font(.system(size: 12)).foregroundStyle(Color.soft).padding(.top, 4)
                 }.padding(.bottom, short ? 8 : h * 0.055)
             }.foregroundStyle(Color.chalk)
         }
         .preferredColorScheme(.dark)
         .alert(say ?? "", isPresented: Binding(get: { say != nil }, set: { if !$0 { say = nil } })) { Button("知道了", role: .cancel) {} }
         .sheet(item: $ask) { w in AIAllow(app: w.app) { ask = nil; go(w) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
-        .sheet(item: $file) { f in ShareFile(url: f.url).presentationDetents([.medium, .large]).onDisappear { try? FileManager.default.removeItem(at: f.url) } }
+        .sheet(item: $file) { f in ShareFile(url: f.url).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $steps) { AIClaudeSteps().presentationDragIndicator(.visible) }
         .sheet(item: $sheet) { p in
             Group { switch p { case .log: AILogPage(); case .rules: AIRulesPage(); case .help: AIHelpPage() } }.presentationDragIndicator(.visible).padding(.top, 8).background(Floor())
@@ -261,6 +261,7 @@ struct AIConnect: View {
 }
 
 extension AIConnect {
+    static let out = FileManager.default.temporaryDirectory.appendingPathComponent("aifile")
     private func tap(_ w: Want) {
         guard busy == nil else { return }
         guard AILink.shared.ready else { say = "这个安装包里没有服务器地址，连不了"; return }
@@ -278,7 +279,8 @@ extension AIConnect {
                     UIPasteboard.general.setItems([["public.utf8-plain-text": try await AILink.shared.pack(w.app, short: true)]], options: [.expirationDate: Date().addingTimeInterval(1800)])      // 里面有钥匙，半小时后自己没
                     copied = true
                 case .file:
-                    let t = try await AILink.shared.pack(w.app, short: false), dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    let t = try await AILink.shared.pack(w.app, short: false), dir = Self.out.appendingPathComponent(UUID().uuidString)
+                    try? FileManager.default.removeItem(at: Self.out)          // 上一次的这时候才删：刚关掉分享的时候，那边可能还在读
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                     let u = dir.appendingPathComponent("上杠给\(w.app.name)的说明.txt"); try Data(t.utf8).write(to: u); file = Out(url: u)
                 }

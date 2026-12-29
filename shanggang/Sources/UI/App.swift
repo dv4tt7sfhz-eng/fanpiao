@@ -155,7 +155,8 @@ struct Root: View {
             if w || nav.training { bright = w } else { Task { try? await Task.sleep(for: .seconds(0.3)); if !want { bright = false } } }      // 等训练页退完再变黑
         }
         .preferredColorScheme(bright ? .light : .dark).tint(Color.chalk)
-        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if phase == .active { sky.look(); quiet(); turn(); await AILink.shared.sync(store) } } }
+        // 这里不能问 phase：循环里拿到的一直是刚启动那一刻的值
+        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if UIApplication.shared.applicationState == .active { sky.look(); quiet(); turn(); await AILink.shared.sync(store) } } }
         .onOpenURL { if !Bridge.take($0, store) { Desk.open($0, nav) } }
         // 打开、关掉的时候：和 Apple 健康对一下，把以后的提醒重新排好
         .onChange(of: phase, initial: true) { _, p in
