@@ -37,6 +37,7 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
     @State private var nav: Nav
     init() {
         Feel.prepare()
+        Day.boot = UIScreen.main.traitCollection.userInterfaceStyle
         let a = ProcessInfo.processInfo.arguments
         if a.contains("-sgDemo") {
             // 截图用：固定在 2026 年 12 月 23 日
@@ -73,11 +74,15 @@ enum Tab: String, CaseIterable { case today = "今天", plan = "计划", records
 // 手机现在是浅色还是深色。我们自己的页面会改掉这个值，所以要问最外面的窗口场景
 @MainActor @Observable final class Day {
     static let shared = Day()
+    static var boot = UIUserInterfaceStyle.unspecified
     private(set) var light = false
     @ObservationIgnored private var watch: UITraitChangeRegistration?
     func look() {
         guard let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         let l = s.traitCollection.userInterfaceStyle == .light; if l != light { light = l }
+        #if DEBUG
+        NSLog("sgDay scene=%d screen=%d boot=%d window=%d light=%d", s.traitCollection.userInterfaceStyle.rawValue, UIScreen.main.traitCollection.userInterfaceStyle.rawValue, Self.boot.rawValue, s.keyWindow?.traitCollection.userInterfaceStyle.rawValue ?? -1, light ? 1 : 0)
+        #endif
         if watch == nil { watch = s.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (x: UIWindowScene, _: UITraitCollection) in let v = x.traitCollection.userInterfaceStyle == .light; if Day.shared.light != v { withAnimation(.easeInOut(duration: 0.3)) { Day.shared.light = v } } } }
     }
 }
@@ -157,6 +162,7 @@ struct Root: View {
         .onAppear { sky.look() }
         .onAppear(perform: jump)
         .onChange(of: want, initial: true) { _, w in
+            NSLog("sgDay want=%d training=%d", w ? 1 : 0, nav.training ? 1 : 0)
             if w || nav.training { bright = w } else { Task { try? await Task.sleep(for: .seconds(0.3)); if !want { bright = false } } }      // 等训练页退完再变黑
         }
         .preferredColorScheme(bright ? .light : .dark).tint(Color.chalk)

@@ -72,6 +72,7 @@ jobs:
             for p in breath today finish; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p; sleep 14; kill -INT $R; wait $R || true; done
             for p in today plan records session fanpiao me widgets; do xcrun simctl terminate "$DEV" $I || true; xcrun simctl io "$DEV" recordVideo --codec h264 --force ../shots/video/spin-$p.mov & R=$!; sleep 2; xcrun simctl launch "$DEV" $I -sgDemo -sgPage $p -sgSpin; sleep 14; kill -INT $R; wait $R || true; done; ls -la ../shots/video; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[walk]"* || "${{ matrix.part }}" == walk ]]; then echo "这次不截图"; exit 0; fi
+          if [[ "$(git log -1 --pretty=%B)" == *"[p26x]"* ]]; then xcrun simctl ui "$DEV" appearance light; bash shots.sh "$DEV" ../shots "train breath"; exit 0; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[p26]"* ]]; then xcrun simctl ui "$DEV" appearance light   # 2.4：白天那套，先只有训练页
             bash shots.sh "$DEV" ../shots "train breath warm swap fixset bodyw dumbbell super sides counting drop dropped pausing over count today finish addsheet order"; xcrun simctl ui "$DEV" appearance dark; bash shots.sh "$DEV" ../shots/dark "train breath"; exit 0; fi
           if [[ "$(git log -1 --pretty=%B)" == *"[p25]"* ]]; then bash shots.sh "$DEV" ../shots "lock settings session"; exit 0; fi   # 2.3：锁屏样子
