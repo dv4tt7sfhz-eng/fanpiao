@@ -423,15 +423,15 @@ struct TrainingPage: View {
             Spacer(minLength: 0)
             TimelineView(.periodic(from: .now, by: 0.2)) { _ in
                 let left = max(0, (a.restUntil ?? store.clock()).timeIntervalSince(a.pausedAt ?? store.clock())), s = Int(left.rounded(.up))
-                VStack(alignment: .leading, spacing: 18) {
-                    Menu { ForEach([30, 60, 90, 120, 150, 180, 240, 300], id: \.self) { k in Button("歇 \(long(k))") { withAnimation(.snappy) { store.rest(for: Double(k)) } } } } label: { Text(String(format: "%d:%02d", s / 60, s % 60)).font(.num(236)).monospacedDigit().kerning(-4).lineLimit(1).minimumScaleFactor(0.4).frame(maxWidth: .infinity, alignment: .leading).frame(height: 176).foregroundStyle(Color.chalk).contentShape(Rectangle()) }.accessibilityLabel("还剩 \(s) 秒").accessibilityHint("点一下直接选歇多久")
+                VStack(alignment: .leading, spacing: 12) {
+                    Menu { ForEach([30, 60, 90, 120, 150, 180, 240, 300], id: \.self) { k in Button("歇 \(long(k))") { withAnimation(.snappy) { store.rest(for: Double(k)) } } } } label: { Text(String(format: "%d:%02d", s / 60, s % 60)).font(.num(196)).monospacedDigit().kerning(-3).lineLimit(1).minimumScaleFactor(0.4).frame(maxWidth: .infinity, alignment: .leading).frame(height: 142).foregroundStyle(Color.chalk).contentShape(Rectangle()) }.accessibilityLabel("还剩 \(s) 秒").accessibilityHint("点一下直接选歇多久")
                     GeometryReader { g in Rectangle().fill(Color.veil(0.16)).overlay(alignment: .leading) { Rectangle().fill(Color.chalk).frame(width: g.size.width * min(1, left / max(1, a.restTotal))) } }.frame(height: 5)
                 }
             }
             HStack(spacing: 8) {
                 Text(l.full || l.warmNow != nil ? nextLine : subLine(a, l, e)).font(.system(size: 15)).foregroundStyle(Color.soft).lineLimit(2); Spacer(minLength: 6)
                 skip("−15", "少歇 15 秒", -15); skip("+15", "多歇 15 秒", 15)
-            }.padding(.top, 14)
+            }.padding(.top, 10)
         }
     }
     // 白天：正在做的这组放得很大，上面压一条粗线，不用框
@@ -702,7 +702,7 @@ struct DayHero<V: View>: View {
                     else if !FigStage.has(e.id) { Pic(exPhoto(e), live: true).scaledToFill().frame(width: w - 40, height: max(80, h - top - 170)).clipShape(RoundedRectangle(cornerRadius: 20)).padding(.leading, 20).padding(.top, top + 104) }
                 }.contentShape(Rectangle()).onTapGesture(perform: tap).transition(.opacity)
             }
-            over.padding(.horizontal, 20).padding(.top, top + (rest ? 68 : 58)).padding(.bottom, 4)
+            over.padding(.horizontal, 20).padding(.top, top + (rest ? 64 : 58)).padding(.bottom, 4)
         }.frame(width: w, height: h).clipped().animation(.easeInOut(duration: 0.35), value: rest)
             .task(id: e.id) {
                 guard FigStage.has(e.id) else { stage = nil; return }
