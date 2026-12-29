@@ -62,7 +62,7 @@ struct DoneStrip: View {
             HStack(spacing: 7) {
                 Text("最多还能做几次").font(.system(size: 15, weight: .bold)).fixedSize(); Spacer(minLength: 2)
                 ForEach(0..<4, id: \.self) { i in let on = set.spare == i
-                    Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.spare(ex, on ? nil : i) } } label: { Text(i == 3 ? "3+" : "\(i)").font(.num(21)).foregroundStyle(on ? Color.ink : Color.chalk).frame(width: 46, height: 40).background(on ? Color.chalk : Color.white.opacity(0.13), in: Capsule()) }
+                    Button { Feel.tick(store.data.settings); withAnimation(.snappy) { store.spare(ex, on ? nil : i) } } label: { Text(i == 3 ? "3+" : "\(i)").font(.num(21)).foregroundStyle(on ? Color.ink : Color.chalk).frame(width: 46, height: 40).background(on ? Color.chalk : Color.two(0xD8DCDE, 0xFFFFFF, 1, 0.13), in: Capsule()) }
                         .buttonStyle(Press()).accessibilityLabel(i == 0 ? "一次都不行了" : i == 3 ? "还能做三次以上" : "还能做 \(i) 次").accessibilityAddTraits(on ? .isSelected : [])
                 }
             }

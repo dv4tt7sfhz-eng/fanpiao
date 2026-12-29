@@ -122,7 +122,7 @@ struct TrainingPage: View {
                             }.animation(.easeInOut(duration: 0.45), value: rest)
                             Group { if rest { clock(a, l, e) } else { title(a, l, e) } }.padding(.horizontal, 18).padding(.bottom, 10)
                         }.frame(height: hero).turns(rest ? 0 : 1).id("top") }
-                        if rest, a.restAfter > 0, let j = store.justDone, store.ex(j.ex)?.seconds == false { DoneStrip(ex: j.ex, nth: j.nth, set: j.set) { sheet = .reps }.padding(.horizontal, 18).padding(.bottom, 8).transition(.opacity) }
+                        if rest, a.restAfter > 0, let j = store.justDone, store.ex(j.ex)?.seconds == false { DoneStrip(ex: j.ex, nth: j.nth, set: j.set) { sheet = .reps }.padding(.horizontal, 18).padding(.top, day ? 12 : 0).padding(.bottom, 8).transition(.opacity) }
                         if rest, store.canDrop { Button { Feel.tap(store.data.settings); withAnimation(.snappy) { store.startDrop() } } label: { Label("不歇，减重量接着做", systemImage: "arrow.down.right").font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 46).background(Color.veil(0.08), in: Capsule()) }.buttonStyle(Press()).padding(.horizontal, 18).padding(.bottom, 8) }
                         sets(l, e).padding(.horizontal, 18).arrive(0)
                         others(a, l).padding(.horizontal, 18).padding(.top, 6).arrive(3)
@@ -326,7 +326,7 @@ struct TrainingPage: View {
                     Button { Feel.tick(store.data.settings); withAnimation(.snappy) { pick = i == l.done.count && l.warmNow == nil ? nil : i } } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Text("\(i + 1)").font(.num(20)).foregroundStyle(Color.mute).frame(width: 29, alignment: .leading)
-                            Group { if p.kg == 0 { Text("自重").font(.system(size: 17, weight: .medium)) } else { unit(store.shown(p.kg, e.id), store.unit(e.id)) } }.frame(width: day ? 150 : 112, alignment: .leading)
+                            Group { if p.kg == 0 { Text("自重").font(.system(size: 17, weight: .medium)) } else { unit(store.shown(p.kg, e.id), store.unit(e.id)) } }.frame(width: day && !(d && l.done[i].sides != nil) ? 150 : 112, alignment: .leading)
                             if d, let s = l.done[i].sides { HStack(alignment: .firstTextBaseline, spacing: 4) { Text("左").font(.system(size: 13)).foregroundStyle(Color.mute); Text("\(s[0])").font(.num(26)); Text("右").font(.system(size: 13)).foregroundStyle(Color.mute).padding(.leading, 4); Text("\(s[1])").font(.num(26)) }.monospacedDigit().fixedSize() } else { unit("\(p.reps)", e.seconds ? "秒" : "次") }
                             Spacer(minLength: 4)
                             if let was {
@@ -689,6 +689,7 @@ struct DayHero<V: View>: View {
     @ViewBuilder var over: V
     @Environment(Store.self) private var store
     @State private var stage: FigStage?
+    static var rack: Set<String> { ["pullup", "chinup", "legraise", "pulldown", "closepull", "pushdown", "facepull", "cablerow", "legpress"] }      // 架子比人高，缩小一点
     static func tint(_ kg: Double) -> V3 { switch kg { case 25: V3(0.55, 0.012, 0.015); case 20: V3(0.012, 0.10, 0.42); case 15: V3(0.74, 0.40, 0.01); case 10: V3(0.008, 0.20, 0.065); case 5: V3(0.62, 0.62, 0.60); case 2.5: V3(0.24, 0.01, 0.012); default: V3(0.28, 0.29, 0.30) } }
     private var plate: V3? { guard e.gear == .barbell else { return nil }; return Engine.plates(kg, bar: store.data.settings.bar, stock: store.here).side.map(\.kg).max().map(Self.tint) }
     private var head: CGFloat { top + (DayName.tall(e.name) ? 50 : 102) }      // 人的头顶最多到这里，不碰上面的按钮和长名字
@@ -701,11 +702,11 @@ struct DayHero<V: View>: View {
                     else if !FigStage.has(e.id) { Pic(exPhoto(e), live: true).scaledToFill().frame(width: w - 40, height: max(80, h - top - 170)).clipShape(RoundedRectangle(cornerRadius: 20)).padding(.leading, 20).padding(.top, top + 104) }
                 }.contentShape(Rectangle()).onTapGesture(perform: tap).transition(.opacity)
             }
-            over.padding(.horizontal, 20).padding(.top, top + 58).padding(.bottom, 4)
+            over.padding(.horizontal, 20).padding(.top, top + (rest ? 68 : 58)).padding(.bottom, 4)
         }.frame(width: w, height: h).clipped().animation(.easeInOut(duration: 0.35), value: rest)
             .task(id: e.id) {
                 guard FigStage.has(e.id) else { stage = nil; return }
-                let s = FigStage(e.id, .page); s.zoom = Float((h - 52 - head) / h) * (Pose.flat.contains(e.id) ? 1.36 : 1.2); if e.id == "squat" || e.id == "frontsquat" { s.back = 18 }
+                let s = FigStage(e.id, .page); s.zoom = Float((h - 52 - head) / h) * (Self.rack.contains(e.id) ? 1.02 : Pose.flat.contains(e.id) ? 1.4 : DayName.tall(e.name) ? 1.32 : 1.2); if e.id == "squat" || e.id == "frontsquat" { s.back = 18 }
                 if !store.data.settings.alive { s.playing = false }; stage = s
             }
             .onChange(of: store.data.settings.alive) { _, on in stage?.playing = on; stage?.wake() }
