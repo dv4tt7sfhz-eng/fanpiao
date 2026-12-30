@@ -31,7 +31,7 @@ struct AITodo: Codable, Hashable {
             func encode(to e: Encoder) throws { var c = e.singleValueContainer(); switch self { case .on(let b): try c.encode(b); case .n(let n): try c.encode(n) } }
             var int: Int { switch self { case .on(let b): b ? 1 : 0; case .n(let n): n } }
         }
-        var date: String?, name: String?, minutes: Int?, effort: Int?, items: [Move]?, target: String?, kg: Double?, id: String?, edit: Bool?, days: [String: String]?, value: Value?, key: String?, type: String?
+        var date: String?, start: String?, name: String?, minutes: Int?, effort: Int?, items: [Move]?, target: String?, kg: Double?, id: String?, edit: Bool?, days: [String: String]?, value: Value?, key: String?, type: String?
     }
     var id: String, app: String, kind: String, body: Body, at: Double
 }
@@ -88,7 +88,7 @@ extension Store {
             var temps: [[String: Any]] = [], muscles: [[String: Any]] = []
             for t in d.templates { var x: [String: Any] = ["id": t.id, "name": t.name, "locked": Flow.isLesson(t.id), "items": its(t.items)]; if let b = tby[t.id] { x["by"] = b }; temps.append(x) }
             for h in heal { var x: [String: Any] = ["name": h.flesh.name, "pct": h.percent, "rest_days": h.days]; if let l = h.last { x["days_ago"] = l }; muscles.append(x) }
-            let courses: [[String: String]] = Cardio.all.map { ["id": $0.id, "name": $0.name] }
+            let courses: [[String: Any]] = Cardio.all.map { ["id": $0.id, "name": $0.name, "kind": $0.kind.rawValue, "minutes": $0.minutes, "effort": $0.effort] }
             let mode = d.flow != nil ? "会自己变的课表" : turning ? "轮着练" : d.program != nil ? "多周计划" : "每周固定"
             var t: [String: Any] = ["sessions": sessions, "templates": temps, "courses": courses, "days": days, "mode": mode, "load": load, "best": best, "muscles": muscles]
             if let j = d.avoid { t["avoid"] = j.rawValue + "不舒服" }
@@ -122,8 +122,8 @@ extension Store {
         if let k = p.key { o.value = setting(k) }
         return o
     }
-    private func setting(_ k: String) -> Int? { let s = data.settings; switch k { case "warm": return s.warm ? 1 : 0; case "count": return s.count ? 1 : 0; case "sound": return s.sound ? 1 : 0; case "buzz": return s.buzz ? 1 : 0; case "voice": return s.voice ? 1 : 0; case "forget": return s.forget; default: return nil } }
-    private func set(_ k: String, _ v: Int) { change { d in switch k { case "warm": d.settings.warm = v != 0; case "count": d.settings.count = v != 0; case "sound": d.settings.sound = v != 0; case "buzz": d.settings.buzz = v != 0; case "voice": d.settings.voice = v != 0; case "forget": d.settings.forget = max(0, min(180, v)); default: break } } }
+    private func setting(_ k: String) -> Int? { let s = data.settings; switch k { case "warm": return s.warm ? 1 : 0; case "count": return s.count ? 1 : 0; case "sound": return s.sound ? 1 : 0; case "buzz": return s.buzz ? 1 : 0; case "voice": return s.voice ? 1 : 0; case "forget": return s.forget; case "goal": return data.goalKg.map { Int(($0 * 10).rounded()) } ?? 0; default: return nil } }
+    private func set(_ k: String, _ v: Int) { if k == "goal" { change { $0.goalKg = v == 0 ? nil : Double(v) / 10 }; return }; change { d in switch k { case "warm": d.settings.warm = v != 0; case "count": d.settings.count = v != 0; case "sound": d.settings.sound = v != 0; case "buzz": d.settings.buzz = v != 0; case "voice": d.settings.voice = v != 0; case "forget": d.settings.forget = max(0, min(180, v)); default: break } } }
     private func aiDay(_ s: String?) throws -> Date { guard let s, let d = Self.date(s) else { throw AIFail(why: "日期不对") }; return d }
     private func logs(_ xs: [AITodo.Body.Move], at: Date, minutes: Int, old: Session?) throws -> [ExLog] {
         let all = max(1, xs.reduce(0) { $0 + ($1.rows?.count ?? 0) }), start = at.addingTimeInterval(-Double(minutes) * 60); var k = 0
@@ -179,6 +179,8 @@ extension Store {
             if t.kind == "edit_workout" && (old == nil || old?.run != nil) { throw AIFail(why: "那次训练已经不在了") }
             let d = try aiDay(b.date), mins = max(1, min(1440, b.minutes ?? old?.minutes ?? 40)), items = b.items ?? []; guard !items.isEmpty else { throw AIFail(why: "没有动作") }
             var end = min(Engine.cal.date(bySettingHour: 19, minute: 0, second: 0, of: d) ?? d, now); if let o = old, Engine.cal.isDate(o.end, inSameDayAs: d) { end = o.end }
+            // 说了几点开始就照那个时间；还没到的时间不算
+            if let c = b.start?.split(separator: ":").compactMap({ Int($0) }), c.count == 2, let f = Engine.cal.date(bySettingHour: c[0], minute: c[1], second: 0, of: d) { end = f.addingTimeInterval(Double(mins) * 60); guard end <= now.addingTimeInterval(60) else { throw AIFail(why: "照这个时间算，现在还没练完") } }
             let xs = try logs(items, at: end, minutes: mins, old: old)
             var s = old ?? Session(id: id, name: b.name ?? "随便练", look: look(xs.map(\.ex)), start: end, end: end)
             s.name = b.name ?? s.name; s.end = end; if old == nil || old!.minutes != mins || old!.end != end { s.start = end.addingTimeInterval(-Double(mins) * 60 - (s.paused ?? 0)) }; s.items = xs; s.effort = b.effort ?? s.effort
@@ -223,7 +225,9 @@ extension Store {
                 touch.tids = [x]; touch.week = data.week; touch.turn = data.turn ?? []; touch.days = data.dates.filter { $0.value == x }.map(\.key)
                 act = { self.change { d in d.templates.removeAll { $0.id == x }; d.week = d.week.map { $0 == x ? nil : $0 }; d.dates = d.dates.filter { $0.value != x }; d.turn?.removeAll { $0 == x }; if d.turn?.isEmpty == true { d.turn = nil } } }
             }
-        case "setting": guard let k = b.key, setting(k) != nil, let v = b.value?.int else { throw AIFail(why: "没有这一项") }; touch.key = k; act = { self.set(k, v) }
+        case "setting": guard let k = b.key, setting(k) != nil, let v = b.value?.int else { throw AIFail(why: "没有这一项") }
+            if k == "goal", v > 0, let l = leanest, Double(v) / 10 < l { throw AIFail(why: "目标太低了。照用户的身高，至少 \(Engine.num(l)) 公斤才算健康") }
+            touch.key = k; act = { self.set(k, v) }
         default: throw AIFail(why: "这一样现在的版本还不会做，更新上杠再试")
         }
         let was = grab(touch); try act(); let new = grab(touch); mark(t) { $0.was = was; $0.now = new }

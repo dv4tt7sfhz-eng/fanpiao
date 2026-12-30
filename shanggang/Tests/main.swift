@@ -594,6 +594,9 @@ do {
     let u = UUID(); let r = s.aiDo(todo("undo", "{\"target\":\"\(d.uuidString)\"}", u)); check(r.count == 2 && r[1].undone == true && s.data.dates["2026-12-31"] == nil, "AI 说撤也能撤")
     // 设置
     let g = UUID(); let old = s.data.settings.warm; check(s.aiDo(todo("setting", "{\"key\":\"warm\",\"value\":\(!old)}", g)).first?.ok == true && s.data.settings.warm == !old && s.aiUndo(g.uuidString) && s.data.settings.warm == old, "设置"); check(s.aiDo(todo("setting", #"{"key":"forget","value":45}"#)).first?.ok == true && s.data.settings.forget == 45, "数字的设置")
+    s.change { $0.body = BodyInfo(cm: 170, kg: 65, age: 20, male: true) }; let gl = UUID(); check(s.aiDo(todo("setting", #"{"key":"goal","value":620}"#, gl)).first?.ok == true && s.data.goalKg == 62 && s.aiUndo(gl.uuidString) && s.data.goalKg == nil, "目标体重"); check(s.aiDo(todo("setting", #"{"key":"goal","value":450}"#)).first?.ok == false && s.data.goalKg == nil, "太低不给设")
+    let hh = UUID(); check(s.aiDo(todo("workout", #"{"date":"2026-12-27","start":"18:30","name":"腿","minutes":40,"items":[{"move":"squat","sets":[[60,8]]}]}"#, hh)).first?.ok == true && s.data.sessions.first { $0.id == hh }.map { Engine.cal.component(.hour, from: $0.start) == 18 && Engine.cal.component(.hour, from: $0.end) == 19 } == true, "几点练的"); check(s.aiDo(todo("workout", #"{"date":"2026-12-29","start":"23:30","name":"腿","minutes":40,"items":[{"move":"squat","sets":[[60,8]]}]}"#)).first?.ok == false, "还没到的时间")
+    s.change { $0.sessions.removeAll { $0.id == hh } }
     // 开关关了、不认识的
     s.change { $0.settings.aiNote = false }; check(s.aiDo(todo("workout", #"{"date":"2026-12-29","name":"胸","items":[{"move":"bench","sets":[[60,8]]}]}"#)).first?.ok == false && s.data.sessions.isEmpty, "关了就不记"); s.change { $0.settings.aiNote = true }
     check(s.aiDo(todo("workout", #"{"date":"2026-12-29","name":"胸","items":[{"move":"nope","sets":[[60,8]]}]}"#)).first?.ok == false && s.aiDo(todo("fly", "{}")).first?.ok == false, "乱来的不做")

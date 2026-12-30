@@ -121,7 +121,7 @@ struct AIPage: View {
                                     Spacer(minLength: 6)
                                     Menu {
                                         Button(l.app == .claude ? "打开 Claude" : "打开\(l.app.name)") { if let u = URL(string: l.app.site) { open(u) } }
-                                        Button(l.app == .claude ? "再看一遍地址" : "再发一次文件") { first = l.app; add = true }
+                                        Button("再发一次文件") { first = l.app; add = true }
                                         Button("断开", role: .destructive) { cut = l.app }
                                     } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.chalk).frame(width: 46, height: 36).knob(Capsule()) }.accessibilityLabel("\(l.app.name) 更多")
                                 }.padding(.horizontal, 12).frame(height: 60).sunk(RoundedRectangle(cornerRadius: 18))
@@ -194,7 +194,6 @@ struct AIConnect: View {
     @State private var at: AIApp?
     @State private var say: String?
     @State private var sheet: Page?
-    @State private var ask: Want?            // 第一次：先选给它看什么
     @State private var busy: Want?
     @State private var file: Out?
     @State private var steps = false
@@ -221,7 +220,12 @@ struct AIConnect: View {
                     } right: { TopPill(log: { sheet = .log }, rules: { sheet = .rules }, help: { sheet = .help }, brief: nil) }
                     .padding(.horizontal, 16)
                     Spacer(minLength: 0)
-                    Text("能读、能改训练，每一次都有记录").font(.system(size: 12)).padding(.horizontal, 14).frame(height: 26).background(.ultraThinMaterial, in: Capsule()).padding(.bottom, 8)
+                    // 传什么写在按钮上面，点一下能改
+                    let s = store.data.settings, up = [s.aiRead ? "训练" : nil, s.aiBody ? "身体" : nil].compactMap { $0 }
+                    Button { sheet = .rules } label: {
+                        HStack(spacing: 5) { Text(up.isEmpty ? "现在什么都不传，点这里打开" : "\(up.joined(separator: "、"))会传到上杠的服务器" + (s.aiBody ? "" : "，身体没开")); Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)) }
+                            .font(.system(size: 12)).padding(.horizontal, 14).frame(height: 28).background(.ultraThinMaterial, in: Capsule()).padding(.vertical, 4).contentShape(Rectangle())
+                    }.buttonStyle(Press()).padding(.bottom, 2)
                     ScrollView(.horizontal) {
                         HStack(spacing: 12) { ForEach(AIApp.allCases) { card($0, short ? 268 : 306).id($0) } }.scrollTargetLayout()
                     }.scrollTargetBehavior(.viewAligned).scrollPosition(id: $at).contentMargins(.horizontal, (g.size.width - min(290, g.size.width - 80)) / 2, for: .scrollContent).scrollIndicators(.hidden).frame(height: short ? 268 : 306)
@@ -233,11 +237,10 @@ struct AIConnect: View {
         }
         .preferredColorScheme(.dark)
         .alert(say ?? "", isPresented: Binding(get: { say != nil }, set: { if !$0 { say = nil } })) { Button("知道了", role: .cancel) {} }
-        .sheet(item: $ask) { w in AIAllow(app: w.app) { ask = nil; go(w) }.presentationDetents([.large]).presentationDragIndicator(.visible) }
         .sheet(item: $file) { f in ShareFile(url: f.url).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $steps) { AIClaudeSteps().presentationDragIndicator(.visible) }
         .sheet(item: $sheet) { p in
-            Group { switch p { case .log: AILogPage(); case .rules: AIRulesPage(); case .help: AIHelpPage() } }.presentationDragIndicator(.visible).padding(.top, 8).background(Floor())
+            Group { switch p { case .log: AILogPage(); case .rules: AIRulesPage(); case .help: AIHelpPage { sheet = nil; Task { try? await Task.sleep(for: .seconds(0.5)); tap(Want(app: .claude, how: .link)) } } } }.presentationDragIndicator(.visible).padding(.top, 8).background(Floor())
         }
     }
     private func card(_ a: AIApp, _ height: CGFloat) -> some View {
@@ -247,11 +250,14 @@ struct AIConnect: View {
             Text(a.name).font(.hei(28))
             Text(a.how).font(.system(size: 13)).foregroundStyle(Color.soft).multilineTextAlignment(.center).lineSpacing(4).padding(.top, 10).frame(height: 52, alignment: .top)
             Spacer(minLength: 0)
-            let main = Want(app: a, how: a == .claude ? .link : .file), two = Want(app: a, how: a == .claude ? .file : .short)
+            let main = Want(app: a, how: .file), two = Want(app: a, how: .short)
             Button { tap(main) } label: {
-                Group { if busy == main { ProgressView().tint(Color.ink) } else { Text(a.button).font(.system(size: 16, weight: .bold)) } }.foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 50).background(Color.chalk, in: Capsule())
+                HStack(spacing: 7) {
+                    ZStack { if busy == main { ProgressView().tint(Color.ink) } else { Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold)).offset(y: -1.5) } }.frame(width: 20)
+                    Text(a.button).font(.system(size: 16, weight: .bold))
+                }.foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 50).background(Color.chalk, in: Capsule())
             }.buttonStyle(Press()).accessibilityLabel(a.button)
-            Button { tap(two) } label: { Text(busy == two ? "等一下…" : a == .claude ? "不想加连接器？发文件" : copied && at == a ? "复制好了，去贴给它" : "发不了文件？复制短的").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 40).contentShape(Rectangle()) }.buttonStyle(Press()).padding(.bottom, -8)
+            Button { tap(two) } label: { Text(busy == two ? "等一下…" : copied && at == a ? "复制好了，去贴给它" : "发不了文件？复制短的").underline(!(copied && at == a)).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).frame(height: 40).contentShape(Rectangle()) }.buttonStyle(Press()).padding(.bottom, -8)
         }
         .padding(18).frame(width: min(290, UIScreen.main.bounds.width - 80), height: height)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30))
@@ -265,7 +271,7 @@ extension AIConnect {
     private func tap(_ w: Want) {
         guard busy == nil else { return }
         guard AILink.shared.ready else { say = "这个安装包里没有服务器地址，连不了"; return }
-        if store.data.linked.isEmpty { ask = w } else { go(w) }
+        go(w)
     }
     private func go(_ w: Want) {
         busy = w; copied = false
@@ -282,13 +288,13 @@ extension AIConnect {
                     let t = try await AILink.shared.pack(w.app, short: false), dir = Self.out.appendingPathComponent(UUID().uuidString)
                     try? FileManager.default.removeItem(at: Self.out)          // 上一次的这时候才删：刚关掉分享的时候，那边可能还在读
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                    let u = dir.appendingPathComponent("上杠给\(w.app.name)的说明.txt"); try Data(t.utf8).write(to: u); file = Out(url: u)
+                    let u = dir.appendingPathComponent("上杠方案包-\(UUID().uuidString.prefix(8)).txt"); try Data(t.utf8).write(to: u); file = Out(url: u)
                 }
             } catch { say = error.localizedDescription }
         }
     }
 }
-// 四个开关：第一次连的时候先看一遍，以后在「能做什么」里改
+// 四个开关，在「能做什么」里改
 struct AISwitches: View {
     @Environment(Store.self) private var store
     var body: some View {
@@ -304,22 +310,6 @@ struct AISwitches: View {
             }.tint(Color(hex: 0x6E7780)).frame(height: 70)
             Hair()
         }
-    }
-}
-private struct AIAllow: View {
-    var app: AIApp
-    var ok: () -> Void
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("先选好\n让它做什么").font(.hei(34)).lineSpacing(4).padding(.top, 34).padding(.bottom, 14)
-                    AISwitches()
-                    Text("开着的那几样会传到上杠的服务器，\(app.name)要用的时候从那里拿。Apple 健康里的数不会传。\n它写的每一样都能撤回。最后一家断开以后，服务器上的就删掉，备份三天后也清掉。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(5).padding(.top, 14)
-                }
-            }.scrollIndicators(.hidden)
-            BigButton(title: "好，连接", height: 56, action: ok).padding(.vertical, 12)
-        }.padding(.horizontal, 22).foregroundStyle(Color.chalk).background(Floor()).preferredColorScheme(.dark)
     }
 }
 // Claude：地址复制过去，加成连接器
@@ -382,7 +372,7 @@ struct AIRulesPage: View {
     var body: some View {
         Sub(title: "能做什么") {
             AISwitches()
-            Text("关掉以后，连着的 AI 就做不了那一样，服务器上的那一份也跟着去掉。它只能删自己写的，你自己记的删不了。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(4).padding(.top, 14)
+            Text("连上以后，开着的会传到上杠的服务器，AI 要用的时候从那里拿。关掉就从服务器上去掉。Apple 健康里的数不会传。\n它写的每一样都能撤回，也只能删自己写的。最后一家断开以后，服务器上的就删掉，备份三天后也清掉。").font(.system(size: 14)).foregroundStyle(Color.mute).lineSpacing(4).padding(.top, 14)
             if !store.data.linked.isEmpty { BigButton(title: "全部断开，删掉服务器上的", main: false, height: 54) { sure = true }.padding(.top, 26) }
         }
         .confirmationDialog("连着的 AI 都会断开，服务器上的数据删光。手机里的不动。", isPresented: $sure, titleVisibility: .visible) {
@@ -392,6 +382,7 @@ struct AIRulesPage: View {
     }
 }
 struct AIHelpPage: View {
+    var link: (() -> Void)?
     static let items: [(String, String)] = [
         ("它说只能看文件", "那个模式不能联网运行代码。换一个能写代码、能运行的模式，再把文件发一次。实在没有，就只能让它看着数据回答，记不了。"),
         ("它说记好了，上杠里没有", "打开上杠等十几秒，看看「最近动态」。还没有的话，问它「结果里有没有 ✅」。没有就是没写进去。"),
@@ -406,6 +397,7 @@ struct AIHelpPage: View {
                 VStack(alignment: .leading, spacing: 6) { Text(q).font(.system(size: 17, weight: .bold)); Text(a).font(.system(size: 15)).foregroundStyle(Color.soft).lineSpacing(5) }.padding(.vertical, 14)
                 Hair()
             }
+            if let link { BigButton(title: "Claude 用连接器连", main: false, height: 54, action: link).padding(.top, 22) }
         }
     }
 }

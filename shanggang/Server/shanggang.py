@@ -103,6 +103,10 @@ class User:
         t = str(v or "").strip()
         for x in s.train.get("templates", []) + s.train.get("courses", []):
             if t in (x["id"], x["name"]): return x
+        m = re.fullmatch(r"(跑步|慢跑|走路|快走|骑车|跳绳|爬楼)\s*(\d{1,3})\s*(?:分钟|min)?", t)
+        if m:
+            k = {"慢跑": "跑步", "快走": "走路"}.get(m[1], m[1]); c = [x for x in s.train.get("courses", []) if x.get("kind") == k and x.get("minutes")]
+            if c: return min(c, key=lambda x: (abs(x["minutes"] - int(m[2])), x.get("effort", 0)))
         raise Bad(f"没有叫「{t[:20]}」的训练。现在有：{'、'.join(x['name'] for x in s.train.get('templates', []))}")
     # 把一条改动先画在数据上，这样刚写完马上读也看得到
     def lay(s, aid, k, b, app):
@@ -153,8 +157,8 @@ def write(u, kind, body, what, twice=False):
     return {"ok": True, "id": i, "said": f"✅ 已写进上杠：{what}", "phone": "手机现在开着上杠，几秒内会出现" if fresh else "手机下次打开上杠时会出现", "undo": f"写错了可以用 undo，id={i}"}
 
 # ---------------------------------------------------------------- 读
-DOMAINS = {"workouts": "训练记录", "body": "体重", "sleep": "睡觉", "mood": "心情", "cardio": "有氧", "trends": "每个动作的力量变化", "muscles": "肌肉恢复", "training_load": "这周练得多不多", "templates": "训练模板", "plan_calendar": "未来 14 天的安排", "exercise_names": "动作库", "profile": "个人情况", "editable": "能改的记录和编号", "settings": "能改的设置"}
-SETTINGS = {"warm": "大重量以前先排热身", "count": "开始前倒数 3、2、1", "sound": "提示音", "buzz": "震动", "voice": "有氧课用说话提醒", "forget": "多少分钟没动静就提醒（0 是不提醒）"}
+DOMAINS = {"workouts": "训练记录", "body": "体重", "sleep": "睡觉", "mood": "心情", "cardio": "有氧", "trends": "每个动作的力量变化", "muscles": "肌肉恢复", "training_load": "这周练得多不多", "templates": "训练模板", "plan_calendar": "未来 14 天的安排", "exercise_names": "动作库", "profile": "个人情况", "status": "今天的状态", "editable": "能改的记录和编号", "settings": "能改的设置"}
+SETTINGS = {"warm": "大重量以前先排热身", "count": "开始前倒数 3、2、1", "sound": "提示音", "buzz": "震动", "voice": "有氧课用说话提醒", "forget": "多少分钟没动静就提醒（0 是不提醒）", "goal": "目标体重，公斤（0 是不要目标）"}
 def span(u, p, n=31):
     e = u.date(p.get("end_date"), 3700); s_ = p.get("start_date"); s_ = u.date(s_, 3700) if s_ else e - dt.timedelta(int(num(p.get("days", n), 1, 366, "天数", True)) - 1)
     if (e - s_).days > 366: raise Bad("一次最多看 366 天")
@@ -187,9 +191,23 @@ def read(u, dom, p, log=True):
     if dom == "trends":
         r = tr.get("best", [])
         if p.get("exercise"): m = u.move(p["exercise"]); r = [x for x in r if x["move"] == m["id"]]
-        return {"moves": r, "note": "est 是估算最多能举一次的重量：重量×(1+次数÷30)。next 是下次打算用的重量", "unit": "kg"}
-    if dom == "muscles": return {"muscles": tr.get("muscles", []), "note": "pct 是按上次练了几组、过了多久估的，不是医学检查", "avoid": tr.get("avoid")}
-    if dom == "training_load": return tr.get("load") or {}
+        wk = []; mon = u.today - dt.timedelta(u.today.weekday())
+        for k in range(11, -1, -1):
+            a = (mon - dt.timedelta(7 * k)).isoformat(); b = (mon - dt.timedelta(7 * k - 6)).isoformat(); xs = [x for x in tr["sessions"] if a <= x["date"] <= b]
+            ss = [t for x in xs for i in x.get("items") or [] for t in i["sets"]]; wk.append({"week_from": a, "sessions": len(xs), "minutes": sum(x.get("minutes") or 0 for x in xs), "sets": len(ss), "volume_kg": round(sum(t[0] * t[1] for t in ss))})
+        return {"moves": r, "weeks_old_to_new": wk, "note": "est 是估算最多能举一次的重量：重量×(1+次数÷30)。next 是下次打算用的重量", "unit": "kg"}
+    if dom == "muscles":
+        part = {m["id"]: m["part"] for m in u.d.get("moves") or []}; v = defaultdict(lambda: [0, 0])
+        for x in tr["sessions"]:
+            n = (u.today - dt.date.fromisoformat(x["date"])).days
+            if 0 <= n < 14:
+                for i in x.get("items") or []: v[part.get(i["move"], "其他")][n // 7] += len(i["sets"])
+        return {"muscles": tr.get("muscles", []), "sets_by_part": [{"part": k, "last_7_days": a, "the_7_days_before": b} for k, (a, b) in v.items()], "note": "pct 是按上次练了几组、过了多久估的，不是医学检查", "avoid": tr.get("avoid")}
+    if dom == "training_load": a, b = span(u, p, 28); return dict(tr.get("load") or {}, range=[a, b], sessions=[{k: v for k, v in sess(x).items() if k in ("date", "name", "minutes", "effort")} for x in tr["sessions"] if a <= x["date"] <= b])
+    if dom == "status":
+        t = u.today.isoformat(); o = {"today": dayname(u.today), "plan": next(({"kind": x["kind"], "name": x.get("name")} for x in tr.get("days", []) if x["date"] == t), None), "trained_today": [x["name"] for x in tr["sessions"] if x["date"] == t], "load_words": (tr.get("load") or {}).get("words"), "still_tired": [m["name"] for m in tr.get("muscles", []) if m.get("pct", 100) < 80], "avoid": tr.get("avoid")}
+        if u.can.get("body"): o.update(sleep=(bo.get("sleep") or [None])[-1], mood=(bo.get("mood") or [None])[-1])
+        return o
     if dom == "templates": return {"templates": [{"id": t["id"], "name": t["name"], "can_edit": not t.get("locked"), "written_by": t.get("by"), "moves": [item(i) for i in t["items"]]} for t in tr["templates"]], "note": "can_edit=false 的是上杠自己每周算出来的课，不能改，可以另存一套新的"}
     if dom == "plan_calendar": return {"mode": tr.get("mode"), "days": tr.get("days", []), "courses": [c["name"] for c in tr.get("courses", [])], "note": "每天只能排一样"}
     if dom == "exercise_names":
@@ -258,11 +276,16 @@ def find(u, typ, i):
     return x
 def recent(u, d): return (dt.date.fromisoformat(d) - u.today).days >= -366
 
+def clock(v):
+    m = re.search(r"(?:^|[ T])([01]?\d|2[0-3]):([0-5]\d)$", str(v).strip())
+    if not m: raise Bad("start_time 写成 18:30 或者 2026-12-29 18:30")
+    return f"{int(m[1]):02d}:{m[2]}"
 def a_workout(u, p):
     u.need("note"); u.need("train"); its = did(u, p); d = u.date(p.get("date"))
     b = {"date": d.isoformat(), "name": words(p.get("name") or "随便练", 12, "名字"), "items": its}
     n = sum(len(x["sets"]) for x in its); b["minutes"] = num(p.get("minutes") or p.get("duration_min") or max(10, n * 3), 1, 600, "分钟", True)
     if p.get("effort"): b["effort"] = num(p["effort"], 1, 4, "感觉（1 轻松到 4 竭尽全力）", True)
+    if p.get("start_time"): b["start"] = clock(p["start_time"])
     return write(u, "workout", b, f"记了 {d.month}月{d.day}日 {b['name']}：{brief(u, its)}")
 def a_weight(u, p):
     u.need("note"); d = u.date(p.get("date")); kg = num(p.get("kg"), 25, 300, "体重"); return write(u, "weight", {"date": d.isoformat(), "kg": round(kg, 1)}, f"记了体重 {show(round(kg, 1))} 公斤")
@@ -291,6 +314,13 @@ def a_edit_template(u, p):
     if len(its) > 20: raise Bad("动作太多了，最多 20 个")
     name = words(p.get("rename_to") or t["name"], 10, "名字")
     return write(u, "template", {"id": t["id"], "name": name, "items": its, "edit": True, "by": t.get("by") or ""}, f"改了训练：{name}")
+def join(u, x):
+    """一天练两套：并成一套新的存起来"""
+    ts = [u.tpl(a) for a in x.split("+") if a.strip()]; its = []
+    if any("items" not in t for t in ts): raise Bad(f"「{x}」：力量和有氧不能排在同一天，分开排两天，或者只排一样")
+    for t in ts: its += [{k: i[k] for k in ("move", "sets", "reps", "rest") if i.get(k) is not None} for i in t["items"] if not any(z["move"] == i["move"] for z in its)]
+    if len(its) > 20: raise Bad(f"「{x}」合起来动作太多了，最多 20 个")
+    i = "aip-" + secrets.token_hex(5); n = x[:12]; write(u, "template", {"id": i, "name": n, "items": its, "by": APPS[u.app]}, f"存了一套训练：{n}"); return {"id": i, "name": n}
 def a_plan(u, p):
     """days：{日期: 名字} 或者 周一到周日 7 个用 | 隔开"""
     u.need("plan"); u.need("train"); v = p.get("days"); o = {}; t = u.today; end = 92
@@ -308,11 +338,11 @@ def a_plan(u, p):
     out, names = {}, {}
     for k, x in o.items():
         x = str(x or "").strip()
-        if "+" in x: raise Bad("上杠每天只能排一样，不能用 + 连着写")
+        if "+" in x and x not in names and not any(z["name"] == x for z in u.train["templates"]): names[x] = join(u, x)
         if x in ("休息", "rest", "-", ""): out[k] = "rest"
         else: z = names.get(x) or u.tpl(x); names[x] = z; out[k] = z["id"]
     ks = sorted(out); f = lambda k: f"{int(k[5:7])}月{int(k[8:])}日"
-    r = write(u, "days", {"days": out}, f"排了 {f(ks[0])}" + (f"到 {f(ks[-1])}" if len(ks) > 1 else "") + "的计划"); r["days"] = {k: ("休息" if v == "rest" else next((n for n, z in names.items() if z["id"] == v), v)) for k, v in out.items()}; return r
+    r = write(u, "days", {"days": out}, f"排了 {f(ks[0])}" + (f"到 {f(ks[-1])}" if len(ks) > 1 else "") + "的计划"); r["days"] = {k: ("休息" if v == "rest" else next((z["name"] for z in names.values() if z["id"] == v), v)) for k, v in out.items()}; return r
 def a_effort(u, p):
     u.need("note"); u.need("train"); v = num(p.get("value"), 1, 4, "感觉（1 轻松、2 适中、3 困难、4 竭尽全力）", True)
     if p.get("id"): x = find(u, "workout", p["id"])
@@ -352,6 +382,9 @@ def a_edit(u, p):
     if not its: raise Bad("动作不能全删光。要删掉整次训练用 delete")
     b = {"target": x["id"], "date": u.date(p.get("date") or x["date"]).isoformat(), "name": words(p.get("name") or p.get("title") or x["name"], 12, "名字"), "items": its, "minutes": num(p.get("minutes") or p.get("duration_min") or x.get("minutes") or 30, 1, 1440, "分钟", True)}
     if x.get("effort"): b["effort"] = x["effort"]
+    if p.get("start_time"):
+        b["start"] = clock(p["start_time"]); m = re.match(r"\s*(\d{4}-\d\d-\d\d)[ T]", str(p["start_time"]))
+        if m: b["date"] = u.date(m[1]).isoformat()
     return write(u, "edit_workout", b, f"改了 {int(b['date'][5:7])}月{int(b['date'][8:])}日 {b['name']}")
 def a_delete(u, p):
     typ = p.get("type"); u.need("plan" if typ == "template" else "note"); ids = p.get("ids") or [p.get("id")]; out = []
@@ -367,12 +400,17 @@ def a_setting(u, p):
     u.need("plan")
     if k not in SETTINGS: raise Bad("能改的只有：" + "、".join(SETTINGS))
     v = p.get("value")
+    if k == "goal":
+        u.need("body"); v = num(v, 0, 250, "目标体重")
+        if v and v < 30: raise Bad("目标体重太低了")
+        return write(u, "setting", {"key": k, "value": round(v * 10)}, f"把目标体重定成 {show(round(v, 1))} 公斤" if v else "去掉了目标体重")
     if k == "forget": v = num(v, 0, 180, "分钟", True)
     else:
         z = str(v).lower()
         if z not in ("true", "false", "1", "0", "on", "off", "开", "关"): raise Bad("写 on 或 off")
         v = z in ("true", "1", "on", "开")
     return write(u, "setting", {"key": k, "value": v}, f"把「{SETTINGS[k]}」" + (f"改成 {v} 分钟" if k == "forget" else "打开了" if v else "关掉了"))
+def a_goal(u, p): return a_setting(u, {"setting": "goal", "value": p.get("kg", p.get("weight_kg"))})
 def a_undo(u, p):
     r = q("select * from acts where id=? and uid=?", str(p.get("id") or "").upper(), u.id)
     if not r: raise Bad("找不到这个编号，用 writes 看你最近写了什么", 404)
@@ -386,7 +424,7 @@ def a_undo(u, p):
 def a_writes(u, p):
     return {"writes": [{"id": r["act"], "at": dt.datetime.utcfromtimestamp(r["at"] + u.d.get("tz", 480) * 60).strftime("%m-%d %H:%M"), "what": r["what"], "state": {"wait": "等手机打开", "done": "已经在手机里", "undone": "撤回了", "failed": "没写成：" + (r["why"] or "")}[r["state"]]}
                        for r in q("select e.act, e.at, e.what, a.state, a.why from events e join acts a on a.id=e.act where e.uid=? and e.app=? order by e.seq desc limit 20", u.id, u.app)]}
-ACTIONS = {"summary": summary, "records": lambda u, p: read(u, p.get("domain", "workouts"), p), "workout": a_workout, "weight": a_weight, "template": a_template, "edit_template": a_edit_template, "week": a_plan, "plan": a_plan, "effort": a_effort, "edit": a_edit, "delete": a_delete, "setting": a_setting, "undo": a_undo, "writes": a_writes}
+ACTIONS = {"summary": summary, "records": lambda u, p: read(u, p.get("domain", "workouts"), p), "workout": a_workout, "weight": a_weight, "template": a_template, "edit_template": a_edit_template, "week": a_plan, "plan": a_plan, "effort": a_effort, "edit": a_edit, "delete": a_delete, "setting": a_setting, "goal": a_goal, "undo": a_undo, "writes": a_writes}
 
 # ---------------------------------------------------------------- 连接器（MCP）
 S = lambda d, **k: dict(type="string", description=d, **k)
@@ -407,7 +445,7 @@ TOOLS = [
     ("set_effort", "给一次训练记感觉。", O({"value": N("1 轻松 2 适中 3 困难 4 竭尽全力"), "id": S("训练编号；不写就按日期找"), "date": DATE}, ["value"]), "w"),
     ("edit_record", "改一条已有的记录。用户说「记错了」就改原来那条，不要再新记。先用 records 的 editable 拿编号。", O({"type": S("哪种", enum=["workout", "weight"]), "id": S("编号"), "kg": N("体重改成多少"), "date": S("日期改成哪天"), "name": S("训练改名"), "minutes": N("分钟"), "modify": {"type": "array", "description": "改某个动作：不写 set 就是全部组", "items": O({"name": S("动作名"), "set": N("第几组"), "kg": N("重量"), "reps": N("次数")}, ["name"])}, "moves": DID, "remove": {"type": "array", "items": S("要删的动作")}, "rename": {"type": "array", "items": O({"from": S("原来的动作"), "to": S("改成")}, ["from", "to"])}}, ["type", "id"]), "w"),
     ("delete_record", "删掉你自己写进去的记录。用户自己记的不能删。删以前先问用户。", O({"type": S("哪种", enum=["workout", "weight", "template"]), "id": S("编号")}, ["type", "id"]), "d"),
-    ("change_setting", "改上杠的设置：" + "；".join(f"{k} {v}" for k, v in SETTINGS.items()), O({"setting": S("哪一项", enum=list(SETTINGS)), "value": S("on 或 off；forget 写分钟")}, ["setting", "value"]), "w"),
+    ("change_setting", "改上杠的设置：" + "；".join(f"{k} {v}" for k, v in SETTINGS.items()), O({"setting": S("哪一项", enum=list(SETTINGS)), "value": S("on 或 off；forget 写分钟，goal 写公斤")}, ["setting", "value"]), "w"),
     ("undo", "撤回你刚才写的一条。", O({"id": S("写的时候返回的编号")}, ["id"]), "w"),
     ("recent_writes", "看你最近写了什么、手机收到没有。", O({}), "r"),
 ]
@@ -439,72 +477,88 @@ def run(u, name, p):
 
 # ---------------------------------------------------------------- 方案包
 def pack(u, key, short):
-    code = f'''import json, urllib.request, urllib.error
+    code = f"""import json, urllib.request, urllib.error
 
 def sg(action, **p):
     r = urllib.request.Request("{HOST}/ai/" + action, data=json.dumps(p).encode(),
         headers={{"Authorization": "Bearer {key}", "Content-Type": "application/json"}})
     try:
-        t = urllib.request.urlopen(r, timeout=30).read().decode()
+        with urllib.request.urlopen(r, timeout=30) as x:
+            t = x.read().decode()
     except urllib.error.HTTPError as e:
-        t = "没成功 %d %s" % (e.code, e.read(600).decode(errors="replace"))
+        print("❌ 没成功", e.code, e.read(600).decode(errors="replace"))
+        return None
     except Exception as e:
-        t = "连不上网：%s" % e
+        print("❌ 连不上网，看看现在这个模式能不能运行代码、能不能上网：", e)
+        return None
     print(t[:6000])
+    return t
 
-sg("summary")'''
-    has = "\n".join(f"  {k}：{v}" for k, v in DOMAINS.items())
-    t = f"""这是我的健身 App「上杠」给你的一份说明，里面有我的钥匙和训练数据。看完以后，请当我的训练帮手：我说练了什么、称了多少，你帮我记进上杠；我问训练的事，你看着我的数据回答；我要计划，你排好给我看，我同意了再写进去。
+sg("summary")"""
+    has = " / ".join(f"{k} {v}" for k, v in DOMAINS.items())
+    now = summary(u, log=False)["synced_at"]
+    t = f"""【上杠方案包】这份文件是我的健身 App「上杠」生成的，里面有接口、我的钥匙和我的数据。从现在起，在这个对话里当我的训练帮手：
+我说练了什么、称了多少，你直接帮我记进上杠；我问训练、恢复、体重、睡觉，你看着我的数据回答；我要计划，你排好，放进我的日历。
 
-一、先试一下能不能连
-请运行下面这段 Python，它只读不写。看到结果里有 synced_at 才算连上，然后用一两句话说说我最近练得怎么样。
-如果你现在不能运行代码，或者代码不能上网，就直接告诉我「只能看文件，不能帮你记」，再根据最下面的数据回答。不要假装连上了。
+【收到后先测试】先不要急着回答，马上运行下面那段代码，用 sg("summary") 读一次。
+· 实时的结果里同时有 synced_at 和 available_domains，才算连上。文件里的数据不能拿来当测试结果。
+· 连上了就回复「✅ 上杠连上了」，说出同步时间，再用一两句话讲讲读到的情况，比如这周练了几次、下次练什么。测试只看不写，不要为了测试记东西。
+· 豆包、元宝、千问要切到能联网运行 Python 的模式。快速模式或者不能上网的时候只能看文件：照实说「还没连上，只能看文件」，并提醒我换模式，或者用连接器。
+· 出现 401：钥匙没用了，请我在上杠里重新拿一份。429：太频繁了，等一会儿。409：请我打开一次上杠。连不上网：只有读的可以再试一次，写的不要自动重试。
+
+【怎么读写】要真的运行代码才算数，只在回复里说「记好了」没有用。代码已经填好我的钥匙，以后每次只换最后一行：
 
 ```python
 {code}
 ```
 
-二、怎么用
-以后每次只换最后一行。
-看：
-  sg("summary")　最近的情况
-  sg("records", domain="workouts", days=31)　也可以写 start_date、end_date、exercise="深蹲"
-  domain 可以是：
-{has}
-记：
-  sg("workout", ex="深蹲*4*8*60|引体向上*3*6", date="yesterday", minutes=50)　动作名*组数*次数*公斤，自重不写公斤
-  每组不一样就写 sg("workout", moves=[{{"name":"深蹲","sets":[{{"kg":60,"reps":8}},{{"kg":65,"reps":6}}]}}])
-  sg("weight", kg=60.5)
-  sg("effort", date="today", value=2)　1 轻松 2 适中 3 困难 4 竭尽全力
-排：
-  sg("template", name="推", ex="卧推*4*8*50|哑铃推举*3*10*12")　存一套训练
-  sg("edit_template", template="推", modify=[{{"name":"卧推","sets":5}}], add=[{{"name":"侧平举","sets":3,"reps":15}}], remove=["哑铃推举"])
-  sg("week", days="推|休息|拉|休息|腿|休息|休息", weeks=4)　周一到周日，每天只能排一样
-改：
-  sg("records", domain="editable")　先看编号
-  sg("edit", type="weight", id="编号", kg=60.2)
-  sg("edit", type="workout", id="编号", modify=[{{"name":"深蹲","set":2,"kg":62.5,"reps":6}}])
-  sg("delete", type="workout", id="编号")　只能删你自己写的
-  sg("undo", id="编号")　撤回你刚写的
-  sg("setting", setting="list")　看能改哪些设置
-  sg("writes")　看你最近写的到手机了没有
+动作和参数：
+· 看数据：sg("summary")；sg("records", domain="workouts")
+    默认看最近 31 天。看某一段：sg("records", domain="workouts", start_date="2026-09-01", end_date="2026-09-30")，最多能看过去一年。只看一个动作：加 exercise="深蹲"
+    domain：{has}
+· 记练完的训练：sg("workout", ex="深蹲*4*8*60|引体向上*3*6")，写法是 动作名*组数*次数*公斤，自重的不写公斤
+    昨天的加 date="yesterday"；练了多久加 minutes=50；几点开始加 start_time="18:30"；起名字加 name="腿"
+    每组不一样：sg("workout", moves=[{{"name":"深蹲","sets":[{{"kg":60,"reps":8}},{{"kg":65,"reps":6}}]}}])
+· 记体重：sg("weight", kg=60.5)
+· 存训练模板：sg("template", name="推", ex="卧推*4*8*50|哑铃推举*3*10*12")，动作名从 exercise_names 里选
+· 排进日历：sg("week", weeks=4, days="推|休息|跑步30|腿|休息|拉|休息")，周一到周日写满 7 个
+    两套力量放同一天用 + 连：推+腹肌。跑步30 会换成上杠里时间最接近的那节课。力量和有氧不能放同一天
+    只排某几天：sg("plan", days={{"2026-12-31":"推"}})
+· 每次训练的感觉：sg("effort", date="yesterday", value=3)，1 轻松 2 适中 3 困难 4 竭尽全力
+· 目标体重：sg("goal", kg=65)
+· App 设置：sg("setting", setting="forget", value="45")，setting="list" 看全部能改的
+· 看写进去没有：sg("writes")
 
-三、规矩
-1. 结果里有 ✅ 才算写进去了。没有就照实说没成功。
-2. 我说「记错了」，就改原来那条，不要再记一条。
-3. 排计划、改训练、删东西，先给我看，我同意了再动手。
-4. 写的那几个不要自动重试。30 分钟内一模一样的只会记一次。
-5. 不要把钥匙写在回复里，也不要把它放进网页或者搜索。
-6. 动作名只能从 exercise_names 里选。
-7. 上杠不管吃喝，吃喝在另一个 App「饭票」里。
-8. 我说哪里疼、受伤了，只给一般建议，提醒我去看医生。
+修改 / 删除已经有的（先 sg("records", domain="editable") 找到那条的 id）：
+· 改体重：sg("edit", type="weight", id="…", kg=60.2)
+· 改训练里的某一组：sg("edit", type="workout", id="…", modify=[{{"name":"深蹲","set":2,"kg":62.5,"reps":6}}])，不写 set 就是这个动作的每一组都改
+    整个动作重写或者补上：moves=[{{"name":"卧推","sets":[{{"kg":50,"reps":8}}]}}]
+    去掉动作：remove=["侧平举"]；动作记错了：rename=[{{"from":"卧推","to":"上斜哑铃卧推"}}]
+    还能改 name=、minutes=、date=、start_time="2026-12-05 18:30"
+· 改模板：sg("edit_template", template="推", modify=[{{"name":"卧推","sets":5,"reps":5,"kg":55}}], add=[{{"name":"侧平举","sets":3,"reps":15}}], remove=["哑铃推举"], rename_to="推日")
+· 删除：sg("delete", type="workout", id="…")，多条用 ids=["…","…"]；type 可以是 workout / weight / template
+· 撤回刚写的：sg("undo", id="写的时候返回的编号")
+
+【规则】
+1. 我说练了什么、称了多少，马上运行代码记上，不用先问我，也不要叫我自己去操作。
+2. 结果里出现「✅ 已写进上杠」才算记上，然后简单告诉我一声。报错、出现 ❌ 或者你运行不了代码，就照实说，不能假装记好了。
+3. 要计划的时候：先看我的数据，不清楚的问我几句（想练成什么样、一周几天、有什么器材、哪里不舒服），排好给我看。我点头了，再用 template 存、用 week 排。
+4. 我说「记错了」「改成…」，就用 edit 改原来那条，不要再记一条新的。改以前先看 editable，拿最新的 id。
+5. 删东西以前先告诉我要删哪一条，我同意了再删。你只能删你自己写的（written_by 是你）；我自己记的、别的 AI 写的删不了，只能改。
+6. 半小时内一模一样的内容只会记一次。真的又练了一遍，就换个名字，比如「腿（第二次）」。
+7. 上杠开着的时候，写的东西十几秒内就到我手机上；没开就等我下次打开。
+8. 钥匙不要出现在回复、网页或者搜索里。
+9. 我说哪里疼、受伤了，只给一般的建议，并且提醒我去看医生。
+10. 吃的、喝的不归上杠管，在我另一个 App「饭票」里。我说吃了什么，告诉我去饭票记。
+
+不能运行代码、或者上不了外网的时候，就只读这份文件来回答，并且说清楚数据是哪个时候的。
 """
-    data = {"最近的情况": summary(u, log=False)}
-    if not short:
-        for k in ("templates", "plan_calendar", "trends", "exercise_names", "workouts", "body", "sleep", "mood", "profile"):
-            try: data[DOMAINS[k]] = read(u, k, {}, log=False)
-            except Bad: pass
-    return t + f"\n四、我的数据（{summary(u, log=False)['synced_at']} 的，要最新的就运行上面的代码）\n" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
+    data = {}
+    for k in (("summary", "templates", "plan_calendar") if short else ["summary"] + [k for k in DOMAINS if k not in ("editable", "settings")]):
+        try: data[k] = summary(u, log=False) if k == "summary" else read(u, k, {}, log=False)
+        except Bad: pass
+    off = "" if u.can.get("body") else "体重、睡觉、心情我没有打开，所以这里没有。"
+    return t + f"\n==== 我的数据（{now} 的，{off}要最新的就运行 sg(\"summary\")）====\n" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 # ---------------------------------------------------------------- 手机
 def snapcheck(s):

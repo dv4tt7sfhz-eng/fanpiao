@@ -7,11 +7,11 @@ enum AIApp: String, CaseIterable, Codable, Hashable, Identifiable {
     var name: String { switch self { case .claude: "Claude"; case .doubao: "豆包"; case .yuanbao: "元宝"; case .qianwen: "千问"; case .chatgpt: "ChatGPT"; case .deepseek: "DeepSeek"; case .kimi: "Kimi"; case .gemini: "Gemini" } }
     var mark: String { switch self { case .claude: "C"; case .doubao: "豆"; case .yuanbao: "元"; case .qianwen: "千"; case .chatgpt: "G"; case .deepseek: "D"; case .kimi: "K"; case .gemini: "Ge" } }
     var how: String { switch self {
-        case .claude: "加一个连接器，\n以后在聊天里直接能记能看。"
+        case .claude: "要选能联网运行代码的模式才能帮你记。\n也可以用连接器。"
         case .doubao, .yuanbao, .qianwen: "要选能联网运行代码的模式才能帮你记。\n别的模式只能看文件。"
-        case .chatgpt, .gemini: "把文件发给它，能看、能问。\n能不能帮你记，要看它能不能上网。"
-        case .deepseek, .kimi: "把文件发给它，能看、能问。\n多半不能帮你记。" } }
-    var button: String { self == .claude ? "连接 Claude" : "发文件给\(name)" }
+        case .chatgpt, .gemini: "要能联网运行代码才能帮你记。\n快速模式只能看文件。"
+        case .deepseek, .kimi: "把文件发给它，能看、能问。\n不能上网运行代码，就记不了。" } }
+    var button: String { "连接 \(name)，发文件" }
     var site: String { switch self { case .claude: "https://claude.ai/"; case .doubao: "https://www.doubao.com/chat/"; case .yuanbao: "https://yuanbao.tencent.com/"; case .qianwen: "https://www.qianwen.com/"; case .chatgpt: "https://chatgpt.com/"; case .deepseek: "https://chat.deepseek.com/"; case .kimi: "https://www.kimi.com/"; case .gemini: "https://gemini.google.com/" } }
 }
 struct Linked: Codable, Hashable, Identifiable { var app: AIApp; var at: Date; var used: Date?; var id: String { app.rawValue } }

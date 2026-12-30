@@ -12,7 +12,7 @@ def go(path,p=None,key=None,method="POST"):
     except urllib.error.HTTPError as e: b=e.read();return e.code,json.loads(b) if b else None
 T=(dt.datetime.utcnow()+dt.timedelta(hours=8)).date();d=lambda k:(T+dt.timedelta(k)).isoformat()
 snap=lambda **c:{"tz":480,"can":dict(dict(train=1,body=1,note=1,plan=1),**c),"moves":[{"id":"squat","name":"深蹲","part":"腿","gear":"杠铃"},{"id":"bench","name":"卧推","part":"胸","gear":"杠铃","alias":["平板卧推"]},{"id":"pullup","name":"引体向上","part":"背","gear":"自重"},{"id":"plank","name":"平板支撑","part":"腹","gear":"自重","sec":True}],
- "train":{"sessions":[{"id":"S1","date":d(-3),"name":"臀腿","minutes":50,"effort":2,"items":[{"move":"squat","name":"深蹲","sets":[[60,8],[60,8]]}]},{"id":"R1","date":d(-2),"name":"跑步","minutes":30,"km":5}],"templates":[{"id":"legs","name":"臀腿","items":[{"move":"squat","name":"深蹲","sets":4,"reps":8,"rest":90,"kg":60}]},{"id":"flow-0","name":"第一课","locked":True,"items":[{"move":"bench","name":"卧推","sets":3,"reps":8,"rest":90}]}],"courses":[{"id":"run30","name":"轻松跑 30 分钟"}],"days":[{"date":d(k),"kind":"没排"} for k in range(14)],"muscles":[],"best":[{"move":"squat","name":"深蹲","est":76}]},
+ "train":{"sessions":[{"id":"S1","date":d(-3),"name":"臀腿","minutes":50,"effort":2,"items":[{"move":"squat","name":"深蹲","sets":[[60,8],[60,8]]}]},{"id":"R1","date":d(-2),"name":"跑步","minutes":30,"km":5}],"templates":[{"id":"legs","name":"臀腿","items":[{"move":"squat","name":"深蹲","sets":4,"reps":8,"rest":90,"kg":60}]},{"id":"flow-0","name":"第一课","locked":True,"items":[{"move":"bench","name":"卧推","sets":3,"reps":8,"rest":90}]}],"courses":[{"id":"run30","name":"轻松跑 30 分钟","kind":"跑步","minutes":30}],"days":[{"date":d(k),"kind":"没排"} for k in range(14)],"muscles":[],"best":[{"move":"squat","name":"深蹲","est":76}]},
  "body":{"weights":[{"id":"W1","date":d(-1),"kg":60}],"sleep":[{"date":d(-1),"hours":7}],"mood":[]},"settings":{"warm":True}}
 c,a=go("/v1/new");A=a["key"];ok(c==200,"new")
 ok(go("/v1/sync",{},"x")[0]==401,"坏钥匙")
@@ -20,7 +20,7 @@ c,l=go("/v1/link",{"app":"doubao"},A);K=l["key"];ok(go("/ai/summary",{},K)[0]==4
 c,r=go("/v1/sync",{"snap":snap()},A);ok(c==200 and r["todo"]==[],"sync")
 ai=lambda a,**p:go("/ai/"+a,p,K)
 c,r=ai("summary");ok(c==200 and r["synced_at"] and r["sessions_last_7_days"]==2,"summary")
-for x in "workouts body sleep mood cardio trends muscles training_load templates plan_calendar exercise_names profile editable settings".split(): c,r=ai("records",domain=x);ok(c==200,x+str(r))
+for x in "workouts body sleep mood cardio trends muscles training_load templates plan_calendar exercise_names status profile editable settings".split(): c,r=ai("records",domain=x);ok(c==200,x+str(r))
 ok(ai("records",domain="food")[0]==400,"没有吃的")
 c,r=ai("workout",ex="深蹲*2*8*62.5|引体向上*3*6",date="yesterday");ok(c==200 and "✅" in r["said"],"记训练");W=r["id"]
 c,r2=ai("workout",ex="深蹲*2*8*62.5|引体向上*3*6",date="yesterday");ok(r2["id"]==W and "没有重复" in r2["said"],"只记一次")
@@ -36,6 +36,11 @@ c,r=ai("template",name="推",ex="平板卧推*4*8*50");ok(c==200,"存模板"+str
 ok(ai("edit_template",template="推",add=[{"name":"平板支撑","sets":3,"reps":40}],modify=[{"name":"卧推","sets":5}])[0]==200,"改模板");ok(ai("edit_template",template="第一课",rename_to="x")[0]==400,"锁着的")
 c,r=ai("week",days="推|休息|臀腿|休息|推|轻松跑 30 分钟|休息",weeks=2);ok(c==200 and all(k>=d(0) for k in r["days"]),"排一周"+str(r));ok(ai("week",days="推|休息")[0]==400,"没写满")
 ok(ai("plan",days={d(1):"臀腿"})[0]==200,"排一天");ok(ai("records",domain="plan_calendar")[1]["days"][1]["name"]=="臀腿","日历看得到")
+ok(ai("template",name="腹",ex="平板支撑*3*40")[0]==200,"腹");c,r=ai("plan",days={d(3):"臀腿+腹"});ok(c==200 and r["days"][d(3)]=="臀腿+腹","两套合一天"+str(r));ok([len(t["moves"]) for t in ai("records",domain="templates")[1]["templates"] if t["name"]=="臀腿+腹"][0]>=2,"合好了");ok(ai("plan",days={d(4):"臀腿+轻松跑 30 分钟"})[0]==400,"力量加有氧")
+c,r=ai("plan",days={d(5):"跑步28"});ok(c==200 and "30" in str(r["days"]),"跑步28"+str(r))
+ok(ai("goal",kg=65)[0]==200 and ai("goal",kg=5)[0]==400,"目标体重")
+c,r=ai("workout",ex="深蹲*1*3*40",date=d(-4),start_time="18:30");ok(c==200,"几点练的");ok(ai("workout",ex="深蹲*1*4*40",start_time="25:99")[0]==400,"几点不对")
+ok(len(ai("records",domain="trends")[1]["weeks_old_to_new"])==12,"十二周")
 ok(ai("effort",value=3,date=d(-3))[0]==200,"感觉");ok(ai("setting",setting="warm",value="off")[0]==200,"设置");ok(ai("setting",setting="wipe",value="on")[0]==400,"不能乱改")
 c,r=go("/v1/sync",{"seen":0},A);k=[x["kind"] for x in r["todo"]];ok(k[0]=="workout" and "days" in k and len(r["events"])>8,"手机拿到"+str(k))
 c,r=go("/v1/sync",{"results":[{"id":x["id"],"ok":True} for x in r["todo"]],"snap":snap()},A);ok(r["todo"]==[],"都做完了")
@@ -50,7 +55,7 @@ ok(go("/v1/pack",{"key":K},A2)[0]==401,"别人拿不到包")
 go("/v1/sync",{"snap":snap(body=0,note=0)},A);ok(ai("records",domain="body")[0]==403 and ai("weight",kg=60)[0]==403 and "latest_weight" not in ai("summary")[1],"开关")
 import sqlite3;ok("W1" not in sqlite3.connect(D+"/t.db").execute("select base from users where base like '%S1%'").fetchall()[0][0],"关了就不存")
 go("/v1/sync",{"snap":snap()},A)
-c,p=go("/v1/pack",{"key":K},A);ok(c==200 and K in p["text"] and "深蹲" in p["text"],"方案包")
+c,p=go("/v1/pack",{"key":K},A);ok(c==200 and K in p["text"] and "深蹲" in p["text"],"方案包");ok(all(x in p["text"] for x in ("【收到后先测试】","【规则】","==== 我的数据")) and set(json.loads(p["text"].split("====\n")[-1]))>={"summary","workouts","body","sleep","muscles","trends","exercise_names","plan_calendar","status"},"整份数据")
 src=p["text"].split("```python\n")[1].split("```")[0];o=subprocess.run([sys.executable,"-c",src],capture_output=True,text=True).stdout;ok("synced_at" in o,"方案包里的代码能跑"+o)
 c,s=go("/v1/pack",{"key":K,"short":True},A);ok(len(s["text"])<len(p["text"]),"精简版");open("/tmp/pack.txt","w").write(p["text"])
 # 连接器

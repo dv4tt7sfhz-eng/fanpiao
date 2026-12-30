@@ -251,15 +251,11 @@ final class Walk: XCTestCase {
             var out = ""; let e = expectation(description: path); URLSession.shared.dataTask(with: r) { d, _, x in out = d.map { String(decoding: $0, as: UTF8.self) } ?? "\(String(describing: x))"; e.fulfill() }.resume(); wait(for: [e], timeout: 20); return out
         }
         page("ainone", ["-sgServer", srv]); see("还没连 AI"); snap("o1-还没连")
-        press("连接 AI"); see("发给你信得过的"); sleep(9); snap("o2-连接页"); tap("连接 Claude"); see("先选好"); snap("o3-先选"); tap("好，连接"); see("加到 Claude"); snap("o4-加到Claude")
-        let u = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'http'")).firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 10)); let key = u.identifier.components(separatedBy: "/").last ?? ""
-        let s = post("/ai/summary", key, [:]); XCTAssertTrue(s.contains("synced_at"), s)
-        let w = post("/ai/workout", key, ["ex": "卧推*3*8*60", "date": "today", "minutes": 40]); XCTAssertTrue(w.contains("✅"), w)
-        let t = post("/ai/template", key, ["name": "AI 推", "ex": "卧推*4*8*50"]); XCTAssertTrue(t.contains("✅"), t)
-        app.swipeDown(velocity: .fast); sleep(2)
-        // 豆包：弹出分享
-        app.swipeLeft(); sleep(1); tap("发文件给豆包"); sleep(6); snap("o5-弹分享"); app.terminate()
-        page("ainone", ["-sgServer", srv]); press("连接 AI"); sleep(2); tap("连接 Claude"); tap("好，连接"); see("加到 Claude")
+        press("连接 AI"); see("发给你信得过的"); sleep(9); snap("o2-连接页")
+        // 点一下就发文件，和豆包一样
+        tap("连接 Claude，发文件"); XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60) || app.staticTexts.matching(NSPredicate(format: "label CONTAINS '方案包'")).firstMatch.waitForExistence(timeout: 20)); sleep(3); snap("o3-Claude弹分享"); app.terminate()
+        page("ainone", ["-sgServer", srv]); press("连接 AI"); sleep(2); app.swipeLeft(); sleep(1); tap("连接 豆包，发文件"); sleep(8); snap("o5-豆包弹分享"); app.terminate()
+        page("ainone", ["-sgServer", srv]); press("连接 AI"); sleep(2); tap("连不上？看排查方法"); see("文件或者地址发错人"); app.swipeUp(); sleep(1); tap("Claude 用连接器连"); see("加到 Claude"); snap("o4-加到Claude")
         let u2 = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'http'")).firstMatch; XCTAssertTrue(u2.waitForExistence(timeout: 10)); let k2 = u2.identifier.components(separatedBy: "/").last ?? ""
         let w2 = post("/ai/workout", k2, ["ex": "卧推*3*8*60", "date": "today", "minutes": 40]); XCTAssertTrue(w2.contains("✅"), w2); app.swipeDown(velocity: .fast); sleep(2); tap("关掉"); see("已连接 1 个 AI")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '已经记到上杠' OR label CONTAINS '卧推'")).firstMatch.waitForExistence(timeout: 90) || app.otherElements.matching(NSPredicate(format: "label CONTAINS '已经记到上杠'")).firstMatch.waitForExistence(timeout: 10)); snap("o6-写进来了")
