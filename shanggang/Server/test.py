@@ -1,6 +1,6 @@
 import json,os,subprocess,sys,time,urllib.request,urllib.error,datetime as dt,tempfile
 D=tempfile.mkdtemp();P=8791;B=f"http://127.0.0.1:{P}"
-pr=subprocess.Popen([sys.executable,os.path.join(os.path.dirname(os.path.abspath(__file__)),"shanggang.py")],env=dict(os.environ,SG_DB=D+"/t.db",SG_PORT=str(P),SG_PUBLIC=B));time.sleep(1.2)
+pr=subprocess.Popen([sys.executable,os.path.join(os.path.dirname(os.path.abspath(__file__)),"shanggang.py")],env=dict(os.environ,SG_DB=D+"/t.db",SG_PORT=str(P),SG_PUBLIC=B,SG_RATE="300"));time.sleep(1.2)
 n=[0]
 def ok(c,w):
     n[0]+=1
@@ -67,5 +67,5 @@ ok(M("x")[1]["error"]["code"]==-32601,"unknown");ok(go("/mcp/xx",{"jsonrpc":"2.0
 # 作废、删光
 go("/v1/unlink",{"app":"claude"},A);ok(M("ping")[0]==404,"作废");ok(go("/v1/bye",{},A)[0]==200 and ai("summary")[0]==401,"删光")
 r=sqlite3.connect(D+"/t.db");ok(r.execute("select count(*) from events where uid not in (select id from users)").fetchone()[0]==0 and r.execute("select count(*) from users").fetchone()[0]==1,"真的删了")
-for _ in range(70): c,r=go("/ai/summary",{},K3)
+for _ in range(320): c,r=go("/ai/summary",{},K3)
 ok(c==429,"限次数");pr.kill();print("过了",n[0],"项")

@@ -1,7 +1,8 @@
 #!/bin/bash
-# 装到服务器上：bash install.sh <公网 IP>。重复运行就是更新
+# 装到服务器上：bash install.sh <公网 IP> [给 AI 用的网址]。重复运行就是更新
+# 有些 AI 运行代码的地方不能连纯数字的地址，所以给 AI 的地址可以另外写一个（见 relay.py）
 set -e
-IP=$1; H=$(cd "$(dirname "$0")"; pwd); PY=$(command -v python3.11)
+IP=$1; PUB=${2:-https://$1}; H=$(cd "$(dirname "$0")"; pwd); PY=$(command -v python3.11)
 test -n "$IP" && test -n "$PY" && test -f /etc/letsencrypt/live/$IP/fullchain.pem
 id sg >/dev/null 2>&1 || useradd -r -s /sbin/nologin sg
 mkdir -p /opt/sg/app; install -m 644 $H/shanggang.py /opt/sg/app/shanggang.py; chmod 755 /opt/sg /opt/sg/app
@@ -13,7 +14,7 @@ Wants=network-online.target
 [Service]
 User=sg
 Group=sg
-Environment=SG_PUBLIC=https://$IP SG_PORT=443 SG_BIND=0.0.0.0 SG_DB=/var/lib/sg/sg.db SG_CERT=/run/sg PYTHONDONTWRITEBYTECODE=1
+Environment=SG_PUBLIC=$PUB SG_PORT=443 SG_BIND=0.0.0.0 SG_DB=/var/lib/sg/sg.db SG_CERT=/run/sg PYTHONDONTWRITEBYTECODE=1
 RuntimeDirectory=sg
 RuntimeDirectoryMode=0700
 StateDirectory=sg

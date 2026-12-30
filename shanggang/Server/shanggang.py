@@ -605,7 +605,7 @@ def v1(path, me, p, ip):
 def ai(key, ip):
     r = q("select * from links where key=?", fp(key or ""))
     if not r: limit("bad" + ip, 30, 600); raise Bad("钥匙不对，或者已经作废了。请用户在上杠里重新拿", 401)
-    limit("k" + r[0]["key"], 60, 60); limit("d" + r[0]["uid"], 2000, 86400); q("update links set used=? where key=?", time.time(), r[0]["key"]); return User(r[0]["uid"], r[0]["app"])
+    limit("k" + r[0]["key"], int(os.environ.get("SG_RATE", 60)), 60); limit("d" + r[0]["uid"], 2000, 86400); q("update links set used=? where key=?", time.time(), r[0]["key"]); return User(r[0]["uid"], r[0]["app"])
 
 class H(BaseHTTPRequestHandler):
     protocol_version, server_version, sys_version, timeout = "HTTP/1.1", "shanggang", "", 25
