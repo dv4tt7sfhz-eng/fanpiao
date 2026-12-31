@@ -2,7 +2,7 @@
 name: iPhone 原生版（SwiftUI）
 on:
   push:
-    branches: [main, norg-frame]
+    branches: [main, norg-frame, fanpiao-next]
   workflow_dispatch:
 jobs:
   # 苹果芯片和 Intel 两台同时编，哪台先排上、先编完就用哪台的（苹果芯片快一倍，但有时排不上）
@@ -28,6 +28,7 @@ jobs:
           npm ci
           node tools/build-core.mjs
           node core/test.mjs
+          node core/test-ailink.mjs
           node tools/build-server.mjs && node server/test-lite.mjs
       - name: 选 Xcode 26，生成工程
         run: |
@@ -135,6 +136,7 @@ jobs:
             exit 0
           fi
           if [[ "$MSG" == *"[link]"* ]]; then bash ../tools/ci-shots.sh "$DEV" ../shots link; exit 0; fi
+          if [[ "$MSG" == *"[cloud]"* ]]; then bash ../tools/ci-shots.sh "$DEV" ../shots cloud; exit 0; fi
           # 6.34 真材料贴图：首页（早 / 午 / 晚 / 都吃完）、这周、我的柜子
           if [[ "$MSG" == *"[tex]"* ]]; then
             W=$([ "$(uname -m)" = x86_64 ] && echo 42 || echo 17)

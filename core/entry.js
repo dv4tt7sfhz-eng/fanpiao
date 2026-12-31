@@ -15,6 +15,7 @@ import { skinOf, skinTag, skinDay, skinSwap, acneScore, SKIN_FACTORS } from "./s
 import { dailyView, dayMini, dailyApi, dailyDemo } from "./daily.js";
 import { moneyOf, planBudget, costFix, unitOf, expIn } from "./money.js";
 import { aiDayApi, taste, dislikes, missing } from "./aiday.js";
+import { aiLinkApi } from "./ailink.js";
 
 const MODE_S = { out: "外食", cold: "不开火", cook: "自己做" };
 const TIERS = ["黑铁", "青铜", "白银", "黄金", "铂金", "钻石", "大师"], ROMAN = ["I", "II", "III"];
@@ -310,6 +311,7 @@ const api = {
 Object.assign(api, AI.api);
 Object.assign(api, dailyApi({ home, replan, norm }));
 Object.assign(api, sceneApi({ ctx, replan, rebalance, home, norm, r1, qtyText, MODE_S, stockView: (S) => api.stock(S), weekOf }));
+Object.assign(api, aiLinkApi({ ctx, replan, rebalance, home, norm, api }));
 
 // Swift 只认字符串：fn 名 + JSON 参数数组 → JSON 结果；出错回 {error}
 globalThis.FP = (name, argsJSON) => {

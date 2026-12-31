@@ -8,16 +8,19 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "6.37.1"
-    CURRENT_PROJECT_VERSION: "138"
+    MARKETING_VERSION: "6.38.0"
+    CURRENT_PROJECT_VERSION: "139"
 targets:
   Fanpiao:
     type: application
     platform: iOS
     sources:
       - path: Fanpiao
-        excludes: ["core.js", "Info.plist", "Fanpiao.entitlements"]
+        excludes: ["core.js", "server.txt", "Info.plist", "Fanpiao.entitlements"]
       - path: Fanpiao/core.js
+        buildPhase: resources
+      # 6.38 AI 连接的服务器地址：公开的代码里是空的，发安装包的时候才放进去
+      - path: Fanpiao/server.txt
         buildPhase: resources
       # 5.4 和桌面小组件共用：小组件的数据、样子（App 里的预览也用它）
       - path: Shared

@@ -40,6 +40,21 @@ link)
   shot l-gym $B -fpRoute gym -fpLinkDemo
   shot l-home $B -fpLinkDemo
   shot l-gym2 $B -fpRoute gym -fpLinkDemo -fpBottom ;;
+cloud) # 6.38 AI 连接：在这台机器上开一个真的服务器，App 连上去，从 AI 那边写，看手机照做、撤回
+  S=$(mktemp -d); git fetch -q --depth 1 origin shanggang-server; for f in shanggang.py fanpiao.py; do git show FETCH_HEAD:shanggang/Server/$f > $S/$f; done
+  SG_DB=$S/t.db SG_PORT=8790 SG_PUBLIC=http://127.0.0.1:8790 SG_RATE=999 python3 -W ignore $S/shanggang.py & SRV=$!
+  N="-fpNoSplash -fpNoNews -fpServer http://127.0.0.1:8790"
+  shot c-warmup $N -fpDemo
+  shot c-connect $N -fpLinkAuto doubao; sleep 12
+  python3 "$(dirname "$0")/ci-cloud.py" "$DEV" do
+  shot c-home $N; shot c-page $N -fpRoute aiLink; shot c-page2 $N -fpRoute aiLink -fpBottom
+  python3 "$(dirname "$0")/ci-cloud.py" "$DEV" undo
+  shot c-undone $N -fpRoute aiLink -fpLinkUndo; python3 "$(dirname "$0")/ci-cloud.py" "$DEV" after
+  shot c-cards $N -fpRoute aiLink -fpLinkCards doubao; shot c-send $N -fpRoute aiLink -fpLinkCards doubao -fpLinkSend
+  shot c-rules $N -fpRoute aiLink -fpLinkCards kimi -fpLinkPage rules; shot c-log $N -fpRoute aiLink -fpLinkCards kimi -fpLinkPage log; shot c-help $N -fpRoute aiLink -fpLinkCards kimi -fpLinkPage help
+  shot c-steps $N -fpRoute aiLink -fpLinkCards claude -fpLinkSteps
+  shot c-me $N -fpTab 3
+  kill $SRV ;;
 3)
   shot y-warmup3 $B
   shot y-goldwater $B -fpLook gold -fpRoute drinks ;;

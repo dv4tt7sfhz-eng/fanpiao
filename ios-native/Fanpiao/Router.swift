@@ -20,6 +20,8 @@ enum Route: Identifiable, Hashable {
     case herDays
     // 6.33 AI 排饭
     case aiPlan
+    // 6.38 AI 连接：让 Claude、豆包这些帮着记、排饭、改设置
+    case aiLink
 
     var id: String {
         switch self {
@@ -38,7 +40,7 @@ enum Route: Identifiable, Hashable {
             "themes": .themes, "settings": .settings, "weight": .weight, "notice": .notice, "article": .article(0),
             "stock": .stock, "value": .value, "tea": .tea, "snap": .snap, "aiset": .aiSettings, "cycle": .cycle, "share": .shareCard, "skin": .skin, "backup": .backup, "new": .whatsNew,
             "drinks": .drinks(0), "caf": .drinks(1), "supp": .drinks(2), "habits": .habits, "export": .export, "health": .health, "gym": .gym, "widgets": .widgets, "homeStyle": .homeStyle,
-            "persona": .persona, "pushPreview": .pushPreview, "money": .money, "herDays": .herDays, "aiPlan": .aiPlan
+            "persona": .persona, "pushPreview": .pushPreview, "money": .money, "herDays": .herDays, "aiPlan": .aiPlan, "aiLink": .aiLink
         ]
         return all[s]
     }
@@ -93,6 +95,7 @@ struct RouteView: View {
         case .snap: SnapSheet()
         case .aiSettings: AISettingsSheet()
         case .aiPlan: AIPlanSheet()
+        case .aiLink: AICloudSheet()
         case .cycle: CycleSheet()
         case .shareCard: ShareCardSheet()
         case .skin: SkinSheet()

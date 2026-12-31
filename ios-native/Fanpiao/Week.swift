@@ -180,6 +180,7 @@ struct MyPage: View {
                     row("yensign.circle", "饭钱、饭点和提醒", "每月饭钱、三餐时间、食堂称重价", .settings)
                 }
                 group("工具") {
+                    row("link", "AI 连接", linkText, .aiLink)
                     row("archivebox.fill", "囤货柜", "宿舍里还剩什么，排饭先用它", .stock)
                     row("chart.bar.xaxis", "每元蛋白", "同样的钱，哪样蛋白最多", .value)
                     row("cup.and.saucer.fill", "奶茶计算", "这杯喝了要少吃多少", .tea)
@@ -221,6 +222,11 @@ struct MyPage: View {
                 withAnimation { pos.scrollTo(edge: .bottom) }
             }
         }
+    }
+
+    private var linkText: String {
+        let l = AICloud.shared.linked
+        return l.isEmpty ? "让 Claude、豆包帮你记、排饭、改设置" : "连着 " + l.map(\.app.name).joined(separator: "、")
     }
 
     private var healthText: String {

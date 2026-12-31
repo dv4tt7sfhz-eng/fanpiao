@@ -59,6 +59,8 @@ struct FanpiaoApp: App {
                 .environment(ui)
                 .environment(motion)
                 .preferredColorScheme(.dark)
+                // 6.38 连着 AI 的时候，打开着就每 15 秒对一次
+                .task { await AICloud.shared.loop(model) }
         }
         // 6.33 晚上系统叫醒饭票时：把明天的饭排好
         .backgroundTask(.appRefresh(AIPlanner.taskID)) {
