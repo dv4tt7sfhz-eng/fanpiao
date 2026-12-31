@@ -139,7 +139,7 @@ enum Persona {
 
     /// 选好类型：套上这一型的默认
     @MainActor
-    static func apply(_ code: String, model: AppModel) async {
+    static func apply(_ code: String, model: AppModel, ask: Bool = true) async {
         d.set(code, forKey: key)
         d.set(true, forKey: askedKey)
         guard let t = byCode[code] else { return }
@@ -150,7 +150,8 @@ enum Persona {
         d.set(-1, forKey: catKey)
         d.set("", forKey: toneKey)
         if t.nonum != (model.home?.nonum ?? false) { await model.herSet(["nonum": t.nonum]) }
-        if pushOn, model.home?.prefs?.remind != true, await Reminders.ask() {
+        // 6.38 AI 帮着换的时候不弹「允许通知」
+        if ask, pushOn, model.home?.prefs?.remind != true, await Reminders.ask() {
             await model.setPrefs(["remind": true])
         }
         PushPlan.reset()

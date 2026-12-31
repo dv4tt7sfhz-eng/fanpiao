@@ -70,6 +70,7 @@ struct AIEvent: Codable, Hashable, Identifiable {
     var act: String?          // 服务器给的编号
     var why: String?          // 没写成的原因
     var undone: Bool?
+    var done: Bool?           // 手机上照做了
     var patch: String?        // 改以前、改以后：撤回用（引擎给的）
     var ui: [String: AIUIChange]?   // 界面设置改以前、改以后
     var canUndo: Bool { wrote && undone != true && (patch != nil || ui != nil) }
@@ -77,7 +78,8 @@ struct AIEvent: Codable, Hashable, Identifiable {
         if !wrote { return nil }
         if undone == true { return "撤回了" }
         if let why { return "没写成：\(why)" }
-        return "已经记到饭票"
+        if what.hasPrefix("撤回了") { return nil }
+        return done == true ? "已经记到饭票" : "正在写进来"
     }
 }
 struct AIUIChange: Codable, Hashable { var a: String; var b: String }
@@ -143,7 +145,7 @@ struct AIUISet {
             AIUISet(k: "accent", n: "主题色", o: accents, get: { m in m.accent.isEmpty ? "default" : m.accent }, set: { m, v in await m.setAccent(v == "default" ? "" : v) }),
             flag("depth3d", "立体效果", Depth.key, true),
             AIUISet(k: "mbti", n: "饭票人格（会跟着换首页、语气和提醒）", o: types, get: { _ in Persona.code.isEmpty ? "none" : Persona.code },
-                    set: { m, v in if v == "none" { d.removeObject(forKey: Persona.key) } else { await Persona.apply(v, model: m) } }),
+                    set: { m, v in if v == "none" { d.removeObject(forKey: Persona.key) } else { await Persona.apply(v, model: m, ask: false) } }),
             AIUISet(k: "tone", n: "饭票说话的语气", o: tones, get: { _ in let t = d.string(forKey: Persona.toneKey) ?? ""; return t.isEmpty ? "auto" : t },
                     set: { _, v in d.set(v == "auto" ? "" : v, forKey: Persona.toneKey) }),
             AIUISet(k: "note_talk", n: "首页便签话多话少", o: ["-1": "跟着饭票人格", "0": "安静", "1": "适中", "2": "常在"], get: { _ in String(d.object(forKey: Persona.catKey) as? Int ?? -1) },
@@ -365,7 +367,7 @@ final class AICloud {
         // 上次做完了、还没来得及说：不做第二遍
         if let e = log.first(where: { $0.act == t.id }) {
             if e.undone == true { return Result(id: t.id, undone: true) }
-            if e.patch != nil || e.ui != nil { return Result(id: t.id, ok: true) }
+            if e.done == true { return Result(id: t.id, ok: true) }
         }
         if t.kind == "undo" {
             guard let g = t.target, let k = log.firstIndex(where: { $0.act == g }) else { return fail(t, "手机上找不到这一条") }
@@ -380,7 +382,7 @@ final class AICloud {
             let r = try await model.callFresh("aiDo", [.raw(model.state), .str(AppModel.today), .str(t.kind), .raw(t.body), .str(t.id), .raw(canJSON())], as: Did.self)
             guard r.ok else { return fail(t, r.why) }
             model.adopt(r.S)
-            note(t) { $0.patch = r.patch }
+            note(t) { $0.patch = r.patch; $0.done = true }
             if let e = log.first(where: { $0.act == t.id }) { model.say("\(e.app.name)：\(e.what)") }
             return Result(id: t.id, ok: true)
         } catch { return fail(t, "饭票没做成") }
@@ -397,7 +399,7 @@ final class AICloud {
         let b = AIUISet.now(model)
         var c: [String: AIUIChange] = [:]
         for (k, old) in a where b[k] != old { c[k] = AIUIChange(a: old, b: b[k] ?? "") }
-        note(t) { $0.ui = c }
+        note(t) { $0.ui = c; $0.done = true }
         if let e = log.first(where: { $0.act == t.id }) { model.say("\(e.app.name)：\(e.what)") }
         return Result(id: t.id, ok: true)
     }

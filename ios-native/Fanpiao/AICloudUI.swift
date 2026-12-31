@@ -55,17 +55,16 @@ private struct WideButton: View {
 struct AICloudSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @State private var add = false
-    @State private var first: AIApp = .claude
+    @State private var add: AIApp?
     @State private var cut: AIApp?
     @State private var say: String?
     private var ai: AICloud { AICloud.shared }
 
     var body: some View {
-        SheetFrame(title: "AI 连接") { AICloudBody(add: $add, first: $first, cut: $cut) }
-            .fullScreenCover(isPresented: $add) { AICloudConnect(first: first) }
+        SheetFrame(title: "AI 连接") { AICloudBody(add: $add, cut: $cut) }
+            .fullScreenCover(item: $add) { AICloudConnect(first: $0) }
             .task {
-                if LaunchArgs.has("-fpLinkCards") { first = AIApp(rawValue: LaunchArgs.value("-fpLinkCards") ?? "") ?? .claude; add = true }
+                if LaunchArgs.has("-fpLinkCards") { add = AIApp(rawValue: LaunchArgs.value("-fpLinkCards") ?? "") ?? .claude }
                 await ai.sync(model)
             }
             .confirmationDialog("断开以后，发给它的文件和地址就都没用了。", isPresented: Binding(get: { cut != nil }, set: { if !$0 { cut = nil } }), titleVisibility: .visible, presenting: cut) { a in
@@ -78,8 +77,7 @@ struct AICloudSheet: View {
 }
 
 private struct AICloudBody: View {
-    @Binding var add: Bool
-    @Binding var first: AIApp
+    @Binding var add: AIApp?
     @Binding var cut: AIApp?
     @Environment(\.warmUI) private var warm
     @Environment(\.openURL) private var openURL
@@ -98,7 +96,7 @@ private struct AICloudBody: View {
             Text(title).font(.system(size: 30, weight: .black)).foregroundStyle(C.ink)
             Text(sub).font(.system(size: 15)).foregroundStyle(C.ink2).lineSpacing(4).padding(.top, 6)
             VStack(spacing: 0) { ForEach(ai.linked) { l in row(l) } }.padding(.top, ai.linked.isEmpty ? 0 : 12)
-            WideButton(title: ai.linked.isEmpty ? "连接 AI" : "连接更多 AI", icon: "link") { first = .claude; add = true }.padding(.top, 16)
+            WideButton(title: ai.linked.isEmpty ? "连接 AI" : "连接更多 AI", icon: "link") { add = .claude }.padding(.top, 16)
         }
         .padding(18).padding(.top, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,7 +154,7 @@ private struct AICloudBody: View {
             Spacer(minLength: 6)
             Menu {
                 Button("打开\(l.app.name)") { if let u = URL(string: l.app.site) { openURL(u) } }
-                Button("再发一次文件") { first = l.app; add = true }
+                Button("再发一次文件") { add = l.app }
                 Button("断开", role: .destructive) { cut = l.app }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundStyle(C.ink).frame(width: 46, height: 44).contentShape(Rectangle())
