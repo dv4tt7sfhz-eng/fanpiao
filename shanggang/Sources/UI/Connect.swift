@@ -189,7 +189,8 @@ struct PlateFilm: UIViewRepresentable {
 struct AIConnect: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Store.self) private var store
-    init(first: AIApp = .claude) { _at = State(initialValue: first) }
+    private let first: AIApp
+    init(first: AIApp = .claude) { self.first = first; _at = State(initialValue: first) }
     @State private var at: AIApp?
     @State private var say: String?
     @State private var sheet: Page?
@@ -225,9 +226,9 @@ struct AIConnect: View {
                         HStack(spacing: 5) { Text(up.isEmpty ? "现在什么都不传，点这里打开" : "\(up.joined(separator: "、"))会传到上杠的服务器" + (s.aiBody ? "" : "，身体没开")); Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)) }
                             .font(.system(size: 12)).padding(.horizontal, 14).frame(height: 28).background(.ultraThinMaterial, in: Capsule()).padding(.vertical, 4).contentShape(Rectangle())
                     }.buttonStyle(Press()).padding(.bottom, 2)
-                    ScrollView(.horizontal) {
+                    ScrollViewReader { r in ScrollView(.horizontal) {
                         HStack(spacing: 12) { ForEach(AIApp.allCases) { card($0, short ? 268 : 306).id($0) } }.scrollTargetLayout()
-                    }.scrollTargetBehavior(.viewAligned).scrollPosition(id: $at).contentMargins(.horizontal, (g.size.width - min(290, g.size.width - 80)) / 2, for: .scrollContent).scrollIndicators(.hidden).frame(height: short ? 268 : 306)
+                    }.scrollTargetBehavior(.viewAligned).scrollPosition(id: $at).contentMargins(.horizontal, (g.size.width - min(290, g.size.width - 80)) / 2, for: .scrollContent).scrollIndicators(.hidden).frame(height: short ? 268 : 306).onAppear { let a = first; DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { r.scrollTo(a, anchor: .center); at = a } } }
                     HStack(spacing: 7) { ForEach(AIApp.allCases) { a in Capsule().fill(Color.white.opacity(at == a ? 0.95 : 0.3)).frame(width: at == a ? 18 : 6, height: 6) } }.animation(.snappy, value: at).padding(.vertical, short ? 10 : 16).accessibilityHidden(true)
                     Button("连不上？看排查方法") { sheet = .help }.font(.system(size: 14, weight: .semibold)).frame(height: 30)
                     Text("地址和文件里有钥匙和你的数据，只发给你信得过的 AI").font(.system(size: 12)).foregroundStyle(Color.soft).padding(.top, 4)
