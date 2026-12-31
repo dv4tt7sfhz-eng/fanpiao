@@ -300,8 +300,8 @@ private struct PushIn: View {
     var body: some View {
         Color.black.overlay {
             Image("ph_welcome").resizable().scaledToFill()
-                .scaleEffect(near ? 1.34 : 1.06, anchor: UnitPoint(x: 0.62, y: 0.42))
-                .offset(y: near ? -26 : -8)
+                // 人要落在卡片上面那一截：照片放大一点、从右下角往外长
+                .scaleEffect(near ? 1.52 : 1.3, anchor: UnitPoint(x: 0.8, y: 1))
         }
         .clipped()
         .onAppear { if !still { withAnimation(.easeInOut(duration: 16).repeatForever(autoreverses: true)) { near = true } } }
@@ -318,7 +318,8 @@ struct AICloudConnect: View {
     @State private var file: Out?
     @State private var steps = false
     @State private var copied = false
-    init(first: AIApp = .claude) { _at = State(initialValue: first) }
+    private let first: AIApp
+    init(first: AIApp = .claude) { self.first = first; _at = State(initialValue: first) }
     enum How { case link, file, short }
     struct Want: Equatable { var app: AIApp; var how: How }
     struct Out: Identifiable { var url: URL; var id: String { url.path } }
@@ -341,12 +342,16 @@ struct AICloudConnect: View {
                     top
                     Spacer(minLength: 0)
                     pill
+                    ScrollViewReader { r in
                     ScrollView(.horizontal) {
                         HStack(spacing: 12) { ForEach(AIApp.allCases) { a in card(a, cardW, cardH).id(a) } }.scrollTargetLayout()
                     }
+                    // 一打开就滑到点的那一家
+                    .onAppear { let a = first; DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { r.scrollTo(a, anchor: .center); at = a } }
                     .scrollTargetBehavior(.viewAligned).scrollPosition(id: $at)
                     .contentMargins(.horizontal, (g.size.width - cardW) / 2, for: .scrollContent)
                     .scrollIndicators(.hidden).frame(height: cardH)
+                    }
                     dots.padding(.vertical, small ? 10 : 16)
                     Button("连不上？看排查方法") { sheet = .help }.font(.system(size: 14, weight: .semibold)).frame(height: 30)
                     Text("地址和文件里有钥匙和你的数据，只发给你信得过的 AI").font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).padding(.top, 4)
