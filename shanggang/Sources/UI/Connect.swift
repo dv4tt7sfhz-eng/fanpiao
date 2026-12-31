@@ -93,12 +93,11 @@ private struct Bar<L: View, R: View>: View {
 struct AIPage: View {
     @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
-    @State private var add = false
+    @State private var add: AIApp?
     @Namespace private var grow
     @Environment(\.openURL) private var open
     @State private var cut: AIApp?
     @State private var say: String?
-    @State private var first: AIApp = .claude
     var body: some View {
         let d = store.data, now = store.clock()
         VStack(spacing: 0) {
@@ -121,13 +120,13 @@ struct AIPage: View {
                                     Spacer(minLength: 6)
                                     Menu {
                                         Button(l.app == .claude ? "打开 Claude" : "打开\(l.app.name)") { if let u = URL(string: l.app.site) { open(u) } }
-                                        Button("再发一次文件") { first = l.app; add = true }
+                                        Button("再发一次文件") { add = l.app }
                                         Button("断开", role: .destructive) { cut = l.app }
                                     } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundStyle(Color.chalk).frame(width: 46, height: 36).knob(Capsule()) }.accessibilityLabel("\(l.app.name) 更多")
                                 }.padding(.horizontal, 12).frame(height: 60).sunk(RoundedRectangle(cornerRadius: 18))
                             }
                         }.padding(.top, 16)
-                        BigButton(title: d.linked.isEmpty ? "连接 AI" : "连接更多 AI", height: 54) { first = .claude; add = true }.matchedTransitionSource(id: "add", in: grow) { $0.clipShape(RoundedRectangle(cornerRadius: 27)) }.padding(.top, 14)
+                        BigButton(title: d.linked.isEmpty ? "连接 AI" : "连接更多 AI", height: 54) { add = .claude }.matchedTransitionSource(id: "add", in: grow) { $0.clipShape(RoundedRectangle(cornerRadius: 27)) }.padding(.top, 14)
                     }.padding(.horizontal, 18).padding(.top, 104).padding(.bottom, 18).frame(maxWidth: .infinity).raised(RoundedRectangle(cornerRadius: 26))
                         .overlay(alignment: .top) { Image("platemark").resizable().scaledToFill().frame(width: 176, height: 176).clipShape(Circle().inset(by: 11)).brightness(0.05).shadow(color: .black.opacity(0.8), radius: 14, y: 14).offset(y: -76).accessibilityHidden(true) }.padding(.top, 74)
                     if let t = AILink.shared.trouble, !d.linked.isEmpty { Text("现在没连上服务器：\(t)。AI 记的东西会等着，连上再写进来。").font(.system(size: 14)).foregroundStyle(Color.soft).lineSpacing(4).padding(.horizontal, 4).padding(.top, 16) }
@@ -149,8 +148,8 @@ struct AIPage: View {
                 }.padding(.bottom, 40).padding(.horizontal, 18)
             }.scrollIndicators(.hidden).padding(.horizontal, -18)
         }.padding(.horizontal, 18).foregroundStyle(Color.chalk).background(Floor())
-            .fullScreenCover(isPresented: $add) { AIConnect(first: first).navigationTransition(.zoom(sourceID: "add", in: grow)) }
-            .onAppear { if arg("aiadd") { add = true } }
+            .fullScreenCover(item: $add) { AIConnect(first: $0).navigationTransition(.zoom(sourceID: "add", in: grow)) }
+            .onAppear { if arg("aiadd") { add = .claude } }
             .task { await AILink.shared.sync(store) }
             .confirmationDialog("断开以后，发给它的文件和地址就都没用了。", isPresented: Binding(get: { cut != nil }, set: { if !$0 { cut = nil } }), titleVisibility: .visible, presenting: cut) { a in
                 Button("断开\(a.name)", role: .destructive) { Task { do { try await AILink.shared.drop(a, store) } catch { say = "没断开：\(error.localizedDescription)" } } }
