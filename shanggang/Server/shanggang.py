@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""上杠的服务器：手机把允许的那部分数据放上来，AI 来读、来写；写的先排队，手机打开时拿走照做。
+"""上杠和饭票的服务器（饭票那一半在 fanpiao.py）：手机把允许的那部分数据放上来，AI 来读、来写；写的先排队，手机打开时拿走照做。
 只用 Python 自带的东西（3.9 以上）。钥匙只存指纹。地址不写在代码里。
   手机：POST /v1/new  /v1/sync  /v1/link  /v1/unlink  /v1/pack  /v1/bye     （Authorization: Bearer 手机钥匙）
   AI  ：POST /mcp/<AI 钥匙>（连接器）   POST /ai/<动作>（方案包，Authorization: Bearer AI 钥匙）
 """
 import datetime as dt, hashlib, json, os, re, secrets, socket, sqlite3, ssl, sys, threading, time, uuid
 from collections import defaultdict, deque
+import importlib.util
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = os.environ.get("SG_PUBLIC", "http://127.0.0.1:8790")      # 对外的地址，方案包里要写
 DBF = os.environ.get("SG_DB", "/tmp/sg.db")
-VERSION = "1.0"
+VERSION = "1.1"
 WEEK = "一二三四五六日"
 APPS = {"claude": "Claude", "chatgpt": "ChatGPT", "doubao": "豆包", "yuanbao": "元宝", "qianwen": "千问", "deepseek": "DeepSeek", "kimi": "Kimi", "gemini": "Gemini"}
 
@@ -30,6 +31,7 @@ def opendb():
     create table if not exists events(seq integer primary key autoincrement, uid text references users(id) on delete cascade, app text, at real, what text, wrote int, act text);
     create index if not exists a1 on acts(uid, at); create index if not exists e1 on events(uid, seq);
     """)
+    if "kind" not in [r["name"] for r in d.execute("pragma table_info(users)")]: d.execute("alter table users add column kind text not null default 'sg'")
     return d
 DB = None
 def q(sql, *a):
@@ -63,9 +65,10 @@ def dayname(d): return d.isoformat() + " 周" + WEEK[d.weekday()]
 
 class User:
     """一个人：手机最后放上来的 + 还在排队没做的"""
+    name = "上杠"
     def __init__(s, uid, app):
         r = q("select * from users where id=?", uid)
-        if not r: raise Bad("这把钥匙不能用了，请在上杠里重新拿一份", 401)
+        if not r: raise Bad(f"这把钥匙不能用了，请在{s.name}里重新拿一份", 401)
         s.id, s.app, s.at = uid, app, r[0]["at"] or 0
         s.d = json.loads(r[0]["base"] or "{}"); s.can = s.d.get("can") or {}
         for a in q("select * from acts where uid=? and state='wait' order by at, rowid", uid): s.lay(a["id"], a["kind"], json.loads(a["body"]), a["app"])
@@ -150,11 +153,11 @@ def write(u, kind, body, what, twice=False):
         if not twice:
             r = q("select id from acts where uid=? and app=? and sig=? and at>? and state in ('wait','done')", u.id, u.app, sig, t - 1800)
             if r: return {"ok": True, "id": r[0]["id"], "said": f"30 分钟内已经写过一模一样的了，没有重复写：{what}"}
-        if q("select count(*) n from acts where uid=? and state='wait'", u.id)[0]["n"] >= 200: raise Bad("排队的太多了，请用户先打开一次上杠", 429)
+        if q("select count(*) n from acts where uid=? and state='wait'", u.id)[0]["n"] >= 200: raise Bad(f"排队的太多了，请用户先打开一次{u.name}", 429)
         i = str(uuid.uuid4()).upper()
         DB.execute("insert into acts values(?,?,?,?,?,?,?,?,?)", (i, u.id, u.app, kind, json.dumps(body, ensure_ascii=False), t, "wait", None, sig)); event(u, what, 1, i); u.lay(i, kind, body, u.app)
     fresh = t - u.at < 120
-    return {"ok": True, "id": i, "said": f"✅ 已写进上杠：{what}", "phone": "手机现在开着上杠，几秒内会出现" if fresh else "手机下次打开上杠时会出现", "undo": f"写错了可以用 undo，id={i}"}
+    return {"ok": True, "id": i, "said": f"✅ 已写进{u.name}：{what}", "phone": f"手机现在开着{u.name}，几秒内会出现" if fresh else f"手机下次打开{u.name}时会出现", "undo": f"写错了可以用 undo，id={i}"}
 
 # ---------------------------------------------------------------- 读
 DOMAINS = {"workouts": "训练记录", "body": "体重", "sleep": "睡觉", "mood": "心情", "cardio": "有氧", "trends": "每个动作的力量变化", "muscles": "肌肉恢复", "training_load": "这周练得多不多", "templates": "训练模板", "plan_calendar": "未来 14 天的安排", "exercise_names": "动作库", "profile": "个人情况", "status": "今天的状态", "editable": "能改的记录和编号", "settings": "能改的设置"}
@@ -219,8 +222,9 @@ def read(u, dom, p, log=True):
     if u.can.get("train"): a, b = span(u, p); o["workout"] = [{"id": x["id"], "date": x["date"], "name": x["name"], "written_by": x.get("by") or "用户自己"} for x in tr["sessions"] if a <= x["date"] <= b and x.get("items")]
     if u.can.get("body"): a, b = span(u, p); o["weight"] = [{"id": x["id"], "date": x["date"], "kg": x["kg"], "written_by": x.get("by") or "用户自己"} for x in bo["weights"] if a <= x["date"] <= b]
     return o
+def synced(u): return (dt.datetime.utcfromtimestamp(u.at) + dt.timedelta(minutes=u.d.get("tz", 480))).strftime("%Y-%m-%d %H:%M") if u.at else None
 def summary(u, p=None, log=True):
-    o = {"synced_at": (dt.datetime.utcfromtimestamp(u.at) + dt.timedelta(minutes=u.d.get("tz", 480))).strftime("%Y-%m-%d %H:%M") if u.at else None, "today": dayname(u.today), "allowed": {"看训练": bool(u.can.get("train")), "看身体": bool(u.can.get("body")), "帮我记": bool(u.can.get("note")), "改计划": bool(u.can.get("plan"))}}
+    o = {"synced_at": synced(u), "today": dayname(u.today), "allowed": {"看训练": bool(u.can.get("train")), "看身体": bool(u.can.get("body")), "帮我记": bool(u.can.get("note")), "改计划": bool(u.can.get("plan"))}}
     o["available_domains"] = [k for k in DOMAINS if (u.can.get("body") if k in ("body", "sleep", "mood", "profile") else k in ("exercise_names", "settings", "editable") or u.can.get("train"))]
     if u.can.get("train"):
         r = u.train["sessions"]; wk = (u.today - dt.timedelta(6)).isoformat()
@@ -415,12 +419,12 @@ def a_undo(u, p):
     r = q("select * from acts where id=? and uid=?", str(p.get("id") or "").upper(), u.id)
     if not r: raise Bad("找不到这个编号，用 writes 看你最近写了什么", 404)
     a = r[0]
-    if a["app"] != u.app: raise Bad("这一条不是你写的，请用户自己在上杠里撤回", 403)
-    if a["state"] in ("undone", "failed"): return {"ok": True, "said": "这一条本来就没有生效"}
+    if a["app"] != u.app: raise Bad("这一条不是你写的，请用户自己在 App 里撤回", 403)
+    if a["state"] in ("undone", "failed"): return {"ok": True, "said": "这一条已经撤回了，或者本来就没写成"}
     what = (q("select what from events where act=? and wrote=1 order by seq limit 1", a["id"]) or [{"what": "一条改动"}])[0]["what"]
     with LOCK:
         if a["state"] == "wait" and DB.execute("update acts set state='undone' where id=? and state='wait'", (a["id"],)).rowcount: event(u, "撤回了：" + what, 1, None); return {"ok": True, "said": f"✅ 撤回了：{what}"}
-    return write(u, "undo", {"target": a["id"]}, "撤回了：" + what)
+    r = write(u, "undo", {"target": a["id"]}, "撤回了：" + what); q("update acts set state='undone' where id=?", a["id"]); return r   # 手机没撤成会改回来
 def a_writes(u, p):
     return {"writes": [{"id": r["act"], "at": dt.datetime.utcfromtimestamp(r["at"] + u.d.get("tz", 480) * 60).strftime("%m-%d %H:%M"), "what": r["what"], "state": {"wait": "等手机打开", "done": "已经在手机里", "undone": "撤回了", "failed": "没写成：" + (r["why"] or "")}[r["state"]]}
                        for r in q("select e.act, e.at, e.what, a.state, a.why from events e join acts a on a.id=e.act where e.uid=? and e.app=? order by e.seq desc limit 20", u.id, u.app)]}
@@ -452,34 +456,35 @@ TOOLS = [
 MAP = {"log_workout": "workout", "log_weight": "weight", "save_template": "template", "plan_days": "plan", "set_effort": "effort", "edit_record": "edit", "delete_record": "delete", "change_setting": "setting", "recent_writes": "writes"}
 TELL = "上杠是用户的力量训练 App。单位都是公斤。用户说练了什么、称了多少就直接记；排计划、改模板先给他看，同意了再写；删东西以前先问。结果里有 ✅ 才算写进去了，出错就照实说，不要假装写了。身体不舒服、受伤这类问题只给一般建议，提醒他去看医生。用简单的中文说话。"
 def mcp(u, m):
-    k, i, p = m.get("method"), m.get("id"), m.get("params") or {}
+    k, i, p = m.get("method"), m.get("id"), m.get("params") or {}; f = half(u)
     if i is None: return None
     ok = lambda r: {"jsonrpc": "2.0", "id": i, "result": r}
-    if k == "initialize": return ok({"protocolVersion": p.get("protocolVersion") if p.get("protocolVersion") in ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18", "capabilities": {"tools": {"listChanged": False}}, "serverInfo": {"name": "shanggang", "title": "上杠", "version": VERSION}, "instructions": TELL})
+    if k == "initialize": return ok({"protocolVersion": p.get("protocolVersion") if p.get("protocolVersion") in ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18", "capabilities": {"tools": {"listChanged": False}}, "serverInfo": {"name": f.TITLE[0], "title": f.TITLE[1], "version": VERSION}, "instructions": f.TELL})
     if k == "ping": return ok({})
-    if k == "tools/list": return ok({"tools": [{"name": n, "description": d, "inputSchema": s, "annotations": {"readOnlyHint": w == "r", "destructiveHint": w == "d", "idempotentHint": w == "r", "openWorldHint": False}} for n, d, s, w in TOOLS]})
+    if k == "tools/list": return ok({"tools": [{"name": n, "description": d, "inputSchema": s, "annotations": {"readOnlyHint": w == "r", "destructiveHint": w == "d", "idempotentHint": w == "r", "openWorldHint": False}} for n, d, s, w in f.TOOLS]})
     if k == "tools/call":
         n = p.get("name"); a = p.get("arguments") or {}
-        if n not in {t[0] for t in TOOLS}: return {"jsonrpc": "2.0", "id": i, "error": {"code": -32602, "message": "没有这个工具"}}
+        if n not in {t[0] for t in f.TOOLS}: return {"jsonrpc": "2.0", "id": i, "error": {"code": -32602, "message": "没有这个工具"}}
         try:
             if not isinstance(a, dict): raise Bad("参数写错了")
-            if n == "plan_days" and a.get("week"): a = dict(a, days=a["week"])
-            r, bad = run(u, MAP.get(n, n), a), False
+            n, a = f.call(n, a); r, bad = run(u, n, a), False
         except Bad as e: r, bad = {"ok": False, "why": "❌ " + e.why}, True
         return ok({"content": [{"type": "text", "text": json.dumps(r, ensure_ascii=False)}], "isError": bad})
     return {"jsonrpc": "2.0", "id": i, "error": {"code": -32601, "message": "不认识这个方法"}}
+def call(n, a): return MAP.get(n, n), dict(a, days=a["week"]) if n == "plan_days" and a.get("week") else a
+TITLE = ("shanggang", "上杠")
 def run(u, name, p):
-    f = ACTIONS.get(name)
+    ACTIONS = half(u).ACTIONS; f = ACTIONS.get(name)
     if not f: raise Bad("没有这个动作。能用的：" + "、".join(ACTIONS), 404)
-    if not u.d: raise Bad("手机还没有把数据放上来，请用户打开一次上杠", 409)
+    if not u.d: raise Bad(f"手机还没有把数据放上来，请用户打开一次{u.name}", 409)
     try: return f(u, p)
     except (TypeError, AttributeError, KeyError, IndexError, ValueError): raise Bad("参数的格式不对，照说明再写一次")
 
 # ---------------------------------------------------------------- 方案包
-def pack(u, key, short):
-    code = f"""import json, urllib.request, urllib.error
+def packcode(key, me):
+    return f"""import json, urllib.request, urllib.error
 
-def sg(action, **p):
+def {me}(action, **p):
     r = urllib.request.Request("{HOST}/ai/" + action, data=json.dumps(p).encode(),
         headers={{"Authorization": "Bearer {key}", "Content-Type": "application/json"}})
     try:
@@ -494,7 +499,9 @@ def sg(action, **p):
     print(t[:6000])
     return t
 
-sg("summary")"""
+{me}("summary")"""
+def pack(u, key, short):
+    code = packcode(key, "sg")
     has = " / ".join(f"{k} {v}" for k, v in DOMAINS.items())
     now = summary(u, log=False)["synced_at"]
     t = f"""【上杠方案包】这份文件是我的健身 App「上杠」生成的，里面有接口、我的钥匙和我的数据。从现在起，在这个对话里当我的训练帮手：
@@ -573,17 +580,19 @@ def snapcheck(s):
 def v1(path, me, p, ip):
     t = time.time()
     if path == "new":
-        limit("new" + ip, 10, 3600); limit("newall", 300, 3600); k, i = "sga_" + secrets.token_urlsafe(24), secrets.token_hex(8); q("insert into users values(?,?,?,?,?)", i, fp(k), None, None, t); return {"key": k}
-    r = q("select id from users where key=?", fp(me or ""))
+        limit("new" + ip, 10, 3600); limit("newall", 300, 3600); k, i = "sga_" + secrets.token_urlsafe(24), secrets.token_hex(8); q("insert into users(id,key,made,kind) values(?,?,?,?)", i, fp(k), t, "fp" if p.get("kind") == "fp" else "sg"); return {"key": k}
+    r = q("select id, kind from users where key=?", fp(me or ""))
     if not r: raise Bad("这台手机的钥匙不对", 401)
-    uid = r[0]["id"]; limit("v" + uid, 120, 60)
+    uid = r[0]["id"]; f = HALF[r[0]["kind"]]; limit("v" + uid, 2 * int(os.environ.get("SG_RATE", 60)), 60)
     if path == "sync":
         with LOCK:
             for x in (p.get("results") or [])[:300]:
                 q("update acts set state=?, why=? where id=? and uid=?", "undone" if x.get("undone") else "done" if x.get("ok") else "failed", str(x.get("why") or "")[:200] or None, str(x.get("id")), uid)
-            if p.get("snap") is not None: q("update users set base=?, at=? where id=?", snapcheck(p["snap"]), t, uid)
+                if not x.get("ok") and not x.get("undone"):
+                    for a in q("select body from acts where id=? and uid=? and kind='undo'", str(x.get("id")), uid): q("update acts set state='done' where id=? and uid=? and state='undone'", json.loads(a["body"]).get("target"), uid)
+            if p.get("snap") is not None: q("update users set base=?, at=? where id=?", f.snapcheck(p["snap"]), t, uid)
             else: q("update users set at=? where id=? and base is not null", t, uid)
-            q("update acts set state='failed', why='两个星期都没打开上杠' where uid=? and state='wait' and at<?", uid, t - 14 * 86400)
+            q("update acts set state='failed', why='两个星期都没打开 App' where uid=? and state='wait' and at<?", uid, t - 14 * 86400)
             return {"todo": [{"id": a["id"], "app": a["app"], "kind": a["kind"], "body": json.loads(a["body"]), "at": a["at"]} for a in q("select * from acts where uid=? and state='wait' order by at, rowid limit 50", uid)],
                     "events": [dict(e) for e in q("select seq, app, at, what, wrote, act from events where uid=? and seq>? order by seq limit 200", uid, int(p.get("seen") or 0))],
                     "links": [{"app": l["app"], "used": l["used"]} for l in q("select app, used from links where uid=?", uid)]}
@@ -597,15 +606,20 @@ def v1(path, me, p, ip):
     if path == "pack":
         l = q("select app from links where key=? and uid=?", fp(str(p.get("key"))), uid)
         if not l: raise Bad("这把钥匙不能用了", 401)
-        u = User(uid, l[0]["app"])
+        u = f.User(uid, l[0]["app"])
         if not u.d: raise Bad("先把数据放上来", 409)
-        return {"text": pack(u, p["key"], bool(p.get("short")))}
+        return {"text": f.pack(u, p["key"], bool(p.get("short")))}
     if path == "bye": q("delete from users where id=?", uid); return {"ok": True}
     raise Bad("没有这个地址", 404)
 def ai(key, ip):
     r = q("select * from links where key=?", fp(key or ""))
-    if not r: limit("bad" + ip, 30, 600); raise Bad("钥匙不对，或者已经作废了。请用户在上杠里重新拿", 401)
-    limit("k" + r[0]["key"], int(os.environ.get("SG_RATE", 60)), 60); limit("d" + r[0]["uid"], 2000, 86400); q("update links set used=? where key=?", time.time(), r[0]["key"]); return User(r[0]["uid"], r[0]["app"])
+    if not r: limit("bad" + ip, 30, 600); raise Bad("钥匙不对，或者已经作废了。请用户在 App 里重新拿", 401)
+    limit("k" + r[0]["key"], int(os.environ.get("SG_RATE", 60)), 60); limit("d" + r[0]["uid"], 2000, 86400); q("update links set used=? where key=?", time.time(), r[0]["key"]); return HALF[q("select kind from users where id=?", r[0]["uid"])[0]["kind"]].User(r[0]["uid"], r[0]["app"])
+
+# 两个 App 各一半：上杠就是这个文件，饭票在旁边那个文件
+def half(u): return HALF["fp" if u.name == "饭票" else "sg"]
+_s = importlib.util.spec_from_file_location("fanpiao", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fanpiao.py")); fanpiao = importlib.util.module_from_spec(_s); fanpiao.base = sys.modules[__name__]; _s.loader.exec_module(fanpiao)
+HALF = {"sg": sys.modules[__name__], "fp": fanpiao}
 
 class H(BaseHTTPRequestHandler):
     protocol_version, server_version, sys_version, timeout = "HTTP/1.1", "shanggang", "", 25
@@ -627,7 +641,7 @@ class H(BaseHTTPRequestHandler):
             except ValueError: n = -1
             if n < 0 or n > (3_000_000 if s.path == "/v1/sync" else 200_000): s.close_connection = True; raise Bad("太大了", 413)
             raw = s.rfile.read(n)
-            limit("ip" + ip, 600, 60)
+            limit("ip" + ip, max(600, 10 * int(os.environ.get("SG_RATE", 60))), 60)
             try: p = json.loads(raw or b"{}")
             except ValueError: raise Bad("看不懂发来的东西")
             k = (s.headers.get("Authorization") or "").removeprefix("Bearer ").strip(); path = s.path.split("?")[0].strip("/").split("/")

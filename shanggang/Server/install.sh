@@ -5,7 +5,7 @@ set -e
 IP=$1; PUB=${2:-https://$1}; H=$(cd "$(dirname "$0")"; pwd); PY=$(command -v python3.11)
 test -n "$IP" && test -n "$PY" && test -f /etc/letsencrypt/live/$IP/fullchain.pem
 id sg >/dev/null 2>&1 || useradd -r -s /sbin/nologin sg
-mkdir -p /opt/sg/app; install -m 644 $H/shanggang.py /opt/sg/app/shanggang.py; chmod 755 /opt/sg /opt/sg/app
+mkdir -p /opt/sg/app; test -f $H/fanpiao.py; install -m 644 $H/fanpiao.py $H/shanggang.py /opt/sg/app/; chmod 755 /opt/sg /opt/sg/app
 cat > /etc/systemd/system/sg.service <<X
 [Unit]
 Description=shanggang
