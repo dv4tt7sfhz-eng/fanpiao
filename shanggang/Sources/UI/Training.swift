@@ -490,8 +490,9 @@ struct TrainingPage: View {
         return switch e.gear {
         case .barbell: plateText(kg, Engine.plates(kg, bar: store.data.settings.bar, stock: store.here))
         case .dumbbell: e.id == "sumo" || e.id == "overhead" ? "两手一起拿一个" : e.perSide ? "每只的重量，换边再做" : "每只的重量"
-        case .machine: "插销插到这个重量"
-        case .body: e.seconds ? "撑住，腰一塌就停" : "用自己的体重"
+        case .machine: Catalog.smith.contains(e.id) ? "两边的片加起来挂这么多，杠不算" : Catalog.plated.contains(e.id) ? "两边的片加起来挂这么多" : "插销插到这个重量"
+        case .cable: ["cablehigh", "cablemid", "cablelow", "cablerear"].contains(e.id) ? "每一边都插到这个重量" : "插销插到这个重量"
+        case .body: Catalog.helped.contains(e.id) ? "能做 12 次，就少放一片" : e.seconds ? "撑住，腰一塌就停" : "用自己的体重"
         }
     }
     private func change(_ i: Int, _ f: @escaping (inout SetPlan) -> Void) { Feel.tick(store.data.settings); withAnimation(.spring(duration: 0.32, bounce: 0.28)) { store.setPlan(i, f) } }
@@ -603,7 +604,7 @@ struct DropCard: View {
     @Environment(Store.self) private var store
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text("减重量，接着做").font(.system(size: 15, weight: .bold)); Spacer(minLength: 8); Text(e.gear == .barbell ? "拆两片就行" : e.gear == .machine ? "插销往上挪" : "换轻一点的").font(.system(size: 14)).foregroundStyle(Color.soft) }
+            HStack { Text("减重量，接着做").font(.system(size: 15, weight: .bold)); Spacer(minLength: 8); Text(e.gear == .barbell ? "拆两片就行" : e.gear == .cable || (e.gear == .machine && !Catalog.plated.contains(e.id)) ? "插销往上挪" : Catalog.plated.contains(e.id) ? "拆一片" : "换轻一点的").font(.system(size: 14)).foregroundStyle(Color.soft) }
             HStack(spacing: 12) {
                 part(store.shown(p.kg, e.id), store.unit(e.id), "重量") { up in store.editDrop { $0.kg = store.nudge($0.kg, e, up: up) } }
                 part("\(p.reps)", "次", "次数") { up in store.editDrop { $0.reps += up ? 1 : -1 } }.frame(width: 152)
@@ -670,7 +671,7 @@ struct SetMemo: View {
 // 动作的大照片：站着的放大一点，躺着趴着的放宽一点，头和脚都看得到
 struct Pose: View {
     var e: Exercise, w: CGFloat, h: CGFloat, top: CGFloat
-    static let flat: Set<String> = ["bench", "closebench", "dbbench", "fly", "hipthrust", "bridge", "crunch", "plank", "sideplank", "superman", "climber", "pushup", "narrowpush", "liftleg", "bulgarian", "pronepull", "pronet", "pike", "invrow", "legpress"]
+    static let flat: Set<String> = ["bench", "closebench", "dbbench", "fly", "hipthrust", "bridge", "crunch", "plank", "sideplank", "superman", "climber", "pushup", "narrowpush", "liftleg", "bulgarian", "pronepull", "pronet", "pike", "invrow", "legpress", "hipthrustm", "pronecurl", "smithbench", "backext"]
     var body: some View {
         let mine = Catalog.map[e.id] == nil, room = h - top + 18, iw = mine ? max(w, room * 1.5) : min(w * (Self.flat.contains(e.id) ? 1.16 : 1.5), room * 1.5), ih = iw / 1.5
         ZStack(alignment: .top) {
@@ -689,7 +690,8 @@ struct DayHero<V: View>: View {
     @ViewBuilder var over: V
     @Environment(Store.self) private var store
     @State private var stage: FigStage?
-    static var rack: Set<String> { ["pullup", "chinup", "legraise", "pulldown", "closepull", "pushdown", "facepull", "cablerow", "legpress"] }      // 架子比人高，缩小一点
+    static var rack: Set<String> { ["pullup", "chinup", "legraise", "pulldown", "closepull", "pushdown", "facepull", "cablerow", "legpress",
+        "smithsquat", "pronecurl", "hipabd", "hipadd", "hipthrustm", "kickbackm", "standcalf", "cablekick", "cableabd", "pullthrough", "chestpress", "inclinepress", "pecdeck", "smithbench", "smithincline", "cablehigh", "cablemid", "cablelow", "assistdip", "assistpull", "isopulldown", "straightpull", "kneelpull", "machinerow", "cablerow1", "shoulderpress", "smithpress", "latraisem", "cablelat", "cablefront", "reversepec", "cablerear", "curlmachine", "cablecurl", "ropehammer", "ropepush", "onepush", "cableover", "dipmachine", "crunchm", "cablecrunch", "rotarym", "cabletwist", "pallof"] }      // 架子比人高，缩小一点
     static func tint(_ kg: Double) -> V3 { switch kg { case 25: V3(0.55, 0.012, 0.015); case 20: V3(0.012, 0.10, 0.42); case 15: V3(0.74, 0.40, 0.01); case 10: V3(0.008, 0.20, 0.065); case 5: V3(0.62, 0.62, 0.60); case 2.5: V3(0.24, 0.01, 0.012); default: V3(0.28, 0.29, 0.30) } }
     private var plate: V3? { guard e.gear == .barbell else { return nil }; return Engine.plates(kg, bar: store.data.settings.bar, stock: store.here).side.map(\.kg).max().map(Self.tint) }
     private var head: CGFloat { top + (DayName.tall(e.name) ? 50 : 102) }      // 人的头顶最多到这里，不碰上面的按钮和长名字
@@ -740,13 +742,15 @@ struct MoveHero: View {
 struct HowSheet: View {
     var e: Exercise
     @State private var teach = false
+    @State private var feel = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HowList(e: e)
-                if FigStage.has(e.id) { Button { teach = true } label: { Label("看教程，找到用力的感觉", systemImage: "play.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 58).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()) }
+                if FeelGuide.map[e.id] != nil { BigButton(title: "找发力感，一步一步来", main: false, height: 58) { feel = true } }
+                if FigStage.has(e.id) { Button { teach = true } label: { Label("看教程", systemImage: "play.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 58).background(Color.chalk, in: Capsule()) }.buttonStyle(Press()) }
             }.padding(24).padding(.top, 8)
-        }.fullScreenCover(isPresented: $teach) { FilmPage(e: e) }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
+        }.fullScreenCover(isPresented: $teach) { FilmPage(e: e) }.fullScreenCover(isPresented: $feel) { FeelPage(e: e) }.foregroundStyle(Color.chalk).presentationDetents([.medium, .large]).presentationBackground(Color.sheet).presentationDragIndicator(.visible)
     }
 }
 struct HowList: View {

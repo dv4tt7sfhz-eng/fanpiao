@@ -5,8 +5,8 @@ import Foundation
 enum Part: String, Codable, CaseIterable, Hashable { case leg = "腿", chest = "胸", back = "背", shoulder = "肩", arm = "手臂", core = "腹" }
 enum Muscle: String, Codable, CaseIterable, Hashable { case shoulder = "肩", back = "背", arm = "手臂", glute = "臀", leg = "腿", chest = "胸", core = "腹" }
 enum Gear: String, Codable, Hashable, CaseIterable {
-    case barbell, dumbbell, machine, body
-    var name: String { switch self { case .barbell: "杠铃"; case .dumbbell: "哑铃"; case .machine: "器械"; case .body: "自重" } }
+    case barbell, dumbbell, machine, cable, body
+    var name: String { switch self { case .barbell: "杠铃"; case .dumbbell: "哑铃"; case .machine: "固定器械"; case .cable: "龙门架"; case .body: "自重" } }
 }
 enum Joint: String, Codable, CaseIterable, Hashable { case knee = "膝盖", waist = "腰", shoulder = "肩" }
 
@@ -256,6 +256,7 @@ struct AppData: Codable {
     var gone: [UUID] = []                   // 删掉过的手表训练，不再加回来
     var link: FromFanpiao?                  // 饭票给的
     var dropped: [String: Double] = [:]     // 删掉的体重、心情，别从饭票那边又回来
+    var felt: [String: Date] = [:]          // 哪天找到过这个动作的发力感
     var forgot: Forgot?                     // 忘了点结束，自己收工的那次
     var leftSeen: UUID?                     // 哪次训练剩下的动作已经问过了
     var flow: Flow?                         // 会变的课表
@@ -307,6 +308,7 @@ struct AppData: Codable {
         gone = try c.decodeIfPresent([UUID].self, forKey: .gone) ?? []
         link = try c.decodeIfPresent(FromFanpiao.self, forKey: .link)
         dropped = try c.decodeIfPresent([String: Double].self, forKey: .dropped) ?? [:]
+        felt = try c.decodeIfPresent([String: Date].self, forKey: .felt) ?? [:]
         forgot = try c.decodeIfPresent(Forgot.self, forKey: .forgot)
         leftSeen = try c.decodeIfPresent(UUID.self, forKey: .leftSeen)
         flow = try c.decodeIfPresent(Flow.self, forKey: .flow)

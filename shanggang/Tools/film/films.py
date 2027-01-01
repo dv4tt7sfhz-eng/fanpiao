@@ -60,3 +60,5 @@ F={
 if __name__=='__main__':
     from m6 import ORDER
     print([k for k in ORDER if k not in F],[k for k in F if k not in ORDER],len(F));print('标题最长',sorted({x for v in F.values() for x in (v[0],v[4],v[8],v[10],v[12])},key=len)[-4:]);print('小字最长',sorted({x for v in F.values() for x in (v[1],v[5],v[9],v[11],v[13])},key=len)[-4:])
+
+from words2 import F2;F.update(F2)

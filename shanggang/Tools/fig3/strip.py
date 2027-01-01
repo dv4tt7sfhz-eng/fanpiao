@@ -1,4 +1,4 @@
-from m6 import *
+from m8 import *
 import sys
 from PIL import Image
 o=[];

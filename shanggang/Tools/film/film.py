@@ -70,7 +70,7 @@ def build(k):
     U1,U2=(3.0,1.9) if down else (1.9,3.0);still=q0==q1
     W0,W1=[sc(k,fi(k,t))[2:4] for t in(q0,q1)]
     mv=sorted([n for n in('palm','elbow','knee','foot','hip_front','chin','chest_mid','shoulder')],key=lambda n:-np.linalg.norm(apos(*W0,ra(n))-apos(*W1,ra(n))));mu=[AI[g0+('_l' if sgn>0 else '_r')],AI[g0+('_r' if sgn>0 else '_l')]]
-    if k in('dbrow','bulgarian','lunge','bwlunge','sideplank','onecalf'): mu=[AI[g0+'_r']]*2
+    if k in('dbrow','bulgarian','lunge','bwlunge','sideplank','onecalf',*ONEL): mu=[AI[g0+'_r']]*2
     pts=np.array([apos(*w,q) for w in(W0,W1) for q in mu+[ra(n) for n in mv[:3]]])
     def cam2(y,p,t):
         d,c=fit(pts,y,p,.66,.42,2.4,5.2);i=fi(k,t);P,N=sc(k,i)[:2];h=GH[g0]>.55;j=np.nonzero(h)[0][::9];return vis(k,i,c,d,y,p,P[j],N[j]),d,c
@@ -81,13 +81,13 @@ def build(k):
         return max(r,key=lambda q:q[0])
     fam=[cy,cy+18,cy-18,cy+36,cy-36];c1=pickm(fam,(min(cp,14),6,20),q1);c2=pickm([c1[1]+sgn*26,c1[1]-sgn*26,c1[1]+sgn*44,c1[1]-sgn*44],(min(cp,14),8,22),q2 if q2 is not None else q0)
     ph=('往下放','推起来') if down else ('用力','放回去')
-    if k in('squat','frontsquat','rdl','dbrdl','bulgarian','sumo','airsquat','lunge','bwlunge'): ph=('往下','起来')
+    if k in('squat','frontsquat','rdl','dbrdl','bulgarian','sumo','airsquat','lunge','bwlunge','hacksquat','smithsquat'): ph=('往下','起来')
     if k in('plank','sideplank'): ph=('撑住','呼吸')
     if k in('climber','burpee'): ph=('动起来','接着做')
-    if k in('pushup','narrowpush','pike','dips'): ph=('往下','推起来')
+    if k in('pushup','narrowpush','pike','dips','assistdip'): ph=('往下','推起来')
     if k=='burpee': U2=3.5      # 跳起来手甩得快，放慢看
     D1,D2=U1+1.5,U2+1.7;fr=AI[g0+('_l' if sgn>0 else '_r')] if mu[0]!=mu[1] else mu[0]
-    TR={**{q:'hip_side' for q in('squat','frontsquat','airsquat','bulgarian','sumo','lunge','bwlunge')},**{q:'elbow' for q in('pullup','chinup','dips')},**{q:'shoulder' for q in('pushup','narrowpush','pike','invrow')},**{q:'ankle' for q in('legext','legcurl','liftleg')},'legraise':'knee','legpress':'ankle',**{q:'heel' for q in('calf','dbcalf')},'onecalf':'heel_r',**{q:'hip_front' for q in('hipthrust','bridge')},'crunch':'chin','dbrow':'palm_r'}
+    TR={**{q:'hip_side' for q in('hacksquat','smithsquat')},'pronecurl':'ankle','hipabd':'knee','hipadd':'knee','hipthrustm':'hip_front','pullthrough':'hip_front',**{q:'heel_r' for q in('kickbackm','cablekick','cableabd')},'seatcalf':'heel','standcalf':'heel',**{q:'chin' for q in('crunchm','cablecrunch','backext')},**{q:'elbow' for q in('assistpull','assistdip','latraisem')},**{q:'palm_r' for q in('cablerow1','kneelpull','cablelat','onepush')},**{q:'hip_side' for q in('squat','frontsquat','airsquat','bulgarian','sumo','lunge','bwlunge')},**{q:'elbow' for q in('pullup','chinup','dips')},**{q:'shoulder' for q in('pushup','narrowpush','pike','invrow')},**{q:'ankle' for q in('legext','legcurl','liftleg')},'legraise':'knee','legpress':'ankle',**{q:'heel' for q in('calf','dbcalf')},'onecalf':'heel_r',**{q:'hip_front' for q in('hipthrust','bridge')},'crunch':'chin','dbrow':'palm_r'}
     hand=ra(TR.get(k,'palm')) if not still else fr
     trail=lambda a_,b_:[['trail',hand,round(float(a_),3),round(float(b_),3)]] if not still and k not in('burpee','climber') else []
     add(ch=ph[0],title=x[8],sub=x[9],dur=D1,cut=1,x=[[0,q0],[.7,q0],[.7+U1,q1]],cam=[[0,*V(c1[4],c1[3]*1.05,c1[1]-sgn*4,c1[2])],[D1,*V(c1[4],c1[3]*.98,c1[1]+sgn*3,c1[2])]],foc=[[0,mu[0],mu[1],.42,1]],heat=[[0,.45],[.7+U1,.8]],marks=[dict(u=[.7,D1-.1],mk=trail(q0,q1),tag=None,t=q0,go=[.7,.7+U1])])

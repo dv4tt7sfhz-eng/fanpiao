@@ -36,7 +36,7 @@ enum Strong {
 
 // 不加重量的动作做得太轻松了，换更难的
 extension Catalog {
-    static let harder: [String: String] = ["pushup": "narrowpush", "narrowpush": "pike", "airsquat": "bwlunge", "crunch": "liftleg", "liftleg": "legraise", "bridge": "hipthrust", "pronepull": "invrow", "invrow": "pullup", "chinup": "pullup", "plank": "sideplank", "superman": "pronepull"]
+    static let harder: [String: String] = ["assistpull": "pullup", "assistdip": "dips", "pushup": "narrowpush", "narrowpush": "pike", "airsquat": "bwlunge", "crunch": "liftleg", "liftleg": "legraise", "bridge": "hipthrust", "pronepull": "invrow", "invrow": "pullup", "chinup": "pullup", "plank": "sideplank", "superman": "pronepull"]
 }
 
 extension Store {

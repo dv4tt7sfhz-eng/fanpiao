@@ -14,8 +14,10 @@ struct RepNote: Codable, Hashable {     // 手表数的这一组
 
 enum Counting {
     enum Way: String, Codable { case whole, sides, steps, arm, no }     // 一起做、一边做完换一边、两腿轮流、换手（另一只手没有表）、数不了
-    static let still: Set<String> = ["legext", "legcurl", "calf", "bridge", "liftleg", "legraise", "dbcalf", "onecalf", "legpress"]      // 手不动的
-    static let untried: Set<String> = ["pullup", "chinup", "pulldown", "closepull", "pushdown", "hipthrust", "invrow", "dips", "cablerow", "facepull", "pike", "pronepull", "pronet", "dbrdl", "incline"]     // 公开数据里没有，没法先测
+    static let still: Set<String> = ["legext", "legcurl", "calf", "bridge", "liftleg", "legraise", "dbcalf", "onecalf", "legpress",
+                                    "hipabd", "hipadd", "pronecurl", "kickbackm", "seatcalf", "standcalf", "cablekick", "cableabd", "backext", "rotarym"]      // 手不动的
+    static let untried: Set<String> = ["pullup", "chinup", "pulldown", "closepull", "pushdown", "hipthrust", "invrow", "dips", "cablerow", "facepull", "pike", "pronepull", "pronet", "dbrdl", "incline",
+                                      "hacksquat", "smithsquat", "hipthrustm", "pullthrough", "chestpress", "inclinepress", "pecdeck", "smithbench", "smithincline", "cablehigh", "cablemid", "cablelow", "assistdip", "assistpull", "isopulldown", "straightpull", "kneelpull", "machinerow", "tbarrow", "cablerow1", "shoulderpress", "smithpress", "latraisem", "cablelat", "cablefront", "reversepec", "cablerear", "curlmachine", "cablecurl", "ropehammer", "ropepush", "onepush", "cableover", "dipmachine", "crunchm", "cablecrunch", "cabletwist", "pallof"]     // 公开数据里没有，没法先测
     static func way(_ e: Exercise) -> Way {
         if e.seconds || still.contains(e.id) { return .no }
         switch e.id { case "lunge", "bwlunge": return .steps; case "dbrow": return .arm; default: return e.perSide ? .sides : .whole }

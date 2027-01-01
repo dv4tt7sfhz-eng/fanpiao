@@ -237,3 +237,5 @@ if __name__=='__main__':
         for f,x in v['wrong']: assert len(x)<=34,(k,x,len(x))
         assert len(v['rep'])<=34,(k,v['rep'],len(v['rep']));assert len(v['find'][2])<=34,(k,len(v['find'][2]))
     print(sorted(a))
+
+from words2 import LS2;LS.update(LS2)

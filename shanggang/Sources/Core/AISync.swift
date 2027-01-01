@@ -48,7 +48,7 @@ extension Store {
             "settings": ["warm": st.warm, "count": st.count, "sound": st.sound, "buzz": st.buzz, "voice": st.voice, "forget": st.forget] as [String: Any]]
         var alias: [String: [String]] = [:]; for (n, id) in PlanText.alias { alias[id, default: []].append(n) }
         var moves: [[String: Any]] = []
-        for e in exercises { let a: [String] = alias[e.id] ?? []; let x: [String: Any] = ["id": e.id, "name": e.name, "part": e.part.rawValue, "gear": e.gear.name, "sec": e.seconds, "side": e.perSide, "alias": a]; moves.append(x) }
+        for e in exercises { let a: [String] = alias[e.id] ?? []; let x: [String: Any] = ["id": e.id, "name": e.name, "part": e.part.rawValue, "gear": e.shelf.name, "sec": e.seconds, "side": e.perSide, "alias": a]; moves.append(x) }
         o["moves"] = moves
         var by: [String: String] = [:], tby: [String: String] = [:]
         for e in d.aiLog where e.wrote && e.undone != true {

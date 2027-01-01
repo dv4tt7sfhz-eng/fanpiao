@@ -215,7 +215,8 @@ struct FilmInk: Equatable {
     @ObservationIgnored fileprivate var withHome = false
     func wake() { view?.isPaused = false }
     // 主要练的那块肉，走近看
-    fileprivate var oneSide: Bool { move?.id == "dbrow" || move?.id == "bulgarian" || move?.id == "sideplank" || move?.id == "onecalf" }      // 一次只练一边的
+    private static let single: Set<String> = ["dbrow", "bulgarian", "sideplank", "onecalf", "cablerow1", "kneelpull", "cablelat", "onepush", "cablekick", "cableabd", "kickbackm"]
+    fileprivate var oneSide: Bool { move.map { Self.single.contains($0.id) } ?? false }      // 一次只练一边的
     fileprivate func target(_ pose: FigPose) -> FigCam? {
         guard let b = FigBook.shared, let w = FigWords.shared, let g = hot.max(by: { $0.v < $1.v })?.g, w.sides.indices.contains(g) else { return nil }
         let a = w.anchors[w.sides[g][0]], c = w.anchors[w.sides[g][1]], p = b.point(a, pose), q = b.point(c, pose); var n = V3.zero

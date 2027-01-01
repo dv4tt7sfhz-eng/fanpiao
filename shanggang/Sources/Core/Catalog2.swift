@@ -1,0 +1,117 @@
+import Foundation
+
+// 2.6：固定器械和龙门架。排在哪个动作后面看 after
+extension Catalog {
+    static let more: [Exercise] = [
+        .init(id: "hacksquat", name: "哈克深蹲", part: .leg, what: "大腿前侧、臀", main: [.leg, .glute], gear: .machine, photo: "legext", start: 20, step: 5, stress: [.knee],
+              how: ["背和肩膀贴住垫子，脚放在踏板中间偏上，和肩一样宽。", "松开保险，慢慢滑下去，大腿和踏板差不多平行就停。", "整只脚踩住推上来，腿不要锁直。做完把保险扳回去。"]),
+        .init(id: "smithsquat", name: "史密斯深蹲", part: .leg, what: "大腿、臀", main: [.leg, .glute], gear: .machine, photo: "rack", start: 10, step: 2.5, stress: [.knee, .waist],
+              how: ["杠放在肩膀后面的肉上，脚往前站半步，转一下手腕把钩子打开。", "像背靠着墙往下滑，蹲到大腿和地面差不多平。", "脚掌踩地站起来。做完手腕一转，把钩子挂好。"]),
+        .init(id: "pronecurl", name: "趴着腿弯举", part: .leg, what: "大腿后侧", main: [.leg], gear: .machine, photo: "legext", start: 15, step: 5,
+              how: ["趴好，膝盖刚好露在垫子外面，滚筒放在脚跟上面一点。", "胯骨压住垫子，把脚跟往屁股勾，停一秒。", "数三下放下来，不要让重量砸下去。"]),
+        .init(id: "hipabd", name: "髋外展机", part: .leg, what: "臀侧面", main: [.glute], gear: .machine, photo: "legext", start: 20, step: 5,
+              how: ["坐到最里面，垫子靠在膝盖外面。", "用膝盖往两边推开，停一秒。", "慢慢合回来，重量片不要碰响。"]),
+        .init(id: "hipadd", name: "髋内收机", part: .leg, what: "大腿内侧", main: [.leg], gear: .machine, photo: "legext", start: 20, step: 5,
+              how: ["坐到最里面，垫子靠在膝盖里面，打开到有一点拉就好。", "膝盖往中间夹，停一秒。", "慢慢打开，数三下。"]),
+        .init(id: "hipthrustm", name: "臀推机", part: .leg, what: "臀", main: [.glute], also: [.leg], gear: .machine, photo: "hip", start: 20, step: 5,
+              how: ["垫子边顶在肩胛骨下面，滚筒压在胯骨上，脚踩实。", "把滚筒顶上去，身体和大腿一条线就停，夹住一秒。", "慢慢放下来。腰不要往后拱。"]),
+        .init(id: "kickbackm", name: "后蹬机", part: .leg, what: "臀", main: [.glute], also: [.leg], gear: .machine, perSide: true, photo: "legext", start: 15, step: 5,
+              how: ["胸和肚子贴住垫子，一只脚的脚跟踩在踏板上。", "脚跟往后蹬，腿快伸直就停，屁股夹一秒。", "慢慢收回来。一边做完再换另一边。"]),
+        .init(id: "seatcalf", name: "坐姿提踵", part: .leg, what: "小腿", main: [.leg], gear: .machine, photo: "legext", start: 20, step: 5,
+              how: ["坐好，垫子压在膝盖上面一点，只有前脚掌踩在台子上。", "脚跟抬到最高，停两秒。", "慢慢沉到最低，感到小腿拉长。"]),
+        .init(id: "standcalf", name: "站姿提踵", part: .leg, what: "小腿", main: [.leg], gear: .machine, photo: "legext", start: 30, step: 5, stress: [.waist],
+              how: ["肩膀顶住垫子站直，只有前脚掌踩在台子上。", "脚跟抬到最高，停一秒。", "慢慢沉到最低，膝盖一直几乎伸直。"]),
+        .init(id: "cablekick", name: "龙门架后踢腿", part: .leg, what: "臀", main: [.glute], also: [.leg], gear: .cable, perSide: true, photo: "lat", start: 5, step: 2.5,
+              how: ["滑轮放最低，扣带绑在脚踝上，手扶住架子，身体往前倾一点。", "脚跟往后踢，屁股夹住停一秒，腰不动。", "慢慢回来。一边做完再换另一边。"]),
+        .init(id: "cableabd", name: "龙门架侧抬腿", part: .leg, what: "臀侧面", main: [.glute], gear: .cable, perSide: true, photo: "lat", start: 5, step: 2.5,
+              how: ["滑轮放最低，扣带绑外面那只脚，侧着站，手扶架子。", "腿往旁边抬三四十度，停一秒，脚尖朝前。", "慢慢放回来。一边做完再换另一边。"]),
+        .init(id: "pullthrough", name: "胯下拉绳", part: .leg, what: "臀、大腿后侧", main: [.glute, .leg], also: [.back], gear: .cable, photo: "lat", start: 15, step: 5, stress: [.waist],
+              how: ["滑轮放最低，背对着站，绳子从两腿中间过来，往前走两步。", "屁股往后推，背放平，大腿后面拉紧就停。", "胯往前送站直，屁股夹一秒。手臂不用力。"]),
+        .init(id: "chestpress", name: "坐姿推胸", part: .chest, what: "胸、手臂后侧", main: [.chest], also: [.arm, .shoulder], gear: .machine, photo: "bench", start: 15, step: 5,
+              how: ["座椅调到把手和胸一样高，背贴住，肩胛骨夹住。", "往前推，手肘往中间夹，手臂快伸直就停。", "数三下收回来，感到胸拉开。"]),
+        .init(id: "inclinepress", name: "上斜推胸", part: .chest, what: "胸的上面、肩膀前面", main: [.chest], also: [.shoulder, .arm], gear: .machine, photo: "bench", start: 10, step: 5, stress: [.shoulder],
+              how: ["座椅调到把手在锁骨下面一点，背和屁股都贴住。", "斜着往上推，手臂快伸直就停。", "数三下收回来，肩膀不要往前跑。"]),
+        .init(id: "pecdeck", name: "蝴蝶机夹胸", part: .chest, what: "胸", main: [.chest], gear: .machine, photo: "bench", start: 15, step: 5, stress: [.shoulder],
+              how: ["座椅调到把手和胸一样高，背贴住，手肘弯一点点。", "像抱大树一样往中间合，停两秒。", "慢慢打开，和身体一样平就停。"]),
+        .init(id: "smithbench", name: "史密斯卧推", part: .chest, what: "胸、手臂后侧", main: [.chest], also: [.arm, .shoulder], gear: .machine, photo: "bench", start: 10, step: 2.5,
+              how: ["先空杆放下来一次，杠要落在胸中间，不对就挪凳子。", "数三下放到胸口，再推起来，快伸直就停。", "做完手腕一转，把钩子挂好。安全扣提前放在胸口高。"]),
+        .init(id: "smithincline", name: "史密斯上斜卧推", part: .chest, what: "胸的上面、肩膀前面", main: [.chest], also: [.shoulder, .arm], gear: .machine, photo: "bench", start: 5, step: 2.5, stress: [.shoulder],
+              how: ["靠背大约三十度，空杆放下来，要落在锁骨下面一点。", "数三下放下来，再往上推。", "做完把钩子挂好。安全扣提前放好。"]),
+        .init(id: "cablehigh", name: "龙门架高位夹胸", part: .chest, what: "胸的下面", main: [.chest], gear: .cable, photo: "lat", start: 5, step: 2.5, stress: [.shoulder],
+              how: ["两边滑轮放最高，站在中间往前一步，脚一前一后。", "手肘弯一点不变，往下往肚子前面合，停一秒。", "慢慢打开，手到肩膀高就停。"]),
+        .init(id: "cablemid", name: "龙门架中位夹胸", part: .chest, what: "胸", main: [.chest], gear: .cable, photo: "lat", start: 5, step: 2.5, stress: [.shoulder],
+              how: ["两边滑轮和胸一样高，站在中间往前一步，胸挺起来。", "像抱大树一样往中间合，停一秒。", "慢慢打开，到身体两边就停。"]),
+        .init(id: "cablelow", name: "龙门架低位夹胸", part: .chest, what: "胸的上面", main: [.chest], also: [.shoulder], gear: .cable, photo: "lat", start: 5, step: 2.5,
+              how: ["两边滑轮放最低，手心朝前，站在中间往前一步。", "往上往中间捧，到下巴那么高，停一秒。", "慢慢放下来，手肘角度不变。"]),
+        .init(id: "assistdip", name: "辅助双杠臂屈伸", part: .chest, what: "胸、手臂后侧", main: [.chest, .arm], also: [.shoulder], gear: .body, photo: "pull", start: 0, step: 0, stress: [.shoulder],
+              how: ["膝盖跪在垫子上，手撑直。重量片放得越重，机器帮你越多，越轻松。", "慢慢往下，大臂平了就停。", "手掌往下按撑起来。每组能做 12 次，就少放一片。"]),
+        .init(id: "assistpull", name: "辅助引体", part: .back, what: "背、手臂前侧", main: [.back], also: [.arm], gear: .body, photo: "pull", start: 0, step: 0,
+              how: ["膝盖跪在垫子上，手比肩宽一点抓住杠。重量片放得越重，机器帮你越多。", "先沉肩膀，再把手肘往下拉，下巴过杠。", "数三下放下来。每组能做 12 次，就少放一片。"]),
+        .init(id: "isopulldown", name: "分动下拉", part: .back, what: "背、手臂前侧", main: [.back], also: [.arm], gear: .machine, photo: "lat", start: 15, step: 5,
+              how: ["大腿垫压紧，坐直，手抓住上面两个把手。", "先沉肩膀，手肘往下拉到把手和肩膀一样高，左右一样快。", "慢慢放回去，手臂伸直。"]),
+        .init(id: "straightpull", name: "直臂下压", part: .back, what: "背", main: [.back], gear: .cable, photo: "lat", start: 10, step: 2.5,
+              how: ["滑轮放最高，用直杆，往后一步，身体往前倾，手肘弯一点不变。", "手臂像两根棍子，把杆子压到大腿，停一秒。", "慢慢放上去，感到腋下拉开。"]),
+        .init(id: "kneelpull", name: "跪着单手下拉", part: .back, what: "背", main: [.back], also: [.arm], gear: .cable, perSide: true, photo: "lat", start: 10, step: 2.5,
+              how: ["滑轮放最高，跪直，屁股夹住，一只手抓把手往上伸。", "手肘斜着往腰走，到身体旁边停一秒。", "慢慢放上去。一边做完再换另一边。"]),
+        .init(id: "machinerow", name: "靠胸划船机", part: .back, what: "背中间、手臂前侧", main: [.back], also: [.arm], gear: .machine, photo: "lat", start: 15, step: 5,
+              how: ["胸贴住垫子，手臂伸直刚好抓到把手。", "手肘往后拉，到肋骨旁边，肩胛骨夹一秒。", "慢慢放回去，胸不离开垫子。"]),
+        .init(id: "tbarrow", name: "T 杠划船", part: .back, what: "背中间、手臂前侧", main: [.back], also: [.arm], gear: .machine, photo: "bar", start: 10, step: 2.5, stress: [.waist],
+              how: ["两脚在杆子两边，屁股往后，背放平。", "手肘往上拉，把手快碰到肚子就停。", "慢慢放下去，身体不要跟着起来。"]),
+        .init(id: "cablerow1", name: "龙门架单手划船", part: .back, what: "背、手臂前侧", main: [.back], also: [.arm], gear: .cable, perSide: true, photo: "lat", start: 10, step: 2.5,
+              how: ["滑轮放到肚子那么高，脚一前一后，另一只手叉腰。", "手肘擦着腰往后拉，停一秒，身体不转。", "慢慢放回去，肩膀往前伸。一边做完再换。"]),
+        .init(id: "backext", name: "山羊挺身", part: .back, what: "腰后面、臀", main: [.back, .glute], also: [.leg], gear: .body, photo: "mat", start: 0, step: 2.5, stress: [.waist],
+              how: ["垫子顶在大腿根下面，脚扣住，手抱在胸前。", "背放平慢慢弯下去，大腿后面拉紧就停。", "夹屁股起来，身体成一条线就停，不往后仰。"]),
+        .init(id: "shoulderpress", name: "推肩机", part: .shoulder, what: "肩、手臂后侧", main: [.shoulder], also: [.arm], gear: .machine, photo: "bench", start: 10, step: 5, stress: [.shoulder],
+              how: ["座椅调到把手在耳朵旁边，背贴住，肚子绷住。", "往上推，手臂快伸直就停。", "数三下放回耳朵旁边，不要更低。"]),
+        .init(id: "smithpress", name: "史密斯推举", part: .shoulder, what: "肩、手臂后侧", main: [.shoulder], also: [.arm], gear: .machine, photo: "rack", start: 5, step: 2.5, stress: [.shoulder],
+              how: ["凳子摆到杠从鼻子前面走，背贴住，小臂竖直。", "直直往上推，手臂快伸直就停。", "数三下放到下巴旁边。做完把钩子挂好。"]),
+        .init(id: "latraisem", name: "侧平举机", part: .shoulder, what: "肩膀侧面", main: [.shoulder], gear: .machine, photo: "bench", start: 5, step: 2.5, stress: [.shoulder],
+              how: ["座椅调到肩膀对准转轴，垫子压在手肘外面。", "手肘往两边抬，和肩膀一样高就停一秒。", "慢慢放下来，不要耸肩。"]),
+        .init(id: "cablelat", name: "龙门架侧平举", part: .shoulder, what: "肩膀侧面", main: [.shoulder], gear: .cable, perSide: true, photo: "lat", start: 2.5, step: 2.5, stress: [.shoulder],
+              how: ["滑轮放最低，侧着站，外面那只手抓把手，绳子从身前过。", "手往旁边伸，和肩膀一样高就停。", "数三下放下来。一边做完再换另一边。"]),
+        .init(id: "cablefront", name: "龙门架前平举", part: .shoulder, what: "肩膀前面", main: [.shoulder], gear: .cable, photo: "lat", start: 5, step: 2.5, stress: [.shoulder],
+              how: ["滑轮放最低，背对着站，绳子从两腿中间过来。", "手臂几乎伸直，往前抬到和肩膀一样高。", "慢慢放下来，身体不要晃。"]),
+        .init(id: "reversepec", name: "反向蝴蝶机", part: .shoulder, what: "肩膀后面、背", main: [.shoulder], also: [.back], gear: .machine, photo: "bench", start: 10, step: 5, stress: [.shoulder],
+              how: ["脸朝着靠背坐，胸贴住，把手和肩膀一样高。", "手臂往两边打开，和身体一样平就停一秒。", "慢慢合回来，手肘角度不变。"]),
+        .init(id: "cablerear", name: "龙门架反向飞鸟", part: .shoulder, what: "肩膀后面、背", main: [.shoulder], also: [.back], gear: .cable, photo: "lat", start: 2.5, step: 2.5, stress: [.shoulder],
+              how: ["两边滑轮和肩膀一样高，左手抓右边，右手抓左边。", "往两边打开，到身体两边停一秒。", "慢慢合回来，绳子一直是紧的。"]),
+        .init(id: "curlmachine", name: "弯举机", part: .arm, what: "手臂前侧", main: [.arm], gear: .machine, photo: "bench", start: 10, step: 2.5,
+              how: ["大臂贴在斜垫上，手肘对准转轴，手心朝上。", "把小臂卷到最高，停一秒。", "数三下放下来，快伸直就停，不要锁死。"]),
+        .init(id: "cablecurl", name: "龙门架弯举", part: .arm, what: "手臂前侧", main: [.arm], gear: .cable, photo: "lat", start: 10, step: 2.5,
+              how: ["滑轮放最低，站近一点，手心朝上抓杆子。", "手肘贴着身体，卷到胸口，停一秒。", "数三下放下来，身体不晃。"]),
+        .init(id: "ropehammer", name: "绳子锤式弯举", part: .arm, what: "手臂前侧、小臂", main: [.arm], gear: .cable, photo: "lat", start: 10, step: 2.5,
+              how: ["滑轮放最低，抓住绳子两头，大拇指朝上。", "手肘贴着身体，拳头往肩膀走，停一秒。", "慢慢放下来，手腕不转。"]),
+        .init(id: "ropepush", name: "绳子下压", part: .arm, what: "手臂后侧", main: [.arm], gear: .cable, photo: "lat", start: 10, step: 2.5,
+              how: ["滑轮放最高，抓住绳子两头，手肘钉在身体两边。", "往下压到手臂伸直，两手往外撕开，停一秒。", "慢慢回来，手肘不要往前跑。"]),
+        .init(id: "onepush", name: "单手下压", part: .arm, what: "手臂后侧", main: [.arm], gear: .cable, perSide: true, photo: "lat", start: 5, step: 2.5,
+              how: ["滑轮放最高，一只手抓把手，手肘钉在身体旁边。", "往下压到手臂伸直，停一秒。", "慢慢回来。一边做完再换另一边。"]),
+        .init(id: "cableover", name: "龙门架过头臂屈伸", part: .arm, what: "手臂后侧", main: [.arm], gear: .cable, photo: "lat", start: 10, step: 2.5, stress: [.shoulder],
+              how: ["背对着龙门架，脚一前一后，绳子在脑袋后面，大臂在耳朵两边。", "大臂不动，小臂往前伸直，停一秒。", "慢慢弯回来，感到大臂后面拉长。"]),
+        .init(id: "dipmachine", name: "坐姿下压机", part: .arm, what: "手臂后侧、胸", main: [.arm], also: [.chest], gear: .machine, photo: "bench", start: 15, step: 5, stress: [.shoulder],
+              how: ["坐稳，背贴住，肩膀往下压，手肘往后。", "手掌往下按到手臂伸直，停一秒。", "慢慢让它上来，手肘到直角就停。"]),
+        .init(id: "crunchm", name: "卷腹机", part: .core, what: "肚子", main: [.core], gear: .machine, photo: "mat", start: 10, step: 5, stress: [.waist],
+              how: ["坐到底，手轻轻扶住把手，脚放平。", "呼气，肋骨往肚脐卷下去，停一秒。", "慢慢展开，重量片不要碰响。"]),
+        .init(id: "cablecrunch", name: "跪着绳索卷腹", part: .core, what: "肚子", main: [.core], gear: .cable, photo: "lat", start: 10, step: 2.5, stress: [.waist],
+              how: ["滑轮放最高，跪着，手抓绳子固定在头两边。", "呼气，从头开始一节一节卷下去，屁股不往后坐。", "慢慢展开，感到肚子拉长。"]),
+        .init(id: "rotarym", name: "坐姿转体机", part: .core, what: "腰两边", main: [.core], gear: .machine, perSide: true, photo: "mat", start: 10, step: 5, stress: [.waist],
+              how: ["坐直，膝盖夹住垫子，角度先调小。", "用肋骨转，胯不动，转到头停一秒。", "慢慢转回来。一边做完再换另一边。"]),
+        .init(id: "cabletwist", name: "龙门架转体", part: .core, what: "腰两边、肚子", main: [.core], gear: .cable, perSide: true, photo: "lat", start: 5, step: 2.5, stress: [.waist],
+              how: ["滑轮和胸一样高，侧着站，两手一起抓把手，手臂几乎伸直。", "胸和手臂一起转过去，停一秒。", "慢慢被带回来。一边做完再换另一边。"]),
+        .init(id: "pallof", name: "抗旋转推", part: .core, what: "整个肚子", main: [.core], gear: .cable, perSide: true, photo: "lat", start: 5, step: 2.5,
+              how: ["滑轮和胸一样高，侧着站，两手把把手放在胸口，绳子拉紧。", "慢慢推出去，停两秒，身体一点都不转。", "慢慢收回来。一边做完再换另一边。"])
+    ]
+    static let moreFlesh: [String: (main: [Flesh], also: [Flesh])] = [
+        "hacksquat": ([.quad, .glute], [.inner]), "smithsquat": ([.quad, .glute], [.inner, .ham]), "pronecurl": ([.ham], [.calf]), "hipabd": ([.glute], []), "hipadd": ([.inner], []), "hipthrustm": ([.glute], [.ham, .quad]), "kickbackm": ([.glute], [.ham]), "seatcalf": ([.calf], []), "standcalf": ([.calf], []), "cablekick": ([.glute], [.ham]), "cableabd": ([.glute], []), "pullthrough": ([.glute, .ham], [.lowback]), "chestpress": ([.chest], [.triceps, .shoulder]), "inclinepress": ([.chest, .shoulder], [.triceps]), "pecdeck": ([.chest], [.shoulder]), "smithbench": ([.chest], [.triceps, .shoulder]), "smithincline": ([.chest, .shoulder], [.triceps]), "cablehigh": ([.chest], [.shoulder]), "cablemid": ([.chest], [.shoulder]), "cablelow": ([.chest], [.shoulder, .biceps]), "assistdip": ([.chest, .triceps], [.shoulder]), "assistpull": ([.lat], [.biceps, .upback]), "isopulldown": ([.lat], [.biceps, .upback]), "straightpull": ([.lat], [.triceps]), "kneelpull": ([.lat], [.biceps, .upback]), "machinerow": ([.upback, .lat], [.biceps]), "tbarrow": ([.upback, .lat], [.biceps, .lowback]), "cablerow1": ([.lat, .upback], [.biceps]), "backext": ([.lowback, .glute], [.ham]), "shoulderpress": ([.shoulder], [.triceps, .trap]), "smithpress": ([.shoulder], [.triceps, .trap]), "latraisem": ([.shoulder], [.trap]), "cablelat": ([.shoulder], [.trap]), "cablefront": ([.shoulder], [.chest]), "reversepec": ([.shoulder, .upback], [.trap]), "cablerear": ([.shoulder, .upback], [.trap]), "curlmachine": ([.biceps], [.forearm]), "cablecurl": ([.biceps], [.forearm]), "ropehammer": ([.biceps, .forearm], []), "ropepush": ([.triceps], [.forearm]), "onepush": ([.triceps], [.forearm]), "cableover": ([.triceps], []), "dipmachine": ([.triceps], [.chest, .shoulder]), "crunchm": ([.abs], [.side]), "cablecrunch": ([.abs], [.side]), "rotarym": ([.side], [.abs]), "cabletwist": ([.side, .abs], []), "pallof": ([.abs, .side], [])
+    ]
+    static let after: [String: [String]] = ["legpress": ["hacksquat", "smithsquat"], "legcurl": ["pronecurl"], "hipthrust": ["hipthrustm", "kickbackm", "cablekick", "pullthrough"], "legext": ["hipabd", "cableabd", "hipadd"], "calf": ["seatcalf", "standcalf"], "bench": ["smithbench", "chestpress"], "incline": ["smithincline", "inclinepress"], "fly": ["pecdeck", "cablehigh", "cablemid", "cablelow"], "dips": ["assistdip"], "pullup": ["assistpull"], "closepull": ["isopulldown", "straightpull", "kneelpull"], "cablerow": ["machinerow", "tbarrow", "cablerow1", "backext"], "ohp": ["shoulderpress", "smithpress"], "lateral": ["latraisem", "cablelat", "cablefront"], "rearfly": ["reversepec", "cablerear"], "bbcurl": ["curlmachine", "cablecurl"], "hammer": ["ropehammer"], "pushdown": ["ropepush", "onepush", "cableover", "dipmachine"], "crunch": ["crunchm", "cablecrunch"], "plank": ["rotarym", "cabletwist", "pallof"]]
+    // 挂杠铃片的（不是插销）
+    static let plated: Set<String> = ["legpress", "hacksquat", "smithsquat", "smithbench", "smithincline", "smithpress", "tbarrow", "seatcalf"]
+    static let smith: Set<String> = ["smithsquat", "smithbench", "smithincline", "smithpress"]
+    // 机器帮你抬的：重量片越重越轻松，所以不记重量，只记次数
+    static let helped: Set<String> = ["assistpull", "assistdip"]
+}
+extension Exercise {
+    // 动作库里放在哪一格：辅助引体、山羊挺身用的是自己的体重，可是要去器械那边做
+    var shelf: Gear { Catalog.helped.contains(id) || id == "backext" ? .machine : gear }
+    var tool: String { Catalog.helped.contains(id) ? "辅助机，帮你托一把" : id == "backext" ? "罗马椅和自己的体重" : gear == .body ? "自己的体重" : gear.name }
+}

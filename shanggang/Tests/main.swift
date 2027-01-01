@@ -83,7 +83,7 @@ for c in Market.challenges { p.join(c) }; check(p.progress(Market.challenges[2])
 // 认文字
 let (fi, le) = PlanText.parse("臀腿日\n深蹲 4×8 60kg\n1. 罗马尼亚硬拉 4组 每组10次 50公斤\n臀推 10次x4组\n哑铃侧平举 ３＊１２\n平板支撑 3组 45秒\n龙门架夹胸 4x12\n哑铃卧推 12 x 3\n引体向上 做到力竭\n今天状态不错", Catalog.all)
 print(fi.map { "\($0.ex) \($0.sets)x\($0.reps) \($0.kg ?? 0)" }, le)
-check(fi.map(\.ex) == ["squat", "rdl", "hipthrust", "lateral", "plank", "dbbench", "pullup"], "认动作"); check(fi[0].sets == 4 && fi[0].reps == 8 && fi[0].kg == 60, "深蹲"); check(fi[1].sets == 4 && fi[1].reps == 10 && fi[1].kg == 50, "硬拉"); check(fi[2].sets == 4 && fi[2].reps == 10, "次在前"); check(fi[3].sets == 3 && fi[3].reps == 12, "全角"); check(fi[4].sets == 3 && fi[4].reps == 45, "秒"); check(fi[5].sets == 3 && fi[5].reps == 12, "12x3"); check(le == ["龙门架夹胸 4x12"], "不认识的留下 \(le)")
+check(fi.map(\.ex) == ["squat", "rdl", "hipthrust", "lateral", "plank", "cablemid", "dbbench", "pullup"], "认动作"); check(fi[0].sets == 4 && fi[0].reps == 8 && fi[0].kg == 60, "深蹲"); check(fi[1].sets == 4 && fi[1].reps == 10 && fi[1].kg == 50, "硬拉"); check(fi[2].sets == 4 && fi[2].reps == 10, "次在前"); check(fi[3].sets == 3 && fi[3].reps == 12, "全角"); check(fi[4].sets == 3 && fi[4].reps == 45, "秒"); check(fi[6].sets == 3 && fi[6].reps == 12, "12x3"); check(le.isEmpty, "不认识的留下 \(le)")
 // 分享口令来回一趟
 let cu = Exercise(id: "my-1", name: "壶铃摇摆", part: .leg, what: "臀", main: [.glute], gear: .dumbbell, photo: "db", start: 5, step: 1, custom: true)
 let st = Template(id: "a", name: "我的腿", look: "legs", items: [PlanItem(ex: "squat", sets: 5, reps: 5, rest: 120), PlanItem(ex: "my-1", sets: 3, reps: 15, rest: 60)])
@@ -608,6 +608,22 @@ do {
         try! JSONSerialization.data(withJSONObject: z.aiSnap()).write(to: URL(fileURLWithPath: f))
     }
     print("连 AI：过了")
+}
+// 2.6：固定器械、龙门架、找发力感
+do {
+    check(Catalog.all.count == 103 && Catalog.more.count == 48 && Set(Catalog.after.values.flatMap { $0 }) == Set(Catalog.more.map(\.id)), "103 个动作，新的 48 个都排进去了")
+    check(Catalog.all.filter { $0.shelf == .machine }.count == 34 && Catalog.all.filter { $0.shelf == .cable }.count == 22, "固定器械 34 个、龙门架 22 个")
+    let gs = FeelGuide.read((try? Data(contentsOf: URL(fileURLWithPath: "Resources/feel.json"))) ?? Data()); check(Set(gs.keys) == Set(Catalog.all.map(\.id)), "每个动作都写了找发力感")
+    check(gs.values.allSatisfy { $0.set.count == 3 && $0.ask.count == 3 && $0.wrongs.count == 3 && !$0.empty.isEmpty && !$0.hold.isEmpty && !$0.long.isEmpty && !$0.work.isEmpty && !$0.peak.isEmpty && (0...1).contains($0.x) }, "七步都有字")
+    if let b = FigBook((try? Data(contentsOf: URL(fileURLWithPath: "Resources/fig.bin"))) ?? Data()) {
+        for (id, g) in gs { guard let m = b.moves[id], !m.loop else { continue }; let x = m.at(g.stop(m)), want: Float = m.downFirst ? 1 - m.start : g.x; check(abs(x - want) < 0.03, "\(id) 停的地方 \(x)") }
+    }
+    for p in Place.allCases where p != .gym { check(Catalog.more.allSatisfy { !p.has($0) }, "\(p.rawValue) 做不了器械") }
+    for (w, id) in [("蝴蝶机 4x12", "pecdeck"), ("哈克深蹲 4x8", "hacksquat"), ("绳索侧平举 3x15", "cablelat"), ("史密斯卧推 4x10", "smithbench"), ("高位下拉 4x12", "pulldown"), ("腿弯举 3x12", "legcurl"), ("俯卧腿弯举 3x12", "pronecurl"), ("辅助引体向上 3x8", "assistpull"), ("引体向上 3x8", "pullup"), ("杠铃卧推 5x5", "bench"), ("侧平举 3x12", "lateral"), ("器械侧平举 3x12", "latraisem"), ("龙门架侧平举 3x12", "cablelat")] { check(PlanText.find(w, Catalog.all)?.id == id, "\(w) → \(PlanText.find(w, Catalog.all)?.id ?? "没有")") }
+    func lt(_ id: String, _ k: Double) -> String { FeelGuide.light(Catalog.map[id]!, kg: k, bar: 20, nil) }
+    check(lt("squat", 30).hasPrefix("用空杆") && lt("squat", 100).contains("50 公斤") && lt("pecdeck", 40).contains("20 公斤") && lt("assistpull", 0).contains("多放两片") && lt("pushup", 0).contains("不加重量"), "试的时候用多重")
+    let s = Store(file: nil); s.change { $0.felt["bench"] = Date(timeIntervalSince1970: 1_800_000_000) }; let d = try! JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(s.data)); check(d.felt == s.data.felt, "找到过的日子存得下")
+    print("2.6：过了")
 }
 print("对 \(good) 个，不对 \(bad) 个"); exit(bad == 0 ? 0 : 1)
 

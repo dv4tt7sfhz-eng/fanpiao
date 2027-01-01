@@ -20,7 +20,7 @@ struct Finder: View {
     }
     static func hits(_ all: [Exercise], _ q: String, _ part: Part?) -> [Exercise] {
         let k = q.trimmingCharacters(in: .whitespacesAndNewlines)
-        return all.filter { e in (part == nil || e.part == part) && (k.isEmpty || (e.name + e.what + e.gear.name).localizedCaseInsensitiveContains(k)) }
+        return all.filter { e in (part == nil || e.part == part) && (k.isEmpty || (e.name + e.what + e.shelf.name).localizedCaseInsensitiveContains(k)) }
     }
 }
 // 选一个动作加进去
@@ -37,11 +37,11 @@ struct PickSheet: View {
     @State private var chosen: [String] = []
     init(one: Bool = false, part: Part? = nil, title: String = "加哪些动作", pick: @escaping ([Exercise]) -> Void) { self.one = one; self.part = part; self.title = title; self.pick = pick; _from = State(initialValue: part) }
     var body: some View {
-        let hits = Finder.hits(store.exercises, q, from).filter { gear == nil || $0.gear == gear }
+        let hits = Finder.hits(store.exercises, q, from).filter { gear == nil || $0.shelf == gear }
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.hei(30)).padding(.top, 26)
             Finder(q: $q, part: $from)
-            HStack(spacing: 18) { ForEach(Gear.allCases, id: \.self) { g in Button { withAnimation(.snappy) { gear = gear == g ? nil : g } } label: { Text(g.name).font(.system(size: 16, weight: gear == g ? .bold : .regular)).foregroundStyle(gear == g ? Color.chalk : Color.mute).frame(height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityAddTraits(gear == g ? .isSelected : []) } }
+            ScrollView(.horizontal) { HStack(spacing: 18) { ForEach(Gear.allCases, id: \.self) { g in Button { withAnimation(.snappy) { gear = gear == g ? nil : g } } label: { Text(g.name).font(.system(size: 16, weight: gear == g ? .bold : .regular)).foregroundStyle(gear == g ? Color.chalk : Color.mute).frame(height: 34).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityAddTraits(gear == g ? .isSelected : []) } } }.scrollIndicators(.hidden)
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if hits.isEmpty { Text("没有找到。换个部位或者器材试试。").font(.system(size: 16)).foregroundStyle(Color.mute).padding(.vertical, 20) }
@@ -75,12 +75,12 @@ struct MakeSheet: View {
             Text("练哪里").font(.system(size: 17, weight: .bold))
             ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Part.allCases, id: \.self) { p in Chip(title: p.rawValue, on: part == p) { part = p } } } }.scrollIndicators(.hidden)
             Text("用什么").font(.system(size: 17, weight: .bold))
-            HStack(spacing: 8) { ForEach(Gear.allCases, id: \.self) { g in Chip(title: g.name, on: gear == g) { gear = g } } }
+            ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(Gear.allCases, id: \.self) { g in Chip(title: g.name, on: gear == g) { gear = g } } } }.scrollIndicators(.hidden)
             Spacer(minLength: 0)
             let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
             BigButton(title: "加进动作库", height: 56) {
                 let m: [Part: Muscle] = [.leg: .leg, .chest: .chest, .back: .back, .shoulder: .shoulder, .arm: .arm, .core: .core]
-                let look: [Gear: String] = [.barbell: "bar", .dumbbell: "db", .machine: part == .leg ? "legext" : "lat", .body: "gym"]
+                let look: [Gear: String] = [.barbell: "bar", .dumbbell: "db", .machine: part == .leg ? "legext" : "lat", .cable: "lat", .body: "gym"]
                 store.change { $0.custom.append(Exercise(id: "my-\(UUID().uuidString.prefix(8))", name: String(n.prefix(12)), part: part, what: part.rawValue, main: [m[part]!], gear: gear, photo: look[gear]!, start: gear == .barbell ? 20 : gear == .body ? 0 : 5, step: gear == .body ? 0 : gear == .dumbbell ? 1 : 2.5, custom: true)) }
                 dismiss()
             }.disabled(n.isEmpty).opacity(n.isEmpty ? 0.4 : 1)

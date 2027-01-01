@@ -1,6 +1,6 @@
 import Foundation
 
-// 会动的 3D 人：身体、器械、55 套动作都在 Resources/fig.bin 里，教程的字和镜头在 lessons.json 里
+// 会动的 3D 人：身体、器械、103 套动作都在 Resources/fig.bin 里，教程的字和镜头在 lessons.json 里
 // 身体改自 human-muscle-rig © 2026 Robin Neubauer（CC BY 4.0），原始数据 BodyParts3D © DBCLS（CC BY 4.0）
 typealias V3 = SIMD3<Float>
 typealias Q4 = SIMD4<Float>
@@ -67,7 +67,7 @@ final class FigBook {
         func pad() { o = (o + 3) / 4 * 4 }
         nv = u32(); ni = u32(); nj = u32(); let ng = u32(), np = u32(), nm = u32()
         vAt = o; o += nv * 24; iAt = o; o += ni * 2; pad()
-        guard nj < 200, ng < 100, np < 100, nm < 400, room(nj * 16) else { return nil }
+        guard nj < 200, ng < 100, np < 400, nm < 400, room(nj * 16) else { return nil }
         var pa: [Int] = [], ps: [V3] = []
         for _ in 0..<nj { pa.append(i32()); ps.append(V3(f32(), f32(), f32())) }
         par = pa; pos = ps

@@ -12,7 +12,8 @@ enum Flesh: Int, CaseIterable, Hashable, Identifiable {
 
 extension Catalog {
     // 每个动作：主要练到的，顺带练到的
-    static let flesh: [String: (main: [Flesh], also: [Flesh])] = [
+    static let flesh = baseFlesh.merging(moreFlesh) { a, _ in a }
+    static let baseFlesh: [String: (main: [Flesh], also: [Flesh])] = [
         "squat": ([.quad, .glute], [.ham, .inner, .lowback]), "frontsquat": ([.quad], [.glute, .abs, .upback]), "rdl": ([.ham, .glute], [.lowback, .forearm]), "deadlift": ([.glute, .ham, .lowback], [.trap, .lat, .quad, .forearm]),
         "hipthrust": ([.glute], [.ham, .quad]), "legext": ([.quad], []), "legcurl": ([.ham], [.calf]), "bulgarian": ([.quad, .glute], [.ham, .inner]), "lunge": ([.quad, .glute], [.ham, .inner, .forearm]), "sumo": ([.inner, .glute, .quad], [.ham]), "calf": ([.calf], []), "bridge": ([.glute], [.ham]),
         "bench": ([.chest], [.triceps, .shoulder]), "closebench": ([.triceps, .chest], [.shoulder]), "dbbench": ([.chest], [.triceps, .shoulder]), "fly": ([.chest], [.shoulder]), "pushup": ([.chest], [.triceps, .shoulder, .abs]),

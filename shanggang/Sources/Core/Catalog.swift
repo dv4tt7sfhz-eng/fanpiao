@@ -2,7 +2,8 @@ import Foundation
 
 // 动作库和三套现成的训练。照片按器材分，只收有照片的动作。
 enum Catalog {
-    static let all: [Exercise] = [
+    static let all: [Exercise] = base.flatMap { e in [e] + (after[e.id] ?? []).compactMap { i in more.first { $0.id == i } } }
+    static let base: [Exercise] = [
         // 腿、臀
         .init(id: "squat", name: "深蹲", part: .leg, what: "大腿、臀", main: [.leg, .glute], also: [.core], gear: .barbell, photo: "rack", start: 20, step: 2.5, stress: [.knee, .waist],
               how: ["杠铃放在肩膀后面的肉上，不要压在脖子骨头上。两脚和肩一样宽，脚尖稍微朝外。", "吸一口气，肚子绷紧，屁股往后往下坐，蹲到大腿和地面差不多平。", "脚掌踩稳地面站起来，膝盖一直对着脚尖，不要往里夹。"]),
@@ -79,7 +80,7 @@ enum Catalog {
               how: ["两手拿哑铃垂在身体两边，手肘微微弯。", "往两边抬到和肩一样高。", "慢慢放下，不要甩。这个动作不用重。"]),
         .init(id: "rearfly", name: "俯身飞鸟", part: .shoulder, what: "肩膀后面、背", main: [.shoulder], also: [.back], gear: .dumbbell, photo: "db", start: 3, step: 1, stress: [.waist, .shoulder],
               how: ["身体往前倾，背放平，哑铃垂在下面。", "手臂往两边打开，像鸟张开翅膀。", "慢慢放下。"]),
-        .init(id: "facepull", name: "面拉", part: .shoulder, what: "肩膀后面、背", main: [.shoulder], also: [.back], gear: .machine, photo: "lat", start: 10, step: 2.5,
+        .init(id: "facepull", name: "面拉", part: .shoulder, what: "肩膀后面、背", main: [.shoulder], also: [.back], gear: .cable, photo: "lat", start: 10, step: 2.5,
               how: ["绳子挂在高的滑轮上，两手抓住绳子两头，往后站一步。", "把绳子拉到脸前面，手肘和肩膀一样高，两手往两边分开。", "停一秒，慢慢放回去。"]),
         .init(id: "pronet", name: "趴着展臂", part: .shoulder, what: "肩膀后面、背", main: [.shoulder], also: [.back], gear: .body, photo: "mat", start: 0, step: 0,
               how: ["趴在垫子上，手臂往两边打开，和身体摆成十字，大拇指朝上。", "肩胛骨往中间夹，把手臂抬高，停两秒。", "慢慢放下，手不要碰地。"]),
@@ -94,7 +95,7 @@ enum Catalog {
               how: ["像拿锤子一样拿哑铃，手心朝里。", "手肘不动，把哑铃弯上来。", "慢慢放下。"]),
         .init(id: "overhead", name: "哑铃颈后臂屈伸", part: .arm, what: "手臂后侧", main: [.arm], gear: .dumbbell, photo: "db", start: 5, step: 2, stress: [.shoulder],
               how: ["两手一起托住一个哑铃，举过头顶。", "手肘不动，把哑铃放到脑袋后面。", "用手臂后面的力举回去。"]),
-        .init(id: "pushdown", name: "绳索下压", part: .arm, what: "手臂后侧", main: [.arm], gear: .machine, photo: "lat", start: 10, step: 2.5,
+        .init(id: "pushdown", name: "绳索下压", part: .arm, what: "手臂后侧", main: [.arm], gear: .cable, photo: "lat", start: 10, step: 2.5,
               how: ["站在高位拉力前面，手肘夹在身体两边。", "把横杆往下压到手臂伸直，停一秒。", "慢慢放回来，手肘不要往前跑。"]),
         // 腹
         .init(id: "legraise", name: "悬垂举腿", part: .core, what: "肚子", main: [.core], gear: .body, photo: "pull", start: 0, step: 0,

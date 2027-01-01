@@ -13,7 +13,7 @@ enum Place: String, Codable, CaseIterable, Hashable {
         case .body: return e.gear == .body && !Self.bar.contains(e.id)
         }
     }
-    static let bar: Set<String> = ["pullup", "chinup", "legraise", "invrow", "dips"]     // 要有单杠、双杠
+    static let bar: Set<String> = ["pullup", "chinup", "legraise", "invrow", "dips", "assistpull", "assistdip", "backext"]     // 要有单杠、双杠、罗马椅，空手做不了
 }
 
 struct Flow: Codable, Hashable {

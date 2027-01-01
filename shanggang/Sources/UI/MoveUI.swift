@@ -40,7 +40,7 @@ struct PickRow: View {
     }
 }
 let partPics: [(id: String, name: String, pic: String)] = [("腿", "腿", "part-leg"), ("胸", "胸", "part-chest"), ("背", "背", "part-back"), ("肩", "肩", "part-shoulder"), ("手臂", "手臂", "part-arm"), ("腹", "腹", "part-core")]
-let gearPics: [(id: String, name: String, pic: String)] = [("barbell", "杠铃", "kit-barbell"), ("dumbbell", "哑铃", "kit-dumbbell"), ("machine", "器械", "kit-machine"), ("body", "自重", "kit-body")]
+let gearPics: [(id: String, name: String, pic: String)] = [("barbell", "杠铃", "kit-barbell"), ("dumbbell", "哑铃", "kit-dumbbell"), ("machine", "固定器械", "kit-machine"), ("cable", "龙门架", "kit-cable"), ("body", "自重", "kit-body")]
 
 struct LibraryPage: View {
     @Environment(Store.self) private var store
@@ -50,7 +50,7 @@ struct LibraryPage: View {
     @State private var gear: Gear?
     @State private var making = false
     var body: some View {
-        let list = Finder.hits(store.exercises, q, part).filter { gear == nil || $0.gear == gear }
+        let list = Finder.hits(store.exercises, q, part).filter { gear == nil || $0.shelf == gear }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) { Text("动作库").font(.hei(42)); Spacer(); Text("\(list.count) 个").font(.system(size: 15)).foregroundStyle(Color.mute).contentTransition(.numericText()) }.padding(.horizontal, 20).padding(.top, 2).padding(.bottom, 14)
@@ -76,7 +76,7 @@ struct LibraryPage: View {
 struct ExercisePage: View {
     var id: String
     enum Tab: String, CaseIterable { case how = "怎么做", past = "练过", up = "进步", best = "最好" }
-    enum Big: String, Identifiable { case full, film, lesson; var id: String { rawValue } }
+    enum Big: String, Identifiable { case full, film, lesson, feel; var id: String { rawValue } }
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var stage: FigStage
@@ -109,7 +109,7 @@ struct ExercisePage: View {
                                 }
                             }.frame(width: w, height: hero)
                             Text(e.name).font(.hei(38)).kerning(-0.5).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 20).padding(.top, 8)
-                            Text("练\(e.what)，用\(e.gear == .body ? "自己的体重" : e.gear.name)").font(.system(size: 16)).foregroundStyle(Color.soft).padding(.horizontal, 20).padding(.top, 5)
+                            Text("练\(e.what)，用\(e.tool)").font(.system(size: 16)).foregroundStyle(Color.soft).padding(.horizontal, 20).padding(.top, 5)
                             HStack(spacing: 0) { ForEach(Tab.allCases, id: \.self) { t in Button { withAnimation(.snappy) { tab = t } } label: { Text(t.rawValue).font(.system(size: 16, weight: .semibold)).foregroundStyle(tab == t ? Color.ink : Color.chalk).frame(maxWidth: .infinity).frame(height: 42).background(tab == t ? Color.chalk : .clear, in: Capsule()).contentShape(Capsule()) }.buttonStyle(Press()).accessibilityAddTraits(tab == t ? .isSelected : []) } }
                                 .padding(4).background(Color.white.opacity(0.08), in: Capsule()).padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 20)
                             Group { switch tab { case .how: how(e, w); case .past: past(e); case .up: up(e); case .best: best(e) } }.padding(.horizontal, 20)
@@ -135,15 +135,16 @@ struct ExercisePage: View {
                 HStack { BackButton().glass(Circle()); Spacer() }.padding(.horizontal, 14).padding(.top, 2)
             }
         }.foregroundStyle(Color.chalk).background(Color.ink.ignoresSafeArea())
-            .fullScreenCover(item: $big) { b in Group { if let e = store.ex(id) { switch b { case .full: MoveFull(e: e); case .film: FilmPage(e: e); case .lesson: LessonPage(e: e) } } }.navigationTransition(.zoom(sourceID: b.id, in: grow)) }
+            .fullScreenCover(item: $big) { b in Group { if let e = store.ex(id) { switch b { case .full: MoveFull(e: e); case .film: FilmPage(e: e); case .lesson: LessonPage(e: e); case .feel: FeelPage(e: e) } } }.navigationTransition(.zoom(sourceID: b.id, in: grow)) }
             .onAppear {
-                if arg("movefull") { big = .full }; if arg("lesson") { big = .lesson }; if arg("film") { big = .film }
+                if arg("movefull") { big = .full }; if arg("lesson") { big = .lesson }; if arg("film") { big = .film }; if arg("feel") { big = .feel }
                 if arg("movemaps") || arg("movepast") || arg("moveup") || arg("movebest") { tab = arg("movepast") ? .past : arg("moveup") ? .up : arg("movebest") ? .best : .how }
             }
     }
     // 怎么做
     @ViewBuilder private func how(_ e: Exercise, _ w: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 16) {
+            if FeelGuide.map[id] != nil { FeelCard(e: e, done: store.data.felt[id], now: store.clock()) { big = .feel }.matchedTransitionSource(id: "feel", in: grow) { $0.clipShape(RoundedRectangle(cornerRadius: 20)) }.padding(.bottom, 4) }
             if e.how.isEmpty { Text("这是你自己加的动作，还没写做法。").font(.system(size: 17)).foregroundStyle(Color.soft) }
             ForEach(Array(e.how.enumerated()), id: \.offset) { i, s in
                 HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(i + 1)").font(.num(26)).frame(width: 16); Text(s).font(.system(size: 17)).lineSpacing(6) }

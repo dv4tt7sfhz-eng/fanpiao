@@ -10,7 +10,7 @@ def lift(im): # 和页面的底色一样
 TT={'squat':.85,'frontsquat':.85,'airsquat':.85,'rdl':.8,'deadlift':.12,'bench':.55,'pushup':.7,'narrowpush':.7,'pullup':.8,'chinup':.8,'pulldown':.75,'closepull':.75,'lunge':.27,'bwlunge':.25,'climber':.25,'burpee':.34,'plank':0,'sideplank':0,'overhead':.55,'calf':1,'bridge':1,'hipthrust':1,'legraise':1,'crunch':1,'superman':1,'liftleg':.75,'sumo':.8,'bulgarian':.85,'fly':.35,'lateral':1,'rearfly':1,'row':1,'dbrow':1,'invrow':1,'pronepull':.8,'pronet':1,'dbcalf':1,'onecalf':1,'dbrdl':.8,'dips':.75,'cablerow':.85,'incline':.5,'facepull':.9,'pike':.7,'legpress':.35}
 S=[]
 for k in ORDER:
-    ts=PK[k]['ts'];i=int(np.abs(ts-TT.get(k,.6)).argmin());P,N,W,T,pr=sc(k,i);h=np.zeros(len(P0));g0=np.where(P0[:,0]<0,PK[k]['gR'][i],PK[k]['gL'][i]).clip(.75 if k not in('dbrow','bulgarian','lunge','bwlunge','onecalf') else 0,1)
+    ts=PK[k]['ts'];i=int(np.abs(ts-TT.get(k,.6)).argmin());P,N,W,T,pr=sc(k,i);h=np.zeros(len(P0));g0=np.where(P0[:,0]<0,PK[k]['gR'][i],PK[k]['gL'][i]).clip(.75 if k not in('dbrow','bulgarian','lunge','bwlunge','onecalf',*ONEL) else 0,1)
     from lesson import GH
     for g,x in MV[k].main.items(): h=np.maximum(h,GH[g]*x)
     c=MV[k].cam;tg=np.array(c['target'],float)
