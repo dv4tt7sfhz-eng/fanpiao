@@ -20,6 +20,7 @@ FW,FH=2*np.tan(np.radians(15))*540/960,2*np.tan(np.radians(15))
 def fit(pts,yaw,pitch,wide=.62,high=.36,lo=1.35,hi=5.6):
     e=camdir(yaw,pitch);R=np.cross(-e,[0,1,0]);R/=np.linalg.norm(R);U=np.cross(R,-e);p=np.asarray(pts);w=np.ptp(p@R);h=np.ptp(p@U);c=(p.max(0)+p.min(0))/2;return float(np.clip(max(w/FW/wide,h/FH/high),lo,hi)),c
 FV_={'sumo':(38,8),'incline':(24,26),'bbcurl':(40,8),'dbcurl':(74,8)}      # 自动挑的不好看，自己定：看那块肉的方向
+AV_={**{k:(40,8) for k in('cablehigh','cablemid','cablelow')},'smithpress':(50,8)};C2_={'cablecrunch':(70,10),'smithincline':(15,30),'smithbench':(15,30),'backext':(90,14)};FV_.update(pullthrough=(145,12),crunchm=(90,6))      # 第二个要踩稳抓稳的地方、放回去那一段，被架子挡住的自己定方向（度，俯角）
 def build(k):
     x=TX[k];m=MV[k];near=1 if np.sin(np.radians(m.cam['yaw']))>=0 else -1;cy,cp=float(m.cam['yaw']),float(m.cam['pitch']);near=-1 if k in('cablelat','cableabd','cabletwist','pallof') else near;sgn=near      # 柱子在左边的，从右边看
     a0=1. if k in START1 else 0.;down=(k in START1) or m.low>.5;L=LOOPS.get(k)
@@ -55,9 +56,10 @@ def build(k):
     for y in Y1: # 两个地方用同一个方向看，镜头才能一路滑过去
         a=look(tA[0],m1,[y]);b=look(tA[1],m2,[y]);s=min(a[5],1)*(1.6 if x[2].startswith('sole') else 1)+min(b[5],1)-abs(y-side)*.004-(.5 if x[2].startswith('sole') and a[5]<.6 else 0)
         if best_ is None or s>best_[0]+.02: best_=(s,a,b)
-    a,b=best_[1:]
+    a,b=best_[1:];by=a[1]
+    if k in AV_: b=look(tA[1],m2,[AV_[k][0]],(AV_[k][1],));by=b[1]
     pa=min(a[2],b[2]);T1,T2,T3=2.35,1.25,2.0
-    add(ch='',title=x[0],sub=x[1],dur=T1+T2+T3,cut=1,x=[[0,tA[0]],[T1,tA[0]],[T1+T2,tA[1]]],cam=[[0,*V(a[4],a[3]*1.06,a[1],a[2])],[T1,*V(a[4],a[3],a[1]+sgn*2,a[2])],[T1+T2,*V(b[4],b[3]*1.03,a[1]+sgn*2,b[2])],[T1+T2+T3,*V(b[4],b[3]*.97,a[1]+sgn*5,b[2])]],
+    add(ch='',title=x[0],sub=x[1],dur=T1+T2+T3,cut=1,x=[[0,tA[0]],[T1,tA[0]],[T1+T2,tA[1]]],cam=[[0,*V(a[4],a[3]*1.06,a[1],a[2])],[T1,*V(a[4],a[3],a[1]+sgn*2,a[2])],[T1+T2,*V(b[4],b[3]*1.03,by+sgn*2,b[2])],[T1+T2+T3,*V(b[4],b[3]*.97,by+sgn*5,b[2])]],
         foc=[[0,*m1['foc'],1],[T1,*m1['foc'],1],[T1+T2*.8,*m2['foc'],1]],heat=[[0,.15],[T1,.2],[T1+T2,.5]],marks=[dict(u=[.35,T1+.15],mk=m1['mk'],tag=m1['tag'],t=tA[0]),dict(u=[T1+T2*.75,T1+T2+T3-.25],mk=m2['mk'],tag=m2['tag'],t=tA[1])])
     # B
     mb=mark(x[6]);tb=float(x[7]);Yb=[sgn*62,sgn*78,sgn*48,sgn*92,sgn*34,sgn*110,sgn*125,sgn*18,sgn*145,sgn*165] if x[6][:4] in('line','tag ') else [side,sgn*74,sgn*100,sgn*60,sgn*115]
@@ -80,6 +82,7 @@ def build(k):
             for p in ps: v,d,c=cam2(y,p,t);r.append((v-abs(y-ys[0])*.0012-abs(p-ps[0])*.004,y,p,d,c))
         return max(r,key=lambda q:q[0])
     fam=[cy,cy+18,cy-18,cy+36,cy-36];c1=pickm(fam,(min(cp,14),6,20),q1);c2=pickm([c1[1]+sgn*26,c1[1]-sgn*26,c1[1]+sgn*44,c1[1]-sgn*44],(min(cp,14),8,22),q2 if q2 is not None else q0)
+    if k in C2_: v_,d_,c_=cam2(*C2_[k],q2 if q2 is not None else q0);c2=(v_,*C2_[k],d_,c_)
     ph=('往下放','推起来') if down else ('用力','放回去')
     if k in('squat','frontsquat','rdl','dbrdl','bulgarian','sumo','airsquat','lunge','bwlunge','hacksquat','smithsquat'): ph=('往下','起来')
     if k in('plank','sideplank'): ph=('撑住','呼吸')
