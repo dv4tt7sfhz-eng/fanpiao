@@ -216,11 +216,20 @@ String _nice(String desc, String exe) {
   return d.isNotEmpty && d.length <= 24 ? d : exe.replaceAll(RegExp(r'\.exe$'), '');
 }
 
+/// 看标题认「真的在学」，和安卓 Learn.kt 是同一套。说「是」基本可信；说「不是」只代表不知道
+final _how = RegExp('教程|教学|公开课|网课|讲座|课件|复习|lecture|tutorial|lesson|(?<!of )course|讲解|详解|详细解析|精讲|串讲|精听|知识点|真题|例题|习题|选择题|题型|道题|大题|考题|考点|公式|定理|定义|证明|课程|入门|从入门到精通|速通|速成|零基础|0基础|自学|笔记|整理|整合|总结|分析|归纳|第 ?[0-9一二三四五六七八九十]+ ?[讲课章步节]|语法|用法|词汇|单词|听力|发音|原理|实验|怎么设置|怎么加|怎么用|如何理解|如何转|什么是|什么用|搞懂|学会|保姆级|高等数学|高数|线性代数|从句|笔顺|演示|报错|时间轴|特征值|的极限|变换|经典拍摄|运镜|到底怎么用|怎么使用|使用方法|使用方式|使用技巧|讲义|总复习|点位|叫做|知识|要领|步骤');
+final _about = RegExp('上岸|逆袭|学霸|学渣|学习法|学习方法|经验|自律|日常|日记|vlog|一天|女大|心态|期末周|考试周|熬夜|通宵|破防|现状|氛围|结局|搞笑|笑死|笑场|名场面|瞬间|恶搞|模仿|表情包|有什么用|没用|没有用|无用|意义|后悔|开箱|好物|测评|推荐十|集锦|整活|短剧|大结局|情侣|夫妻|(?<![a-z])cp(?![a-z])|直播|八卦|吃瓜|综艺|颜值|热搜|明星|强度|斗志|计专|秘籍|诀窍|配件|晒单|书桌|生存指南|笑不活|指南|千万别学|片段|反应|未完待续|努力|建议|过来人|规划|高效|如何看待|你会给|走完|工资|月薪|演唱会|治愈|萌宠|段子|笑|狂赚|老师的|数学老师|程序员|大学生|女生|男生|熬|的那些|太难了|王者荣耀|推荐|探店|美食|混剪|分手|网红|天坑|就业');
+bool isStudyTitle(String title) {
+  final low = title.toLowerCase().replaceAll(RegExp('笔记本(?![里上中])|抄作业'), '');
+  int kinds(RegExp r) => r.allMatches(low).map((m) => m[0]).toSet().length;
+  final h = kinds(_how), a = kinds(_about);
+  return (h >= 1 && a == 0) || (h >= 3 && a <= 1) || (h >= 5 && a <= 2);
+}
+
 /// 视频网站上看课：算学习
 Seen _fix(Known k, String title) {
   if (k.cat == 'video' || k.cat == 'feed' || k.cat == 'shortvideo') {
-    final low = title.toLowerCase();
-    if (_learn(low) && _hits(low, _fun) == 0) return Seen(k.id, k.label, 'study');
+    if (isStudyTitle(title)) return Seen(k.id, k.label, 'study');
   }
   return Seen(k.id, k.label, k.cat);
 }

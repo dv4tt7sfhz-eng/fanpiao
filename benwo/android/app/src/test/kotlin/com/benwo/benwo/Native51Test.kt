@@ -32,7 +32,7 @@ class Native51Test {
     @Before
     fun setUp() {
         ctx = RuntimeEnvironment.getApplication()
-        for (n in listOf("benwo_roads", "benwo_guard")) ctx.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
+        for (n in listOf("benwo_roads", "benwo_roads_ok", "benwo_guard")) ctx.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
         RoadStore.forget()
         // 别的测试留下的「换路页正盖着」
         for (c in listOf(RoadActivity.cover, InterceptActivity.cover)) { c.on = false; c.since = -10_000L; c.left = -10_000L }
@@ -473,5 +473,67 @@ class Native51Test {
         assertEquals("画面上是白字", 0, c.systemBarsAppearance and bit)
         tap(a, "开始")
         assertEquals("纸上是黑字", bit, c.systemBarsAppearance and bit)
+    }
+
+    // ---------------- 5.2.1 ----------------
+
+    @Test
+    fun moneyAppsAreNeverRead() {
+        assertTrue(GuardService.closedEyes(ctx, "com.eg.android.AlipayGphone"))
+        assertFalse(GuardService.closedEyes(ctx, "com.ss.android.ugc.aweme"))
+        val info = android.content.pm.PackageInfo().apply {
+            packageName = "cn.bank.x"
+            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = "cn.bank.x"; name = "x"; nonLocalizedLabel = "某某银行" }
+        }
+        org.robolectric.Shadows.shadowOf(ctx.packageManager).installPackage(info)
+        assertTrue("名字里有「银行」", GuardService.closedEyes(ctx, "cn.bank.x"))
+    }
+
+    @Test
+    fun whatYouWereDoingIsKeptTwoDays() {
+        val h = 3_600_000L
+        val now = System.currentTimeMillis()
+        val old = JSONArray().put(JSONObject().put("t", now - 49 * h).put("doing", "前天")).put(JSONObject().put("t", now - 30 * h).put("doing", "昨天"))
+        ctx.getSharedPreferences("benwo_guard", Context.MODE_PRIVATE).edit().putString("brainLog", old.toString()).commit()
+        st.addBrainLog(JSONObject().put("doing", "在聊天"))
+        val a = JSONArray(ctx.getSharedPreferences("benwo_guard", Context.MODE_PRIVATE).getString("brainLog", "[]"))
+        assertEquals(listOf("昨天", "在聊天"), (0 until a.length()).map { a.getJSONObject(it).getString("doing") })
+    }
+
+    @Test
+    fun deletingEverythingKeepsLocksButNoRecords() {
+        val sp = ctx.getSharedPreferences("benwo_guard", Context.MODE_PRIVATE)
+        sp.edit().putString("brainLog", "[]").putString("usage", "{}").putString("why_a", "x").putLong("allow_a", 1L).putLong("block_a", 1L).commit()
+        RoadStore.edit(ctx) { it.roads.values.forEach { r -> r.stage = Roads.BUILD }; Roads.record(it, Roads.BORED, Roads.SELF, "", System.currentTimeMillis()) }
+        assertEquals("", RoadStore.op(ctx, JSONObject().put("op", "clear")))
+        for (k in listOf("brainLog", "usage", "why_a")) assertFalse(k, sp.contains(k))
+        for (k in listOf("allow_a", "block_a")) assertTrue(k, sp.contains(k))
+        RoadStore.forget()
+        assertTrue("备份里也没有旧记录", RoadStore.read(ctx) { x -> x.roads.values.all { it.hits.isEmpty() && it.stage == Roads.BUILD } })
+    }
+
+    @Test
+    fun brokenRoadsFileComesBackFromTheSpare() {
+        RoadStore.edit(ctx) { it.roads.values.forEach { r -> r.stage = Roads.BUILD } }
+        RoadStore.forget()
+        RoadStore.read(ctx) { it.started } // 打开一次，留下备份
+        val sp = ctx.getSharedPreferences("benwo_roads", Context.MODE_PRIVATE)
+        val good = sp.getString("state", "")!!
+        sp.edit().putString("state", good.take(good.length / 2)).commit()
+        RoadStore.forget()
+        assertTrue("断了一半，不从头开始", RoadStore.read(ctx) { x -> x.roads.values.all { it.stage == Roads.BUILD } })
+    }
+
+    @Test
+    fun onlyRealLessonsCountAsLearning() {
+        for (t in listOf("高数 第3讲 极限的定义", "TCP协议详解", "Python 零基础入门教程", "英语四级真题精讲")) assertTrue(t, Learn.isStudy(t))
+        for (t in listOf("大学生期末周现状", "学霸的一天 vlog", "笔记本电脑哪款好", "猫咪合集")) assertFalse(t, Learn.isStudy(t))
+    }
+
+    @Test
+    fun roadPageHasAWayToJustLeave() {
+        val a = open(Roads.BORED)
+        tap(a, "不看了")
+        assertTrue(a.isFinishing)
     }
 }

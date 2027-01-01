@@ -732,6 +732,7 @@ class RoadActivity : Activity() {
             fill = b.findViewWithTag("fill")
             addView(b)
             if (works) addView(outline("我来做事") { work() })
+            addView(low("不看了", ink) { leave() })
             when (g.enter) {
                 0 -> addView(low("还是进去") { enter() })
                 1 -> addView(text("做完才能选「还是进去」", 14f, dim, false, 14).apply { gravity = Gravity.CENTER })

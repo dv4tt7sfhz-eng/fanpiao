@@ -242,7 +242,10 @@ class AppStore extends ChangeNotifier {
     if (!want.looserThan(was)) return null;
     // 冷静期按上次存下的算：恢复备份时，备份里写的「没有冷静期」不算数
     final kept = _guardSnap?['coolHours'], hours = kept is int && kept > guard.coolHours ? kept : guard.coolHours;
-    final at = was.after(n.add(Duration(hours: hours)));
+    var at = was.after(n.add(Duration(hours: hours)));
+    // 离睡觉不到 5 小时才改松：今晚照旧，明天起算。不然睡前五分钟往后一推，今晚就没有睡觉时间了
+    final lead = (was.from - n.hour * 60 - n.minute) % 1440, tonight = was.after(n.add(Duration(minutes: lead)));
+    if (lead <= 300 && tonight.isAfter(at)) at = tonight;
     if (!at.isAfter(n)) return null;
     pendingGuard.add(PendingChange(nightPath, {'sleep': next.sleep, 'wake': next.wake, 'was': first ?? {'sleep': old.sleep, 'wake': old.wake}}, at.millisecondsSinceEpoch,
         '睡觉时间从 ${Night.text(old.sleep, old.wake)} 改成 ${Night.text(next.sleep, next.wake)}'));

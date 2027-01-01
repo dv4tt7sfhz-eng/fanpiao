@@ -15,9 +15,18 @@ object RoadStore {
 
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences(SP, Context.MODE_PRIVATE)
 
+    /** 备份放在另一个文件里：正本整个坏了，它还在 */
+    private fun spare(ctx: Context) = ctx.applicationContext.getSharedPreferences("benwo_roads_ok", Context.MODE_PRIVATE)
+
+    private fun parse(s: String?): Roads.State? = try { if (s.isNullOrEmpty()) null else Roads.State.of(JSONObject(s)) } catch (_: Exception) { null }
+
     private fun load(ctx: Context): Roads.State {
         mem?.let { return it }
-        val s = try { Roads.State.of(JSONObject(sp(ctx).getString("state", "{}") ?: "{}")) } catch (_: Exception) { Roads.State() }
+        val raw = sp(ctx).getString("state", null)
+        val good = parse(raw)
+        // 读得出来：顺手留一份。读不出来：拿上一份顶上，不从头开始
+        if (good != null) spare(ctx).edit().putString("state", raw).apply()
+        val s = good ?: parse(spare(ctx).getString("state", null)) ?: Roads.State()
         mem = s
         return s
     }
@@ -199,7 +208,7 @@ object RoadStore {
                 val r = a.optString("r")
                 if (h == null || r !in setOf(Roads.NEW, Roads.OLD, Roads.LEFT)) "没找到这条记录。" else { h.r = r; "" }
             }
-            "clear" -> { edit(ctx) { s -> s.roads.values.forEach { it.hits.clear() }; s.base.clear(); s.fixes.clear(); s.works.clear() }; dropStep(ctx); "" }
+            "clear" -> { edit(ctx) { s -> s.roads.values.forEach { it.hits.clear() }; s.base.clear(); s.fixes.clear(); s.works.clear() }; dropStep(ctx); GuardStore(ctx).wipe(); spare(ctx).edit().clear().apply(); "" }
             // 放一本自己的书（txt 的内容）；空的就是换回自带的短文
             "book" -> {
                 val f = java.io.File(ctx.filesDir, "book.txt")

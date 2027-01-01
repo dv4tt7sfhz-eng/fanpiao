@@ -47,6 +47,18 @@ void main() {
     expect(night(q), ('00:30', '06:30'));
   });
 
+  test('离睡觉不到 5 小时才往后推：今晚照旧，明天起算', () {
+    for (final t in [DateTime(2026, 12, 28, 22, 55), DateTime(2026, 12, 28, 18)]) {
+      final s = store();
+      expect(s.setProfile(Profile(sleep: '02:00', wake: '07:00'), now: t), DateTime(2026, 12, 29, 7), reason: '$t');
+      expect(night(s), ('23:00', '07:00'));
+    }
+    final owl = store(sleep: '01:00', wake: '09:00');
+    expect(owl.setProfile(Profile(sleep: '03:00', wake: '09:00'), now: DateTime(2026, 12, 28, 23)), DateTime(2026, 12, 29, 9));
+    final early = store();
+    expect(early.setProfile(Profile(sleep: '22:00', wake: '07:00'), now: DateTime(2026, 12, 28, 22, 55)), null, reason: '改早不用等');
+  });
+
   test('一头长一头短：长的那头现在就算，短的那头等', () {
     final s = store();
     expect(s.setProfile(Profile(sleep: '22:00', wake: '06:00'), now: late), end);

@@ -115,6 +115,15 @@ class GuardService : AccessibilityService() {
     }
 
     companion object {
+        private val moneyWords = listOf("银行", "支付宝", "云闪付", "证券", "基金", "金融", "钱包", "数字人民币", "医保")
+
+        /** 跟钱有关的 App 里不读字、不截图 */
+        fun closedEyes(ctx: Context, p: String): Boolean {
+            if (p == "com.eg.android.AlipayGphone") return true
+            val name = UsageReader.appLabel(ctx, p)
+            return moneyWords.any { name.contains(it) }
+        }
+
         @Volatile var instance: GuardService? = null
         private const val HOUR = 3_600_000L
         private val ignore = setOf("android", "com.android.systemui")
@@ -269,7 +278,7 @@ class GuardService : AccessibilityService() {
         var site = Sites.match(text)
         if (site != null && site.cat in setOf("shortvideo", "feed", "video")) {
             val title = rootInActiveWindow?.let { Sites.title(it) } ?: ""
-            if (Classifier.lesson(title)) site = null
+            if (Learn.isStudy(title)) site = null
         }
         // 平时不算「刷」的网站（白天的购物、新闻）：还按浏览器算
         val id = site?.id?.takeIf { GuardStore(this).scrolls(it, cfg().conf) }
@@ -658,6 +667,7 @@ class GuardService : AccessibilityService() {
 
     /** 截一张图，在后台线程里打分；截图用完就丢 */
     private fun capture(c: Cfg, wantJpg: Boolean, done: (Float, Float, ByteArray?) -> Unit) {
+        if (closedEyes(this, current())) { done(-1f, 0f, null); return }
         if (Build.VERSION.SDK_INT < 30) { done(-1f, 0f, null); return }
         val mid = thresholds(c.sens).second
         val eyes = Brain.ready(this) && Brain.vision(this)
@@ -978,7 +988,8 @@ class GuardService : AccessibilityService() {
         brainCat[p] = cat to now
         if (cat != r.cat) st.recat(p, r.cat, cat, 30)
         val adult = cat == "adult" && st.adultBlock()
-        st.addBrainLog(JSONObject().put("p", p).put("doing", d.optString("doing")).put("cat", cat).put("action", if (adult) "lock" else "none").put("ms", d.optLong("ms")))
+        val doing = if (cat == "chat") "在聊天" else d.optString("doing")
+        st.addBrainLog(JSONObject().put("p", p).put("doing", doing).put("cat", cat).put("action", if (adult) "lock" else "none").put("ms", d.optLong("ms")))
         if (adult) {
             if (current() == p && !InterceptActivity.showing) adult(st, p, "本地大脑：${d.optString("doing")}")
             return
@@ -1019,6 +1030,7 @@ class GuardService : AccessibilityService() {
 
     /** 收集屏幕上能看到的文字（最多 maxChars 个字，最多看 400 个控件），只在内存里用 */
     private fun collectText(root: AccessibilityNodeInfo, maxChars: Int): String {
+        if (closedEyes(this, root.packageName?.toString() ?: "")) return ""
         val sb = StringBuilder()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
@@ -1026,6 +1038,7 @@ class GuardService : AccessibilityService() {
         while (queue.isNotEmpty() && seen < 400 && sb.length < maxChars) {
             val n = queue.removeFirst()
             seen++
+            if (n.isPassword) continue
             n.text?.let { sb.append(it).append(' ') }
             n.contentDescription?.let { sb.append(it).append(' ') }
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }

@@ -253,6 +253,8 @@ void main() {
   test('认得更准：饭店里番茄、笔记本电脑、创作后台、网易', () {
     Seen w(String t, [String u = '']) => judge(r'C:\\chrome.exe', '$t - Google Chrome', url: u);
     expect(w('这家饭店里番茄炒蛋绝了_哔哩哔哩_bilibili').cat, 'video');
+    expect(w('TCP协议详解_哔哩哔哩_bilibili').cat, 'study');
+    expect(w('学霸的一天 学习 vlog_哔哩哔哩_bilibili').cat, 'video');
     expect(w('新番里番推荐').cat, 'adult');
     expect(w('笔记本电脑开箱_哔哩哔哩_bilibili').cat, 'video');
     expect(w('考研笔记怎么记_哔哩哔哩_bilibili').cat, 'study');

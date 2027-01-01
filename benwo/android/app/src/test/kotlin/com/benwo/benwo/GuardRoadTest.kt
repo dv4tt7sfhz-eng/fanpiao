@@ -33,7 +33,7 @@ class GuardRoadTest {
     @Before
     fun setUp() {
         ctx = RuntimeEnvironment.getApplication()
-        for (n in listOf("benwo_roads", "benwo_guard")) ctx.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
+        for (n in listOf("benwo_roads", "benwo_roads_ok", "benwo_guard")) ctx.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
         RoadStore.forget()
         RoadActivity.showing = false
         RoadActivity.called = -10_000L

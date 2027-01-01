@@ -294,9 +294,22 @@ class GuardStore(ctx: Context) {
     }
 
     fun addBrainLog(e: JSONObject) = synchronized(lock) {
-        val a = arr("brainLog")
-        a.put(e.put("t", System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        val old = arr("brainLog")
+        val a = JSONArray()
+        for (i in 0 until old.length()) {
+            val o = old.optJSONObject(i) ?: continue
+            if (now - o.optLong("t") < 48 * HOUR) a.put(o)
+        }
+        a.put(e.put("t", now))
         sp.edit().putString("brainLog", tail(a, 200).toString()).apply()
+    }
+
+    fun wipe() = synchronized(lock) {
+        val e = sp.edit()
+        listOf("analyses", "brainLog", "events", "pickups", "recent", "usage", "apps").forEach { e.remove(it) }
+        sp.all.keys.filter { it.startsWith("why_") }.forEach { e.remove(it) }
+        e.apply()
     }
 
     fun lastAdvice(): String {
