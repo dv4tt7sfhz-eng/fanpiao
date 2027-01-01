@@ -391,7 +391,10 @@ do {
     let file = URL(fileURLWithPath: "Watch/moves.bin"), net = MoveNet(try? Data(contentsOf: file)); check(net != nil, "认动作的文件")
     check(MoveNet(Data()) == nil && MoveNet(Data("SGM1xxxxxxxxxxxxxxxx".utf8)) == nil && MoveNet((try? Data(contentsOf: file))?.dropLast(4)) == nil, "坏文件不会崩")
     if let net, let k = try? Data(contentsOf: URL(fileURLWithPath: "Tests/moves-check.bin")) {
-        let ids = Set(Catalog.all.map(\.id)); check(net.ids.allSatisfy(ids.contains) && net.ids.count == ids.count, "认的动作都在动作库里 \(net.ids.count)"); check(net.real.count == 14, "真人教过的 \(net.real.count)")
+        let ids = Set(Catalog.all.map(\.id)); check(net.ids.allSatisfy(ids.contains) && Set(net.ids) == Set(Catalog.base.map(\.id)), "认的动作都在动作库里 \(net.ids.count)")
+        // 没教过的动作：再像别的也不自己换
+        var lp = [Float](repeating: -9, count: net.ids.count + 1); lp[net.ids.firstIndex(of: "bench")!] = -0.05; let odd = (look: [Float](repeating: 0.1, count: 8), logp: lp); var kn = Knower()
+        check(kn.decide(odd, net, now: "smithbench", others: ["bench", "row"]) == .same, "史密斯卧推不会变成卧推"); check(kn.decide(odd, net, now: "row", others: ["bench", "smithbench"]) == .to("bench"), "教过的照样换"); kn.learn("smithbench", [1, 0, 0, 0, 0, 0, 0, 0]); check(kn.decide(odd, net, now: "smithbench", others: ["bench"]) != .same, "练过一次以后才比"); check(net.real.count == 14, "真人教过的 \(net.real.count)")
         let u: (Int) -> Int = { i in Int(k.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: i, as: UInt32.self) }) }, f: (Int) -> Float = { i in k.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 8 + i * 4, as: Float.self) } }
         let n = u(0), N = u(4), W = MoveNet.window; var worst: Float = 0, xs: [[SIMD8<Float>]] = []
         for i in 0..<n {

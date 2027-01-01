@@ -21,7 +21,7 @@ def fit(pts,yaw,pitch,wide=.62,high=.36,lo=1.35,hi=5.6):
     e=camdir(yaw,pitch);R=np.cross(-e,[0,1,0]);R/=np.linalg.norm(R);U=np.cross(R,-e);p=np.asarray(pts);w=np.ptp(p@R);h=np.ptp(p@U);c=(p.max(0)+p.min(0))/2;return float(np.clip(max(w/FW/wide,h/FH/high),lo,hi)),c
 FV_={'sumo':(38,8),'incline':(24,26),'bbcurl':(40,8),'dbcurl':(74,8)}      # 自动挑的不好看，自己定：看那块肉的方向
 def build(k):
-    x=TX[k];m=MV[k];near=1 if np.sin(np.radians(m.cam['yaw']))>=0 else -1;cy,cp=float(m.cam['yaw']),float(m.cam['pitch']);sgn=near
+    x=TX[k];m=MV[k];near=1 if np.sin(np.radians(m.cam['yaw']))>=0 else -1;cy,cp=float(m.cam['yaw']),float(m.cam['pitch']);near=-1 if k in('cablelat','cableabd','cabletwist','pallof') else near;sgn=near      # 柱子在左边的，从右边看
     a0=1. if k in START1 else 0.;down=(k in START1) or m.low>.5;L=LOOPS.get(k)
     tA=(L[0],L[1]) if L else (0.,0.)
     def ra(n): return AI[n] if n in AI else AI[n+('_l' if sgn>0 else '_r')]

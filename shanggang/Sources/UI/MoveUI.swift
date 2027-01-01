@@ -40,7 +40,7 @@ struct PickRow: View {
     }
 }
 let partPics: [(id: String, name: String, pic: String)] = [("腿", "腿", "part-leg"), ("胸", "胸", "part-chest"), ("背", "背", "part-back"), ("肩", "肩", "part-shoulder"), ("手臂", "手臂", "part-arm"), ("腹", "腹", "part-core")]
-let gearPics: [(id: String, name: String, pic: String)] = [("barbell", "杠铃", "kit-barbell"), ("dumbbell", "哑铃", "kit-dumbbell"), ("machine", "固定器械", "kit-machine"), ("cable", "龙门架", "kit-cable"), ("body", "自重", "kit-body")]
+let gearPics: [(id: String, name: String, pic: String)] = [("machine", "固定器械", "kit-machine"), ("cable", "龙门架", "kit-cable"), ("barbell", "杠铃", "kit-barbell"), ("dumbbell", "哑铃", "kit-dumbbell"), ("body", "自重", "kit-body")]
 
 struct LibraryPage: View {
     @Environment(Store.self) private var store

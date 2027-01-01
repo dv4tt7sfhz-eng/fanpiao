@@ -25,6 +25,7 @@ struct FeelPage: View {
         GeometryReader { z in
             ZStack(alignment: .top) {
                 FigView(stage: stage, high: 0.27).ignoresSafeArea()
+                LinearGradient(stops: [stop(0.85, 0), stop(0.6, 0.55), stop(0, 1)], startPoint: .top, endPoint: .bottom).frame(height: 130).ignoresSafeArea().allowsHitTesting(false)      // 名字压在人头上也看得清
                 VStack(spacing: 0) { Spacer(); LinearGradient(stops: [stop(0, 0), stop(0.92, 0.16), stop(1, 0.3)], startPoint: .top, endPoint: .bottom).frame(height: z.size.height * 0.62) }.ignoresSafeArea().allowsHitTesting(false)
                 VStack(spacing: 0) {
                     HStack {
@@ -140,7 +141,7 @@ struct FeelPage: View {
         guard let m = move, let g else { return }
         let still = ProcessInfo.processInfo.arguments.contains("-sgStill")
         switch at {
-        case 0, 1: freeze(m.loop ? 0 : g.stop(m)); stage.near = true
+        case 0, 1: freeze(m.loop || m.downFirst || ["pecdeck", "crunchm", "cablecrunch", "curlmachine"].contains(e.id) ? 0 : g.stop(m)); stage.near = true      // 挑看得清那块肉的姿势
         case 2: freeze(0); stage.near = false
         case 4 where !m.loop:
             stage.near = true

@@ -107,7 +107,10 @@ struct Knower: Codable, Equatable {
 
     // now：手表以为你在做的。others：今天还没做完的别的动作
     func decide(_ x: (look: [Float], logp: [Float]), _ net: MoveNet, now: String, others: [String]) -> Say {
-        let r = rank(x, net, among: [now] + others.filter { $0 != now }); guard let a = r.first, a.id != now else { return .same }
+        // 2.6 新加的动作没教过它，你也还没练过：认不出来，就信计划，不自己换
+        func known(_ id: String) -> Bool { net.ids.contains(id) || !(self.mine[id] ?? []).isEmpty }
+        guard known(now) else { return .same }
+        let r = rank(x, net, among: [now] + others.filter { $0 != now && known($0) }); guard let a = r.first, a.id != now else { return .same }
         let mine = r.first { $0.id == now }?.p ?? 0
         // 两个动作你都练过，而且长得差不多：不直接换，问一句
         if let m = self.mine[now], let o = self.mine[a.id], a.p >= 0.9, mine <= 0.05, (o.map { Self.near($0, x.look) }.max() ?? 0) - (m.map { Self.near($0, x.look) }.max() ?? 0) < 0.1 { return .ask([a.id]) }

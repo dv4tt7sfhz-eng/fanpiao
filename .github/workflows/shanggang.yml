@@ -30,7 +30,7 @@ jobs:
         run: |
           cd shanggang; cp Tests/old-1.0.0.json /tmp/old.json
           TZ=Asia/Shanghai swiftc -swift-version 5 Sources/Core/*.swift Shared/Snap.swift Shared/WristData.swift Shared/Know.swift Shared/Reps.swift Shared/Link.swift Tests/main.swift -o /tmp/sgtest > ../core.log 2>&1 || { grep error: ../core.log | head -40; exit 1; }
-          TZ=Asia/Shanghai /tmp/sgtest /tmp/old.json Resources/foods.txt > ../core.log 2>&1 || { grep -E "不对|✗|FAIL|错" ../core.log | head -60; tail -5 ../core.log; exit 1; }
+          TZ=Asia/Shanghai /tmp/sgtest /tmp/old.json Watch/reps.bin Tests/lateral.bin > ../core.log 2>&1 || { grep -E "不对|✗|FAIL|错" ../core.log | head -60; tail -5 ../core.log; exit 1; }
           tail -3 ../core.log
       - name: 编译真机版（不签名）
         run: |
