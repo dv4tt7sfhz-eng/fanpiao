@@ -35,12 +35,15 @@ struct FeelPage: View {
                     }
                     Spacer(minLength: 0)
                     if let g {
-                        ScrollView {
+                        ScrollViewReader { sc in ScrollView {
                             VStack(alignment: .leading, spacing: 14) {
                                 HStack(alignment: .firstTextBaseline, spacing: 12) { Text("\(at + 1)").font(.num(44)); Text(Self.names[at]).font(.hei(30)).lineLimit(1).minimumScaleFactor(0.7) }.accessibilityElement(children: .combine)
                                 step(g)
+                                Color.clear.frame(height: 1).id("end")
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6).padding(.bottom, 14)
                         }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize).frame(height: z.size.height * 0.47).id(at).transition(.opacity)
+                            .onChange(of: right) { if right.count > 1 { down(sc) } }          // 答完两问，第三问和结果自己滑上来
+                            .onChange(of: part) { if part == 2 { down(sc) } } }
                         bar
                     } else { Text("这个动作还没写").font(.system(size: 17)).padding(.bottom, 80) }
                 }.padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 8)
@@ -107,6 +110,7 @@ struct FeelPage: View {
             }
         }
     }
+    private func down(_ sc: ScrollViewProxy) { Task { @MainActor in try? await Task.sleep(for: .milliseconds(120)); withAnimation(.snappy) { sc.scrollTo("end", anchor: .bottom) } } }
     private func line(_ t: String, soft: Bool = false) -> some View { Text(t).font(.system(size: soft ? 16 : 18)).foregroundStyle(soft ? Color.soft : Color.chalk).lineSpacing(6).fixedSize(horizontal: false, vertical: true) }
     private func go(_ t: String, on: Bool, _ f: @escaping () -> Void) -> some View {
         Button(action: f) { Text(t).font(.system(size: 18, weight: .bold)).monospacedDigit().foregroundStyle(on ? Color.chalk : Color.ink).frame(maxWidth: .infinity).frame(height: 56).background(on ? Color.white.opacity(0.14) : Color.chalk, in: Capsule()) }.buttonStyle(Press()).disabled(on)

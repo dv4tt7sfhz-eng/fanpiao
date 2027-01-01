@@ -194,7 +194,7 @@ now = day(2026, 12, 24, 19); let rp = Store.demo(now: now); rp.clock = { now }; 
 // ===== 1.6：很久没练 =====
 let sd = Store.demo(now: day(2026, 12, 23, 18)); print("很久没练", sd.stale.map { "\($0.flesh.name)\($0.last ?? -1)" }.joined(separator: " ")); check(!sd.stale.isEmpty && sd.stale.allSatisfy { ($0.last ?? 99) >= 7 && $0.percent == 100 }, "七天以上"); check(Store(file: nil).stale.isEmpty, "刚开始用不说"); for f in Flesh.allCases { check(!sd.moves(for: f).isEmpty || [.trap, .calf, .side].contains(f), "\(f.name) 有动作练") }
 // ===== 1.7：会变的课表 =====
-func show(_ s: Store) -> String { s.week(0).map { d in Engine.dayNames[Engine.weekday(d)].dropFirst() + (s.plan(on: d).map { $0.name + String($0.id.suffix(1)) } ?? "歇") + (s.finished(on: d) != nil ? "✓" : "") }.joined(separator: " ") }
+func show(_ s: Store) -> String { s.week(0).map { d in String(Engine.dayNames[Engine.weekday(d)].dropFirst()) + (s.plan(on: d).map { $0.name + String($0.id.suffix(1)) } ?? "歇") + (s.finished(on: d) != nil ? "✓" : "") }.joined(separator: " ") }
 // 每一种选法都排得出来，而且合理
 for n in 3...5 { for m in [30, 45, 60] { for pl in Place.allCases { for lv in 0...2 {
     now = day(2026, 12, 21, 9); let g = Store(file: nil); g.clock = { now }; g.begin(days: n, minutes: m, place: pl, level: lv); let id = "\(n) 天 \(m) 分 \(pl.rawValue) \(lv)"
