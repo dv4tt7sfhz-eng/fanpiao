@@ -305,6 +305,13 @@ struct Root: View {
             store.startLoose(); store.edit { $0.session.start = $0.session.start.addingTimeInterval(-19 * 60) }
             for (id, kg, xs) in [("dbcurl", 10.0, [12, 11, 10]), ("dbrow", 20.0, [10, 10])] { store.addLoose(id); for n in xs { store.edit { $0.session.items[$0.index].kg = kg; $0.session.items[$0.index].doing = n }; store.logSet(work: true); store.endRest() } }
             if a[i + 1] == "loosedone" { nav.finished = store.finish() }; nav.training = true
+        case "photo", "photoplan":      // 看某个动作的真人照片：-sgMove 动作编号（把示例里的深蹲换成它）
+            let id = a.firstIndex(of: "-sgMove").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } ?? "bench"
+            store.change { d in
+                for k in d.sessions.indices { for n in d.sessions[k].items.indices where d.sessions[k].items[n].ex == "squat" { d.sessions[k].items[n].ex = id } }
+                for k in d.templates.indices { if d.templates[k].look == "squat" || d.templates[k].id == "legs" { d.templates[k].look = id }; for n in d.templates[k].items.indices where d.templates[k].items[n].ex == "squat" { d.templates[k].items[n].ex = id } }
+            }
+            nav.tab = a[i + 1] == "photo" ? .records : .plan
         case "marks": Demo18.fill(store); nav.path = [.marks]
         case "watch0": nav.path = [.marks]
         case "count": store.start(t("legs")); nav.training = true

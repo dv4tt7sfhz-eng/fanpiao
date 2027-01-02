@@ -27,6 +27,7 @@ struct RecordsHome: View {
                                 Button { Feel.tick(store.data.settings); withAnimation(.snappy) { days = d.0 } } label: { Text(d.1).font(.system(size: 15, weight: days == d.0 ? .bold : .medium)).foregroundStyle(days == d.0 ? Color.chalk : Color.mute).frame(height: 44).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityAddTraits(days == d.0 ? .isSelected : [])
                             }
                         }.padding(.horizontal, 18)
+                        if arg("photo") { lifts.padding(.top, 14).onAppear { let a = ProcessInfo.processInfo.arguments; if let i = a.firstIndex(of: "-sgMove"), i + 1 < a.count { pick = a[i + 1] } } }      // 截图用
                         weight.padding(.top, 6)
                         shots.padding(.top, 18)
                         HStack(spacing: 11) { sleep; eat }.padding(.horizontal, 18).padding(.top, 16)
