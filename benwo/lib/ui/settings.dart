@@ -87,7 +87,7 @@ class BackupPage extends StatelessWidget {
                   Expanded(child: TextButton(onPressed: () => _copyBackup(context), child: const Text('复制备份内容'))),
                   Expanded(child: TextButton(onPressed: () => _pasteRestore(context), child: const Text('用复制的内容恢复'))),
                 ]),
-                const More('备份里有目标、计划、打卡、习惯、复盘、日记、人格测试、设置。为了安全，不包含 AI 的 API Key；拦截记录和用量也不在里面。', label: '备份里有什么'),
+                const More('备份里有目标、计划、打卡、习惯、复盘、日记、人格测试、救大脑的次数、养的动物、设置。为了安全，不包含 AI 的 API Key；拦截记录和用量也不在里面。', label: '备份里有什么'),
               ]),
             ),
           ]);

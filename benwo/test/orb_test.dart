@@ -338,6 +338,11 @@ void main() {
     await tapOn(t, find.text('去读'));
     expect(find.byType(ReadPage), findsOneWidget);
 
+    final cut = await ask('刷得停不下来');
+    await tapOn(t, find.text('断开'));
+    expect(find.byType(SaveBrainPage), findsOneWidget);
+    expect(cut.session!.kind, 'save');
+
     await ask('不想写作业');
     await tapOn(t, find.text('去写'));
     expect(find.byType(WritePage), findsOneWidget);

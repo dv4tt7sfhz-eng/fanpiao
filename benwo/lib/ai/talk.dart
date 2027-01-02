@@ -9,7 +9,7 @@ import '../core/when.dart';
 import 'llm.dart';
 
 /// 卡片能做的事
-enum CardKind { plan, trim, goal, habit, log, start, focus, rain, read, write, calm, review, record, why, call }
+enum CardKind { plan, trim, goal, habit, log, start, focus, rain, read, write, calm, review, record, why, call, save }
 
 class TalkCard {
   final CardKind kind;
@@ -234,6 +234,7 @@ focus：开专注，min 用 15、25、45 或 60，title 写在做什么。
 rain：他累了、困了、脑子乱：听雨声，min 用 1 或 5。
 read：他无聊：读 1 页。
 write：他在躲一件事、拖着没开始：只写 2 分钟。
+save：他正刷得停不下来：手机先断开 3 分钟。
 calm：提前定一段可以刷的时间。day 写日期，像 ${addDays(t, 1)}，at 写几点，min 用 30、60 或 120，至少提前 1 小时。
 review：他想回头看看今天、写几句今天的事。
 你改不了拦截的松紧，也关不掉守护；他要这个，就告诉他去「自己」里改，要等一段冷静期，card 写 null。
@@ -260,6 +261,7 @@ review：他想回头看看今天、写几句今天的事。
       'rain' => TalkCard(CardKind.rain, min: _near(c['min'], const [1, 5], 1)),
       'read' => const TalkCard(CardKind.read),
       'write' => const TalkCard(CardKind.write),
+      'save' => const TalkCard(CardKind.save, min: 3),
       'calm' when at.isNotEmpty && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day) => TalkCard(CardKind.calm, at: at, day: day, min: _near(c['min'], const [30, 60, 120], 60)),
       _ => null,
     };
@@ -360,6 +362,7 @@ review：他想回头看看今天、写几句今天的事。
       final k = l.where((x) => q.contains(x.title.substring(0, x.title.length.clamp(0, 2)))).firstOrNull ?? n;
       return TalkTurn('记上，今天往前走了一步。', card: TalkCard(CardKind.log, title: k.title));
     }
+    if (RegExp('停不下来|停不住|刷上头|一直在?刷|刷太久|刷了(好久|半天|一晚)|救大脑').hasMatch(q)) return const TalkTurn('那就先断开，3 分钟什么都不用做。', card: TalkCard(CardKind.save, min: 3));
     if (RegExp('累|困|烦|难受|头疼|焦虑|压力大').hasMatch(q)) return const TalkTurn('身体要的是休息。先听 1 分钟雨声。', card: TalkCard(CardKind.rain, min: 1));
     if (RegExp('无聊|没意思|没事干').hasMatch(q)) return const TalkTurn('找一件能投入的事，先读 1 页。', card: TalkCard(CardKind.read));
     if (RegExp('拖|不想写|不想做|躲').hasMatch(q)) return const TalkTurn('先开个头，只写 2 分钟，写差一点也行。', card: TalkCard(CardKind.write));

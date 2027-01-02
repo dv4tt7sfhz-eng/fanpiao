@@ -77,7 +77,7 @@ class MinePageState extends State<MinePage> {
   }
 
   Future<void> _clear() async {
-    if (await _confirm('删除全部记录？', '三条路、用量、分析、「在做什么」和日记都会删掉，不能恢复。目标、计划、习惯和设置保留。', '删除', danger: true)) {
+    if (await _confirm('删除全部记录？', '三条路、用量、分析、「在做什么」、日记和救大脑的次数都会删掉，不能恢复。目标、计划、习惯、养的动物和设置保留。', '删除', danger: true)) {
       widget.store.diaries.clear();
       widget.store.saves.clear();
       await widget.store.save();

@@ -592,6 +592,10 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
       case CardKind.write:
         _shut();
         await _go(WritePage(store: s));
+      case CardKind.save:
+        _shut();
+        await openSave(context, s);
+        if (mounted) await refresh();
       case CardKind.calm:
         final d = parseYmd(c.day), h = c.at.split(':').map(int.parse).toList(), a = DateTime(d.year, d.month, d.day, h[0], h[1]);
         final e = await Guard.roadsDo({'op': 'calm', 'start': a.millisecondsSinceEpoch, 'end': a.add(Duration(minutes: c.min)).millisecondsSinceEpoch});
@@ -1187,6 +1191,7 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
       CardKind.rain => ('休息', '听雨声', '${c.min} 分钟', '去听'),
       CardKind.read => ('投入一会儿', '读 1 页', page.title, '去读'),
       CardKind.write => ('开个头', '只写 2 分钟', '写差一点也行', '去写'),
+      CardKind.save => ('救大脑', '先断开 3 分钟', '什么都不用做', '断开'),
       CardKind.calm => ('安心刷', '${day(c.day)} ${c.at}', '${c.min} 分钟，到时候它不出来', '定下来'),
       CardKind.why => ('那一次', '拦错了可以改', '', '去看看'),
       CardKind.call => ('有人听你说', '12356', '全国心理援助热线', '打过去'),

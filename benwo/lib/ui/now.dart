@@ -226,9 +226,9 @@ class WatchPageState extends State<WatchPage> with WidgetsBindingObserver {
   }
 
   String _week() {
-    final before = asInt(data['stepsBefore']);
+    final before = asInt(data['stepsBefore']), n = widget.store.savesWeek(DateTime.now()), saved = n > 0 ? '按「救大脑」$n 次。' : '';
     final tail = before == 0 && asInt(data['day']) <= 7 ? '' : '，上周 $before 次';
-    return '这周你自己走了 ${asInt(data['selfWeek'])} 次。它出手 ${asInt(data['steps'])} 次$tail。';
+    return '这周你自己走了 ${asInt(data['selfWeek'])} 次。它出手 ${asInt(data['steps'])} 次$tail。$saved';
   }
 
 }
