@@ -452,7 +452,8 @@ class InterceptActivity : Activity() {
         }
         GuardStore(this).endLock(l, t)
         Noise.stop()
-        Toast.makeText(this, "已经结束了。下次可以把时间定短一点。", Toast.LENGTH_LONG).show()
+        // 救大脑就 3 分钟，没有「定短一点」
+        Toast.makeText(this, if (l.optString("kind") == "save") "已经结束了。" else "已经结束了。下次可以把时间定短一点。", Toast.LENGTH_LONG).show()
         finish()
     }
 
