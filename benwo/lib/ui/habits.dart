@@ -162,6 +162,14 @@ class _HabitEditPageState extends State<HabitEditPage> {
     ['写复盘', '睡前刷牙后', '写 1 句话'],
   ];
 
+  String get _now => [name.text, cue.text, tiny.text, time, (days.toList()..sort()).join()].join('|');
+  late final String _was;
+  @override
+  void initState() {
+    super.initState();
+    _was = _now;
+  }
+
   Future<void> _save() async {
     if (name.text.trim().isEmpty) {
       toast(context, '先写一个习惯的名字');
@@ -183,60 +191,65 @@ class _HabitEditPageState extends State<HabitEditPage> {
   @override
   Widget build(BuildContext context) {
     const dn = ['一', '二', '三', '四', '五', '六', '日'];
-    return ScenePage(
-      title: widget.habit == null ? '新习惯' : '修改习惯',
-      actions: [
-        if (widget.habit != null)
-          RoundGlass(Icons.delete_outline, tip: '删除', onTap: () async {
-            widget.store.habits.removeWhere((x) => x.id == widget.habit!.id);
-            await widget.store.save();
-            if (context.mounted) Navigator.of(context).pop();
-          }),
-      ],
-      bottom: PrimaryButton('保存', onPressed: _save),
-      children: [
-        if (widget.habit == null) ...[
-          const Hint('点一个例子，改成你自己的：'),
-          const SizedBox(height: 8),
-          Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: ideas
-                  .map((x) => ActionChip(
-                      label: Text(x[0]),
-                      onPressed: () => setState(() {
-                            name.text = x[0];
-                            cue.text = x[1];
-                            tiny.text = x[2];
-                          })))
-                  .toList()),
-          const SizedBox(height: 16),
+    return AskLeave(
+      dirty: () => _now != _was,
+      child: ScenePage(
+        title: widget.habit == null ? '新习惯' : '修改习惯',
+        actions: [
+          if (widget.habit != null)
+            RoundGlass(Icons.delete_outline, tip: '删除', onTap: () async {
+              final n = widget.habit!.done.length;
+              if (!await sure(context, '删除「${widget.habit!.name}」？', n > 0 ? '打过的 $n 天也会一起删掉，不能恢复。' : '删了不能恢复。', '删除')) return;
+              widget.store.habits.removeWhere((x) => x.id == widget.habit!.id);
+              await widget.store.save();
+              if (context.mounted) Navigator.of(context).pop();
+            }),
         ],
-        TextField(controller: name, decoration: const InputDecoration(labelText: '习惯', hintText: '比如：背单词')),
-        const SizedBox(height: 12),
-        TextField(controller: cue, decoration: const InputDecoration(labelText: '在什么之后做', hintText: '比如：吃完早饭后')),
-        const Padding(padding: EdgeInsets.only(top: 4), child: Hint('选一件每天都做的事。')),
-        const SizedBox(height: 12),
-        TextField(controller: tiny, decoration: const InputDecoration(labelText: '最小版本', hintText: '比如：背 1 个单词')),
-        const Padding(padding: EdgeInsets.only(top: 4), child: Hint('状态差时做它，也算完成。')),
-        const SectionLabel('哪几天做'),
-        Wrap(
-            spacing: 6, runSpacing: 8,
-            children: List.generate(
-                7,
-                (i) => Pick(height: 44, 
-                    label: Text('周${dn[i]}'),
-                    selected: days.contains(i + 1),
-                    onSelected: (v) => setState(() => v ? days.add(i + 1) : (days.length > 1 ? days.remove(i + 1) : null))))),
-        const SectionLabel('提醒时间（可以不设）'),
-        Row(children: [
-          GlassButton(time.isEmpty ? '设置提醒' : '每天 $time 提醒', expand: false, height: 44, onPressed: () async {
-            final r = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 8, minute: 0));
-            if (r != null) setState(() => time = '${pad2(r.hour)}:${pad2(r.minute)}');
-          }),
-          if (time.isNotEmpty) TextButton(onPressed: () => setState(() => time = ''), child: const Text('不提醒')),
-        ]),
-      ],
+        bottom: PrimaryButton('保存', onPressed: _save),
+        children: [
+          if (widget.habit == null) ...[
+            const Hint('点一个例子，改成你自己的：'),
+            const SizedBox(height: 8),
+            Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: ideas
+                    .map((x) => ActionChip(
+                        label: Text(x[0]),
+                        onPressed: () => setState(() {
+                              name.text = x[0];
+                              cue.text = x[1];
+                              tiny.text = x[2];
+                            })))
+                    .toList()),
+            const SizedBox(height: 16),
+          ],
+          TextField(controller: name, decoration: const InputDecoration(labelText: '习惯', hintText: '比如：背单词')),
+          const SizedBox(height: 12),
+          TextField(controller: cue, decoration: const InputDecoration(labelText: '在什么之后做', hintText: '比如：吃完早饭后')),
+          const Padding(padding: EdgeInsets.only(top: 4), child: Hint('选一件每天都做的事。')),
+          const SizedBox(height: 12),
+          TextField(controller: tiny, decoration: const InputDecoration(labelText: '最小版本', hintText: '比如：背 1 个单词')),
+          const Padding(padding: EdgeInsets.only(top: 4), child: Hint('状态差时做它，也算完成。')),
+          const SectionLabel('哪几天做'),
+          Wrap(
+              spacing: 6, runSpacing: 8,
+              children: List.generate(
+                  7,
+                  (i) => Pick(height: 44, 
+                      label: Text('周${dn[i]}'),
+                      selected: days.contains(i + 1),
+                      onSelected: (v) => setState(() => v ? days.add(i + 1) : (days.length > 1 ? days.remove(i + 1) : null))))),
+          const SectionLabel('提醒时间（可以不设）'),
+          Row(children: [
+            GlassButton(time.isEmpty ? '设置提醒' : '每天 $time 提醒', expand: false, height: 44, onPressed: () async {
+              final r = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.tryParse(time.split(':').first) ?? 8, minute: int.tryParse(time.split(':').last) ?? 0));
+              if (r != null) setState(() => time = '${pad2(r.hour)}:${pad2(r.minute)}');
+            }),
+            if (time.isNotEmpty) TextButton(onPressed: () => setState(() => time = ''), child: const Text('不提醒')),
+          ]),
+        ],
+      ),
     );
   }
 }

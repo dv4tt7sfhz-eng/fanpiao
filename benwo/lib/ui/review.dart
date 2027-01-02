@@ -54,44 +54,47 @@ class _DayReviewPageState extends State<DayReviewPage> {
     final focus = s.focusLogs.where((f) => ymd(DateTime.fromMillisecondsSinceEpoch(f.t)) == t && f.kind == 'focus').fold(0, (a, f) => a + f.minutes);
     final ch = s.challengeLogOf(t);
     final past = s.reviews.where((x) => x.date != t).take(7).toList();
-    return ScenePage(
-      title: '今天的复盘',
-      bottom: PrimaryButton('保存', onPressed: _save),
-      children: [
-        Glass(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('今天的数字', style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text('任务完成 ${tasks.where((k) => k.done).length}/${tasks.length}'),
-            if (habitsToday.isNotEmpty) Text('习惯完成 ${habitsToday.where((h) => h.doneOn(t)).length}/${habitsToday.length}'),
-            Text('专注 $focus 分钟'),
-            if (ch != null) Text('小挑战：${ch.done ? '做到了' : (ch.skip ? '跳过了' : '还没做')}'),
-          ]),
-        ),
-        const SectionLabel('今天做成了什么'),
-        TextField(controller: did, maxLines: 2, decoration: const InputDecoration(hintText: '再小的事也算，比如：背完了 30 个单词')),
-        const SectionLabel('卡在哪里'),
-        TextField(controller: stuck, maxLines: 2, decoration: const InputDecoration(hintText: '比如：下午刷手机停不下来')),
-        const SectionLabel('明天第一件事'),
-        TextField(controller: next, decoration: const InputDecoration(hintText: '写具体：几点，做什么')),
-        const SectionLabel('今天的心情'),
-        Wrap(
-            spacing: 8, runSpacing: 8,
-            children: [1, 2, 3, 4, 5].map((v) => Pick(height: 44, label: Text(moodNames[v]), selected: mood == v, onSelected: (_) => setState(() => mood = v))).toList()),
-        if (past.isNotEmpty) ...[
-          const SectionLabel('最近的复盘'),
-          GroupList(children: [
-            for (final x in past)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Muted('${mdCn(x.date)} · ${moodNames[x.mood.clamp(1, 5)]}${x.did.isEmpty ? '' : ' · 做成：${x.did}'}${x.stuck.isEmpty ? '' : ' · 卡住：${x.stuck}'}'),
+    return AskLeave(
+      dirty: () => did.text.trim() != r.did || stuck.text.trim() != r.stuck || next.text.trim() != r.next,
+      child: ScenePage(
+        title: '今天的复盘',
+        bottom: PrimaryButton('保存', onPressed: _save),
+        children: [
+          Glass(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('今天的数字', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text('任务完成 ${tasks.where((k) => k.done).length}/${tasks.length}'),
+              if (habitsToday.isNotEmpty) Text('习惯完成 ${habitsToday.where((h) => h.doneOn(t)).length}/${habitsToday.length}'),
+              Text('专注 $focus 分钟'),
+              if (ch != null) Text('小挑战：${ch.done ? '做到了' : (ch.skip ? '跳过了' : '还没做')}'),
+            ]),
+          ),
+          const SectionLabel('今天做成了什么'),
+          TextField(controller: did, maxLines: 2, decoration: const InputDecoration(hintText: '再小的事也算，比如：背完了 30 个单词')),
+          const SectionLabel('卡在哪里'),
+          TextField(controller: stuck, maxLines: 2, decoration: const InputDecoration(hintText: '比如：下午刷手机停不下来')),
+          const SectionLabel('明天第一件事'),
+          TextField(controller: next, decoration: const InputDecoration(hintText: '写具体：几点，做什么')),
+          const SectionLabel('今天的心情'),
+          Wrap(
+              spacing: 8, runSpacing: 8,
+              children: [1, 2, 3, 4, 5].map((v) => Pick(height: 44, label: Text(moodNames[v]), selected: mood == v, onSelected: (_) => setState(() => mood = v))).toList()),
+          if (past.isNotEmpty) ...[
+            const SectionLabel('最近的复盘'),
+            GroupList(children: [
+              for (final x in past)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Muted('${mdCn(x.date)} · ${moodNames[x.mood.clamp(1, 5)]}${x.did.isEmpty ? '' : ' · 做成：${x.did}'}${x.stuck.isEmpty ? '' : ' · 卡住：${x.stuck}'}'),
+                  ),
                 ),
-              ),
-          ]),
+            ]),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

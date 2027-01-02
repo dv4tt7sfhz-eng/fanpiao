@@ -46,6 +46,10 @@ class PeoplePage extends StatelessWidget {
       ),
     );
     if (ok != true) return;
+    if (p == null && name.text.trim().isEmpty) {
+      if (context.mounted) toast(context, '写个名字或称呼就行。');
+      return;
+    }
     if (store.people.any((x) => x.id == p?.id) || p == null) {
       if (name.text.trim().isNotEmpty) {
         final x = p ?? Person(name: '');
@@ -101,8 +105,12 @@ class PeoplePage extends StatelessWidget {
                           }),
                         if (Guard.android)
                           GlassButton('发微信', expand: false, height: 44, onPressed: () async {
-                            await _log(p.name, '发微信给');
-                            if (!await Guard.launch('com.tencent.mm') && context.mounted) toast(context, '没找到微信');
+                            // 打开了才算联系过
+                            if (await Guard.launch('com.tencent.mm')) {
+                              await _log(p.name, '发微信给');
+                            } else if (context.mounted) {
+                              toast(context, '没找到微信');
+                            }
                           }),
                         GlassButton('约见面',
                             expand: false, height: 44, onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MeetPage(store: store, who: p.name)))),

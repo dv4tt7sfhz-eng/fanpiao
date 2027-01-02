@@ -42,7 +42,8 @@ import UserNotifications
 
   override func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification,
                                        withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
-    done([.banner, .sound])
+    // 救大脑到点时人就在页面上：页面自己会换，不用再弹
+    done(n.request.content.userInfo["kind"] as? String == "save" ? [] : [.banner, .sound])
   }
 
   override func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse,

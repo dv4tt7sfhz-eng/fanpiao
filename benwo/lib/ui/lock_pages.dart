@@ -138,7 +138,7 @@ class _FocusPageState extends State<FocusPage> {
                         label: Text('$n 轮（${n * 25 + (n - 1) * 5} 分钟）'), selected: rounds == n, onSelected: (v) => setState(() => rounds = v ? n : 0)))
                     .toList()),
             const SizedBox(height: 8),
-            Text('休息时不锁，到点提醒你回来。', style: Tx.footnote.copyWith(color: c.ink2)),
+            Text(Guard.ios ? '休息时 App 还锁着，到点提醒你回来。' : '休息时不锁，到点提醒你回来。', style: Tx.footnote.copyWith(color: c.ink2)),
           ]),
         ),
         if (Guard.android) ...[
@@ -503,7 +503,7 @@ class _SessionPageState extends State<SessionPage> {
       children: [
         Text(
             resting
-                ? (Guard.win ? '休息时间，没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。' : '休息时间，手机没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。')
+                ? (Guard.win ? '休息时间，没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。' : (Guard.ios ? '休息时间。起来走一走、喝口水、看看远处。到点会提醒你回来。' : '休息时间，手机没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。'))
                 : (meet ? (Guard.win ? '刷的软件和网站锁住了，看着对面的人。' : '${Guard.dev}已经锁住了，只留下你允许的 App。') : (Guard.win ? '刷的软件和网站锁住了。想点开时，先呼一口气。' : '其他 App 锁住了。想看手机时，先呼一口气。')),
             textAlign: TextAlign.center,
             style: Tx.callout.copyWith(color: c.ink2)),
@@ -631,6 +631,7 @@ class _ScheduleEditPageState extends State<ScheduleEditPage> {
         end: end,
         days: days.toList()..sort(),
         allow: [...allow],
+        on: widget.item.on, // 关着的，改完还是关着
         strict: strict);
     if (widget.isNew) {
       widget.store.schedules.add(x);

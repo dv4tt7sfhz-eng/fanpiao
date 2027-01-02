@@ -35,6 +35,14 @@ class _GoalFormPageState extends State<GoalFormPage> {
   bool busyAi = false;
   String status = '';
 
+  String get _now => [for (final c in [wake, sleep, busy, notes, title, target, level, why, obs, deadline]) c.text].join('|') + focus;
+  late final String _was;
+  @override
+  void initState() {
+    super.initState();
+    _was = _now;
+  }
+
   Future<void> _pickTime(TextEditingController c) async {
     final parts = c.text.split(':');
     final t = await showTimePicker(
@@ -140,7 +148,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ScenePage(title: widget.profileOnly ? '我的作息' : '新目标', children: [
+    return AskLeave(dirty: () => _now != _was, child: ScenePage(title: widget.profileOnly ? '我的作息' : '新目标', children: [
       const SectionLabel('你的作息', top: 0),
       const Hint('AI 只把任务排在你的空闲时间。'),
       Row(children: [
@@ -180,6 +188,6 @@ class _GoalFormPageState extends State<GoalFormPage> {
       PrimaryButton(widget.profileOnly ? '保存作息' : (busyAi ? 'AI 正在排计划…' : '让 AI 生成计划'), onPressed: busyAi ? null : _submit),
       if (busyAi) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: kAccent)),
       if (status.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Muted(status)),
-    ]);
+    ]));
   }
 }

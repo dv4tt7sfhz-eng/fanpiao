@@ -10,7 +10,10 @@ import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/common.dart';
 import 'package:benwo/ui/doing.dart';
 import 'package:benwo/ui/grow_page.dart';
+import 'package:benwo/ui/habits.dart';
+import 'package:benwo/ui/lock_pages.dart';
 import 'package:benwo/ui/now.dart' show isNight;
+import 'package:benwo/ui/review.dart';
 import 'package:benwo/ui/save_brain.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -280,5 +283,50 @@ void main() {
     await t.tap(find.text('就养它'));
     await settle(t);
     expect(s.animal, '河狸');
+  });
+
+  testWidgets('写了没存就按返回：问一句；接着写，字还在；没写就直接走', (t) async {
+    final s = AppStore();
+    await show(t, DayReviewPage(store: s));
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.byType(DayReviewPage), findsNothing);
+    await t.tap(find.text('开'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).first, '背完单词');
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('还没保存'), findsOneWidget);
+    await t.tap(find.text('接着写'));
+    await settle(t);
+    expect(find.text('背完单词'), findsOneWidget);
+    await t.tap(find.text('保存'));
+    await settle(t);
+    expect(s.reviews.single.did, '背完单词');
+    expect(find.byType(DayReviewPage), findsNothing);
+  });
+
+  testWidgets('删习惯先问一句；关着的定时锁机改完还是关着', (t) async {
+    final h = Habit(name: '读书')..toggle(todayStr());
+    final s = AppStore()..habits = [h];
+    await show(t, HabitEditPage(store: s, habit: h));
+    await t.tap(find.byTooltip('删除'));
+    await settle(t);
+    expect(find.textContaining('打过的 1 天'), findsOneWidget);
+    await t.tap(find.text('取消'));
+    await settle(t);
+    expect(s.habits.length, 1);
+    await t.tap(find.byTooltip('删除'));
+    await settle(t);
+    await t.tap(find.text('删除').last);
+    await settle(t);
+    expect(s.habits, isEmpty);
+    final x = LockSchedule(on: false);
+    s.schedules = [x];
+    await t.pumpWidget(const SizedBox());
+    await show(t, ScheduleEditPage(store: s, item: x));
+    await t.tap(find.text('保存'));
+    await settle(t);
+    expect(s.schedules.single.on, false);
   });
 }

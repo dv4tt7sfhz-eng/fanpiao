@@ -1,4 +1,6 @@
 // 设置里的几个子页面：备份和恢复、隐私、云端 AI。
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -174,7 +176,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ScenePage(title: '云端 AI', children: [
+  Widget build(BuildContext context) => AskLeave(dirty: () => jsonEncode(_current().toJson()) != jsonEncode(widget.store.llm.toJson()), child: ScenePage(title: '云端 AI', children: [
           Glass(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Muted('选一家 AI，填上你的 API Key（调用它用的密码）。'),
@@ -221,5 +223,5 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           if (result.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Muted(result)),
           const SizedBox(height: 16),
           Hint('API Key 只存在你的${Guard.dev}里。'),
-      ]);
+      ]));
 }

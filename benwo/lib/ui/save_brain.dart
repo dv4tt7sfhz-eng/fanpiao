@@ -235,7 +235,7 @@ class _SaveBrainPageState extends State<SaveBrainPage> {
                 ? '刷的软件和网站先锁上了，手离开键盘。到点叫你。'
                 : Guard.android
                     ? '别的 App 先锁上了，手机扣着放。到点叫你。'
-                    : '选好的 App 先锁上了，手机扣着放。'),
+                    : '选好的 App 先锁上了，手机扣着放。到点叫你。'),
         const SizedBox(height: 22),
         Center(child: TextButton(onPressed: _stop, child: const Text('先不做了'))),
       ],

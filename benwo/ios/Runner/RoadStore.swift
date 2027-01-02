@@ -136,6 +136,7 @@ final class RoadStore {
       $0.days = days.isEmpty ? nil : days
     }
     Notes.plan()
+    Notes.focus(m)
   }
 
   /// 下一件没做的事，按现在算
@@ -514,6 +515,31 @@ enum Notes {
       add("task|\(r.key)", "", r.title, r.body, ["go": "focus", "task": r.id], Double(r.time - Roads.nowMs()) / 1000)
     }
     d.set(keep.mapValues { NSNumber(value: $0) }, forKey: "reminded")
+  }
+
+  /// 专注、见面、救大脑到点叫一声，番茄钟该歇、该回来也叫。界面每次存东西都会叫到这里：整批重排，提前结束的就不响了
+  static func focus(_ session: [String: Any]?) {
+    var ids = ["focus|end"]
+    for i in 1...12 { ids += ["focus|r\(i)", "focus|w\(i)"] }
+    cancel(ids)
+    func n(_ k: String) -> Int64 { (session?[k] as? NSNumber)?.int64Value ?? 0 }
+    let now = Roads.nowMs(), start = n("start"), end = n("end"), work = n("work"), rest = n("rest"), rounds = Int(n("rounds"))
+    guard let s = session, end > now else { return }
+    func bell(_ id: String, _ at: Int64, _ title: String, _ body: String) {
+      if at > now { add("focus|\(id)", "", title, body, ["go": "focus", "kind": s["kind"] as? String ?? ""], Double(at - now) / 1000) }
+    }
+    switch s["kind"] as? String {
+    case "save": bell("end", end, "好了", "回到本我，挑一件慢的事。")
+    case "meet": bell("end", end, "见面时间到了", "花 30 秒记下今天聊了什么。")
+    default: bell("end", end, "专注结束了", "记一下做完了什么，然后起来走一走。")
+    }
+    guard work > 0, rounds > 1, rounds <= 12 else { return }
+    let title = s["title"] as? String ?? ""
+    for i in 1..<rounds {
+      let from = start + Int64(i - 1) * (work + rest) * 60_000
+      bell("r\(i)", from + work * 60_000, "第 \(i)/\(rounds) 轮完成了", "休息 \(rest) 分钟，起来走一走，看看远处。")
+      bell("w\(i)", from + (work + rest) * 60_000, "回来专注：第 \(i + 1)/\(rounds) 轮", title.isEmpty ? "继续刚才的事。" : title)
+    }
   }
   private static func cancel(_ ids: [String]) { if !ids.isEmpty { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids) } }
 
