@@ -185,66 +185,69 @@ class _DiaryPageState extends State<DiaryPage> {
             ),
           ]),
         );
-    return ScenePage(
-      title: day == now ? '今天看了什么' : '${day == addDays(now, -1) ? '昨天' : mdCn(day)}看了什么',
-      onRefresh: _load,
-      children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (n, d) in [('今天', now), ('昨天', addDays(now, -1))]) Pick(height: 44, label: Text(n), selected: day == d, onSelected: (_) => busy ? null : _pick(d)),
-        ]),
-        const SizedBox(height: R.gap),
-        if (loaded && empty)
-          Glass(child: Text(Guard.ios ? '还没记到什么。共享屏幕开着的时候，才看得见。' : '还没记到什么。守护开着的时候，才看得见。', style: Tx.callout.copyWith(color: t.ink)))
-        else if (loaded)
-          Glass(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
-            child: Column(children: [
-              for (final p in parts) row(p.name, p.mins, p.saw.join('、')),
-              if (topic.isNotEmpty) row('多半是', topic, ''),
-              if (did.isNotEmpty) row('做了', did.join('\n'), ''),
-            ]),
-          ),
-        if (mine != null) ...[
-          const SectionLabel('日记'),
-          TextField(controller: text, maxLines: null, minLines: 3, onChanged: (_) => setState(() {}), style: Tx.callout.copyWith(color: t.ink, height: 1.7)),
-          if (mine.ask.isNotEmpty) ...[
-            const SectionLabel('想一想'),
-            Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(mine.ask, style: Tx.headline.copyWith(color: t.ink, shadows: kOnScene))),
-            TextField(controller: think, maxLines: null, onChanged: (_) => setState(() {}), decoration: const InputDecoration(hintText: '写一句就行，不写也行'), style: Tx.callout.copyWith(color: t.ink, height: 1.7)),
-            const SizedBox(height: 6),
-            const Hint('只留在这台设备上，不发给 AI。'),
-          ],
-          const SizedBox(height: 10),
-          if (_dirty) ...[PrimaryButton('存好', onPressed: _keep), const SizedBox(height: 10)],
-        ] else
-          const SizedBox(height: 16),
-        if (!empty) ...[
-          if (mine == null) PrimaryButton(busy ? '正在写…' : '写成日记', onPressed: busy ? null : _write) else GlassButton(busy ? '正在写…' : '重写一篇', onPressed: busy ? null : _write),
-          if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),
-          const SizedBox(height: 6),
-          if (s.llm.ready) More(Diary.outline(s, data, day), label: '发给 AI 的字') else const Hint('没填云端 AI，会照记录写一篇。'),
-        ],
-        if (past.isNotEmpty) ...[
-          const SectionLabel('以前的日记'),
-          GroupList(children: [
-            for (final x in past)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 6, 10),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${mdCn(x.date)} ${weekdayCn(x.date)}', style: Tx.footnote.copyWith(color: t.ink2)),
-                      const SizedBox(height: 2),
-                      Text(x.text, style: Tx.callout.copyWith(color: t.ink, height: 1.6)),
-                      if (x.think.isNotEmpty) Text('${x.ask}\n${x.think}', style: Tx.footnote.copyWith(color: t.ink2, height: 1.6)),
-                    ]),
-                  ),
-                  IconButton(icon: Icon(CupertinoIcons.xmark, color: t.ink2, size: 18), tooltip: '删掉这篇', onPressed: () => _drop(x)),
-                ]),
-              ),
+    return AskLeave(
+      dirty: () => _dirty || _draft.isNotEmpty,
+      child: ScenePage(
+        title: day == now ? '今天看了什么' : '${day == addDays(now, -1) ? '昨天' : mdCn(day)}看了什么',
+        onRefresh: _load,
+        children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (n, d) in [('今天', now), ('昨天', addDays(now, -1))]) Pick(height: 44, label: Text(n), selected: day == d, onSelected: (_) => busy ? null : _pick(d)),
           ]),
+          const SizedBox(height: R.gap),
+          if (loaded && empty)
+            Glass(child: Text(Guard.ios ? '还没记到什么。共享屏幕开着的时候，才看得见。' : '还没记到什么。守护开着的时候，才看得见。', style: Tx.callout.copyWith(color: t.ink)))
+          else if (loaded)
+            Glass(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+              child: Column(children: [
+                for (final p in parts) row(p.name, p.mins, p.saw.join('、')),
+                if (topic.isNotEmpty) row('多半是', topic, ''),
+                if (did.isNotEmpty) row('做了', did.join('\n'), ''),
+              ]),
+            ),
+          if (mine != null) ...[
+            const SectionLabel('日记'),
+            TextField(controller: text, maxLines: null, minLines: 3, onChanged: (_) => setState(() {}), style: Tx.callout.copyWith(color: t.ink, height: 1.7)),
+            if (mine.ask.isNotEmpty) ...[
+              const SectionLabel('想一想'),
+              Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(mine.ask, style: Tx.headline.copyWith(color: t.ink, shadows: kOnScene))),
+              TextField(controller: think, maxLines: null, onChanged: (_) => setState(() {}), decoration: const InputDecoration(hintText: '写一句就行，不写也行'), style: Tx.callout.copyWith(color: t.ink, height: 1.7)),
+              const SizedBox(height: 6),
+              const Hint('只留在这台设备上，不发给 AI。'),
+            ],
+            const SizedBox(height: 10),
+            if (_dirty) ...[PrimaryButton('存好', onPressed: _keep), const SizedBox(height: 10)],
+          ] else
+            const SizedBox(height: 16),
+          if (!empty) ...[
+            if (mine == null) PrimaryButton(busy ? '正在写…' : '写成日记', onPressed: busy ? null : _write) else GlassButton(busy ? '正在写…' : '重写一篇', onPressed: busy ? null : _write),
+            if (busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kAccent)),
+            const SizedBox(height: 6),
+            if (s.llm.ready) More(Diary.outline(s, data, day), label: '发给 AI 的字') else const Hint('没填云端 AI，会照记录写一篇。'),
+          ],
+          if (past.isNotEmpty) ...[
+            const SectionLabel('以前的日记'),
+            GroupList(children: [
+              for (final x in past)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 6, 10),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${mdCn(x.date)} ${weekdayCn(x.date)}', style: Tx.footnote.copyWith(color: t.ink2)),
+                        const SizedBox(height: 2),
+                        Text(x.text, style: Tx.callout.copyWith(color: t.ink, height: 1.6)),
+                        if (x.think.isNotEmpty) Text('${x.ask}\n${x.think}', style: Tx.footnote.copyWith(color: t.ink2, height: 1.6)),
+                      ]),
+                    ),
+                    IconButton(icon: Icon(CupertinoIcons.xmark, color: t.ink2, size: 18), tooltip: '删掉这篇', onPressed: () => _drop(x)),
+                  ]),
+                ),
+            ]),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

@@ -130,11 +130,12 @@ class Talk {
   static bool _shut(String q, String a) => careFor(q) != null || isCare(a) || _why.hasMatch(q);
 
   /// 三条路这周的次数：自己走开、拦下后走新路、还是进去、直接离开
-  static ({int self, int fresh, int old, int left, int before}) counts(Map roads) {
+  /// key 是 weekBefore 就数上周的
+  static ({int self, int fresh, int old, int left, int before}) counts(Map roads, [String key = 'week']) {
     var a = 0, b = 0, c = 0, d = 0, e = 0;
     int n(dynamic m, String k) => m is Map && m[k] is num ? (m[k] as num).toInt() : 0;
     for (final r in (roads['roads'] is List ? roads['roads'] as List : const []).whereType<Map>()) {
-      final w = r['week'];
+      final w = r[key];
       a += n(w, 'self');
       b += n(w, 'new');
       c += n(w, 'old');
@@ -146,11 +147,11 @@ class Talk {
 
   /// 今天拦下几次、走了新路几次、还是进去几次、自己走开几次
   static ({int hit, int fresh, int old, int self}) today(Map roads, DateTime now) {
-    final from = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    final from = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch, to = DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch;
     var a = 0, b = 0, c = 0, d = 0;
     for (final r in (roads['roads'] is List ? roads['roads'] as List : const []).whereType<Map>()) {
       for (final h in (r['hits'] is List ? r['hits'] as List : const []).whereType<Map>()) {
-        if (h['t'] is! num || (h['t'] as num) < from) continue;
+        if (h['t'] is! num || (h['t'] as num) < from || (h['t'] as num) >= to) continue;
         switch (h['r']) {
           case 'self':
             d++;
@@ -168,9 +169,15 @@ class Talk {
 
   /// 「我这周怎么样」：照记录数，不用问 AI
   static TalkTurn _week(Map roads, String q, DateTime now) {
-    if (q.contains('今天')) {
-      final t = today(roads, now);
-      return TalkTurn(t.hit + t.self == 0 ? '今天还没有拦过你。' : '今天拦下你 ${t.hit} 次，${t.fresh} 次走了新路，${t.old} 次还是进去。${t.self > 0 ? '你自己放下 ${t.self} 次。' : ''}', card: const TalkCard(CardKind.record));
+    // 问昨天就数昨天，别拿这周的来答
+    final day = q.contains('今天') ? '今天' : (q.contains('昨天') ? '昨天' : '');
+    if (day.isNotEmpty) {
+      final t = today(roads, day == '今天' ? now : DateTime(now.year, now.month, now.day - 1));
+      return TalkTurn(t.hit + t.self == 0 ? (day == '今天' ? '今天还没有拦过你。' : '昨天没有拦过你。') : '$day拦下你 ${t.hit} 次，${t.fresh} 次走了新路，${t.old} 次还是进去。${t.self > 0 ? '你自己放下 ${t.self} 次。' : ''}', card: const TalkCard(CardKind.record));
+    }
+    if (q.contains('上周') && !q.contains('这周')) {
+      final b = counts(roads, 'weekBefore');
+      return TalkTurn(b.self + b.fresh + b.old + b.left == 0 ? '上周还没有记录。' : '上周你自己走开 ${b.self} 次，拦下来后走新路 ${b.fresh} 次，还是进去 ${b.old} 次。', card: const TalkCard(CardKind.record));
     }
     final n = counts(roads);
     if (n.self + n.fresh + n.old + n.left == 0) return const TalkTurn('它还在认识你，再过几天这里就有数了。', card: TalkCard(CardKind.record));

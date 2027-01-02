@@ -245,6 +245,8 @@ void main() {
       (r, n) = await ask(ready(), '今天拦了我几次', roads);
       expect((r.say, n), ('今天拦下你 2 次，1 次走了新路，1 次还是进去。你自己放下 1 次。', 0));
       expect((await ask(ready(), '今天拦了几次', {})).$1.say, '今天还没有拦过你。');
+      expect((await ask(ready(), '昨天拦了几次', roads)).$1.say, '昨天没有拦过你。');
+      expect((await ask(ready(), '上周拦了我几次', roads)).$1.say, '上周你自己走开 0 次，拦下来后走新路 0 次，还是进去 6 次。');
       expect((await ask(ready(), '最近怎么样', {})).$1.say, contains('再过几天'));
       // 像是在问次数，其实在说计划：照常交给 AI
       for (final q in ['今天要背多少单词', '每天跑步几次好', '这周想把作业做完']) {
