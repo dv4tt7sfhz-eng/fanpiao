@@ -142,6 +142,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final s = widget.store;
     if (Guard.ios) await Guard.relockIfNeeded();
     if (Guard.android) await s.syncSession(await Guard.data());
+    await closeOldSave(s);
     // 冷静期到点的改动，现在生效
     final now = DateTime.now().millisecondsSinceEpoch;
     if (s.pendingGuard.any((p) => p.at <= now)) await s.save();

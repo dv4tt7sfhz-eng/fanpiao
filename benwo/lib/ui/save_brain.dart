@@ -23,13 +23,23 @@ Widget sessionPage(AppStore s) => s.session?.kind == 'save' ? SaveBrainPage(stor
 
 bool _busy = false;
 
+/// 三分钟早就过了才回来（半小时以上）：记上就好，不再问挑哪一件
+Future<void> closeOldSave(AppStore s, {DateTime? now}) async {
+  final x = s.session;
+  if (x == null || x.kind != 'save' || (now ?? DateTime.now()).millisecondsSinceEpoch - x.end < 30 * 60000) return;
+  s.finishSession(completed: true);
+  if (Guard.ios) await Guard.lockFor(0);
+  await s.save();
+}
+
 /// 按下「救大脑」：马上开始，不用再确认。正在专注、见面就回到那一页，那时候本来就锁着
 Future<void> openSave(BuildContext context, AppStore s) async {
   if (_busy) return;
   _busy = true;
   try {
-    if (s.session == null || s.session!.over && s.session!.kind != 'save') {
-      if (s.session != null) return await _push(context, sessionPage(s));
+    // 上一次专注到点了还没去记：先替他记上，这时候不该再多一步
+    if (s.session != null && s.session!.over) s.finishSession(completed: true, at: s.session!.end);
+    if (s.session == null) {
       HapticFeedback.mediumImpact();
       final now = DateTime.now().millisecondsSinceEpoch;
       // 刚才放行的先收回来：不然三分钟一到又接着刷
@@ -216,7 +226,9 @@ class _SaveBrainPageState extends State<SaveBrainPage> {
             ? '守护没打开，这次锁不住别的 App。手机先扣着放。'
             : Guard.win
                 ? '刷的软件和网站先锁上了，手离开键盘。'
-                : '别的 App 先锁上了，手机扣着放。到点叫你。'),
+                : Guard.android
+                    ? '别的 App 先锁上了，手机扣着放。到点叫你。'
+                    : '选好的 App 先锁上了，手机扣着放。'),
         const SizedBox(height: 22),
         Center(child: TextButton(onPressed: _stop, child: const Text('先不做了'))),
       ],

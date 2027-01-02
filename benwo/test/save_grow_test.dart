@@ -63,6 +63,27 @@ void main() {
     expect(b.savesWeek(DateTime.now()), 1);
   });
 
+  test('过了很久才回来：记上一次，不再弹出来；刚过的留着', () async {
+    final s = AppStore()..session = save(180 + 600);
+    await closeOldSave(s);
+    expect(s.session?.kind, 'save');
+    s.session = save(180 + 1900);
+    await closeOldSave(s);
+    expect((s.session, s.saves.length), (null, 1));
+  });
+
+  testWidgets('专注到点没去记就按救大脑：专注照样记上，马上开始断开', (t) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final s = AppStore()..session = LockSession(title: '背单词', start: now - 1600000, end: now - 100000);
+    await show(t, Builder(builder: (c) => TextButton(onPressed: () => openSave(c, s), child: const Text('按'))));
+    await t.tap(find.text('按'));
+    await settle(t);
+    expect((s.focusLogs.single.title, s.session!.kind), ('背单词', 'save'));
+    expect(find.byType(SaveBrainPage), findsOneWidget);
+    await t.tap(find.text('先不做了'));
+    await settle(t);
+  });
+
   test('三件慢的事：一直是三件不同的，夜里不叫人下楼、不叫醒别人', () {
     for (var i = 0; i < 200; i++) {
       final l = slowThree(i, night: true);
