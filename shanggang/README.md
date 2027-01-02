@@ -29,4 +29,5 @@
 - `Sources/Core/Catalog2.swift`：新加的 48 个动作，排在哪里看 `after`。`Gear` 多了 `.cable`（龙门架）。辅助引体、辅助双杠是机器帮你托，重量越重越轻松，所以只记次数（`helped`）。
 - `Resources/feel.json`：103 个动作的找发力感，每个 7 步；原文在 `Tools/fig3/feel/`。`Sources/Core/FeelGuide.swift` 读它，`Sources/UI/FeelUI.swift` 是页面。
 - 新动作的 3D 在 `Tools/fig3/m7.py`（龙门架）、`m8.py`（器械），小图 `pics48.py`、白天小图 `Tools/day/day48.py`，片子 `Tools/film/newfilms.py`。
+- 2.6.1：这 48 个动作的大图换成真人照片（绘境画的，和老动作同一个风格）。`Tools/solid/crop.py` 切图，`inst.py` 放进手机、手表、小组件，`whole.py` 做立体版（器械和龙门架不切层，绳子才不会断；老的 8 个器械动作也换成这个），`wpack.py` 的 `small` 做手表版。列表小图 f-、l- 还是 3D。
 - 提交说明带 [p28] 只拍这几页、只点相关的几项。
