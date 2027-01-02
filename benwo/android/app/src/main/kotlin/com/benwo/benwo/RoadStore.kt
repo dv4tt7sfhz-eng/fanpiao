@@ -199,6 +199,8 @@ object RoadStore {
             "calmCancel" -> edit(ctx) { if (Roads.cancelCalm(it, a.optLong("start"), now)) "" else "已经开始了，不能取消。" }
             "soft" -> edit(ctx) { if (Roads.soften(it, now)) "" else "这周的 2 次用完了。" }
             "moved" -> edit(ctx) { Roads.moved(it); "" }
+            // 救大脑：刚才放行的先收回来
+            "stopPass" -> { GuardStore(ctx).stopAllow(); GuardService.instance?.stopPass(); "" }
             "resume" -> edit(ctx) { if (road in Roads.ALL) Roads.resume(it, road); "" }
             "try" -> { setOpt(ctx, "try", "1"); "" }
             "seen" -> edit(ctx) { it.notice = ""; "" }

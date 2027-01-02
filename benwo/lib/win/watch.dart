@@ -869,6 +869,13 @@ class Win {
         return jsonEncode(roads.snapshot(now));
       case 'roadsDo':
         final op = jsonDecode('$arg') as Map;
+        // 救大脑：刚才放行的先收回来
+        if (op['op'] == 'stopPass') {
+          _pass = null;
+          _work = null;
+          roads.stopAllow();
+          return '';
+        }
         final r = roads.apply(op, now);
         if (op['op'] == 'clear') await _wipe();
         return r;

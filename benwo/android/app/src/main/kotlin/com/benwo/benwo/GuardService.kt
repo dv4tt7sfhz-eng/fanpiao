@@ -420,6 +420,8 @@ class GuardService : AccessibilityService() {
 
     fun passed(road: String, pkg: String) = h.post { pass = Pass(road, pkg, System.currentTimeMillis() + Roads.PASS_MIN * 60_000L); work = null }
 
+    fun stopPass() = h.post { pass = null; work = null }
+
     fun working(road: String, pkg: String) = h.post {
         val c = Calendar.getInstance()
         work = Work(road, pkg, System.currentTimeMillis(), c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE))

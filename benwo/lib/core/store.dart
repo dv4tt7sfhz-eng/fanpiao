@@ -12,6 +12,7 @@ import 'care.dart';
 import 'cooldown.dart';
 import 'dates.dart';
 import 'free.dart';
+import 'grow.dart';
 import 'models.dart';
 import 'more_models.dart';
 import 'rulebook.dart';
@@ -40,6 +41,13 @@ class AppStore extends ChangeNotifier {
   List<ChallengeLog> challengeLogs = [];
   List<DayReview> reviews = [];
   List<DayDiary> diaries = [];
+
+  /// 救大脑做完的时刻。只记什么时候，不记当时在看什么
+  List<int> saves = [];
+
+  /// 动物升阶：现在养的是哪只；每只养到哪了，换一只也不丢
+  String animal = '';
+  Map<String, Grown> grown = {};
   bool diaryAsked = false; // 第一次交给云端写日记之前问过了
   List<Person> people = [];
   List<Countdown> countdowns = [];
@@ -116,6 +124,9 @@ class AppStore extends ChangeNotifier {
     growthTrait = '${m['growthTrait'] ?? ''}';
     challengeLogs = _list(m, 'challengeLogs', ChallengeLog.fromJson);
     reviews = _list(m, 'reviews', DayReview.fromJson);
+    saves = [for (final x in m['saves'] is List ? m['saves'] as List : const []) if (x is int) x];
+    animal = '${m['animal'] ?? ''}';
+    grown = {for (final e in (m['grown'] is Map ? m['grown'] as Map : const {}).entries) if (e.value is Map) '${e.key}': Grown.of(e.value as Map)};
     diaries = _list(m, 'diaries', DayDiary.fromJson).where((x) => isYmd(x.date)).toList();
     diaryAsked = m['diaryAsked'] == true;
     people = _list(m, 'people', Person.fromJson);
@@ -149,6 +160,9 @@ class AppStore extends ChangeNotifier {
         'growthTrait': growthTrait,
         'challengeLogs': challengeLogs.take(400).map((x) => x.toJson()).toList(),
         'reviews': reviews.take(400).map((x) => x.toJson()).toList(),
+        'saves': saves.length > 400 ? saves.sublist(saves.length - 400) : saves,
+        'animal': animal,
+        'grown': grown.map((k, v) => MapEntry(k, v.toJson())),
         'diaries': diaries.take(400).map((x) => x.toJson()).toList(),
         'diaryAsked': diaryAsked,
         'people': people.map((x) => x.toJson()).toList(),
@@ -515,6 +529,12 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  // ---------- 动物升阶 ----------
+  Grown get growing => grown[animal] ??= Grown();
+
+  /// 最近七天救了几次大脑
+  int savesWeek(DateTime now) => saves.where((t) => now.millisecondsSinceEpoch - t < 7 * 86400000).length;
+
   // ---------- 日记 ----------
   DayDiary? diaryOf(String d) => diaries.where((x) => x.date == d).firstOrNull;
 
@@ -650,6 +670,12 @@ class AppStore extends ChangeNotifier {
   FocusLog? finishSession({required bool completed, int? at, String note = '', int feel = 0}) {
     final s = session;
     if (s == null) return null;
+    // 救大脑不算专注：做完只记一次，没做完什么都不记
+    if (s.kind == 'save') {
+      if (completed) saves.add(s.end);
+      session = null;
+      return null;
+    }
     final end = at ?? DateTime.now().millisecondsSinceEpoch;
     final hi = s.end > s.start ? s.end : s.start;
     final e = end < s.start ? s.start : (end > hi ? hi : end);

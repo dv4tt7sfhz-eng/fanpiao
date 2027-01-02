@@ -19,6 +19,7 @@ import 'plan.dart';
 import 'report.dart';
 import 'review.dart';
 import 'roads.dart';
+import 'save_brain.dart';
 
 /// 今天、明天、后天，一件事一块。做完点圆圈，按这一块就开始做
 class PlanTab extends StatefulWidget {
@@ -72,7 +73,7 @@ class _PlanTabState extends State<PlanTab> {
 
   Future<void> _start(TaskItem k) async {
     if (s.session == null && !await startFocus(context, s, minutes: k.min, title: k.title, taskId: k.id)) return;
-    if (mounted) await _push(SessionPage(store: s));
+    if (mounted) await _push(sessionPage(s));
   }
 
   Future<void> _push(Widget p) async {

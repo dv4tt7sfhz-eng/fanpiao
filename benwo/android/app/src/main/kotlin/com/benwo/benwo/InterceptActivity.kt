@@ -357,7 +357,7 @@ class InterceptActivity : Activity() {
         val l = lock ?: run { finish(); return }
         val col = column()
         val strict = l.optBoolean("strict")
-        val name = when (l.optString("kind")) { "meet" -> "见面模式"; "schedule" -> l.optString("title", "定时锁机"); else -> "专注中" }
+        val name = when (l.optString("kind")) { "meet" -> "见面模式"; "save" -> "救大脑"; "schedule" -> l.optString("title", "定时锁机"); else -> "专注中" }
         if (kind == "protect") {
             col.addView(text("先放一放", 30f, ink, true, 40))
             col.addView(text("现在是「$name」的严格锁机时间。锁机结束后再改设置吧。", 16f, mute))
@@ -366,6 +366,7 @@ class InterceptActivity : Activity() {
             val t = l.optString("title")
             if (l.optString("kind") == "focus" && t.isNotEmpty()) col.addView(text("这次专注要做：$t", 17f, ink, true, 8))
             if (l.optInt("rounds") > 1) col.addView(text("番茄钟 第 ${l.optInt("round")}/${l.optInt("rounds")} 轮：这一轮专注完就能休息，休息时不锁手机。", 15f, ink, false, 6))
+            if (l.optString("kind") == "save") col.addView(text("先歇 3 分钟，什么都不用做。", 17f, ink, false, 8))
             if (l.optString("kind") == "meet") col.addView(text(if (t.isNotEmpty()) "正在和 $t 见面。把手机放一边，看着对方说话。" else "把手机放一边，看着对方说话。", 17f, ink, false, 8))
             col.addView(text("「${appLabel(pkg)}」现在不能用。", 16f, mute))
         }

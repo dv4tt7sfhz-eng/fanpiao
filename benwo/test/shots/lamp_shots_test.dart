@@ -9,7 +9,10 @@ import 'package:benwo/core/dates.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/core/rulebook.dart';
 import 'package:benwo/guard/guard.dart';
+import 'package:benwo/core/grow.dart';
 import 'package:benwo/ui/diary.dart';
+import 'package:benwo/ui/grow_page.dart';
+import 'package:benwo/ui/save_brain.dart';
 import 'package:benwo/ui/apps_picker.dart';
 import 'package:benwo/ui/common.dart';
 import 'package:benwo/ui/bigfive_page.dart';
@@ -285,6 +288,16 @@ void main() {
       DayDiary(date: addDays(todayStr(), -1), text: '下午多半在刷信息流，30 分钟。晚上主要在学习，45 分钟。'),
     ];
     await page('diary2', DiaryPage(store: s));
+    final n0 = DateTime.now().millisecondsSinceEpoch, had = s.session;
+    s.session = LockSession(kind: 'save', title: '救大脑', start: n0 - 20000, end: n0 + 160000);
+    await page('save', SaveBrainPage(store: s));
+    s.session = LockSession(kind: 'save', title: '救大脑', start: n0 - 190000, end: n0 - 10000);
+    await page('save2', SaveBrainPage(store: s));
+    s.session = had;
+    await page('grow0', GrowPage(store: s));
+    s.animal = '猫头鹰';
+    s.grown['猫头鹰'] = Grown(stage: 3, times: {'a1s3t1': 2, 'a1s3t2': 2, 'a1s3t3': 1});
+    await page('grow', GrowPage(store: s));
     await page('goalreview', GoalReviewPage(store: s, goal: s.goals.first));
     await page('goalform', GoalFormPage(store: s));
     await page('apps', ScrollAppsPage(store: s));

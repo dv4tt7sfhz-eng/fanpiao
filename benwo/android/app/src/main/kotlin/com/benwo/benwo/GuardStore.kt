@@ -165,6 +165,7 @@ class GuardStore(ctx: Context) {
         sp.edit().putLong("allow_$p", System.currentTimeMillis() + minutes * 60_000L).putString("why_$p", reason).apply()
     /** 最长只放行过半小时：比一小时还久，是把系统的钟往回拨了，不算数 */
     fun isAllowed(p: String) = sp.getLong("allow_$p", 0L) - System.currentTimeMillis() in 1L..3_600_000L
+    fun stopAllow() { val e = sp.edit(); sp.all.keys.filter { it.startsWith("allow_") }.forEach { e.remove(it) }; e.apply() }
     fun allowReason(p: String): String = if (isAllowed(p)) sp.getString("why_$p", "") ?: "" else ""
 
     // ---------- 用量 ----------

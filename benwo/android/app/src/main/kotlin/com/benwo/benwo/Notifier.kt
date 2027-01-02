@@ -95,6 +95,7 @@ object Notifier {
         st.mark("lockend_$id")
         Noise.stop()
         val meet = s.optString("kind") == "meet"
+        if (s.optString("kind") == "save") { show(ctx, 103, "好了", "回到本我，挑一件慢的事。", "focus"); return }
         show(ctx, 103, if (meet) "见面时间到了" else "专注结束了", if (meet) "回到本我，花 30 秒记下今天聊了什么。" else "回到本我记一下做完了什么，然后起来走一走。", "focus")
     }
 

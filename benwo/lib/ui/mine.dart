@@ -1,4 +1,6 @@
 // 「自己」：工具箱和设置。
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,12 +11,14 @@ import '../guard/guard.dart';
 import 'brain_page.dart';
 import 'common.dart';
 import 'goal_form.dart';
+import 'grow_page.dart';
 import 'growth.dart';
 import 'guard_page.dart';
 import 'habits.dart';
 import 'library.dart';
 import 'lock_pages.dart';
 import 'practice.dart';
+import 'save_brain.dart';
 import 'scroll_apps.dart';
 import 'settings.dart';
 import 'urge.dart';
@@ -75,6 +79,7 @@ class MinePageState extends State<MinePage> {
   Future<void> _clear() async {
     if (await _confirm('删除全部记录？', '三条路、用量、分析、「在做什么」和日记都会删掉，不能恢复。目标、计划、习惯和设置保留。', '删除', danger: true)) {
       widget.store.diaries.clear();
+      widget.store.saves.clear();
       await widget.store.save();
       await _op('clear', '记录删掉了。');
     }
@@ -96,6 +101,8 @@ class MinePageState extends State<MinePage> {
     return ScenePage(title: '自己', line: '本我只听你的', root: widget.root, children: [
       const SectionLabel('工具箱', top: 0),
       GroupList(children: [
+        _row(CupertinoIcons.heart, '救大脑', () => unawaited(openSave(context, s)), sub: '停不下来就点它，先断开 3 分钟'),
+        _row(CupertinoIcons.paw, '动物升阶', () => _push(GrowPage(store: s)), sub: s.animal.isEmpty ? '挑一只，每天做一件小事' : s.animal),
         _row(CupertinoIcons.timer, '专注锁机', () => _push(FocusPage(store: s))),
         _row(CupertinoIcons.person_2, '见面模式', () => _push(MeetPage(store: s))),
         if (Guard.android || Guard.win) _row(CupertinoIcons.alarm, '定时锁机', () => _push(SchedulesPage(store: s))),

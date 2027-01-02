@@ -24,6 +24,7 @@ import 'practice.dart';
 import 'review.dart';
 import 'road_page.dart';
 import 'roads.dart';
+import 'save_brain.dart';
 import 'tabs.dart';
 import 'urge.dart';
 
@@ -165,7 +166,7 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
     } finally {
       _starting = false;
     }
-    if (mounted) await _go(SessionPage(store: s));
+    if (mounted) await _go(sessionPage(s));
   }
 
   /// 今天拦下几次
@@ -212,7 +213,8 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
   PadSay? _running(DateTime now) {
     final on = s.session, ms = now.millisecondsSinceEpoch;
     if (on == null) return null;
-    void go() => unawaited(_go(SessionPage(store: s)));
+    void go() => unawaited(_go(sessionPage(s)));
+    if (on.kind == 'save') return PadSay(ms >= on.end ? '好了' : '救大脑', ms >= on.end ? '挑一件慢的事' : '还剩 ${_left(Duration(milliseconds: on.end - ms))}', go, run: ms >= on.end ? 1 : (ms - on.start) / (on.end - on.start));
     if (ms >= on.end) return PadSay('时间到', '${on.title.isEmpty ? '' : '${on.title}\n'}点这里记下来', go, run: 1);
     final ph = on.cycle ? on.phase(ms) : null, left = ph?.leftMs ?? on.end - ms, all = ph == null ? on.end - on.start : (ph.resting ? on.rest : on.work) * 60000;
     return PadSay(on.kind == 'meet' ? '见面中' : (ph?.resting == true ? '休息中' : '专注中'), '还剩 ${_left(Duration(milliseconds: left))}${on.title.isEmpty ? '' : '\n${on.title}'}', go, run: all <= 0 ? 0 : 1 - left / all);
@@ -220,7 +222,8 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
 
   PadSay _calmPad(DateTime now) {
     final c = _calm;
-    if (c == null || !now.isBefore(c.b)) return PadSay('安心刷', '定一段时间', openCalm);
+    // 没定安心刷的时候，这一块是「救大脑」；定安心刷在「守护」里
+    if (c == null || !now.isBefore(c.b)) return PadSay('救大脑', '停不下来就点它\n先断开 3 分钟', () => unawaited(openSave(context, s).then((_) => mounted ? refresh() : null)));
     if (now.isBefore(c.a)) {
       final m = c.a.difference(now).inMinutes + 1;
       return PadSay('安心刷', '${dayWord(c.a, now)} ${clockText(c.a)}${m < 24 * 60 ? '\n${_until(m)}' : ''}', openCalm);

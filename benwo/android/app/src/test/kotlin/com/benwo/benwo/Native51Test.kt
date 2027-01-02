@@ -536,4 +536,27 @@ class Native51Test {
         tap(a, "不看了")
         assertTrue(a.isFinishing)
     }
+
+    // ---------------- 5.3 救大脑 ----------------
+
+    @Test
+    fun saveBrainTakesBackWhatWasLetThrough() {
+        st.allow("com.ss.android.ugc.aweme", 10, "还是进去")
+        assertTrue(st.isAllowed("com.ss.android.ugc.aweme"))
+        assertEquals("", RoadStore.op(ctx, JSONObject().put("op", "stopPass")))
+        assertFalse(st.isAllowed("com.ss.android.ugc.aweme"))
+    }
+
+    @Test
+    fun saveBrainLocksLikeFocus() {
+        val now = System.currentTimeMillis()
+        st.setConfig(JSONObject().put("profile", awake()).put("session", JSONObject().put("id", "s1").put("kind", "save").put("title", "救大脑").put("start", now).put("end", now + 180_000L)).toString())
+        assertEquals("save", st.activeLock()!!.getString("kind"))
+    }
+
+    @Test
+    fun saveTileOpensTheRightPage() {
+        val t = Robolectric.setupService(SaveTile::class.java)
+        assertEquals("save", t.intent().getStringExtra("route"))
+    }
 }

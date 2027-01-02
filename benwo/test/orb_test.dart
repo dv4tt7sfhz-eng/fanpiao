@@ -11,6 +11,7 @@ import 'package:benwo/ui/mine.dart';
 import 'package:benwo/ui/now.dart';
 import 'package:benwo/ui/orb.dart';
 import 'package:benwo/ui/practice.dart';
+import 'package:benwo/ui/save_brain.dart';
 import 'package:benwo/ui/road_page.dart';
 import 'package:benwo/ui/tabs.dart';
 import 'package:benwo/ui/urge.dart';
@@ -124,7 +125,7 @@ void main() {
   testWidgets('六个分页，每页四块板', (t) async {
     final p = await open(t);
     const titles = [
-      ['今天', '专注', '守护', '安心刷'],
+      ['今天', '专注', '守护', '救大脑'],
       ['15 分钟', '25 分钟', '45 分钟', '见面'],
       ['累', '无聊', '躲事', '守护'],
       ['1 分钟', '5 分钟', '一直放', '声音'],
@@ -146,7 +147,7 @@ void main() {
 
   testWidgets('按每一块板的真实位置点下去，打开该打开的', (t) async {
     final pages = <(int, int), Type>{
-      (0, 0): SessionPage, (0, 1): SessionPage, (0, 2): WatchPage, (0, 3): CalmSheet, //
+      (0, 0): SessionPage, (0, 1): SessionPage, (0, 2): WatchPage, (0, 3): SaveBrainPage, //
       (1, 0): SessionPage, (1, 1): SessionPage, (1, 2): SessionPage, (1, 3): MeetPage,
       (2, 0): RoadPage, (2, 1): RoadPage, (2, 2): RoadPage, (2, 3): WatchPage,
       (3, 0): RunPage, (3, 1): RunPage, (3, 2): RunPage,

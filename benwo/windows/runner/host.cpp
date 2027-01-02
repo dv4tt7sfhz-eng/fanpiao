@@ -441,6 +441,7 @@ void Host::Menu() {
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
   }
   AppendMenuW(m, MF_STRING, 1, L"\u6253\u5f00\u672c\u6211");
+  AppendMenuW(m, MF_STRING, 5, L"\u6551\u5927\u8111");
   AppendMenuW(m, MF_STRING, 2, L"\u4e13\u6ce8\u4e00\u4f1a\u513f");
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(m, can_quit_ ? MF_STRING : (MF_STRING | MF_GRAYED), 3, can_quit_ ? L"\u9000\u51fa" : L"\u4e13\u6ce8\u4e2d\uff0c\u5148\u4e0d\u9000\u51fa");
@@ -450,9 +451,9 @@ void Host::Menu() {
   const int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, p.x, p.y, 0, window_, nullptr);
   DestroyMenu(m);
   if (c == 1) ShowMain();
-  if (c == 2 || c == 4) {
+  if (c == 2 || c == 4 || c == 5) {
     if (!covering_) ShowMain();
-    Tell("route", c == 4 ? next_route_ : "focusNew");
+    Tell("route", c == 4 ? next_route_ : c == 5 ? std::string("save") : std::string("focusNew"));
   }
   if (c == 3) {
     // 先让 Dart 把记录存好，它存完会叫 quit；万一没回话，两秒后也退

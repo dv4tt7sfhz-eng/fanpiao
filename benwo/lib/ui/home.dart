@@ -20,6 +20,7 @@ import 'practice.dart';
 import 'report.dart';
 import 'review.dart';
 import 'road_page.dart';
+import 'save_brain.dart';
 import 'setup.dart';
 import 'urge.dart';
 
@@ -160,7 +161,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final r = await Guard.takeRoute();
     if (!mounted || !s.roadsReady) return;
     if (r == null || r.isEmpty) {
-      if (s.session?.over == true && ModalRoute.of(context)?.isCurrent == true) _push(SessionPage(store: s));
+      if (s.session?.over == true && ModalRoute.of(context)?.isCurrent == true) _push(sessionPage(s));
       return;
     }
     void home() {
@@ -173,7 +174,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       home();
       final id = r.substring(6), g = s.active, all = g == null ? const <TaskItem>[] : (s.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[]);
       final left = all.where((k) => !k.done && !k.skip);
-      return _push(s.session != null ? SessionPage(store: s) : FocusPage(store: s, task: left.where((k) => k.id == id).firstOrNull ?? left.firstOrNull));
+      return _push(s.session != null ? sessionPage(s) : FocusPage(store: s, task: left.where((k) => k.id == id).firstOrNull ?? left.firstOrNull));
     }
     switch (r) {
       case 'now':
@@ -192,15 +193,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       case 'urge':
         home();
         _push(UrgePage(store: s));
+      case 'save':
+        home();
+        await openSave(context, s);
       case 'focusNew':
         // 桌面小组件上的「专注」：专注下一个还没做的任务
         home();
         final g = s.active;
         final next = (g == null ? const <TaskItem>[] : (s.dayOf(g, todayStr())?.tasks ?? const <TaskItem>[])).where((k) => !k.done && !k.skip).firstOrNull;
-        _push(s.session != null ? SessionPage(store: s) : FocusPage(store: s, task: next));
+        _push(s.session != null ? sessionPage(s) : FocusPage(store: s, task: next));
       case 'focus':
       case 'meet':
-        if (s.session != null) _push(SessionPage(store: s));
+        if (s.session != null) _push(sessionPage(s));
       case 'review':
         home();
         _push(DayReviewPage(store: s));

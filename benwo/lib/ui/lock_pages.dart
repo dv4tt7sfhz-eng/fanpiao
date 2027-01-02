@@ -15,6 +15,7 @@ import '../guard/guard.dart';
 import 'apps_picker.dart';
 import 'common.dart';
 import 'library.dart';
+import 'save_brain.dart';
 
 /// 开始一段专注。返回 false 表示没开始（去打开守护了）
 Future<bool> startFocus(BuildContext context, AppStore s, {required int minutes, String title = '', String taskId = '', List<String> allow = const [], bool strict = false, int rounds = 0}) async {
@@ -99,7 +100,7 @@ class _FocusPageState extends State<FocusPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.store.session != null) return SessionPage(store: widget.store);
+    if (widget.store.session != null) return sessionPage(widget.store);
     final c = Bw.of(context);
     final total = rounds > 1 ? rounds * 25 + (rounds - 1) * 5 : minutes;
     return ScenePage(
@@ -223,7 +224,7 @@ class _MeetPageState extends State<MeetPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.store.session != null) return SessionPage(store: widget.store);
+    if (widget.store.session != null) return sessionPage(widget.store);
     final s = widget.store;
     final week = s.weekStats();
     return ScenePage(

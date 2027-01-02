@@ -74,9 +74,9 @@ class _LockCoverState extends State<LockCover> {
         const SizedBox(height: 16),
         if (s != null) SizedBox(width: 300, child: ThinLine(s.cycle ? 1 - left / (s.work * 60) : 1 - left * 1000 / (s.end - s.start))),
         const SizedBox(height: 16),
-        Text('${widget.label}这段时间先锁着。深呼吸一次，回到这件事上。', style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.78), shadows: kOnScene)),
+        Text(s?.kind == 'save' ? '先歇一会儿，什么都不用做。时间到了自己会开。' : '${widget.label}这段时间先锁着。深呼吸一次，回到这件事上。', style: Tx.body.copyWith(color: t.ink.withValues(alpha: 0.78), shadows: kOnScene)),
         const SizedBox(height: 26),
-        Reachable(_back, child: PrimaryButton('回去做事', height: 60, onPressed: _back)),
+        Reachable(_back, child: PrimaryButton(s?.kind == 'save' ? '好' : '回去做事', height: 60, onPressed: _back)),
       ],
     );
   }
