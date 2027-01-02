@@ -12,6 +12,7 @@ import '../core/dates.dart';
 import '../core/more_models.dart';
 import '../core/store.dart';
 import '../guard/guard.dart';
+import '../win/watch.dart';
 import 'common.dart';
 import 'doing.dart';
 import 'grow_page.dart';
@@ -126,21 +127,26 @@ class _SaveBrainPageState extends State<SaveBrainPage> {
     if (!mounted || done) return;
     final x = s.session;
     if (x == null || x.kind != 'save') {
-      // 在别的地方提前结束了
+      // 在别的地方提前结束了。上面还盖着别的页就先等它关
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
       tick?.cancel();
-      if (ModalRoute.of(context)?.isCurrent ?? true) Navigator.of(context).pop();
-      return;
+      return Navigator.of(context).pop();
     }
     if (!x.over) return setState(() {});
+    final life = WidgetsBinding.instance.lifecycleState;
+    // 安卓：屏幕关着、人在别处，先别收。这一段没了，到点那声「好了」就不响了；回来再接着
+    if (Guard.android && (life == AppLifecycleState.paused || life == AppLifecycleState.hidden)) return;
+    if (Guard.win) Win.me.bell();
     done = true;
     tick?.cancel();
     final now = DateTime.now();
     GrowTask? pet;
     if (s.animal.isNotEmpty) {
       final a = (await Grow.all()).where((a) => a.name == s.animal).firstOrNull;
-      // 夜里只给 5 分钟以内的
-      if (a != null && s.growing.day != ymd(now)) pet = Grow.forToday(a, s.growing, seedOf(ymd(now)));
-      if (pet != null && isNight(s.profile, now) && pet.min > 5) pet = null;
+      // 夜里只给安静的。和升阶页上写的是同一件
+      final night = isNight(s.profile, now);
+      if (a != null && s.growing.day != ymd(now)) pet = Grow.forToday(a, s.growing, seedOf(ymd(now)), night: night);
+      if (pet != null && night && !Grow.quiet(pet)) pet = null;
     }
     three = slowThree(seed, night: isNight(s.profile, now), pet: pet, petPage: () => GrowPage(store: s));
     s.finishSession(completed: true);
@@ -151,6 +157,7 @@ class _SaveBrainPageState extends State<SaveBrainPage> {
   }
 
   Future<void> _stop() async {
+    if (done) return; // 连点两下只算一下，不然会多退一页
     done = true;
     tick?.cancel();
     s.finishSession(completed: false);
@@ -225,7 +232,7 @@ class _SaveBrainPageState extends State<SaveBrainPage> {
         say(off
             ? '守护没打开，这次锁不住别的 App。手机先扣着放。'
             : Guard.win
-                ? '刷的软件和网站先锁上了，手离开键盘。'
+                ? '刷的软件和网站先锁上了，手离开键盘。到点叫你。'
                 : Guard.android
                     ? '别的 App 先锁上了，手机扣着放。到点叫你。'
                     : '选好的 App 先锁上了，手机扣着放。'),

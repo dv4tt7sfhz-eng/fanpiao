@@ -7,6 +7,7 @@ import '../core/dates.dart';
 import '../core/grow.dart';
 import '../core/store.dart';
 import 'common.dart';
+import 'now.dart' show isNight;
 
 /// 一天一个数：同一天打开几次，给的都是同一件
 int seedOf(String day) => int.parse(day.replaceAll('-', ''));
@@ -52,6 +53,21 @@ class _GrowPageState extends State<GrowPage> {
     if (!mounted) return;
     setState(() => swap = 0);
     toast(context, Grow.paws(a!, s.growing) > was ? '亮了一个脚印。' : '记上了。换一天再做一次，脚印就亮。');
+  }
+
+  Future<void> _undo([GrowTask? pocket]) async {
+    Grow.undo(s.growing, todayStr(), pocket);
+    await s.save();
+    if (mounted) setState(() {});
+  }
+
+  Widget get _oops => Center(child: TextButton(onPressed: _undo, child: const Text('点错了，撤回')));
+
+  Future<void> _last() async {
+    if (!Grow.didLast(s.growing, todayStr())) return;
+    Lamp.me.kick(0.9);
+    await s.save();
+    if (mounted) setState(() {});
   }
 
   Future<void> _pass() async {
@@ -107,37 +123,42 @@ class _GrowPageState extends State<GrowPage> {
     final t = Bw.of(context), a = this.a;
     if (all.isEmpty) return const ScenePage(title: '动物升阶', children: []);
     if (a == null || picking) {
-      return ScenePage(
-        title: '养哪一只',
-        line: '像你的那只就行，随时能换',
-        children: [
-          GlassButton('不知道选哪只，答 4 个问题', icon: CupertinoIcons.question_circle, onPressed: _help),
-          const SizedBox(height: 14),
-          for (final x in all)
-            Padding(
-              padding: const EdgeInsets.only(bottom: R.gap),
-              child: Glass(
-                onTap: () => _choose(x.name),
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _face(x.name, 44),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text([x.name, if (s.grown[x.name] case final g? when g.stage > 1) '第 ${g.stage.clamp(1, 5)} 阶'].join(' · '), style: Tx.headline.copyWith(color: t.ink)),
-                      const SizedBox(height: 2),
-                      Text(x.intro, style: Tx.callout.copyWith(color: t.ink2)),
-                    ]),
-                  ),
-                ]),
+      // 已经养着一只、只是来看看别的：返回是回到那只，不是离开
+      return PopScope(
+        canPop: a == null,
+        onPopInvokedWithResult: (did, _) => did ? null : setState(() => picking = false),
+        child: ScenePage(
+          title: '养哪一只',
+          line: '像你的那只就行，随时能换',
+          children: [
+            GlassButton('不知道选哪只，答 4 个问题', icon: CupertinoIcons.question_circle, onPressed: _help),
+            const SizedBox(height: 14),
+            for (final x in all)
+              Padding(
+                padding: const EdgeInsets.only(bottom: R.gap),
+                child: Glass(
+                  onTap: () => _choose(x.name),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _face(x.name, 44),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text([x.name, if (s.grown[x.name] case final g? when g.stage > 1) '第 ${g.stage.clamp(1, 5)} 阶'].join(' · '), style: Tx.headline.copyWith(color: t.ink)),
+                        const SizedBox(height: 2),
+                        Text(x.intro, style: Tx.callout.copyWith(color: t.ink2)),
+                      ]),
+                    ),
+                  ]),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     }
     final g = s.growing, day = todayStr(), today = g.day == day, last = g.stage == 5, grown = g.stage > 5;
     final st = last || grown ? null : a.stages[g.stage - 1];
-    final k = today || st == null ? null : Grow.forToday(a, g, seedOf(day) + swap);
+    final k = today || st == null ? null : Grow.forToday(a, g, seedOf(day), night: isNight(s.profile, DateTime.now()), skip: swap);
     Widget gate(String what) => Glass(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('过这一阶', style: Tx.footnote.copyWith(color: kAccent, fontWeight: FontWeight.w700)),
@@ -186,21 +207,21 @@ class _GrowPageState extends State<GrowPage> {
               const SizedBox(height: 14),
               Row(children: [
                 Expanded(child: PrimaryButton('做了', onPressed: () => _did(k))),
-                const SizedBox(width: 10),
-                Expanded(child: GlassButton('换一件', onPressed: () => setState(() => swap++))),
+                if (Grow.left(a, g) > 1) ...[const SizedBox(width: 10), Expanded(child: GlassButton('换一件', onPressed: () => setState(() => swap++)))],
               ]),
               const SizedBox(height: 8),
               Text('做了一半也算。', textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: t.ink2)),
             ]),
           ),
         if (st != null && today && !Grow.gateOpen(a, g)) Glass(child: Text('今天这一件做完了，明天再来。', style: Tx.callout.copyWith(color: t.ink2))),
+        if (st != null && Grow.canUndo(g, day)) _oops,
         if (st != null && !Grow.gateOpen(a, g) && st.pocket.isNotEmpty) ...[
           const SectionLabel('碰上了就做，做一次就亮'),
           for (final p in st.pocket)
             Padding(
               padding: const EdgeInsets.only(bottom: R.gap),
               child: Glass(
-                onTap: Grow.isFull(g, p) ? null : () => _did(p),
+                onTap: () => Grow.isFull(g, p) ? _undo(p) : _did(p),
                 padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
                 child: Row(children: [Expanded(child: Text(p.text, style: Tx.callout.copyWith(color: t.ink))), const SizedBox(width: 12), Tick(Grow.isFull(g, p))]),
               ),
@@ -213,16 +234,12 @@ class _GrowPageState extends State<GrowPage> {
               const SizedBox(height: 8),
               for (final (i, x) in a.steps.indexed) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('${i + 1}. $x', style: Tx.body.copyWith(color: t.ink))),
               const SizedBox(height: 10),
-              PrimaryButton(today ? '今天做过了' : '今天做了', onPressed: today ? null : () async {
-                Grow.didLast(g, day);
-                Lamp.me.kick(0.9);
-                await s.save();
-                if (mounted) setState(() {});
-              }),
+              PrimaryButton(!today ? '今天做了' : (Grow.canUndo(g, day) ? '今天做过了' : '明天开始'), onPressed: today ? null : _last),
               const SizedBox(height: 8),
               Text('中间断了也接着数。', textAlign: TextAlign.center, style: Tx.footnote.copyWith(color: t.ink2)),
             ]),
           ),
+          if (Grow.canUndo(g, day)) _oops,
         ],
         if (grown) Glass(child: Text('五阶都走完了。想再养一只，点下面。', style: Tx.callout.copyWith(color: t.ink2))),
         const SizedBox(height: 10),

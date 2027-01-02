@@ -503,8 +503,8 @@ class _SessionPageState extends State<SessionPage> {
       children: [
         Text(
             resting
-                ? (Guard.win ? '休息时间，没有锁。起来走一走、喝口水、看看远处。' : '休息时间，手机没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。')
-                : (meet ? '${Guard.dev}已经锁住了，只留下你允许的 App。' : (Guard.win ? '刷的软件和网站锁住了。想点开时，先呼一口气。' : '其他 App 锁住了。想看手机时，先呼一口气。')),
+                ? (Guard.win ? '休息时间，没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。' : '休息时间，手机没有锁。起来走一走、喝口水、看看远处。到点会提醒你回来。')
+                : (meet ? (Guard.win ? '刷的软件和网站锁住了，看着对面的人。' : '${Guard.dev}已经锁住了，只留下你允许的 App。') : (Guard.win ? '刷的软件和网站锁住了。想点开时，先呼一口气。' : '其他 App 锁住了。想看手机时，先呼一口气。')),
             textAlign: TextAlign.center,
             style: Tx.callout.copyWith(color: c.ink2)),
         if (!resting && !meet && Guard.sound) ...[

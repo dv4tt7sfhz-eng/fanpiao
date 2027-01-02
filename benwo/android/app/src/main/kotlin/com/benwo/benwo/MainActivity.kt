@@ -26,6 +26,11 @@ class MainActivity : FlutterActivity() {
     private var bookResult: MethodChannel.Result? = null
     private var voice: Voice? = null
 
+    companion object {
+        /** 本我就在眼前：页面自己会说，不用再弹通知 */
+        @Volatile var front = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 从最近任务里回来、系统把页面收掉又重开：不是刚点了通知，别跳回那一页
@@ -221,6 +226,16 @@ class MainActivity : FlutterActivity() {
         if (requestCode == 7 && android.os.SystemClock.elapsedRealtime() - askedAt < 500L && Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(this) && !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
             openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        front = true
+    }
+
+    override fun onPause() {
+        front = false
+        super.onPause()
     }
 
     override fun onStop() {

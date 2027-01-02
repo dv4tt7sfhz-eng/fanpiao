@@ -233,6 +233,8 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
 
   List<PadSay> _sets(int i) {
     final now = DateTime.now(), next = todoToday(s).firstOrNull, on = s.session, run = _running(now);
+    // 正在救大脑：倒数就写在「救大脑」那一块上。那一块给了安心刷，才写到「专注」上
+    final saving = run != null && on?.kind == 'save' && !(_calm != null && now.isBefore(_calm!.b));
     PadSay focus(int m, String sub) => PadSay('$m 分钟', sub, () => _focus(m));
     PadSay rain(int m, String sub) => PadSay(m == 0 ? '一直放' : '$m 分钟', sub, () => _go(RunPage(title: _sounds[sound]!, say: Guard.win ? '手离开键盘，闭上眼睛听。' : '闭上眼睛听，手机放着就好。', minutes: m, rain: true, sound: sound)));
     PadSay still(String t, String sub, Widget p) => PadSay(t, sub, () => _go(p));
@@ -241,9 +243,9 @@ class OrbPageState extends State<OrbPage> with WidgetsBindingObserver {
           next == null
               ? PadSay('今天', s.active == null ? '还空着\n说一句就排上' : '都做完了', () => s.active == null ? open() : go(1))
               : PadSay('今天', '${_when(next.time, now)}\n${next.title}', () => _focus(next.min, title: next.title, task: next.id)),
-          run ?? PadSay('专注', '25 分钟', () => _focus(25)),
+          run == null || saving ? PadSay('专注', '25 分钟', () => _focus(25)) : run,
           _guard,
-          _calmPad(now),
+          saving ? run : _calmPad(now),
         ],
       1 => [
           // 已经在专注了：三块说的是这一次

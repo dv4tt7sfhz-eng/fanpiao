@@ -1,6 +1,7 @@
 // 冲动冲浪（脑科学 1000 条 #124）：冲动像海浪，会升起来，也会自己退下去。
 // 不硬压、不跟着做，只是看着它、跟着呼吸，3 分钟。识别到色情内容被拦下时，这是第一个去处。
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -58,10 +59,12 @@ class _UrgePageState extends State<UrgePage> with SingleTickerProviderStateMixin
   void _start() {
     setState(() => left = total);
     breath.repeat();
+    final end = DateTime.now().add(const Duration(seconds: total));
     timer?.cancel();
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
-      setState(() => left--);
+      // 按钟算，不按跳了几下算：熄了屏、切走了，跳的次数会少
+      setState(() => left = math.max(0, math.min(left - 1, (end.difference(DateTime.now()).inMilliseconds / 1000).round())));
       if (left <= 0) {
         t.cancel();
         breath.stop();

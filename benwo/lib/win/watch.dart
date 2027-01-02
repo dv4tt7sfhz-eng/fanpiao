@@ -103,6 +103,7 @@ class Win {
   ({String road, DateTime at, Map<String, int> secs, bool self})? _studyRun;
   String route = '';
   String _remindDone = '';
+  String _bell = ''; // 专注到了哪一段，叫过了没有
 
   /// 出错时写进这个文件，方便发给我看：%APPDATA%\com.benwo\本我\log.txt
   static File? _log;
@@ -156,6 +157,7 @@ class Win {
       _analyses = [];
     }
     _reminded = prefs.getString('win.reminded') ?? '';
+    _bell = prefs.getString('win.bell') ?? '';
     try {
       tips = jsonDecode(await rootBundle.loadString('assets/tips.json')) as List;
       roadTips = (jsonDecode(await rootBundle.loadString('assets/road_tips.json')) as Map)['tips'] as List;
@@ -596,6 +598,7 @@ class Win {
       }
     }
     if (_ticks % 30 == 0) roads.tick(now);
+    bell(now);
     // 10 拍看一次：读网址卡住时会漏拍，30 拍一次可能整分钟都对不上。错开半拍，两个气泡不互相盖掉
     if (_ticks % 10 == 5) _remind(now);
     if (_ticks % 10 == 0) {
@@ -641,6 +644,31 @@ class Win {
     for (final h in (r['habits'] as List? ?? const []).whereType<Map>()) {
       if (h['time'] == hm && h['doneOn'] != ymd(now) && (h['days'] is! List || (h['days'] as List).contains(now.weekday))) say('h${h['id']}', '${h['name']}', '${h['cue']}'.isEmpty ? '到点了，做最小的那一点。' : '${h['cue']}之后就做。', 'now');
     }
+  }
+
+  /// 专注、见面、救大脑到点了，番茄钟换段了：人在别的窗口就叫一声，本我就在眼前不用叫。和安卓的 Notifier.kt 一样
+  void bell([DateTime? at]) {
+    final m = conf['session'], now = at ?? clock();
+    if (m is! Map) return;
+    final s = LockSession.fromJson(m), ms = now.millisecondsSinceEpoch;
+    if (ms < s.start || ms - s.end > 15 * 60000) return;
+    final over = ms >= s.end, ph = s.cycle && !over ? s.phase(ms) : null;
+    if (!over && (ph == null || ph.round == 1 && !ph.resting)) return;
+    final key = '${s.start}:${ph == null ? 'end' : '${ph.round}${ph.resting ? 'r' : 'w'}'}';
+    if (_bell == key || _showing()) return;
+    _bell = key;
+    unawaited(prefs.setString('win.bell', key));
+    if (snap.own && snap.visible && !covering) return;
+    final (title, text) = ph == null
+        ? switch (s.kind) {
+            'save' => ('好了', '挑一件慢的事。'),
+            'meet' => ('见面时间到了', '花 30 秒记下今天聊了什么。'),
+            _ => ('专注结束了', '记一下做完了什么，然后起来走一走。'),
+          }
+        : ph.resting
+            ? ('第 ${ph.round}/${s.rounds} 轮完成了', '休息 ${s.rest} 分钟，起来走一走，看看远处。')
+            : ('回来专注：第 ${ph.round}/${s.rounds} 轮', s.title.isEmpty ? '继续刚才的事。' : s.title);
+    WinHost.notify(title, text, 'focus');
   }
 
   /// 托盘菜单里的「下一件」。菜单里单个 & 会被吞掉，要写两个

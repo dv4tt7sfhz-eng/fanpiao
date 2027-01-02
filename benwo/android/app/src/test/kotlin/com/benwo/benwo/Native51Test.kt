@@ -555,6 +555,18 @@ class Native51Test {
     }
 
     @Test
+    fun saveBrainRingsOnlyWhenYouAreAway() {
+        org.robolectric.Shadows.shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val now = System.currentTimeMillis()
+        config(extra = { put("remind", remind()); put("session", JSONObject().put("id", "s2").put("kind", "save").put("start", now - 181_000L).put("end", now - 1_000L)) })
+        MainActivity.front = true
+        try { Notifier.tick(ctx) } finally { MainActivity.front = false }
+        assertEquals("页面就在眼前，不弹", 0, nm.size())
+        Notifier.tick(ctx)
+        assertNotNull("人走开了，要叫", nm.getNotification(103))
+    }
+
+    @Test
     fun saveTileOpensTheRightPage() {
         val t = Robolectric.setupService(SaveTile::class.java)
         assertEquals("save", t.intent().getStringExtra("route"))

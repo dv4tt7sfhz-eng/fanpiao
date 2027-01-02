@@ -8,7 +8,9 @@ import 'package:benwo/core/more_models.dart';
 import 'package:benwo/core/store.dart';
 import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/common.dart';
+import 'package:benwo/ui/doing.dart';
 import 'package:benwo/ui/grow_page.dart';
+import 'package:benwo/ui/now.dart' show isNight;
 import 'package:benwo/ui/save_brain.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -158,6 +160,92 @@ void main() {
     expect(Grown.of({'stage': 99, 'times': 'x'}).stage, 6);
   });
 
+  test('点错了能撤回；撤回以后今天还能再做；口袋里的也能撤；升过阶就不能撤', () {
+    final a = all.firstWhere((a) => a.stages.first.pocket.isNotEmpty), st = a.stages.first, g = Grown(day: 'd1', today: st.tasks.last.id, times: {st.tasks.last.id: 1});
+    Grow.did(g, st.tasks.first, 'd2');
+    expect(Grow.canUndo(g, 'd3'), false);
+    Grow.undo(g, 'd2');
+    expect((g.times.length, g.today, g.day), (1, st.tasks.last.id, ''));
+    expect(Grow.did(g, st.tasks.first, 'd2'), true);
+    Grow.did(g, st.pocket.first, 'd2');
+    Grow.undo(g, 'd2', st.pocket.first);
+    expect((g.times[st.pocket.first.id], g.times[st.tasks.first.id]), (null, 1));
+    final x = Grown(stage: 5);
+    Grow.didLast(x, 'd1');
+    Grow.undo(x, 'd1');
+    expect((Grow.lastDone(x), Grow.didLast(x, 'd1')), (0, true));
+    for (final k in st.tasks.take(4)) {
+      g.times[k.id] = 2;
+    }
+    expect(Grow.pass(a, g), true);
+    expect(Grow.canUndo(g, 'd2'), false);
+  });
+
+  test('「换一件」挨个换，每一件都轮得到；夜里有安静的就先给安静的', () {
+    expect([for (final a in all) for (final st in a.stages) if (!st.tasks.any(Grow.quiet)) a.name], ['猫', '猎豹'], reason: '这两只有一阶全是找人的');
+    for (final a in all) {
+      for (var i = 1; i <= 4; i++) {
+        final st = a.stages[i - 1], g = Grown(stage: i, times: {st.tasks[0].id: 1, st.tasks[1].id: 1}, today: st.tasks[1].id);
+        final seen = [for (var k = 0; k < st.tasks.length; k++) Grow.forToday(a, g, 20270103, skip: k)!.id];
+        expect(seen.toSet().length, st.tasks.length);
+        expect(seen.first, st.tasks[0].id, reason: '先补只做过一次的');
+        final n = Grow.forToday(a, Grown(stage: i), 20270103, night: true)!;
+        expect(Grow.quiet(n), st.tasks.any(Grow.quiet), reason: '${a.name} 第 $i 阶：${n.text}');
+      }
+    }
+  });
+
+  testWidgets('点了「做了」可以撤回；看别的动物时按返回，回到养着的那只', (t) async {
+    final s = AppStore()..animal = '猫头鹰';
+    await show(t, GrowPage(store: s));
+    await t.tap(find.text('做了'));
+    await settle(t);
+    await t.tap(find.text('点错了，撤回'));
+    await settle(t);
+    expect(s.growing.times.isEmpty, true);
+    expect(find.text('做了'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('换一只（这只会留着）'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('换一只（这只会留着）'));
+    await settle(t);
+    expect(find.text('养哪一只'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.text('养哪一只'), findsNothing);
+    expect(find.byType(GrowPage), findsOneWidget);
+  });
+
+  testWidgets('安卓：人不在跟前就先不收，到点那声才响得了；回来再给三件', (t) async {
+    Guard.testPlatform = 'android';
+    final s = AppStore()..session = save(181);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    addTearDown(() => t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.dark), home: SaveBrainPage(store: s)));
+    await t.pump(const Duration(seconds: 2));
+    expect((s.session?.kind, s.saves.length), ('save', 0));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump(const Duration(seconds: 1));
+    await settle(t);
+    expect((s.session, s.saves.length), (null, 1));
+    expect(find.text('好了，挑一件慢的事'), findsOneWidget);
+  });
+
+  testWidgets('只写 2 分钟：按返回走，写下的字也留一份，只留一份', (t) async {
+    final s = AppStore();
+    await show(t, WritePage(store: s));
+    await t.enterText(find.byType(TextField), '第一句');
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect([for (final n in s.notes) n.text], ['第一句']);
+    await t.tap(find.text('开'));
+    await settle(t);
+    await t.enterText(find.byType(TextField), '第二句');
+    await t.tap(find.text('停在这里'));
+    await settle(t);
+    expect([for (final n in s.notes) n.text], ['第二句', '第一句']);
+  });
+
   testWidgets('养一只：挑、做一件、换一只再回来，进度还在', (t) async {
     final s = AppStore();
     await show(t, GrowPage(store: s));
@@ -165,7 +253,7 @@ void main() {
     await t.tap(find.text('猫头鹰'));
     await settle(t);
     expect(s.animal, '猫头鹰');
-    final k = Grow.forToday(all.first, s.growing, seedOf(todayStr()))!;
+    final k = Grow.forToday(all.first, s.growing, seedOf(todayStr()), night: isNight(null, DateTime.now()))!;
     expect(find.text(k.text), findsOneWidget);
     await t.tap(find.text('做了'));
     await settle(t);

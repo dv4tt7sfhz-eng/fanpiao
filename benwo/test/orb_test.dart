@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:benwo/ai/talk.dart' show todoToday;
+import 'package:benwo/core/more_models.dart';
 import 'package:benwo/core/store.dart';
 import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/common.dart';
@@ -142,6 +143,16 @@ void main() {
         expect(Lamp.me.fit.pad(pad(k)), k);
       }
     }
+    await close(t);
+  });
+
+  testWidgets('正在救大脑：倒数写在「救大脑」那一块上，不多出一块一样的', (t) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final p = await open(t, store: makeStore()..session = LockSession(kind: 'save', title: '救大脑', start: now - 60000, end: now + 120000));
+    expect([for (final x in p.pads) x.title], ['今天', '专注', '守护', '救大脑']);
+    expect(p.pads[3].sub, startsWith('还剩 '));
+    await tapPad(t, 3);
+    expect(find.byType(SaveBrainPage), findsOneWidget);
     await close(t);
   });
 

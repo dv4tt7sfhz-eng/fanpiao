@@ -792,7 +792,7 @@ void main() {
       'goal': {'days': [{'date': '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}', 'tasks': [task('a', '背单词', '09:55'), task('b', '写作业', '09:56')]}]},
     });
     await ticks(t, 40);
-    expect(notes(), ['该写作业了']);
+    expect(notes(), ['专注结束了', '该写作业了']);
   });
 
   scenario('盖着的时候开任务管理器、系统设置：让开', (t) async {
@@ -823,6 +823,26 @@ void main() {
     await plan(now, [task('a', '背单词', '11:01', cue: '喝完水就做')]);
     await ticks(t, 40);
     expect(notes(), ['该背单词了', '该写作业了', '该背单词了']);
+  });
+
+  scenario('专注到点、番茄钟换段、救大脑到点都叫一声，只叫一次；本我就在眼前不叫', (t) async {
+    int ms() => DateTime.now().add(skew).millisecondsSinceEpoch;
+    await front(t, win(9, r'C:\x\notepad.exe', '记事本'));
+    await config({'session': {'id': 'p', 'kind': 'focus', 'title': '背单词', 'start': ms() - 25 * 60000 + 5000, 'end': ms() + 30 * 60000, 'work': 25, 'rest': 5, 'rounds': 2}});
+    expect(notes(), isEmpty);
+    await ticks(t, 12);
+    expect(notes(), ['第 1/2 轮完成了']);
+    skew += const Duration(minutes: 5);
+    await ticks(t, 5);
+    expect(notes(), ['第 1/2 轮完成了', '回来专注：第 2/2 轮']);
+    skew += const Duration(minutes: 25);
+    await ticks(t, 5);
+    expect(notes().last, '专注结束了');
+    await config({'session': {'id': 'q', 'kind': 'save', 'start': ms() - 180000, 'end': ms() + 2000}});
+    await ticks(t, 6);
+    expect(notes().last, '好了');
+    expect(notes().length, 4);
+    expect((named('notify').last.arguments as Map)['route'], 'focus');
   });
 
   scenario('没有编号的事，点提醒还是去专注', (t) async {

@@ -92,6 +92,8 @@ object Notifier {
         val id = s.optString("id")
         val end = s.optLong("end")
         if (id.isEmpty() || st.ended(id) || now < end || now - end > 15 * 60_000L || !st.cooled("lockend_$id", 24 * 3_600_000L)) return
+        // 救大脑到点时页面就开着：页面自己会换成三件慢的事
+        if (s.optString("kind") == "save" && MainActivity.front) return
         st.mark("lockend_$id")
         Noise.stop()
         val meet = s.optString("kind") == "meet"

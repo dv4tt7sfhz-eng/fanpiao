@@ -280,17 +280,24 @@ class _WritePageState extends State<WritePage> {
     unawaited(Guard.roadsDo({'op': 'did', 'road': widget.road}));
   }
 
-  Future<void> _end() async {
+  /// 写下的字留一份。按返回走的也留，不然白写了
+  bool kept = false;
+  Future<void> _keep() async {
     final text = note.text.trim(), s = widget.store;
+    if (kept || text.isEmpty) return;
+    kept = true;
+    s.notes.insert(0, Note(t: DateTime.now().millisecondsSinceEpoch, kind: 'write', text: text, minutes: math.max(1, secs ~/ 60)));
+    await s.save();
+  }
+
+  Future<void> _end() async {
+    final text = note.text.trim();
     if (widget.step) {
       if (text.length < 2) return toast(context, '写几个字就行。');
       unawaited(Guard.roadsDo({'op': 'first', 'text': text}));
       _done();
     }
-    if (text.isNotEmpty) {
-      s.notes.insert(0, Note(t: DateTime.now().millisecondsSinceEpoch, kind: 'write', text: text, minutes: math.max(1, secs ~/ 60)));
-      await s.save();
-    }
+    await _keep();
     if (!mounted) return;
     FocusScope.of(context).unfocus();
     if (!did) return Navigator.of(context).pop();
@@ -301,34 +308,37 @@ class _WritePageState extends State<WritePage> {
   Widget build(BuildContext context) {
     if (asking) return AskPage(road: widget.road);
     final t = Bw.of(context), task = todoToday(widget.store).firstOrNull?.title ?? '', all = widget.minutes * 60, v = all > secs ? all - secs : secs, h = MediaQuery.sizeOf(context).height;
-    return ScenePage(
-      title: task.isEmpty ? (widget.step ? '写下第一步' : '先写第一句') : task,
-      line: widget.step ? '小到 2 分钟能做完' : '${v ~/ 60}:${pad2(v % 60)}',
-      children: [
-        Glass(
-          child: TextField(
-            controller: note,
-            autofocus: true,
-            minLines: (h * 0.22 / 34).floor().clamp(4, 9),
-            maxLines: null,
-            style: Tx.body.copyWith(fontSize: 18, height: 1.8, color: t.ink),
-            decoration: bareField(widget.step ? '比如「打开文档」' : '写差一点也行', color: t.ink3),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Row(spacing: 10, children: [
-          if (!widget.step)
-            Expanded(
-              child: GlassButton('复制', height: 54, onPressed: () async {
-                final s = note.text.trim();
-                if (s.isEmpty) return toast(context, '还没有写。');
-                await Clipboard.setData(ClipboardData(text: s));
-                if (context.mounted) toast(context, '复制好了，贴到你的文档里接着写。');
-              }),
+    return PopScope(
+      onPopInvokedWithResult: (did, _) => did ? unawaited(_keep()) : null,
+      child: ScenePage(
+        title: task.isEmpty ? (widget.step ? '写下第一步' : '先写第一句') : task,
+        line: widget.step ? '小到 2 分钟能做完' : '${v ~/ 60}:${pad2(v % 60)}',
+        children: [
+          Glass(
+            child: TextField(
+              controller: note,
+              autofocus: true,
+              minLines: (h * 0.22 / 34).floor().clamp(4, 9),
+              maxLines: null,
+              style: Tx.body.copyWith(fontSize: 18, height: 1.8, color: t.ink),
+              decoration: bareField(widget.step ? '比如「打开文档」' : '写差一点也行', color: t.ink3),
             ),
-          Expanded(child: PrimaryButton(widget.step ? '写好了' : (did ? '写到这里' : '停在这里'), onPressed: _end)),
-        ]),
-      ],
+          ),
+          const SizedBox(height: 14),
+          Row(spacing: 10, children: [
+            if (!widget.step)
+              Expanded(
+                child: GlassButton('复制', height: 54, onPressed: () async {
+                  final s = note.text.trim();
+                  if (s.isEmpty) return toast(context, '还没有写。');
+                  await Clipboard.setData(ClipboardData(text: s));
+                  if (context.mounted) toast(context, '复制好了，贴到你的文档里接着写。');
+                }),
+              ),
+            Expanded(child: PrimaryButton(widget.step ? '写好了' : (did ? '写到这里' : '停在这里'), onPressed: _end)),
+          ]),
+        ],
+      ),
     );
   }
 }

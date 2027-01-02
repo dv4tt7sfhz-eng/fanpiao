@@ -1,5 +1,6 @@
 // 拦住之后的「去处」：留白时间（练无聊耐受）和阅读阶梯（练深度阅读）。
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -49,10 +50,12 @@ class _PracticePageState extends State<PracticePage> {
       left = minutes * 60;
       finished = false;
     });
+    final end = DateTime.now().add(Duration(minutes: minutes));
     timer?.cancel();
     timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
-      setState(() => left--);
+      // 按钟算，不按跳了几下算：熄了屏、切走了，跳的次数会少
+      setState(() => left = math.max(0, math.min(left - 1, (end.difference(DateTime.now()).inMilliseconds / 1000).round())));
       if (left <= 0) {
         t.cancel();
         setState(() => finished = true);

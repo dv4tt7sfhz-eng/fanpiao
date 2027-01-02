@@ -36,13 +36,15 @@ class Grown {
   int stage; // 1 到 5，6 是养成了
   final Map<String, int> times; // 任务 id → 做了几次
   String day, today; // 今天算过的那一天；今天这一件的 id
-  Grown({this.stage = 1, Map<String, int>? times, this.day = '', this.today = ''}) : times = times ?? {};
-  Map<String, dynamic> toJson() => {'stage': stage, 'times': times, 'day': day, 'today': today};
+  String was; // 再上一件的 id：点错了撤回时放回去
+  Grown({this.stage = 1, Map<String, int>? times, this.day = '', this.today = '', this.was = ''}) : times = times ?? {};
+  Map<String, dynamic> toJson() => {'stage': stage, 'times': times, 'day': day, 'today': today, 'was': was};
   factory Grown.of(Map m) => Grown(
       stage: (m['stage'] is int ? m['stage'] as int : 1).clamp(1, 6),
       times: {for (final e in (m['times'] is Map ? m['times'] as Map : const {}).entries) '${e.key}': e.value is int ? e.value as int : 0},
       day: '${m['day'] ?? ''}',
-      today: '${m['today'] ?? ''}');
+      today: '${m['today'] ?? ''}',
+      was: '${m['was'] ?? ''}');
 }
 
 class Grow {
@@ -84,16 +86,22 @@ class Grow {
     return l[Random(seed).nextInt(l.length)];
   }
 
-  /// 升阶页要的「今天这一件」：先补只做过一次的，再给没做过的。昨天那件尽量不连着给
-  static GrowTask? forToday(Animal a, Grown g, int seed) {
+  /// 夜里做得来的：5 分钟以内，不找人、不出门、不吃喝、不出汗
+  static final _loud = RegExp(r'约|问候|夸|谢|告诉|问(一个人|朋友)|找一?个|发(给|一)|讲给|跟人|说几句|说一声|[今晚给].*回|给人|让一个人|别人[先说]|一个人[^，]*(听|旁边|加)|出门|下楼|走|路边|没去过|吃|菜|饭|汗|跳|深蹲|电影|一部片|一整天|半天|一小时');
+  static bool quiet(GrowTask t) => t.min <= 5 && !_loud.hasMatch(t.text);
+
+  /// 升阶页要的「今天这一件」：先补只做过一次的，再给没做过的。昨天那件尽量不连着给，夜里先给安静的。
+  /// skip 是按了几次「换一件」：挨个换过去，不会按了没反应
+  static GrowTask? forToday(Animal a, Grown g, int seed, {bool night = false, int skip = 0}) {
     if (g.stage > a.stages.length || gateOpen(a, g)) return null;
-    final l = a.stages[g.stage - 1].tasks.where((t) => !isFull(g, t)).toList();
+    final l = a.stages[g.stage - 1].tasks.where((t) => !isFull(g, t)).toList()..shuffle(Random(seed));
     if (l.isEmpty) return null;
-    final other = l.where((t) => t.id != g.today).toList(), pool = other.isEmpty ? l : other;
-    final once = pool.where((t) => (g.times[t.id] ?? 0) > 0).toList();
-    final from = once.isNotEmpty ? once : pool;
-    return from[Random(seed).nextInt(from.length)];
+    int late(GrowTask t) => (night && !quiet(t) ? 4 : 0) + (t.id == g.today ? 2 : 0) + ((g.times[t.id] ?? 0) > 0 ? 0 : 1);
+    return [for (var n = 0; n < 8; n++) ...l.where((t) => late(t) == n)][skip % l.length];
   }
+
+  /// 这一阶还有几件没做满：只剩一件就没得换
+  static int left(Animal a, Grown g) => g.stage > a.stages.length ? 0 : a.stages[g.stage - 1].tasks.where((t) => !isFull(g, t)).length;
 
   /// 做了，或者做了一半，都一样算。一天只算一件；返回这一次算没算
   static bool did(Grown g, GrowTask t, String day) {
@@ -103,18 +111,38 @@ class Grow {
       return true;
     }
     if (g.day == day) return false;
-    g.day = day;
-    g.today = t.id;
-    g.times[t.id] = (g.times[t.id] ?? 0) + 1;
+    _mark(g, t.id, day);
     return true;
   }
+
+  static void _mark(Grown g, String id, String day) {
+    g.day = day;
+    g.was = g.today;
+    g.today = id;
+    g.times[id] = (g.times[id] ?? 0) + 1;
+  }
+
+  /// 点错了：把今天那一件收回来。口袋里的传它自己
+  static void undo(Grown g, String day, [GrowTask? pocket]) {
+    if (pocket != null) {
+      g.times.remove(pocket.id);
+      return;
+    }
+    if (!canUndo(g, day)) return;
+    final n = (g.times[g.today] ?? 0) - 1;
+    n > 0 ? g.times[g.today] = n : g.times.remove(g.today);
+    g.today = g.was;
+    g.day = g.was = '';
+  }
+
+  /// 刚升过阶就不能撤了：那一件已经用掉了
+  static bool canUndo(Grown g, String day) => g.day == day && g.today.isNotEmpty;
 
   /// 第五阶：这十四天做了几天。断了也接着数，不清零
   static int lastDone(Grown g) => g.times['last'] ?? 0;
   static bool didLast(Grown g, String day) {
     if (g.stage != 5 || g.day == day) return false;
-    g.day = day;
-    g.times['last'] = lastDone(g) + 1;
+    _mark(g, 'last', day);
     return true;
   }
 
@@ -124,7 +152,7 @@ class Grow {
   static bool pass(Animal a, Grown g) {
     if (!gateOpen(a, g) && !lastOpen(a, g)) return false;
     g.stage++;
-    g.today = '';
+    g.today = g.was = '';
     return true;
   }
 }
