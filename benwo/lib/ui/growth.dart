@@ -85,9 +85,11 @@ class _ChallengeCardState extends State<ChallengeCard> {
             const SizedBox(width: 10),
             Expanded(
               child: GlassButton('换一个', onPressed: () async {
-                swaps++;
-                final n = s.challengeFor(t, skip: swaps);
-                if (n != null && n.id != c.id) await s.setChallenge(t, n);
+                // 从别的页面回来再点，可能又轮到现在这一个：接着往下找，不让人白点
+                for (var i = 0; i < 12; i++) {
+                  final n = s.challengeFor(t, skip: ++swaps);
+                  if (n != null && n.id != c.id) return s.setChallenge(t, n);
+                }
               }),
             ),
           ],
@@ -111,8 +113,11 @@ class GrowthPage extends StatelessWidget {
 
   void _go(BuildContext c, Widget p) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => p));
 
+  // 数字都在里面重新算：测完、练完回来，看到的是新的
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: store, builder: (context, _) => _page(context));
+
+  Widget _page(BuildContext context) {
     final s = store;
     final c = Bw.of(context);
     final r = s.lastBigFive;
@@ -137,9 +142,7 @@ class GrowthPage extends StatelessWidget {
             ]),
           ),
         );
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => ScenePage(title: '大五人格和小挑战', children: [
+    return ScenePage(title: '大五人格和小挑战', children: [
         const SectionLabel('我的大五人格', top: 0),
         if (r == null)
           Glass(
@@ -202,7 +205,6 @@ class GrowthPage extends StatelessWidget {
             onTap: () => _go(context, const LibraryPage()),
           ),
         ]),
-      ]),
-    );
+      ]);
   }
 }

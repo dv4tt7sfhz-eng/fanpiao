@@ -7,7 +7,8 @@ import 'tokens.dart';
 class AskLeave extends StatelessWidget {
   final bool Function() dirty;
   final Widget child;
-  const AskLeave({super.key, required this.dirty, required this.child});
+  final String title, text, stay;
+  const AskLeave({super.key, required this.dirty, required this.child, this.title = '还没保存', this.text = '现在走，刚写的就没有了。', this.stay = '接着写'});
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -16,7 +17,7 @@ class AskLeave extends StatelessWidget {
           if (did) return;
           final nav = Navigator.of(context);
           if (!dirty()) return nav.pop();
-          final go = await sure(context, '还没保存', '现在走，刚写的就没有了。', '不要了', stay: '接着写');
+          final go = await sure(context, title, text, '不要了', stay: stay);
           if (go && nav.mounted) nav.pop();
         },
         child: child,

@@ -5,6 +5,7 @@ import '../core/dates.dart';
 import '../core/more_models.dart';
 import '../core/store.dart';
 import '../data/bigfive.dart';
+import '../guard/guard.dart';
 import 'common.dart';
 
 class BigFiveTestPage extends StatefulWidget {
@@ -59,32 +60,38 @@ class _BigFiveTestPageState extends State<BigFiveTestPage> {
           ),
           const SizedBox(height: 12),
           const Hint('50 题，约 5 分钟。按你平时真实的样子选。'),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: More('题目来自公开的国际人格题库（IPIP）。结果只存在你的手机里。')),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: More('题目来自公开的国际人格题库（IPIP）。结果只存在这台${Guard.dev}里。')),
         ],
       );
     }
     final it = bfItems[i];
-    return ScenePage(
-      key: const ValueKey('question'),
-      title: '第 ${i + 1} / ${bfItems.length} 题',
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(value: (i + 1) / bfItems.length, minHeight: 6, color: kAccent, backgroundColor: kAccent.withValues(alpha: 0.12)),
-        ),
-        const SizedBox(height: 20),
-        Text(it.text, style: Tx.title2.copyWith(color: Bw.of(context).ink)),
-        const SizedBox(height: 18),
-        ...List.generate(5, (k) {
-          final v = k + 1;
-          final sel = answers[i] == v;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: sel ? PrimaryButton(bfAnswers[k], height: 50, onPressed: () => _answer(v)) : GlassButton(bfAnswers[k], onPressed: () => _answer(v)),
-          );
-        }),
-        if (i > 0) TextButton(onPressed: () => setState(() => i--), child: const Text('上一题')),
-      ],
+    return AskLeave(
+      dirty: () => i > 2,
+      title: '还没答完',
+      text: '现在走，下次要从第 1 题重新答。',
+      stay: '接着答',
+      child: ScenePage(
+        key: const ValueKey('question'),
+        title: '第 ${i + 1} / ${bfItems.length} 题',
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(value: (i + 1) / bfItems.length, minHeight: 6, color: kAccent, backgroundColor: kAccent.withValues(alpha: 0.12)),
+          ),
+          const SizedBox(height: 20),
+          Text(it.text, style: Tx.title2.copyWith(color: Bw.of(context).ink)),
+          const SizedBox(height: 18),
+          ...List.generate(5, (k) {
+            final v = k + 1;
+            final sel = answers[i] == v;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: sel ? PrimaryButton(bfAnswers[k], height: 50, onPressed: () => _answer(v)) : GlassButton(bfAnswers[k], onPressed: () => _answer(v)),
+            );
+          }),
+          if (i > 0) TextButton(onPressed: () => setState(() => i--), child: const Text('上一题')),
+        ],
+      ),
     );
   }
 }

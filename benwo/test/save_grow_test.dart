@@ -1,15 +1,18 @@
 // 救大脑、动物升阶（5.3）
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:benwo/core/dates.dart';
 import 'package:benwo/core/grow.dart';
+import 'package:benwo/core/models.dart';
 import 'package:benwo/core/more_models.dart';
 import 'package:benwo/core/store.dart';
 import 'package:benwo/guard/guard.dart';
 import 'package:benwo/ui/common.dart';
 import 'package:benwo/ui/doing.dart';
 import 'package:benwo/ui/grow_page.dart';
+import 'package:benwo/ui/growth.dart';
 import 'package:benwo/ui/habits.dart';
 import 'package:benwo/ui/lock_pages.dart';
 import 'package:benwo/ui/now.dart' show isNight;
@@ -328,5 +331,16 @@ void main() {
     await t.tap(find.text('保存'));
     await settle(t);
     expect(s.schedules.single.on, false);
+  });
+
+  testWidgets('大五人格和小挑战：在别的页面练完回来，数字是新的', (t) async {
+    final s = AppStore();
+    await show(t, GrowthPage(store: s));
+    await t.scrollUntilVisible(find.text('留白时间'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('这周 0 分').evaluate().length, 3);
+    s.notes.insert(0, Note(t: DateTime.now().millisecondsSinceEpoch, kind: 'blank', text: '', minutes: 5));
+    unawaited(s.save());
+    await settle(t);
+    expect(find.text('这周 5 分').evaluate().length, 1);
   });
 }
