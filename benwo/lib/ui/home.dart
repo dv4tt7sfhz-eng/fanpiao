@@ -204,6 +204,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         _push(s.session != null ? sessionPage(s) : FocusPage(store: s, task: next));
       case 'focus':
       case 'meet':
+        // 救大脑那一页可能还开着：先收掉，别叠两层
+        if (s.session?.kind == 'save') home();
         if (s.session != null) _push(sessionPage(s));
       case 'review':
         home();

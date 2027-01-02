@@ -285,6 +285,10 @@ final class RoadStore {
       if msg.isEmpty, let end { Notes.cancel("calm\(end)") }
     case "soft": edit { msg = Roads.soften(&$0, now) ? "" : "这周的 2 次用完了。" }
     case "moved": edit { Roads.moved(&$0) }
+    // 救大脑：刚才放行的先收回来
+    case "stopPass":
+      editSide { $0.allowUntil = 0; $0.handledAt = Roads.nowMs() }
+      Locker.change { $0.until = 0 }
     case "resume": if ok { edit { $0[road].paused = false } }
     case "try": setOpt("try", "1"); editSide { $0.trial = true }
     case "seen": edit { $0.notice = "" }
