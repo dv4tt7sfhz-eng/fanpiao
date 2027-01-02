@@ -146,7 +146,7 @@ class _PlanPageState extends State<PlanPage> {
         content: Text('「${g.title}」的计划和打卡记录都会删掉，不能恢复。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除', style: TextStyle(color: kDanger))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除')),
         ],
       ),
     );

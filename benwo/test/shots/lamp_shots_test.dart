@@ -298,6 +298,23 @@ void main() {
     s.animal = '猫头鹰';
     s.grown['猫头鹰'] = Grown(stage: 3, times: {'a1s3t1': 2, 'a1s3t2': 2, 'a1s3t3': 1});
     await page('grow', GrowPage(store: s));
+    Grow.did(s.growing, (await Grow.all()).first.stages[2].tasks.first, todayStr());
+    await page('growdone', GrowPage(store: s));
+    final h0 = s.habits.first;
+    await shot('leave', () async {
+      nav.currentState!.popUntil((r) => r.isFirst);
+      await settle();
+      nav.currentState!.push<void>(MaterialPageRoute(builder: (_) => HabitEditPage(store: s, habit: h0))).ignore();
+      await settle();
+      await t.tap(find.byTooltip('删除'));
+    });
+    if (only.isEmpty || only.contains('leave')) nav.currentState!.popUntil((r) => r.isFirst);
+    await shot('savehome', () async {
+      nav.currentState!.popUntil((r) => r.isFirst);
+      s.session = LockSession(kind: 'save', title: '救大脑', start: DateTime.now().millisecondsSinceEpoch - 20000, end: DateTime.now().millisecondsSinceEpoch + 160000);
+      await orb.currentState!.refresh();
+    });
+    s.session = null;
     await page('goalreview', GoalReviewPage(store: s, goal: s.goals.first));
     await page('goalform', GoalFormPage(store: s));
     await page('apps', ScrollAppsPage(store: s));

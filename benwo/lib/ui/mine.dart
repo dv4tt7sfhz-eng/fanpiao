@@ -52,7 +52,7 @@ class MinePageState extends State<MinePage> {
   Widget _row(IconData icon, String title, VoidCallback onTap, {String? sub}) =>
       GroupRow(leading: Icon(icon, color: kAccent, size: 22), title: title, subtitle: sub, onTap: onTap);
 
-  Future<bool> _confirm(String title, String body, String yes, {bool danger = false}) async =>
+  Future<bool> _confirm(String title, String body, String yes) async =>
       await showDialog<bool>(
         context: context,
         builder: (c) => MetalDialog(
@@ -60,7 +60,7 @@ class MinePageState extends State<MinePage> {
           content: Text(body),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(yes, style: danger ? const TextStyle(color: kDanger) : null)),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
           ],
         ),
       ) ==
@@ -77,7 +77,7 @@ class MinePageState extends State<MinePage> {
   }
 
   Future<void> _clear() async {
-    if (await _confirm('删除全部记录？', '三条路、用量、分析、「在做什么」、日记和救大脑的次数都会删掉，不能恢复。目标、计划、习惯、养的动物和设置保留。', '删除', danger: true)) {
+    if (await _confirm('删除全部记录？', '三条路、用量、分析、「在做什么」、日记和救大脑的次数都会删掉，不能恢复。目标、计划、习惯、养的动物和设置保留。', '删除')) {
       widget.store.diaries.clear();
       widget.store.saves.clear();
       await widget.store.save();
